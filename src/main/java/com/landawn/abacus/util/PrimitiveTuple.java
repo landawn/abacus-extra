@@ -58,6 +58,13 @@ abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements I
      * Passes this tuple to the given action.
      * The action is invoked exactly once, including when this tuple has arity zero.
      *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
+     * int[] sum = {0};
+     * pair.accept(t -> sum[0] = t._1 + t._2);   // sum[0] becomes 30
+     * }</pre>
+     *
      * @param <E> the type of exception that may be thrown by the action
      * @param action the action to invoke with this tuple as its input, must not be {@code null}
      * @throws IllegalArgumentException if {@code action} is {@code null}
@@ -74,6 +81,12 @@ abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements I
     /**
      * Applies the supplied mapper to this tuple and returns the result.
      * The mapper is invoked exactly once, including when this tuple has arity zero.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
+     * String formatted = pair.map(t -> t._1 + ":" + t._2);   // returns "10:20"
+     * }</pre>
      *
      * @param <U> the type of the result produced by the mapping function
      * @param <E> the type of exception that may be thrown by the mapper
@@ -96,6 +109,13 @@ abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements I
      * if the predicate is satisfied, or an empty {@link Optional} otherwise.
      * The predicate is invoked exactly once, including when this tuple has arity zero.
      *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
+     * pair.filter(t -> t.sum() > 15).isPresent();   // returns true
+     * pair.filter(t -> t.sum() > 50).isEmpty();     // returns true
+     * }</pre>
+     *
      * @param <E> the type of exception that may be thrown by the predicate
      * @param predicate the predicate to evaluate against this tuple, must not be {@code null}
      * @return an {@link Optional} containing this tuple if the predicate returns {@code true};
@@ -116,6 +136,12 @@ abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements I
     /**
      * Returns this tuple wrapped in a non-empty {@link Optional}.
      * A tuple with arity zero is still a value, so its optional is also non-empty.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
+     * Optional<IntTuple.IntTuple2> opt = pair.toOptional();   // non-empty Optional containing pair
+     * }</pre>
      *
      * @return an {@link Optional} containing this tuple; never empty
      * @see #filter(Throwables.Predicate)

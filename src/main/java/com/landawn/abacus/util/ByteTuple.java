@@ -36,8 +36,10 @@ import com.landawn.abacus.util.stream.ByteStream;
  *
  * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
  * overloads to create a specific arity; {@link #from(byte[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, and
- * element-wise functional helpers, along with inherited whole-tuple helpers
+ * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * {@link #forEach(Throwables.ByteConsumer) forEach} iteration helpers (with element-unpacking
+ * {@code accept}/{@code map}/{@code filter} overloads on {@link ByteTuple2} and {@link ByteTuple3}),
+ * along with inherited whole-tuple helpers
  * {@link #accept(Throwables.Consumer) accept},
  * {@link #map(Throwables.Function) map},
  * {@link #filter(Throwables.Predicate) filter}, and
@@ -64,18 +66,19 @@ import com.landawn.abacus.util.stream.ByteStream;
  * @see DoubleTuple
  */
 @SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@com.landawn.abacus.annotation.Immutable
 public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends PrimitiveTuple<TP>
         permits ByteTuple0, ByteTuple1, ByteTuple2, ByteTuple3, ByteTuple4, ByteTuple5, ByteTuple6, ByteTuple7, ByteTuple8, ByteTuple9 {
 
-    /** Internal element storage; lazily initialized when {@link #elements()} is first called. */
-    protected volatile byte[] elements;
+    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
+    volatile byte[] elements;
 
     /**
-     * Protected constructor for subclass instantiation.
+     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(byte)}, {@link #of(byte, byte)}, etc., to create tuple instances.
      */
-    protected ByteTuple() {
+    ByteTuple() {
     }
 
     /**
@@ -519,6 +522,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      * @return the minimum byte value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #max()
+     * @see #median()
      * @see #lowerMedian()
      */
     public byte min() throws NoSuchElementException {
@@ -562,6 +566,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      * @return the maximum byte value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #min()
+     * @see #median()
      * @see #lowerMedian()
      */
     public byte max() throws NoSuchElementException {
@@ -689,7 +694,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         }
 
         // Sort the detached copy directly instead of retaining a cache and copying it again for selection.
-        N.sort(a);
+        java.util.Arrays.sort(a);
         final int middle = a.length / 2;
 
         return a.length % 2 == 0 ? (a[middle - 1] + a[middle]) / 2d : a[middle];
@@ -741,7 +746,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
             throw new NoSuchElementException("Cannot compute lowerMedian() for an empty tuple");
         }
 
-        N.sort(a);
+        java.util.Arrays.sort(a);
 
         return a[(a.length - 1) / 2];
     }
@@ -953,7 +958,9 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      * @see #toList()
      */
     public ByteStream stream() {
-        return ByteStream.of(elements());
+        final byte[] a = elements;
+
+        return ByteStream.of(a != null ? a : toArray());
     }
 
     /**
@@ -1052,6 +1059,42 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
+     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
+     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * ByteTuple.of((byte) 1, (byte) 2, (byte) 3).toString();   // returns "(1, 2, 3)"
+     * ByteTuple.from(new byte[0]).toString();   // returns "()"
+     * }</pre>
+     *
+     * @return a string representation of this tuple
+     */
+    @Override
+    public String toString() {
+        final byte[] a = elements();
+
+        if (a.length == 0) {
+            return "()";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('(').append(a[0]);
+
+            for (int i = 1; i < a.length; i++) {
+                sb.append(", ").append(a[i]);
+            }
+
+            return sb.append(')').toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    /**
      * Returns the internal array containing all byte elements in this tuple.
      * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
      * Modifying the returned array will compromise the immutability of this tuple.
@@ -1060,7 +1103,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      *
      * @return the internal array of byte elements
      */
-    protected abstract byte[] elements();
+    abstract byte[] elements();
 
     private static byte minOf(final byte a, final byte b) {
         return a <= b ? a : b;
@@ -1073,14 +1116,16 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     /**
      * An empty {@code ByteTuple} (arity 0).
      * <p>
-     * Package-private; callers obtain the shared instance only via {@link #from(byte[])} with a
+     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
+     * {@link ByteTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
+     * remains package-private; callers obtain the shared instance via {@link #from(byte[])} with a
      * {@code null} or zero-length array (deprecated). Aggregate contracts for the empty instance:
      * {@link #sum()} is {@code 0}, {@link #average()} is empty, and
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
      * {@link NoSuchElementException}. {@link #reversed()} returns this same instance.
      * </p>
      */
-    static final class ByteTuple0 extends ByteTuple<ByteTuple0> {
+    public static final class ByteTuple0 extends ByteTuple<ByteTuple0> {
 
         /** Shared empty byte tuple singleton. */
         private static final ByteTuple0 EMPTY = new ByteTuple0();
@@ -1254,7 +1299,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return an empty byte array
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             return N.EMPTY_BYTE_ARRAY;
         }
     }
@@ -1263,7 +1308,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      * A {@code ByteTuple} containing exactly one {@code byte} element.
      * <p>
      * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
+     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
      * that single element.
      * </p>
      *
@@ -1471,7 +1516,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
 
         /**
          * Returns a new ByteTuple.ByteTuple1 with the same element.
-         * Since this tuple has only one element, reversing has no effect.
+         * Since this tuple has only one element, reversing has no effect on the contained value.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1618,7 +1663,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing the single element
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {
@@ -1798,12 +1843,12 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * ByteTuple.of(Byte.MIN_VALUE, Byte.MAX_VALUE).median();   // -0.5
          * }</pre>
          *
-         * @return {@code ((_1 + _2) / 2.0)} with operands widened to {@code double}
+         * @return {@code (_1 + _2) / 2.0}
          * @see #lowerMedian()
          */
         @Override
         public double median() {
-            return ((double) _1 + (double) _2) / 2d;
+            return (_1 + _2) / 2d;
         }
 
         /**
@@ -1937,7 +1982,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * // Update external state with both values
          * Map<String, Integer> results = new HashMap<>();
-         * tuple.accept((a, b) -> results.put("sum", (int)(a + b)));   // stores the sum in results
+         * tuple.accept((a, b) -> results.put("sum", a + b));   // stores the sum in results
          *
          * // Compare and log
          * tuple.accept((a, b) -> {
@@ -2140,7 +2185,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing all elements in order
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {
@@ -2325,7 +2370,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return N.median(_1, _2, _3);
+            return lowerMedian();
         }
 
         /**
@@ -2351,7 +2396,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public byte lowerMedian() {
-            return N.median(_1, _2, _3);
+            return (byte) Math.max(Math.min(_1, _2), Math.min(Math.max(_1, _2), _3));
         }
 
         /**
@@ -2459,7 +2504,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * // Calculate and store result
          * Map<String, Integer> results = new HashMap<>();
-         * tuple.accept((a, b, c) -> results.put("sum", (int)(a + b + c)));   // stores the sum in results
+         * tuple.accept((a, b, c) -> results.put("sum", a + b + c));   // stores the sum in results
          *
          * // Validate and log
          * tuple.accept((a, b, c) -> {
@@ -2506,13 +2551,13 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * // Create formatted string
          * String formatted = tuple.map((a, b, c) ->
-         *     String.format("RGB(%d, %d, %d)", a, b, c));   // "RGB(10, 20, 30)"
+         *     String.format("RGB(%d, %d, %d)", a & 0xFF, b & 0xFF, c & 0xFF));   // "RGB(10, 20, 30)"
          *
          * // Find maximum
          * byte max = tuple.map((a, b, c) -> (byte) Math.max(Math.max(a, b), c));   // 30
          *
          * // Create custom object
-         * java.awt.Color color = tuple.map((r, g, b) -> new java.awt.Color(r, g, b));
+         * java.awt.Color color = tuple.map((r, g, b) -> new java.awt.Color(r & 0xFF, g & 0xFF, b & 0xFF));
          *
          * // Complex calculation
          * boolean inRange = tuple.map((a, b, c) ->
@@ -2676,7 +2721,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing all elements in order
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {
@@ -3090,7 +3135,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing all elements in order
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {
@@ -3522,7 +3567,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing all elements in order
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {
@@ -3712,6 +3757,126 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         }
 
         /**
+         * Returns the statistical median of this 6-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the six elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6).median();   // 3.5
+         * ByteTuple.of((byte) 6, (byte) 1, (byte) 4, (byte) 2, (byte) 5, (byte) 3).median();   // 3.5
+         * }</pre>
+         *
+         * @return the statistical median of the six elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (2 and 3) without array allocation.
+            byte v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            byte t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v4) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (v3 > v5) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            v1 = maxOf(v0, v1);
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            v4 = minOf(v4, v5);
+            v2 = maxOf(v1, v2);
+            v3 = minOf(v3, v4);
+            return (v2 + v3) / 2d;
+        }
+
+        /**
+         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6).lowerMedian();   // (byte) 3
+         * ByteTuple.of((byte) 6, (byte) 1, (byte) 4, (byte) 2, (byte) 5, (byte) 3).lowerMedian();   // (byte) 3
+         * }</pre>
+         *
+         * @return the lower-median byte value when the six elements are sorted
+         * @see #median()
+         */
+        @Override
+        public byte lowerMedian() {
+            // Register selection network for rank 2 without array allocation.
+            byte v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            byte t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v4) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (v3 > v5) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            v1 = maxOf(v0, v1);
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            v4 = minOf(v4, v5);
+            v2 = maxOf(v1, v2);
+            v3 = minOf(v3, v4);
+            v2 = minOf(v2, v3);
+            return v2;
+        }
+
+        /**
          * Returns a new ByteTuple.ByteTuple6 with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -3896,7 +4061,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing all elements in order
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {
@@ -4092,6 +4257,100 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         }
 
         /**
+         * Returns the statistical median of this 7-element tuple as a {@code double}:
+         * the middle value when the seven elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7).median();   // 4.0
+         * ByteTuple.of((byte) 7, (byte) 1, (byte) 5, (byte) 2, (byte) 6, (byte) 3, (byte) 4).median();   // 4.0
+         * }</pre>
+         *
+         * @return the statistical median of the seven elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7).lowerMedian();   // (byte) 4
+         * ByteTuple.of((byte) 7, (byte) 1, (byte) 5, (byte) 2, (byte) 6, (byte) 3, (byte) 4).lowerMedian();   // (byte) 4
+         * }</pre>
+         *
+         * @return the lower-median byte value when the seven elements are sorted
+         * @see #median()
+         */
+        @Override
+        public byte lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            byte v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
+            byte t;
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v5 > v6) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v3 > v5) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (v4 > v6) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            v2 = minOf(v2, v6);
+            if (v0 > v4) {
+                t = v0;
+                v0 = v4;
+                v4 = t;
+            }
+            if (v1 > v5) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            v3 = maxOf(v0, v3);
+            v2 = minOf(v2, v5);
+            v3 = maxOf(v1, v3);
+            v2 = minOf(v2, v4);
+            v3 = maxOf(v2, v3);
+            return v3;
+        }
+
+        /**
          * Returns a new ByteTuple.ByteTuple7 with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -4208,7 +4467,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * // hash code is self-consistent
          * boolean selfConsistent = t1.hashCode() == t1.hashCode(); // returns true
          *
-         * // different element order produces different hash codes
+         * // different element order typically produces a different hash code
          * ByteTuple.ByteTuple7 t3 = ByteTuple.of((byte) 7, (byte) 6, (byte) 5, (byte) 4, (byte) 3, (byte) 2, (byte) 1);
          * boolean diffHash = t1.hashCode() == t3.hashCode();   // returns false
          *
@@ -4299,7 +4558,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing all elements in order
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {
@@ -4511,6 +4770,180 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         }
 
         /**
+         * Returns the statistical median of this 8-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the eight elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8).median();   // 4.5
+         * ByteTuple.of((byte) 8, (byte) 1, (byte) 6, (byte) 2, (byte) 7, (byte) 3, (byte) 5, (byte) 4).median();   // 4.5
+         * }</pre>
+         *
+         * @return the statistical median of the eight elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (3 and 4) without array allocation.
+            byte v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            byte t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v3) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (v4 > v6) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (v5 > v7) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v5 > v6) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v0, v4);
+            v3 = minOf(v3, v7);
+            if (v1 > v5) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (v2 > v6) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v1, v4);
+            v3 = minOf(v3, v6);
+            v4 = maxOf(v2, v4);
+            v3 = minOf(v3, v5);
+            return (v3 + v4) / 2d;
+        }
+
+        /**
+         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8).lowerMedian();   // (byte) 4
+         * ByteTuple.of((byte) 8, (byte) 1, (byte) 6, (byte) 2, (byte) 7, (byte) 3, (byte) 5, (byte) 4).lowerMedian();   // (byte) 4
+         * }</pre>
+         *
+         * @return the lower-median byte value when the eight elements are sorted
+         * @see #median()
+         */
+        @Override
+        public byte lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            byte v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            byte t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v3) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (v4 > v6) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (v5 > v7) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v5 > v6) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v0, v4);
+            v3 = minOf(v3, v7);
+            if (v1 > v5) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (v2 > v6) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v1, v4);
+            v3 = minOf(v3, v6);
+            v4 = maxOf(v2, v4);
+            v3 = minOf(v3, v5);
+            v3 = minOf(v3, v4);
+            return v3;
+        }
+
+        /**
          * Returns a new ByteTuple.ByteTuple8 with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -4628,7 +5061,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * // hash code is self-consistent
          * boolean selfConsistent = t1.hashCode() == t1.hashCode(); // returns true
          *
-         * // different element order produces different hash codes
+         * // different element order typically produces a different hash code
          * ByteTuple.ByteTuple8 t3 = ByteTuple.of((byte) 8, (byte) 7, (byte) 6, (byte) 5, (byte) 4, (byte) 3, (byte) 2, (byte) 1);
          * boolean diffHash = t1.hashCode() == t3.hashCode();   // returns false
          *
@@ -4720,7 +5153,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing all elements in order
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {
@@ -4940,6 +5373,112 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         }
 
         /**
+         * Returns the statistical median of this 9-element tuple as a {@code double}:
+         * the middle value when the nine elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9).median();   // 5.0
+         * ByteTuple.of((byte) 9, (byte) 1, (byte) 7, (byte) 2, (byte) 8, (byte) 3, (byte) 6, (byte) 4, (byte) 5).median();   // 5.0
+         * }</pre>
+         *
+         * @return the statistical median of the nine elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9).lowerMedian();   // (byte) 5
+         * ByteTuple.of((byte) 9, (byte) 1, (byte) 7, (byte) 2, (byte) 8, (byte) 3, (byte) 6, (byte) 4, (byte) 5).lowerMedian();   // (byte) 5
+         * }</pre>
+         *
+         * @return the lower-median byte value when the nine elements are sorted
+         * @see #median()
+         */
+        @Override
+        public byte lowerMedian() {
+            // Register selection network for rank 4 without array allocation.
+            byte v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
+            byte t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v7 > v8) {
+                t = v7;
+                v7 = v8;
+                v8 = t;
+            }
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            v3 = maxOf(v0, v3);
+            v6 = maxOf(v3, v6);
+            if (v1 > v4) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            v4 = minOf(v4, v7);
+            v4 = maxOf(v1, v4);
+            if (v2 > v5) {
+                t = v2;
+                v2 = v5;
+                v5 = t;
+            }
+            v5 = minOf(v5, v8);
+            v2 = minOf(v2, v5);
+            if (v2 > v6) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            v4 = minOf(v4, v6);
+            v4 = maxOf(v2, v4);
+            return v4;
+        }
+
+        /**
          * Returns a new ByteTuple.ByteTuple9 with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -5060,7 +5599,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * // hash code is self-consistent
          * boolean selfConsistent = t1.hashCode() == t1.hashCode(); // returns true
          *
-         * // different element order produces different hash codes
+         * // different element order typically produces a different hash code
          * ByteTuple.ByteTuple9 t3 = ByteTuple.of((byte) 9, (byte) 8, (byte) 7, (byte) 6, (byte) 5, (byte) 4, (byte) 3, (byte) 2, (byte) 1);
          * boolean diffHash = t1.hashCode() == t3.hashCode();   // returns false
          *
@@ -5153,7 +5692,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * @return a byte array containing all elements in order
          */
         @Override
-        protected byte[] elements() {
+        byte[] elements() {
             byte[] a = elements;
 
             if (a == null) {

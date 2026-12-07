@@ -33,8 +33,10 @@ import com.landawn.abacus.util.stream.Stream;
  *
  * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
  * overloads to create a specific arity; {@link #from(boolean[])} is deprecated and retained only for
- * compatibility. The base class supplies reversal, containment, conversion, and
- * element-wise functional helpers, along with inherited whole-tuple helpers
+ * compatibility. The base class supplies reversal, containment, conversion, streaming, and
+ * {@link #forEach(Throwables.BooleanConsumer) forEach} iteration helpers (with element-unpacking
+ * {@code accept}/{@code map}/{@code filter} overloads on {@link BooleanTuple2} and {@link BooleanTuple3}),
+ * along with inherited whole-tuple helpers
  * {@link #accept(Throwables.Consumer) accept},
  * {@link #map(Throwables.Function) map},
  * {@link #filter(Throwables.Predicate) filter}, and
@@ -60,18 +62,19 @@ import com.landawn.abacus.util.stream.Stream;
  * @see DoubleTuple
  */
 @SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@com.landawn.abacus.annotation.Immutable
 public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends PrimitiveTuple<TP> permits BooleanTuple0, BooleanTuple1, BooleanTuple2,
         BooleanTuple3, BooleanTuple4, BooleanTuple5, BooleanTuple6, BooleanTuple7, BooleanTuple8, BooleanTuple9 {
 
-    /** Internal element storage; lazily initialized when {@link #elements()} is first called. */
-    protected volatile boolean[] elements;
+    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
+    volatile boolean[] elements;
 
     /**
-     * Protected constructor for subclass instantiation.
+     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(boolean)}, {@link #of(boolean, boolean)}, etc., to create tuple instances.
      */
-    protected BooleanTuple() {
+    BooleanTuple() {
     }
 
     /**
@@ -671,8 +674,21 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @see #toArray()
      * @see #toList()
      */
+    @SuppressWarnings("unchecked")
     public Stream<Boolean> stream() {
-        return Stream.of(elements());
+        final boolean[] a = elements != null ? elements : toArray();
+
+        if (a.length == 0) {
+            return Stream.empty();
+        }
+
+        final Object[] boxed = new Object[a.length];
+
+        for (int i = 0; i < a.length; i++) {
+            boxed[i] = a[i];
+        }
+
+        return (Stream<Boolean>) (Stream<?>) Stream.of(boxed);
     }
 
     /**
@@ -762,6 +778,42 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
+     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
+     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * BooleanTuple.of(true, false, true).toString();   // returns "(true, false, true)"
+     * BooleanTuple.from(new boolean[0]).toString();   // returns "()"
+     * }</pre>
+     *
+     * @return a string representation of this tuple
+     */
+    @Override
+    public String toString() {
+        final boolean[] a = elements();
+
+        if (a.length == 0) {
+            return "()";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('(').append(a[0]);
+
+            for (int i = 1; i < a.length; i++) {
+                sb.append(", ").append(a[i]);
+            }
+
+            return sb.append(')').toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    /**
      * Returns the internal array containing all boolean elements in this tuple.
      * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
      * Modifying the returned array will compromise the immutability of this tuple.
@@ -770,17 +822,18 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * @return the internal array of boolean elements
      */
-    protected abstract boolean[] elements();
+    abstract boolean[] elements();
 
     /**
      * An empty BooleanTuple containing no elements (arity 0).
      * <p>
-     * This package-private class is exposed only through the base {@code BooleanTuple} type
-     * via the singleton instance returned by {@link #from(boolean[])} when invoked with a
-     * {@code null} or zero-length array.
+     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
+     * {@link BooleanTuple} hierarchy can be exhaustive without a {@code default} branch, while its
+     * constructor remains package-private; callers obtain the shared instance via {@link #from(boolean[])}
+     * with a {@code null} or zero-length array.
      * </p>
      */
-    static final class BooleanTuple0 extends BooleanTuple<BooleanTuple0> {
+    public static final class BooleanTuple0 extends BooleanTuple<BooleanTuple0> {
         /** The shared empty boolean tuple. */
         private static final BooleanTuple0 EMPTY = new BooleanTuple0();
 
@@ -885,7 +938,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return an empty boolean array
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             return N.EMPTY_BOOLEAN_ARRAY;
         }
     }
@@ -903,9 +956,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      */
     public static final class BooleanTuple1 extends BooleanTuple<BooleanTuple1> {
-
-        private static final Boolean[] TRUE_STREAM_ELEMENTS = { Boolean.TRUE };
-        private static final Boolean[] FALSE_STREAM_ELEMENTS = { Boolean.FALSE };
 
         /** The single boolean value stored in this tuple. */
         public final boolean _1;
@@ -1084,9 +1134,13 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         /**
          * {@inheritDoc}
          */
+        @SuppressWarnings("unchecked")
         @Override
         public Stream<Boolean> stream() {
-            return Stream.of(_1 ? TRUE_STREAM_ELEMENTS : FALSE_STREAM_ELEMENTS);
+            // A fresh Object[] per call: Stream.of wraps its array without copying, and toCollection hands a writable
+            // Arrays.asList view of it to the target's addAll, so a shared static array could be corrupted by one caller
+            // for every later stream. Object[] rather than Boolean[] so toArray() yields an Object[] like other arities.
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1 });
         }
 
         /**
@@ -1100,7 +1154,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing the single element
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {
@@ -1473,6 +1527,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @SuppressWarnings("unchecked")
+        @Override
+        public Stream<Boolean> stream() {
+            // A fresh array per call; see BooleanTuple1.stream() for why the elements must not be shared.
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1, _2 });
+        }
+
+        /**
          * Returns the internal array of boolean elements.
          * The array is lazily initialized on first access.
          * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
@@ -1483,7 +1547,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing all elements in order
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {
@@ -1866,6 +1930,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @SuppressWarnings("unchecked")
+        @Override
+        public Stream<Boolean> stream() {
+            // A fresh array per call; see BooleanTuple1.stream() for why the elements must not be shared.
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1, _2, _3 });
+        }
+
+        /**
          * Returns the internal array of boolean elements.
          * The array is lazily initialized on first access.
          * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
@@ -1876,7 +1950,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing all elements in order
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {
@@ -2133,6 +2207,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @SuppressWarnings("unchecked")
+        @Override
+        public Stream<Boolean> stream() {
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1, _2, _3, _4 });
+        }
+
+        /**
          * Returns the internal array of boolean elements.
          * The array is lazily initialized on first access.
          * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
@@ -2143,7 +2226,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing all elements in order
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {
@@ -2416,6 +2499,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @SuppressWarnings("unchecked")
+        @Override
+        public Stream<Boolean> stream() {
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1, _2, _3, _4, _5 });
+        }
+
+        /**
          * Returns the internal array of boolean elements.
          * The array is lazily initialized on first access.
          * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
@@ -2426,7 +2518,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing all elements in order
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {
@@ -2720,6 +2812,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @SuppressWarnings("unchecked")
+        @Override
+        public Stream<Boolean> stream() {
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1, _2, _3, _4, _5, _6 });
+        }
+
+        /**
          * Returns the internal array of boolean elements.
          * The array is lazily initialized on first access.
          * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
@@ -2730,7 +2831,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing all elements in order
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {
@@ -3032,6 +3133,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @SuppressWarnings("unchecked")
+        @Override
+        public Stream<Boolean> stream() {
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
+
+        /**
          * Returns the internal array of boolean elements.
          * The array is lazily initialized on first access.
          * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
@@ -3042,7 +3152,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing all elements in order
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {
@@ -3353,6 +3463,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @SuppressWarnings("unchecked")
+        @Override
+        public Stream<Boolean> stream() {
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
+
+        /**
          * Returns the internal array of boolean elements.
          * The array is lazily initialized on first access.
          * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
@@ -3363,7 +3482,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing all elements in order
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {
@@ -3679,6 +3798,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @SuppressWarnings("unchecked")
+        @Override
+        public Stream<Boolean> stream() {
+            return (Stream<Boolean>) (Stream<?>) Stream.of(new Object[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
+        }
+
+        /**
          * Returns the internal array of boolean elements.
          * The array is lazily initialized on first access.
          * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
@@ -3689,7 +3817,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a boolean array containing all elements in order
          */
         @Override
-        protected boolean[] elements() {
+        boolean[] elements() {
             boolean[] a = elements;
 
             if (a == null) {

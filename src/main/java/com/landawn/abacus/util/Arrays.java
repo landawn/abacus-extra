@@ -37,6 +37,11 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  *
  * <p>Object-array operations copy or store element references, not copies of the element objects. Mapping callbacks
  * receive the original objects and may mutate them, even when the result uses newly allocated array storage.</p>
+ *
+ * <p>Where a method is documented to return "a new array", that applies to non-empty arrays only: a zero-length
+ * result, and any zero-length row or plane inside a multi-dimensional result, may be a shared instance reused across
+ * rows and calls. Zero-length arrays have no elements to modify, so the sharing is observable only through
+ * reference identity ({@code ==}).</p>
  */
 @Beta
 public sealed class Arrays permits Arrays.f {
@@ -52,6 +57,23 @@ public sealed class Arrays permits Arrays.f {
 
     /** The {@code short} value {@code 0}. */
     static final short SHORT_0 = (short) 0;
+
+    private static final boolean[][] EMPTY_BOOLEAN_2D_ARRAY = new boolean[0][];
+    private static final boolean[][][] EMPTY_BOOLEAN_3D_ARRAY = new boolean[0][][];
+    private static final char[][] EMPTY_CHAR_2D_ARRAY = new char[0][];
+    private static final char[][][] EMPTY_CHAR_3D_ARRAY = new char[0][][];
+    private static final byte[][] EMPTY_BYTE_2D_ARRAY = new byte[0][];
+    private static final byte[][][] EMPTY_BYTE_3D_ARRAY = new byte[0][][];
+    private static final short[][] EMPTY_SHORT_2D_ARRAY = new short[0][];
+    private static final short[][][] EMPTY_SHORT_3D_ARRAY = new short[0][][];
+    private static final int[][] EMPTY_INT_2D_ARRAY = new int[0][];
+    private static final int[][][] EMPTY_INT_3D_ARRAY = new int[0][][];
+    private static final long[][] EMPTY_LONG_2D_ARRAY = new long[0][];
+    private static final long[][][] EMPTY_LONG_3D_ARRAY = new long[0][][];
+    private static final float[][] EMPTY_FLOAT_2D_ARRAY = new float[0][];
+    private static final float[][][] EMPTY_FLOAT_3D_ARRAY = new float[0][][];
+    private static final double[][] EMPTY_DOUBLE_2D_ARRAY = new double[0][];
+    private static final double[][][] EMPTY_DOUBLE_3D_ARRAY = new double[0][][];
 
     /** The line separator inserted between sub-arrays when printing multi-dimensional arrays. */
     static final String ARRAY_PRINT_SEPARATOR = IOUtil.LINE_SEPARATOR_UNIX;
@@ -147,7 +169,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -205,7 +227,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -342,6 +364,7 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray1D(targetElementType);
+
         return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
     }
 
@@ -392,10 +415,10 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
+        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
         final T[] emptyRow = emptyArray1D(targetElementType);
         final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final T[][] emptyPlane = emptyArray2D(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeArrayClass(emptyPlane);
+        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
 
         if (N.isEmpty(a)) {
             return N.newArray(planeArrayType, 0);
@@ -403,10 +426,20 @@ public sealed class Arrays permits Arrays.f {
 
         final int len = a.length;
         final T[][][] result = N.newArray(planeArrayType, len);
+        T[][] emptyPlane = null;
 
         for (int i = 0; i < len; i++) {
             final boolean[][] plane = a[i];
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+
+            if (N.isEmpty(plane)) {
+                if (emptyPlane == null) {
+                    emptyPlane = emptyArray2D(rowArrayType);
+                }
+
+                result[i] = emptyPlane;
+            } else {
+                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            }
         }
 
         return result;
@@ -415,7 +448,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final boolean[] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = N.newArray(targetElementType, len);
+        final T[] result = newNonEmptyArray1D(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -425,7 +458,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final boolean[][] a, final Throwables.BooleanFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
         if (N.isEmpty(a)) {
             return N.newArray(rowArrayType, 0);
         }
@@ -435,7 +468,16 @@ public sealed class Arrays permits Arrays.f {
 
         for (int i = 0; i < len; i++) {
             final boolean[] row = a[i];
-            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+
+            if (N.isEmpty(row)) {
+                if (emptyRow == null) {
+                    emptyRow = emptyArray1D(targetElementType);
+                }
+
+                result[i] = emptyRow;
+            } else {
+                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
+            }
         }
 
         return result;
@@ -535,6 +577,7 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray1D(targetElementType);
+
         return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
     }
 
@@ -585,10 +628,10 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
+        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
         final T[] emptyRow = emptyArray1D(targetElementType);
         final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final T[][] emptyPlane = emptyArray2D(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeArrayClass(emptyPlane);
+        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
 
         if (N.isEmpty(a)) {
             return N.newArray(planeArrayType, 0);
@@ -596,10 +639,20 @@ public sealed class Arrays permits Arrays.f {
 
         final int len = a.length;
         final T[][][] result = N.newArray(planeArrayType, len);
+        T[][] emptyPlane = null;
 
         for (int i = 0; i < len; i++) {
             final char[][] plane = a[i];
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+
+            if (N.isEmpty(plane)) {
+                if (emptyPlane == null) {
+                    emptyPlane = emptyArray2D(rowArrayType);
+                }
+
+                result[i] = emptyPlane;
+            } else {
+                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            }
         }
 
         return result;
@@ -608,7 +661,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final char[] a, final Throwables.CharFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = N.newArray(targetElementType, len);
+        final T[] result = newNonEmptyArray1D(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -618,7 +671,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final char[][] a, final Throwables.CharFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
         if (N.isEmpty(a)) {
             return N.newArray(rowArrayType, 0);
         }
@@ -628,7 +681,16 @@ public sealed class Arrays permits Arrays.f {
 
         for (int i = 0; i < len; i++) {
             final char[] row = a[i];
-            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+
+            if (N.isEmpty(row)) {
+                if (emptyRow == null) {
+                    emptyRow = emptyArray1D(targetElementType);
+                }
+
+                result[i] = emptyRow;
+            } else {
+                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
+            }
         }
 
         return result;
@@ -728,6 +790,7 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray1D(targetElementType);
+
         return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
     }
 
@@ -778,10 +841,10 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
+        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
         final T[] emptyRow = emptyArray1D(targetElementType);
         final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final T[][] emptyPlane = emptyArray2D(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeArrayClass(emptyPlane);
+        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
 
         if (N.isEmpty(a)) {
             return N.newArray(planeArrayType, 0);
@@ -789,10 +852,20 @@ public sealed class Arrays permits Arrays.f {
 
         final int len = a.length;
         final T[][][] result = N.newArray(planeArrayType, len);
+        T[][] emptyPlane = null;
 
         for (int i = 0; i < len; i++) {
             final byte[][] plane = a[i];
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+
+            if (N.isEmpty(plane)) {
+                if (emptyPlane == null) {
+                    emptyPlane = emptyArray2D(rowArrayType);
+                }
+
+                result[i] = emptyPlane;
+            } else {
+                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            }
         }
 
         return result;
@@ -801,7 +874,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final byte[] a, final Throwables.ByteFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = N.newArray(targetElementType, len);
+        final T[] result = newNonEmptyArray1D(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -811,7 +884,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final byte[][] a, final Throwables.ByteFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
         if (N.isEmpty(a)) {
             return N.newArray(rowArrayType, 0);
         }
@@ -821,7 +894,16 @@ public sealed class Arrays permits Arrays.f {
 
         for (int i = 0; i < len; i++) {
             final byte[] row = a[i];
-            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+
+            if (N.isEmpty(row)) {
+                if (emptyRow == null) {
+                    emptyRow = emptyArray1D(targetElementType);
+                }
+
+                result[i] = emptyRow;
+            } else {
+                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
+            }
         }
 
         return result;
@@ -921,6 +1003,7 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray1D(targetElementType);
+
         return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
     }
 
@@ -971,10 +1054,10 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
+        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
         final T[] emptyRow = emptyArray1D(targetElementType);
         final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final T[][] emptyPlane = emptyArray2D(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeArrayClass(emptyPlane);
+        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
 
         if (N.isEmpty(a)) {
             return N.newArray(planeArrayType, 0);
@@ -982,10 +1065,20 @@ public sealed class Arrays permits Arrays.f {
 
         final int len = a.length;
         final T[][][] result = N.newArray(planeArrayType, len);
+        T[][] emptyPlane = null;
 
         for (int i = 0; i < len; i++) {
             final short[][] plane = a[i];
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+
+            if (N.isEmpty(plane)) {
+                if (emptyPlane == null) {
+                    emptyPlane = emptyArray2D(rowArrayType);
+                }
+
+                result[i] = emptyPlane;
+            } else {
+                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            }
         }
 
         return result;
@@ -994,7 +1087,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final short[] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = N.newArray(targetElementType, len);
+        final T[] result = newNonEmptyArray1D(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1004,7 +1097,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final short[][] a, final Throwables.ShortFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
         if (N.isEmpty(a)) {
             return N.newArray(rowArrayType, 0);
         }
@@ -1014,7 +1107,16 @@ public sealed class Arrays permits Arrays.f {
 
         for (int i = 0; i < len; i++) {
             final short[] row = a[i];
-            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+
+            if (N.isEmpty(row)) {
+                if (emptyRow == null) {
+                    emptyRow = emptyArray1D(targetElementType);
+                }
+
+                result[i] = emptyRow;
+            } else {
+                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
+            }
         }
 
         return result;
@@ -1114,6 +1216,7 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray1D(targetElementType);
+
         return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
     }
 
@@ -1164,10 +1267,10 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
+        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
         final T[] emptyRow = emptyArray1D(targetElementType);
         final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final T[][] emptyPlane = emptyArray2D(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeArrayClass(emptyPlane);
+        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
 
         if (N.isEmpty(a)) {
             return N.newArray(planeArrayType, 0);
@@ -1175,10 +1278,20 @@ public sealed class Arrays permits Arrays.f {
 
         final int len = a.length;
         final T[][][] result = N.newArray(planeArrayType, len);
+        T[][] emptyPlane = null;
 
         for (int i = 0; i < len; i++) {
             final int[][] plane = a[i];
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+
+            if (N.isEmpty(plane)) {
+                if (emptyPlane == null) {
+                    emptyPlane = emptyArray2D(rowArrayType);
+                }
+
+                result[i] = emptyPlane;
+            } else {
+                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            }
         }
 
         return result;
@@ -1187,7 +1300,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final int[] a, final Throwables.IntFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = N.newArray(targetElementType, len);
+        final T[] result = newNonEmptyArray1D(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1197,7 +1310,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final int[][] a, final Throwables.IntFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
         if (N.isEmpty(a)) {
             return N.newArray(rowArrayType, 0);
         }
@@ -1207,7 +1320,16 @@ public sealed class Arrays permits Arrays.f {
 
         for (int i = 0; i < len; i++) {
             final int[] row = a[i];
-            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+
+            if (N.isEmpty(row)) {
+                if (emptyRow == null) {
+                    emptyRow = emptyArray1D(targetElementType);
+                }
+
+                result[i] = emptyRow;
+            } else {
+                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
+            }
         }
 
         return result;
@@ -1307,6 +1429,7 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray1D(targetElementType);
+
         return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
     }
 
@@ -1358,10 +1481,10 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
+        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
         final T[] emptyRow = emptyArray1D(targetElementType);
         final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final T[][] emptyPlane = emptyArray2D(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeArrayClass(emptyPlane);
+        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
 
         if (N.isEmpty(a)) {
             return N.newArray(planeArrayType, 0);
@@ -1369,10 +1492,20 @@ public sealed class Arrays permits Arrays.f {
 
         final int len = a.length;
         final T[][][] result = N.newArray(planeArrayType, len);
+        T[][] emptyPlane = null;
 
         for (int i = 0; i < len; i++) {
             final long[][] plane = a[i];
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+
+            if (N.isEmpty(plane)) {
+                if (emptyPlane == null) {
+                    emptyPlane = emptyArray2D(rowArrayType);
+                }
+
+                result[i] = emptyPlane;
+            } else {
+                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            }
         }
 
         return result;
@@ -1381,7 +1514,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final long[] a, final Throwables.LongFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = N.newArray(targetElementType, len);
+        final T[] result = newNonEmptyArray1D(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1391,7 +1524,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final long[][] a, final Throwables.LongFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
         if (N.isEmpty(a)) {
             return N.newArray(rowArrayType, 0);
         }
@@ -1401,7 +1534,16 @@ public sealed class Arrays permits Arrays.f {
 
         for (int i = 0; i < len; i++) {
             final long[] row = a[i];
-            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+
+            if (N.isEmpty(row)) {
+                if (emptyRow == null) {
+                    emptyRow = emptyArray1D(targetElementType);
+                }
+
+                result[i] = emptyRow;
+            } else {
+                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
+            }
         }
 
         return result;
@@ -1501,6 +1643,7 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray1D(targetElementType);
+
         return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
     }
 
@@ -1551,10 +1694,10 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
+        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
         final T[] emptyRow = emptyArray1D(targetElementType);
         final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final T[][] emptyPlane = emptyArray2D(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeArrayClass(emptyPlane);
+        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
 
         if (N.isEmpty(a)) {
             return N.newArray(planeArrayType, 0);
@@ -1562,10 +1705,20 @@ public sealed class Arrays permits Arrays.f {
 
         final int len = a.length;
         final T[][][] result = N.newArray(planeArrayType, len);
+        T[][] emptyPlane = null;
 
         for (int i = 0; i < len; i++) {
             final float[][] plane = a[i];
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+
+            if (N.isEmpty(plane)) {
+                if (emptyPlane == null) {
+                    emptyPlane = emptyArray2D(rowArrayType);
+                }
+
+                result[i] = emptyPlane;
+            } else {
+                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            }
         }
 
         return result;
@@ -1574,7 +1727,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final float[] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = N.newArray(targetElementType, len);
+        final T[] result = newNonEmptyArray1D(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1584,7 +1737,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final float[][] a, final Throwables.FloatFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
         if (N.isEmpty(a)) {
             return N.newArray(rowArrayType, 0);
         }
@@ -1594,7 +1747,16 @@ public sealed class Arrays permits Arrays.f {
 
         for (int i = 0; i < len; i++) {
             final float[] row = a[i];
-            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+
+            if (N.isEmpty(row)) {
+                if (emptyRow == null) {
+                    emptyRow = emptyArray1D(targetElementType);
+                }
+
+                result[i] = emptyRow;
+            } else {
+                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
+            }
         }
 
         return result;
@@ -1694,6 +1856,7 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray1D(targetElementType);
+
         return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
     }
 
@@ -1744,10 +1907,10 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
+        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
         final T[] emptyRow = emptyArray1D(targetElementType);
         final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final T[][] emptyPlane = emptyArray2D(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeArrayClass(emptyPlane);
+        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
 
         if (N.isEmpty(a)) {
             return N.newArray(planeArrayType, 0);
@@ -1755,10 +1918,20 @@ public sealed class Arrays permits Arrays.f {
 
         final int len = a.length;
         final T[][][] result = N.newArray(planeArrayType, len);
+        T[][] emptyPlane = null;
 
         for (int i = 0; i < len; i++) {
             final double[][] plane = a[i];
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+
+            if (N.isEmpty(plane)) {
+                if (emptyPlane == null) {
+                    emptyPlane = emptyArray2D(rowArrayType);
+                }
+
+                result[i] = emptyPlane;
+            } else {
+                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            }
         }
 
         return result;
@@ -1767,7 +1940,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final double[] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = N.newArray(targetElementType, len);
+        final T[] result = newNonEmptyArray1D(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1777,7 +1950,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final double[][] a, final Throwables.DoubleFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
         if (N.isEmpty(a)) {
             return N.newArray(rowArrayType, 0);
         }
@@ -1787,7 +1960,16 @@ public sealed class Arrays permits Arrays.f {
 
         for (int i = 0; i < len; i++) {
             final double[] row = a[i];
-            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+
+            if (N.isEmpty(row)) {
+                if (emptyRow == null) {
+                    emptyRow = emptyArray1D(targetElementType);
+                }
+
+                result[i] = emptyRow;
+            } else {
+                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
+            }
         }
 
         return result;
@@ -1934,7 +2116,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
 
         if (N.isEmpty(a)) {
-            return new long[0][][];
+            return EMPTY_LONG_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -1964,7 +2146,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[][] mapToLongUnchecked(final int[][] a, final Throwables.IntToLongFunction<E> mapper) throws E {
         if (N.isEmpty(a)) {
-            return new long[0][];
+            return EMPTY_LONG_2D_ARRAY;
         }
 
         final int len = a.length;
@@ -2114,7 +2296,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
 
         if (N.isEmpty(a)) {
-            return new double[0][][];
+            return EMPTY_DOUBLE_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -2144,7 +2326,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[][] mapToDoubleUnchecked(final int[][] a, final Throwables.IntToDoubleFunction<E> mapper) throws E {
         if (N.isEmpty(a)) {
-            return new double[0][];
+            return EMPTY_DOUBLE_2D_ARRAY;
         }
 
         final int len = a.length;
@@ -2295,7 +2477,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
 
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -2325,7 +2507,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[][] mapToIntUnchecked(final long[][] a, final Throwables.LongToIntFunction<E> mapper) throws E {
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
         final int len = a.length;
@@ -2478,7 +2660,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
 
         if (N.isEmpty(a)) {
-            return new double[0][][];
+            return EMPTY_DOUBLE_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -2508,7 +2690,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[][] mapToDoubleUnchecked(final long[][] a, final Throwables.LongToDoubleFunction<E> mapper) throws E {
         if (N.isEmpty(a)) {
-            return new double[0][];
+            return EMPTY_DOUBLE_2D_ARRAY;
         }
 
         final int len = a.length;
@@ -2656,7 +2838,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
 
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -2686,7 +2868,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[][] mapToIntUnchecked(final double[][] a, final Throwables.DoubleToIntFunction<E> mapper) throws E {
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
         final int len = a.length;
@@ -2839,7 +3021,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
 
         if (N.isEmpty(a)) {
-            return new long[0][][];
+            return EMPTY_LONG_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -2869,7 +3051,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[][] mapToLongUnchecked(final double[][] a, final Throwables.DoubleToLongFunction<E> mapper) throws E {
         if (N.isEmpty(a)) {
-            return new long[0][];
+            return EMPTY_LONG_2D_ARRAY;
         }
 
         final int len = a.length;
@@ -3227,7 +3409,7 @@ public sealed class Arrays permits Arrays.f {
         checkColsForReshape(columnCount);
 
         if (N.isEmpty(a)) {
-            return new boolean[0][];
+            return EMPTY_BOOLEAN_2D_ARRAY;
         }
 
         final int len = a.length;
@@ -3235,11 +3417,12 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final boolean[][] result = new boolean[numRows][];
 
-        for (int i = 0, from = 0; i < numRows; i++, from += columnCount) {
+        for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final boolean[] row = new boolean[rowLen];
             System.arraycopy(a, from, row, 0, rowLen);
             result[i] = row;
+            from += rowLen;
         }
 
         return result;
@@ -3284,7 +3467,7 @@ public sealed class Arrays permits Arrays.f {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
         if (N.isEmpty(a)) {
-            return new boolean[0][][];
+            return EMPTY_BOOLEAN_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -3297,11 +3480,12 @@ public sealed class Arrays permits Arrays.f {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final boolean[][] block = new boolean[currentBlockRows][];
 
-            for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+            for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
                 final boolean[] row = new boolean[rowLen];
                 System.arraycopy(a, from, row, 0, rowLen);
                 block[j] = row;
+                from += rowLen;
             }
 
             result[i] = block;
@@ -3350,7 +3534,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BOOLEAN_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final boolean[] result = new boolean[count];
 
@@ -3365,7 +3549,7 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            N.copy(element, 0, result, from, element.length);
+            System.arraycopy(element, 0, result, from, element.length);
 
             from += element.length;
         }
@@ -3413,7 +3597,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BOOLEAN_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final boolean[] result = new boolean[count];
 
@@ -3433,7 +3617,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(booleans, 0, result, from, booleans.length);
+                System.arraycopy(booleans, 0, result, from, booleans.length);
 
                 from += booleans.length;
             }
@@ -3507,7 +3691,7 @@ public sealed class Arrays permits Arrays.f {
 
         for (final boolean[] e : a) {
             if (N.notEmpty(e)) {
-                N.copy(tmp, idx, e, 0, e.length);
+                System.arraycopy(tmp, idx, e, 0, e.length);
                 idx += e.length;
             }
         }
@@ -3579,7 +3763,7 @@ public sealed class Arrays permits Arrays.f {
             if (N.notEmpty(e)) {
                 for (final boolean[] ee : e) {
                     if (N.notEmpty(ee)) {
-                        N.copy(tmp, idx, ee, 0, ee.length);
+                        System.arraycopy(tmp, idx, ee, 0, ee.length);
                         idx += ee.length;
                     }
                 }
@@ -4055,6 +4239,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_BOOLEAN_3D_ARRAY;
+        }
+
         final boolean[][][] result = new boolean[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -4121,6 +4309,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_BOOLEAN_3D_ARRAY;
+        }
 
         final boolean[][][] result = new boolean[maxLen][][];
 
@@ -4195,6 +4387,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
+
+        if (minLen == 0) {
+            return EMPTY_BOOLEAN_3D_ARRAY;
+        }
 
         final boolean[][][] result = new boolean[minLen][][];
 
@@ -4271,6 +4467,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
 
+        if (maxLen == 0) {
+            return EMPTY_BOOLEAN_3D_ARRAY;
+        }
+
         final boolean[][][] result = new boolean[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -4293,6 +4493,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return N.EMPTY_BOOLEAN_ARRAY;
+        }
+
         final boolean[] result = new boolean[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -4308,6 +4512,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return N.EMPTY_BOOLEAN_ARRAY;
+        }
 
         final boolean[] result = new boolean[maxLen];
 
@@ -4335,6 +4543,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return N.EMPTY_BOOLEAN_ARRAY;
+        }
+
         final boolean[] result = new boolean[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -4351,6 +4563,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return N.EMPTY_BOOLEAN_ARRAY;
+        }
 
         final boolean[] result = new boolean[maxLen];
 
@@ -4373,6 +4589,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_BOOLEAN_2D_ARRAY;
+        }
+
         final boolean[][] result = new boolean[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -4388,6 +4608,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_BOOLEAN_2D_ARRAY;
+        }
 
         final boolean[][] result = new boolean[maxLen][];
 
@@ -4415,6 +4639,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_BOOLEAN_2D_ARRAY;
+        }
+
         final boolean[][] result = new boolean[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -4431,6 +4659,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return EMPTY_BOOLEAN_2D_ARRAY;
+        }
 
         final boolean[][] result = new boolean[maxLen][];
 
@@ -4702,7 +4934,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -4793,7 +5025,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -5247,18 +5479,19 @@ public sealed class Arrays permits Arrays.f {
         checkColsForReshape(columnCount);
 
         if (N.isEmpty(a)) {
-            return new char[0][];
+            return EMPTY_CHAR_2D_ARRAY;
         }
 
         final int len = a.length;
         final int numRows = ((len - 1) / columnCount) + 1;
         final char[][] result = new char[numRows][];
 
-        for (int i = 0, from = 0; i < numRows; i++, from += columnCount) {
+        for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final char[] row = new char[rowLen];
             System.arraycopy(a, from, row, 0, rowLen);
             result[i] = row;
+            from += rowLen;
         }
 
         return result;
@@ -5301,7 +5534,7 @@ public sealed class Arrays permits Arrays.f {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
         if (N.isEmpty(a)) {
-            return new char[0][][];
+            return EMPTY_CHAR_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -5313,11 +5546,12 @@ public sealed class Arrays permits Arrays.f {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final char[][] block = new char[currentBlockRows][];
 
-            for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+            for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
                 final char[] row = new char[rowLen];
                 System.arraycopy(a, from, row, 0, rowLen);
                 block[j] = row;
+                from += rowLen;
             }
 
             result[i] = block;
@@ -5367,7 +5601,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_CHAR_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final char[] result = new char[count];
 
@@ -5382,7 +5616,7 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            N.copy(element, 0, result, from, element.length);
+            System.arraycopy(element, 0, result, from, element.length);
 
             from += element.length;
         }
@@ -5430,7 +5664,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_CHAR_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final char[] result = new char[count];
 
@@ -5450,7 +5684,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(chars, 0, result, from, chars.length);
+                System.arraycopy(chars, 0, result, from, chars.length);
 
                 from += chars.length;
             }
@@ -5529,7 +5763,7 @@ public sealed class Arrays permits Arrays.f {
 
         for (final char[] e : a) {
             if (N.notEmpty(e)) {
-                N.copy(tmp, idx, e, 0, e.length);
+                System.arraycopy(tmp, idx, e, 0, e.length);
                 idx += e.length;
             }
         }
@@ -5603,7 +5837,7 @@ public sealed class Arrays permits Arrays.f {
             if (N.notEmpty(e)) {
                 for (final char[] ee : e) {
                     if (N.notEmpty(ee)) {
-                        N.copy(tmp, idx, ee, 0, ee.length);
+                        System.arraycopy(tmp, idx, ee, 0, ee.length);
                         idx += ee.length;
                     }
                 }
@@ -5709,7 +5943,7 @@ public sealed class Arrays permits Arrays.f {
      * Combines elements from three char arrays using the provided zip function.
      * The operation stops when the shortest array is exhausted.
      *
-     * <p>This method processes three arrays simultaneously, applying the tri-function to
+     * <p>This method processes three arrays simultaneously, applying the zip function to
      * corresponding elements from all three arrays. The result array length is determined
      * by the shortest input array, ensuring all elements in the result have valid inputs
      * from all three source arrays.</p>
@@ -5914,7 +6148,7 @@ public sealed class Arrays permits Arrays.f {
      * Applies the zip operation to corresponding sub-arrays, stopping when the shortest outer array is exhausted.
      * Null sub-arrays are treated as empty.
      *
-     * <p>This method processes three two-dimensional arrays simultaneously by applying the tri-function
+     * <p>This method processes three two-dimensional arrays simultaneously by applying the zip function
      * to corresponding elements within each triplet of inner arrays. The outer array length
      * of the result is determined by the shortest outer array among the three inputs.</p>
      *
@@ -6067,6 +6301,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_CHAR_3D_ARRAY;
+        }
+
         final char[][][] result = new char[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -6129,6 +6367,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
 
+        if (maxLen == 0) {
+            return EMPTY_CHAR_3D_ARRAY;
+        }
+
         final char[][][] result = new char[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -6153,7 +6395,7 @@ public sealed class Arrays permits Arrays.f {
      * Applies the zip operation to corresponding two-dimensional sub-arrays, stopping when the shortest outer array is exhausted.
      * Null sub-arrays at any level are treated as empty.
      *
-     * <p>This method processes three three-dimensional arrays simultaneously by applying the tri-function
+     * <p>This method processes three three-dimensional arrays simultaneously by applying the zip function
      * through all levels of the array hierarchy. The outermost array length of the result
      * is determined by the shortest outermost array among the three inputs. Each triplet
      * of two-dimensional sub-arrays is processed using the two-dimensional array tri-zip operation.</p>
@@ -6203,6 +6445,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
+
+        if (minLen == 0) {
+            return EMPTY_CHAR_3D_ARRAY;
+        }
 
         final char[][][] result = new char[minLen][][];
 
@@ -6272,6 +6518,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
 
+        if (maxLen == 0) {
+            return EMPTY_CHAR_3D_ARRAY;
+        }
+
         final char[][][] result = new char[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -6293,6 +6543,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return N.EMPTY_CHAR_ARRAY;
+        }
+
         final char[] result = new char[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -6308,6 +6562,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return N.EMPTY_CHAR_ARRAY;
+        }
 
         final char[] result = new char[maxLen];
 
@@ -6335,6 +6593,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return N.EMPTY_CHAR_ARRAY;
+        }
+
         final char[] result = new char[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -6351,6 +6613,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return N.EMPTY_CHAR_ARRAY;
+        }
 
         final char[] result = new char[maxLen];
 
@@ -6373,6 +6639,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_CHAR_2D_ARRAY;
+        }
+
         final char[][] result = new char[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -6388,6 +6658,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_CHAR_2D_ARRAY;
+        }
 
         final char[][] result = new char[maxLen][];
 
@@ -6415,6 +6689,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_CHAR_2D_ARRAY;
+        }
+
         final char[][] result = new char[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -6431,6 +6709,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return EMPTY_CHAR_2D_ARRAY;
+        }
 
         final char[][] result = new char[maxLen][];
 
@@ -6721,7 +7003,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -6813,7 +7095,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -7274,18 +7556,19 @@ public sealed class Arrays permits Arrays.f {
         checkColsForReshape(columnCount);
 
         if (N.isEmpty(a)) {
-            return new byte[0][];
+            return EMPTY_BYTE_2D_ARRAY;
         }
 
         final int len = a.length;
         final int numRows = ((len - 1) / columnCount) + 1;
         final byte[][] result = new byte[numRows][];
 
-        for (int i = 0, from = 0; i < numRows; i++, from += columnCount) {
+        for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final byte[] row = new byte[rowLen];
             System.arraycopy(a, from, row, 0, rowLen);
             result[i] = row;
+            from += rowLen;
         }
 
         return result;
@@ -7333,7 +7616,7 @@ public sealed class Arrays permits Arrays.f {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
         if (N.isEmpty(a)) {
-            return new byte[0][][];
+            return EMPTY_BYTE_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -7345,11 +7628,12 @@ public sealed class Arrays permits Arrays.f {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final byte[][] block = new byte[currentBlockRows][];
 
-            for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+            for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
                 final byte[] row = new byte[rowLen];
                 System.arraycopy(a, from, row, 0, rowLen);
                 block[j] = row;
+                from += rowLen;
             }
 
             result[i] = block;
@@ -7401,7 +7685,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BYTE_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final byte[] result = new byte[count];
 
@@ -7416,7 +7700,7 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            N.copy(element, 0, result, from, element.length);
+            System.arraycopy(element, 0, result, from, element.length);
 
             from += element.length;
         }
@@ -7467,7 +7751,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BYTE_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final byte[] result = new byte[count];
 
@@ -7487,7 +7771,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(bytes, 0, result, from, bytes.length);
+                System.arraycopy(bytes, 0, result, from, bytes.length);
 
                 from += bytes.length;
             }
@@ -7562,7 +7846,7 @@ public sealed class Arrays permits Arrays.f {
 
         for (final byte[] e : a) {
             if (N.notEmpty(e)) {
-                N.copy(tmp, idx, e, 0, e.length);
+                System.arraycopy(tmp, idx, e, 0, e.length);
                 idx += e.length;
             }
         }
@@ -7637,7 +7921,7 @@ public sealed class Arrays permits Arrays.f {
             if (N.notEmpty(e)) {
                 for (final byte[] ee : e) {
                     if (N.notEmpty(ee)) {
-                        N.copy(tmp, idx, ee, 0, ee.length);
+                        System.arraycopy(tmp, idx, ee, 0, ee.length);
                         idx += ee.length;
                     }
                 }
@@ -8057,6 +8341,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_BYTE_3D_ARRAY;
+        }
+
         final byte[][][] result = new byte[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -8112,6 +8400,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_BYTE_3D_ARRAY;
+        }
 
         final byte[][][] result = new byte[maxLen][][];
 
@@ -8181,6 +8473,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_BYTE_3D_ARRAY;
+        }
+
         final byte[][][] result = new byte[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -8244,6 +8540,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
 
+        if (maxLen == 0) {
+            return EMPTY_BYTE_3D_ARRAY;
+        }
+
         final byte[][][] result = new byte[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -8265,6 +8565,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return N.EMPTY_BYTE_ARRAY;
+        }
+
         final byte[] result = new byte[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -8280,6 +8584,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return N.EMPTY_BYTE_ARRAY;
+        }
 
         final byte[] result = new byte[maxLen];
 
@@ -8307,6 +8615,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return N.EMPTY_BYTE_ARRAY;
+        }
+
         final byte[] result = new byte[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -8323,6 +8635,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return N.EMPTY_BYTE_ARRAY;
+        }
 
         final byte[] result = new byte[maxLen];
 
@@ -8345,6 +8661,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_BYTE_2D_ARRAY;
+        }
+
         final byte[][] result = new byte[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -8360,6 +8680,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_BYTE_2D_ARRAY;
+        }
 
         final byte[][] result = new byte[maxLen][];
 
@@ -8387,6 +8711,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_BYTE_2D_ARRAY;
+        }
+
         final byte[][] result = new byte[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -8403,6 +8731,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return EMPTY_BYTE_2D_ARRAY;
+        }
 
         final byte[][] result = new byte[maxLen][];
 
@@ -8671,7 +9003,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -8763,7 +9095,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -9212,18 +9544,19 @@ public sealed class Arrays permits Arrays.f {
         checkColsForReshape(columnCount);
 
         if (N.isEmpty(a)) {
-            return new short[0][];
+            return EMPTY_SHORT_2D_ARRAY;
         }
 
         final int len = a.length;
         final int numRows = ((len - 1) / columnCount) + 1;
         final short[][] result = new short[numRows][];
 
-        for (int i = 0, from = 0; i < numRows; i++, from += columnCount) {
+        for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final short[] row = new short[rowLen];
             System.arraycopy(a, from, row, 0, rowLen);
             result[i] = row;
+            from += rowLen;
         }
 
         return result;
@@ -9267,7 +9600,7 @@ public sealed class Arrays permits Arrays.f {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
         if (N.isEmpty(a)) {
-            return new short[0][][];
+            return EMPTY_SHORT_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -9279,11 +9612,12 @@ public sealed class Arrays permits Arrays.f {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final short[][] block = new short[currentBlockRows][];
 
-            for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+            for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
                 final short[] row = new short[rowLen];
                 System.arraycopy(a, from, row, 0, rowLen);
                 block[j] = row;
+                from += rowLen;
             }
 
             result[i] = block;
@@ -9332,7 +9666,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_SHORT_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final short[] result = new short[count];
 
@@ -9347,7 +9681,7 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            N.copy(element, 0, result, from, element.length);
+            System.arraycopy(element, 0, result, from, element.length);
 
             from += element.length;
         }
@@ -9395,7 +9729,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_SHORT_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final short[] result = new short[count];
 
@@ -9415,7 +9749,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(shorts, 0, result, from, shorts.length);
+                System.arraycopy(shorts, 0, result, from, shorts.length);
 
                 from += shorts.length;
             }
@@ -9488,7 +9822,7 @@ public sealed class Arrays permits Arrays.f {
 
         for (final short[] e : a) {
             if (N.notEmpty(e)) {
-                N.copy(tmp, idx, e, 0, e.length);
+                System.arraycopy(tmp, idx, e, 0, e.length);
                 idx += e.length;
             }
         }
@@ -9562,7 +9896,7 @@ public sealed class Arrays permits Arrays.f {
             if (N.notEmpty(e)) {
                 for (final short[] ee : e) {
                     if (N.notEmpty(ee)) {
-                        N.copy(tmp, idx, ee, 0, ee.length);
+                        System.arraycopy(tmp, idx, ee, 0, ee.length);
                         idx += ee.length;
                     }
                 }
@@ -9993,6 +10327,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_SHORT_3D_ARRAY;
+        }
+
         final short[][][] result = new short[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -10051,6 +10389,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_SHORT_3D_ARRAY;
+        }
 
         final short[][][] result = new short[maxLen][][];
 
@@ -10121,6 +10463,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_SHORT_3D_ARRAY;
+        }
+
         final short[][][] result = new short[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -10187,6 +10533,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
 
+        if (maxLen == 0) {
+            return EMPTY_SHORT_3D_ARRAY;
+        }
+
         final short[][][] result = new short[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -10208,6 +10558,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return N.EMPTY_SHORT_ARRAY;
+        }
+
         final short[] result = new short[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -10223,6 +10577,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return N.EMPTY_SHORT_ARRAY;
+        }
 
         final short[] result = new short[maxLen];
 
@@ -10250,6 +10608,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return N.EMPTY_SHORT_ARRAY;
+        }
+
         final short[] result = new short[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -10266,6 +10628,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return N.EMPTY_SHORT_ARRAY;
+        }
 
         final short[] result = new short[maxLen];
 
@@ -10288,6 +10654,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_SHORT_2D_ARRAY;
+        }
+
         final short[][] result = new short[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -10303,6 +10673,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_SHORT_2D_ARRAY;
+        }
 
         final short[][] result = new short[maxLen][];
 
@@ -10330,6 +10704,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_SHORT_2D_ARRAY;
+        }
+
         final short[][] result = new short[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -10346,6 +10724,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return EMPTY_SHORT_2D_ARRAY;
+        }
 
         final short[][] result = new short[maxLen][];
 
@@ -10618,7 +11000,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -10714,7 +11096,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -11200,18 +11582,19 @@ public sealed class Arrays permits Arrays.f {
         checkColsForReshape(columnCount);
 
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
         final int len = a.length;
         final int numRows = ((len - 1) / columnCount) + 1;
         final int[][] result = new int[numRows][];
 
-        for (int i = 0, from = 0; i < numRows; i++, from += columnCount) {
+        for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final int[] row = new int[rowLen];
             System.arraycopy(a, from, row, 0, rowLen);
             result[i] = row;
+            from += rowLen;
         }
 
         return result;
@@ -11264,7 +11647,7 @@ public sealed class Arrays permits Arrays.f {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -11276,11 +11659,12 @@ public sealed class Arrays permits Arrays.f {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final int[][] block = new int[currentBlockRows][];
 
-            for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+            for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
                 final int[] row = new int[rowLen];
                 System.arraycopy(a, from, row, 0, rowLen);
                 block[j] = row;
+                from += rowLen;
             }
 
             result[i] = block;
@@ -11340,7 +11724,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final int[] result = new int[count];
 
@@ -11355,7 +11739,7 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            N.copy(element, 0, result, from, element.length);
+            System.arraycopy(element, 0, result, from, element.length);
 
             from += element.length;
         }
@@ -11410,7 +11794,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final int[] result = new int[count];
 
@@ -11430,7 +11814,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(ints, 0, result, from, ints.length);
+                System.arraycopy(ints, 0, result, from, ints.length);
 
                 from += ints.length;
             }
@@ -11508,7 +11892,7 @@ public sealed class Arrays permits Arrays.f {
 
         for (final int[] e : a) {
             if (N.notEmpty(e)) {
-                N.copy(tmp, idx, e, 0, e.length);
+                System.arraycopy(tmp, idx, e, 0, e.length);
                 idx += e.length;
             }
         }
@@ -11585,7 +11969,7 @@ public sealed class Arrays permits Arrays.f {
             if (N.notEmpty(e)) {
                 for (final int[] ee : e) {
                     if (N.notEmpty(ee)) {
-                        N.copy(tmp, idx, ee, 0, ee.length);
+                        System.arraycopy(tmp, idx, ee, 0, ee.length);
                         idx += ee.length;
                     }
                 }
@@ -12008,6 +12392,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_INT_3D_ARRAY;
+        }
+
         final int[][][] result = new int[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -12063,6 +12451,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_INT_3D_ARRAY;
+        }
 
         final int[][][] result = new int[maxLen][][];
 
@@ -12132,6 +12524,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_INT_3D_ARRAY;
+        }
+
         final int[][][] result = new int[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -12194,6 +12590,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
 
+        if (maxLen == 0) {
+            return EMPTY_INT_3D_ARRAY;
+        }
+
         final int[][][] result = new int[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -12215,6 +12615,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return N.EMPTY_INT_ARRAY;
+        }
+
         final int[] result = new int[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -12230,6 +12634,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return N.EMPTY_INT_ARRAY;
+        }
 
         final int[] result = new int[maxLen];
 
@@ -12257,6 +12665,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return N.EMPTY_INT_ARRAY;
+        }
+
         final int[] result = new int[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -12273,6 +12685,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return N.EMPTY_INT_ARRAY;
+        }
 
         final int[] result = new int[maxLen];
 
@@ -12294,6 +12710,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_INT_2D_ARRAY;
+        }
+
         final int[][] result = new int[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -12309,6 +12729,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_INT_2D_ARRAY;
+        }
 
         final int[][] result = new int[maxLen][];
 
@@ -12336,6 +12760,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_INT_2D_ARRAY;
+        }
+
         final int[][] result = new int[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -12352,6 +12780,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return EMPTY_INT_2D_ARRAY;
+        }
 
         final int[][] result = new int[maxLen][];
 
@@ -12640,7 +13072,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -12729,7 +13161,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -13160,18 +13592,19 @@ public sealed class Arrays permits Arrays.f {
         checkColsForReshape(columnCount);
 
         if (N.isEmpty(a)) {
-            return new long[0][];
+            return EMPTY_LONG_2D_ARRAY;
         }
 
         final int len = a.length;
         final int numRows = ((len - 1) / columnCount) + 1;
         final long[][] result = new long[numRows][];
 
-        for (int i = 0, from = 0; i < numRows; i++, from += columnCount) {
+        for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final long[] row = new long[rowLen];
             System.arraycopy(a, from, row, 0, rowLen);
             result[i] = row;
+            from += rowLen;
         }
 
         return result;
@@ -13213,7 +13646,7 @@ public sealed class Arrays permits Arrays.f {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
         if (N.isEmpty(a)) {
-            return new long[0][][];
+            return EMPTY_LONG_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -13225,11 +13658,12 @@ public sealed class Arrays permits Arrays.f {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final long[][] block = new long[currentBlockRows][];
 
-            for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+            for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
                 final long[] row = new long[rowLen];
                 System.arraycopy(a, from, row, 0, rowLen);
                 block[j] = row;
+                from += rowLen;
             }
 
             result[i] = block;
@@ -13276,7 +13710,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final long[] result = new long[count];
 
@@ -13291,7 +13725,7 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            N.copy(element, 0, result, from, element.length);
+            System.arraycopy(element, 0, result, from, element.length);
 
             from += element.length;
         }
@@ -13337,7 +13771,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final long[] result = new long[count];
 
@@ -13357,7 +13791,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(longs, 0, result, from, longs.length);
+                System.arraycopy(longs, 0, result, from, longs.length);
 
                 from += longs.length;
             }
@@ -13429,7 +13863,7 @@ public sealed class Arrays permits Arrays.f {
 
         for (final long[] e : a) {
             if (N.notEmpty(e)) {
-                N.copy(tmp, idx, e, 0, e.length);
+                System.arraycopy(tmp, idx, e, 0, e.length);
                 idx += e.length;
             }
         }
@@ -13500,7 +13934,7 @@ public sealed class Arrays permits Arrays.f {
             if (N.notEmpty(e)) {
                 for (final long[] ee : e) {
                     if (N.notEmpty(ee)) {
-                        N.copy(tmp, idx, ee, 0, ee.length);
+                        System.arraycopy(tmp, idx, ee, 0, ee.length);
                         idx += ee.length;
                     }
                 }
@@ -13904,6 +14338,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_LONG_3D_ARRAY;
+        }
+
         final long[][][] result = new long[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -13958,6 +14396,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_LONG_3D_ARRAY;
+        }
 
         final long[][][] result = new long[maxLen][][];
 
@@ -14025,6 +14467,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_LONG_3D_ARRAY;
+        }
+
         final long[][][] result = new long[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -14085,6 +14531,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
 
+        if (maxLen == 0) {
+            return EMPTY_LONG_3D_ARRAY;
+        }
+
         final long[][][] result = new long[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -14106,6 +14556,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return N.EMPTY_LONG_ARRAY;
+        }
+
         final long[] result = new long[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -14121,6 +14575,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return N.EMPTY_LONG_ARRAY;
+        }
 
         final long[] result = new long[maxLen];
 
@@ -14148,6 +14606,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return N.EMPTY_LONG_ARRAY;
+        }
+
         final long[] result = new long[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -14164,6 +14626,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return N.EMPTY_LONG_ARRAY;
+        }
 
         final long[] result = new long[maxLen];
 
@@ -14186,6 +14652,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_LONG_2D_ARRAY;
+        }
+
         final long[][] result = new long[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -14201,6 +14671,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_LONG_2D_ARRAY;
+        }
 
         final long[][] result = new long[maxLen][];
 
@@ -14228,6 +14702,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_LONG_2D_ARRAY;
+        }
+
         final long[][] result = new long[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -14244,6 +14722,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return EMPTY_LONG_2D_ARRAY;
+        }
 
         final long[][] result = new long[maxLen][];
 
@@ -14506,7 +14988,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -14596,7 +15078,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -15051,18 +15533,19 @@ public sealed class Arrays permits Arrays.f {
         checkColsForReshape(columnCount);
 
         if (N.isEmpty(a)) {
-            return new float[0][];
+            return EMPTY_FLOAT_2D_ARRAY;
         }
 
         final int len = a.length;
         final int numRows = ((len - 1) / columnCount) + 1;
         final float[][] result = new float[numRows][];
 
-        for (int i = 0, from = 0; i < numRows; i++, from += columnCount) {
+        for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final float[] row = new float[rowLen];
             System.arraycopy(a, from, row, 0, rowLen);
             result[i] = row;
+            from += rowLen;
         }
 
         return result;
@@ -15106,7 +15589,7 @@ public sealed class Arrays permits Arrays.f {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
         if (N.isEmpty(a)) {
-            return new float[0][][];
+            return EMPTY_FLOAT_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -15118,11 +15601,12 @@ public sealed class Arrays permits Arrays.f {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final float[][] block = new float[currentBlockRows][];
 
-            for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+            for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
                 final float[] row = new float[rowLen];
                 System.arraycopy(a, from, row, 0, rowLen);
                 block[j] = row;
+                from += rowLen;
             }
 
             result[i] = block;
@@ -15177,7 +15661,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final float[] result = new float[count];
 
@@ -15192,7 +15676,7 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            N.copy(element, 0, result, from, element.length);
+            System.arraycopy(element, 0, result, from, element.length);
 
             from += element.length;
         }
@@ -15246,7 +15730,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final float[] result = new float[count];
 
@@ -15266,7 +15750,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(floats, 0, result, from, floats.length);
+                System.arraycopy(floats, 0, result, from, floats.length);
 
                 from += floats.length;
             }
@@ -15340,7 +15824,7 @@ public sealed class Arrays permits Arrays.f {
 
         for (final float[] e : a) {
             if (N.notEmpty(e)) {
-                N.copy(tmp, idx, e, 0, e.length);
+                System.arraycopy(tmp, idx, e, 0, e.length);
                 idx += e.length;
             }
         }
@@ -15413,7 +15897,7 @@ public sealed class Arrays permits Arrays.f {
             if (N.notEmpty(e)) {
                 for (final float[] ee : e) {
                     if (N.notEmpty(ee)) {
-                        N.copy(tmp, idx, ee, 0, ee.length);
+                        System.arraycopy(tmp, idx, ee, 0, ee.length);
                         idx += ee.length;
                     }
                 }
@@ -15847,6 +16331,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_FLOAT_3D_ARRAY;
+        }
+
         final float[][][] result = new float[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -15903,6 +16391,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_FLOAT_3D_ARRAY;
+        }
 
         final float[][][] result = new float[maxLen][][];
 
@@ -15974,6 +16466,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_FLOAT_3D_ARRAY;
+        }
+
         final float[][][] result = new float[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -16037,6 +16533,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
 
+        if (maxLen == 0) {
+            return EMPTY_FLOAT_3D_ARRAY;
+        }
+
         final float[][][] result = new float[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -16058,6 +16558,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return N.EMPTY_FLOAT_ARRAY;
+        }
+
         final float[] result = new float[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -16073,6 +16577,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return N.EMPTY_FLOAT_ARRAY;
+        }
 
         final float[] result = new float[maxLen];
 
@@ -16100,6 +16608,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return N.EMPTY_FLOAT_ARRAY;
+        }
+
         final float[] result = new float[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -16116,6 +16628,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return N.EMPTY_FLOAT_ARRAY;
+        }
 
         final float[] result = new float[maxLen];
 
@@ -16138,6 +16654,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_FLOAT_2D_ARRAY;
+        }
+
         final float[][] result = new float[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -16153,6 +16673,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_FLOAT_2D_ARRAY;
+        }
 
         final float[][] result = new float[maxLen][];
 
@@ -16180,6 +16704,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_FLOAT_2D_ARRAY;
+        }
+
         final float[][] result = new float[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -16196,6 +16724,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return EMPTY_FLOAT_2D_ARRAY;
+        }
 
         final float[][] result = new float[maxLen][];
 
@@ -16474,7 +17006,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -16573,7 +17105,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -17031,18 +17563,19 @@ public sealed class Arrays permits Arrays.f {
         checkColsForReshape(columnCount);
 
         if (N.isEmpty(a)) {
-            return new double[0][];
+            return EMPTY_DOUBLE_2D_ARRAY;
         }
 
         final int len = a.length;
         final int numRows = ((len - 1) / columnCount) + 1;
         final double[][] result = new double[numRows][];
 
-        for (int i = 0, from = 0; i < numRows; i++, from += columnCount) {
+        for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final double[] row = new double[rowLen];
             System.arraycopy(a, from, row, 0, rowLen);
             result[i] = row;
+            from += rowLen;
         }
 
         return result;
@@ -17086,7 +17619,7 @@ public sealed class Arrays permits Arrays.f {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
         if (N.isEmpty(a)) {
-            return new double[0][][];
+            return EMPTY_DOUBLE_3D_ARRAY;
         }
 
         final int len = a.length;
@@ -17098,11 +17631,12 @@ public sealed class Arrays permits Arrays.f {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final double[][] block = new double[currentBlockRows][];
 
-            for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+            for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
                 final double[] row = new double[rowLen];
                 System.arraycopy(a, from, row, 0, rowLen);
                 block[j] = row;
+                from += rowLen;
             }
 
             result[i] = block;
@@ -17151,7 +17685,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final double[] result = new double[count];
 
@@ -17166,7 +17700,7 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            N.copy(element, 0, result, from, element.length);
+            System.arraycopy(element, 0, result, from, element.length);
 
             from += element.length;
         }
@@ -17214,7 +17748,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        final int count = Numbers.toIntExact(totalElementCount(a));
+        final int count = flatElementCount(a);
 
         final double[] result = new double[count];
 
@@ -17234,7 +17768,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(doubles, 0, result, from, doubles.length);
+                System.arraycopy(doubles, 0, result, from, doubles.length);
 
                 from += doubles.length;
             }
@@ -17308,7 +17842,7 @@ public sealed class Arrays permits Arrays.f {
 
         for (final double[] e : a) {
             if (N.notEmpty(e)) {
-                N.copy(tmp, idx, e, 0, e.length);
+                System.arraycopy(tmp, idx, e, 0, e.length);
                 idx += e.length;
             }
         }
@@ -17381,7 +17915,7 @@ public sealed class Arrays permits Arrays.f {
             if (N.notEmpty(e)) {
                 for (final double[] ee : e) {
                     if (N.notEmpty(ee)) {
-                        N.copy(tmp, idx, ee, 0, ee.length);
+                        System.arraycopy(tmp, idx, ee, 0, ee.length);
                         idx += ee.length;
                     }
                 }
@@ -17794,6 +18328,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_DOUBLE_3D_ARRAY;
+        }
+
         final double[][][] result = new double[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -17851,6 +18389,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_DOUBLE_3D_ARRAY;
+        }
 
         final double[][][] result = new double[maxLen][][];
 
@@ -17920,6 +18462,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_DOUBLE_3D_ARRAY;
+        }
+
         final double[][][] result = new double[minLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -17982,6 +18528,10 @@ public sealed class Arrays permits Arrays.f {
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
 
+        if (maxLen == 0) {
+            return EMPTY_DOUBLE_3D_ARRAY;
+        }
+
         final double[][][] result = new double[maxLen][][];
 
         for (int i = 0; i < minLen; i++) {
@@ -18004,6 +18554,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return N.EMPTY_DOUBLE_ARRAY;
+        }
+
         final double[] result = new double[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -18019,6 +18573,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return N.EMPTY_DOUBLE_ARRAY;
+        }
 
         final double[] result = new double[maxLen];
 
@@ -18046,6 +18604,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return N.EMPTY_DOUBLE_ARRAY;
+        }
+
         final double[] result = new double[minLen];
 
         for (int i = 0; i < minLen; i++) {
@@ -18062,6 +18624,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return N.EMPTY_DOUBLE_ARRAY;
+        }
 
         final double[] result = new double[maxLen];
 
@@ -18084,6 +18650,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
 
+        if (minLen == 0) {
+            return EMPTY_DOUBLE_2D_ARRAY;
+        }
+
         final double[][] result = new double[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -18099,6 +18669,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenB = N.len(b);
         final int minLen = N.min(lenA, lenB);
         final int maxLen = N.max(lenA, lenB);
+
+        if (maxLen == 0) {
+            return EMPTY_DOUBLE_2D_ARRAY;
+        }
 
         final double[][] result = new double[maxLen][];
 
@@ -18126,6 +18700,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
 
+        if (minLen == 0) {
+            return EMPTY_DOUBLE_2D_ARRAY;
+        }
+
         final double[][] result = new double[minLen][];
 
         for (int i = 0; i < minLen; i++) {
@@ -18142,6 +18720,10 @@ public sealed class Arrays permits Arrays.f {
         final int lenC = N.len(c);
         final int minLen = N.min(lenA, lenB, lenC);
         final int maxLen = N.max(lenA, lenB, lenC);
+
+        if (maxLen == 0) {
+            return EMPTY_DOUBLE_2D_ARRAY;
+        }
 
         final double[][] result = new double[maxLen][];
 
@@ -18420,7 +19002,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (with line separators)</li>
+     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
      *   <li>Null sub-array: "null" within the outer brackets</li>
      *   <li>Empty sub-array: "[]" within the outer brackets</li>
      * </ul>
@@ -18510,7 +19092,7 @@ public sealed class Arrays permits Arrays.f {
      * <ul>
      *   <li>Null array: "null"</li>
      *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (with line separators and indentation)</li>
+     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
      *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
      *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
      *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
@@ -18647,7 +19229,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BOOLEAN_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final boolean[] result = new boolean[len];
 
         for (int i = 0; i < len; i++) {
@@ -18688,10 +19270,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static boolean[][] toBoolean(final byte[][] a) {
         if (N.isEmpty(a)) {
-            return new boolean[0][];
+            return EMPTY_BOOLEAN_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final boolean[][] result = new boolean[len][];
 
         for (int i = 0; i < len; i++) {
@@ -18733,10 +19315,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static boolean[][][] toBoolean(final byte[][][] a) {
         if (N.isEmpty(a)) {
-            return new boolean[0][][];
+            return EMPTY_BOOLEAN_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final boolean[][][] result = new boolean[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -18781,7 +19363,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BOOLEAN_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final boolean[] result = new boolean[len];
 
         for (int i = 0; i < len; i++) {
@@ -18823,10 +19405,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static boolean[][] toBoolean(final int[][] a) {
         if (N.isEmpty(a)) {
-            return new boolean[0][];
+            return EMPTY_BOOLEAN_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final boolean[][] result = new boolean[len][];
 
         for (int i = 0; i < len; i++) {
@@ -18868,10 +19450,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static boolean[][][] toBoolean(final int[][][] a) {
         if (N.isEmpty(a)) {
-            return new boolean[0][][];
+            return EMPTY_BOOLEAN_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final boolean[][][] result = new boolean[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -18919,7 +19501,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_CHAR_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final char[] result = new char[len];
 
         for (int i = 0; i < len; i++) {
@@ -18960,10 +19542,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static char[][] toChar(final int[][] a) {
         if (N.isEmpty(a)) {
-            return new char[0][];
+            return EMPTY_CHAR_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final char[][] result = new char[len][];
 
         for (int i = 0; i < len; i++) {
@@ -19004,10 +19586,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static char[][][] toChar(final int[][][] a) {
         if (N.isEmpty(a)) {
-            return new char[0][][];
+            return EMPTY_CHAR_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final char[][][] result = new char[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -19052,7 +19634,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BYTE_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final byte[] result = new byte[len];
 
         for (int i = 0; i < len; i++) {
@@ -19093,10 +19675,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static byte[][] toByte(final boolean[][] a) {
         if (N.isEmpty(a)) {
-            return new byte[0][];
+            return EMPTY_BYTE_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final byte[][] result = new byte[len][];
 
         for (int i = 0; i < len; i++) {
@@ -19138,10 +19720,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static byte[][][] toByte(final boolean[][][] a) {
         if (N.isEmpty(a)) {
-            return new byte[0][][];
+            return EMPTY_BYTE_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final byte[][][] result = new byte[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -19189,7 +19771,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_SHORT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final short[] result = new short[len];
 
         for (int i = 0; i < len; i++) {
@@ -19230,10 +19812,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static short[][] toShort(final byte[][] a) {
         if (N.isEmpty(a)) {
-            return new short[0][];
+            return EMPTY_SHORT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final short[][] result = new short[len][];
 
         for (int i = 0; i < len; i++) {
@@ -19274,10 +19856,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static short[][][] toShort(final byte[][][] a) {
         if (N.isEmpty(a)) {
-            return new short[0][][];
+            return EMPTY_SHORT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final short[][][] result = new short[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -19323,7 +19905,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[] result = new int[len];
 
         for (int i = 0; i < len; i++) {
@@ -19365,10 +19947,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][] toInt(final boolean[][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][] result = new int[len][];
 
         for (int i = 0; i < len; i++) {
@@ -19410,10 +19992,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][][] toInt(final boolean[][][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][][] result = new int[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -19461,7 +20043,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[] result = new int[len];
 
         for (int i = 0; i < len; i++) {
@@ -19502,10 +20084,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][] toInt(final char[][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][] result = new int[len][];
 
         for (int i = 0; i < len; i++) {
@@ -19546,10 +20128,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][][] toInt(final char[][][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][][] result = new int[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -19597,7 +20179,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[] result = new int[len];
 
         for (int i = 0; i < len; i++) {
@@ -19638,10 +20220,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][] toInt(final byte[][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][] result = new int[len][];
 
         for (int i = 0; i < len; i++) {
@@ -19682,10 +20264,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][][] toInt(final byte[][][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][][] result = new int[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -19733,7 +20315,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[] result = new int[len];
 
         for (int i = 0; i < len; i++) {
@@ -19779,10 +20361,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][] toInt(final short[][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][] result = new int[len][];
 
         for (int i = 0; i < len; i++) {
@@ -19824,10 +20406,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][][] toInt(final short[][][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][][] result = new int[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -19875,7 +20457,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[] result = new int[len];
 
         for (int i = 0; i < len; i++) {
@@ -19924,10 +20506,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][] toInt(final float[][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][] result = new int[len][];
 
         for (int i = 0; i < len; i++) {
@@ -19972,10 +20554,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][][] toInt(final float[][][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][][] result = new int[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -20023,7 +20605,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[] result = new int[len];
 
         for (int i = 0; i < len; i++) {
@@ -20072,10 +20654,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][] toInt(final double[][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][];
+            return EMPTY_INT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][] result = new int[len][];
 
         for (int i = 0; i < len; i++) {
@@ -20120,10 +20702,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static int[][][] toInt(final double[][][] a) {
         if (N.isEmpty(a)) {
-            return new int[0][][];
+            return EMPTY_INT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final int[][][] result = new int[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -20168,7 +20750,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[] result = new long[len];
 
         for (int i = 0; i < len; i++) {
@@ -20216,10 +20798,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][] toLong(final byte[][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][];
+            return EMPTY_LONG_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][] result = new long[len][];
 
         for (int i = 0; i < len; i++) {
@@ -20263,10 +20845,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][][] toLong(final byte[][][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][][];
+            return EMPTY_LONG_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][][] result = new long[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -20311,7 +20893,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[] result = new long[len];
 
         for (int i = 0; i < len; i++) {
@@ -20359,10 +20941,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][] toLong(final short[][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][];
+            return EMPTY_LONG_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][] result = new long[len][];
 
         for (int i = 0; i < len; i++) {
@@ -20406,10 +20988,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][][] toLong(final short[][][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][][];
+            return EMPTY_LONG_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][][] result = new long[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -20454,7 +21036,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[] result = new long[len];
 
         for (int i = 0; i < len; i++) {
@@ -20502,10 +21084,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][] toLong(final int[][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][];
+            return EMPTY_LONG_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][] result = new long[len][];
 
         for (int i = 0; i < len; i++) {
@@ -20549,10 +21131,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][][] toLong(final int[][][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][][];
+            return EMPTY_LONG_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][][] result = new long[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -20601,7 +21183,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[] result = new long[len];
 
         for (int i = 0; i < len; i++) {
@@ -20650,10 +21232,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][] toLong(final float[][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][];
+            return EMPTY_LONG_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][] result = new long[len][];
 
         for (int i = 0; i < len; i++) {
@@ -20699,10 +21281,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][][] toLong(final float[][][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][][];
+            return EMPTY_LONG_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][][] result = new long[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -20751,7 +21333,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[] result = new long[len];
 
         for (int i = 0; i < len; i++) {
@@ -20800,10 +21382,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][] toLong(final double[][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][];
+            return EMPTY_LONG_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][] result = new long[len][];
 
         for (int i = 0; i < len; i++) {
@@ -20849,10 +21431,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static long[][][] toLong(final double[][][] a) {
         if (N.isEmpty(a)) {
-            return new long[0][][];
+            return EMPTY_LONG_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final long[][][] result = new long[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -20897,7 +21479,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[] result = new float[len];
 
         for (int i = 0; i < len; i++) {
@@ -20945,10 +21527,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static float[][] toFloat(final byte[][] a) {
         if (N.isEmpty(a)) {
-            return new float[0][];
+            return EMPTY_FLOAT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[][] result = new float[len][];
 
         for (int i = 0; i < len; i++) {
@@ -20992,10 +21574,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static float[][][] toFloat(final byte[][][] a) {
         if (N.isEmpty(a)) {
-            return new float[0][][];
+            return EMPTY_FLOAT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[][][] result = new float[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -21039,7 +21621,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[] result = new float[len];
 
         for (int i = 0; i < len; i++) {
@@ -21086,10 +21668,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static float[][] toFloat(final short[][] a) {
         if (N.isEmpty(a)) {
-            return new float[0][];
+            return EMPTY_FLOAT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[][] result = new float[len][];
 
         for (int i = 0; i < len; i++) {
@@ -21132,10 +21714,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static float[][][] toFloat(final short[][][] a) {
         if (N.isEmpty(a)) {
-            return new float[0][][];
+            return EMPTY_FLOAT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[][][] result = new float[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -21182,7 +21764,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[] result = new float[len];
 
         for (int i = 0; i < len; i++) {
@@ -21229,10 +21811,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static float[][] toFloat(final int[][] a) {
         if (N.isEmpty(a)) {
-            return new float[0][];
+            return EMPTY_FLOAT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[][] result = new float[len][];
 
         for (int i = 0; i < len; i++) {
@@ -21275,10 +21857,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static float[][][] toFloat(final int[][][] a) {
         if (N.isEmpty(a)) {
-            return new float[0][][];
+            return EMPTY_FLOAT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[][][] result = new float[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -21325,7 +21907,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[] result = new float[len];
 
         for (int i = 0; i < len; i++) {
@@ -21372,10 +21954,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static float[][] toFloat(final long[][] a) {
         if (N.isEmpty(a)) {
-            return new float[0][];
+            return EMPTY_FLOAT_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[][] result = new float[len][];
 
         for (int i = 0; i < len; i++) {
@@ -21418,10 +22000,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static float[][][] toFloat(final long[][][] a) {
         if (N.isEmpty(a)) {
-            return new float[0][][];
+            return EMPTY_FLOAT_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final float[][][] result = new float[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -21465,7 +22047,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[] result = new double[len];
 
         for (int i = 0; i < len; i++) {
@@ -21512,10 +22094,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][] toDouble(final byte[][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][];
+            return EMPTY_DOUBLE_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][] result = new double[len][];
 
         for (int i = 0; i < len; i++) {
@@ -21558,10 +22140,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][][] toDouble(final byte[][][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][][];
+            return EMPTY_DOUBLE_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][][] result = new double[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -21605,7 +22187,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[] result = new double[len];
 
         for (int i = 0; i < len; i++) {
@@ -21652,10 +22234,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][] toDouble(final short[][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][];
+            return EMPTY_DOUBLE_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][] result = new double[len][];
 
         for (int i = 0; i < len; i++) {
@@ -21698,10 +22280,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][][] toDouble(final short[][][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][][];
+            return EMPTY_DOUBLE_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][][] result = new double[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -21747,7 +22329,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[] result = new double[len];
 
         for (int i = 0; i < len; i++) {
@@ -21794,10 +22376,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][] toDouble(final int[][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][];
+            return EMPTY_DOUBLE_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][] result = new double[len][];
 
         for (int i = 0; i < len; i++) {
@@ -21840,10 +22422,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][][] toDouble(final int[][][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][][];
+            return EMPTY_DOUBLE_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][][] result = new double[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -21890,7 +22472,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[] result = new double[len];
 
         for (int i = 0; i < len; i++) {
@@ -21937,10 +22519,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][] toDouble(final long[][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][];
+            return EMPTY_DOUBLE_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][] result = new double[len][];
 
         for (int i = 0; i < len; i++) {
@@ -21983,10 +22565,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][][] toDouble(final long[][][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][][];
+            return EMPTY_DOUBLE_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][][] result = new double[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -22032,7 +22614,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[] result = new double[len];
 
         for (int i = 0; i < len; i++) {
@@ -22080,10 +22662,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][] toDouble(final float[][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][];
+            return EMPTY_DOUBLE_2D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][] result = new double[len][];
 
         for (int i = 0; i < len; i++) {
@@ -22127,10 +22709,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static double[][][] toDouble(final float[][][] a) {
         if (N.isEmpty(a)) {
-            return new double[0][][];
+            return EMPTY_DOUBLE_3D_ARRAY;
         }
 
-        final int len = N.len(a);
+        final int len = a.length;
         final double[][][] result = new double[len][][];
 
         for (int i = 0; i < len; i++) {
@@ -22211,7 +22793,19 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Allocates a zero-length one-dimensional array for {@code elementType}, validating that adding
+     * Cache of shared zero-length reference arrays keyed by their component {@link Class}.
+     * {@link ClassValue} ties each cached empty array to its component class's {@link ClassLoader}
+     * so custom classes can still be unloaded cleanly.
+     */
+    private static final ClassValue<Object[]> EMPTY_OBJECT_ARRAY_CACHE = new ClassValue<>() {
+        @Override
+        protected Object[] computeValue(final Class<?> componentType) {
+            return (Object[]) java.lang.reflect.Array.newInstance(componentType, 0);
+        }
+    };
+
+    /**
+     * Returns a shared zero-length one-dimensional array for {@code elementType}, validating that adding
      * one array dimension does not exceed the JVM's 255-dimension limit.
      *
      * @param <T> the element type
@@ -22219,12 +22813,13 @@ public sealed class Arrays permits Arrays.f {
      * @return an empty {@code T[]} instance reusable across empty rows
      * @throws IllegalArgumentException if adding one array dimension exceeds 255 dimensions
      */
+    @SuppressWarnings("unchecked")
     private static <T> T[] emptyArray1D(final Class<T> elementType) throws IllegalArgumentException {
-        return N.newArray(elementType, 0);
+        return (T[]) EMPTY_OBJECT_ARRAY_CACHE.get(elementType);
     }
 
     /**
-     * Allocates a zero-length two-dimensional array whose component type is {@code rowArrayType},
+     * Returns a shared zero-length two-dimensional array whose component type is {@code rowArrayType},
      * validating that adding another array dimension does not exceed the JVM's 255-dimension limit.
      *
      * @param <T> the innermost element type
@@ -22232,8 +22827,27 @@ public sealed class Arrays permits Arrays.f {
      * @return an empty {@code T[][]} instance reusable across empty planes
      * @throws IllegalArgumentException if adding another array dimension exceeds 255 dimensions
      */
+    @SuppressWarnings("unchecked")
     private static <T> T[][] emptyArray2D(final Class<T[]> rowArrayType) throws IllegalArgumentException {
-        return N.newArray(rowArrayType, 0);
+        return (T[][]) EMPTY_OBJECT_ARRAY_CACHE.get(rowArrayType);
+    }
+
+    /**
+     * Returns the array class whose component type is {@code componentType}, validating that adding one array
+     * dimension does not exceed the JVM's 255-dimension limit. The class is read from the shared empty array in
+     * {@link #EMPTY_OBJECT_ARRAY_CACHE}, so no array is allocated after the first call per component type.
+     *
+     * @param <T> the component type
+     * @param componentType the component class; must be a reference type
+     * @return the runtime {@code T[]} class
+     * @throws IllegalArgumentException if adding one array dimension exceeds 255 dimensions
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> Class<T[]> arrayClass(final Class<T> componentType) throws IllegalArgumentException {
+        // Not Class.arrayType(): it allocates a zero-length array on every call (Array.newInstance(this, 0).getClass()) and
+        // wraps the >255-dimension IllegalArgumentException in an UnsupportedOperationException, which then needed translating
+        // into an IAE whose message was just "java.lang.IllegalArgumentException". The cache throws Array.newInstance's IAE as is.
+        return (Class<T[]>) EMPTY_OBJECT_ARRAY_CACHE.get(componentType).getClass();
     }
 
     /**
@@ -22246,7 +22860,268 @@ public sealed class Arrays permits Arrays.f {
      * @throws IllegalArgumentException if adding another array dimension exceeds 255 dimensions
      */
     private static <T> Class<T[][]> arrayClass2D(final Class<T[]> rowArrayType) throws IllegalArgumentException {
-        return runtimeArrayClass(emptyArray2D(rowArrayType));
+        return arrayClass(rowArrayType);
+    }
+
+    /**
+     * Allocates a non-empty one-dimensional reference array for a validated reference {@code elementType},
+     * bypassing {@link N#newArray(Class, int)}'s null, {@code void}, and zero-length checks in hot row loops.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> T[] newNonEmptyArray1D(final Class<T> elementType, final int length) throws IllegalArgumentException {
+        return elementType == Object.class ? (T[]) new Object[length] : (T[]) java.lang.reflect.Array.newInstance(elementType, length);
+    }
+
+    private static int flatElementCount(final boolean[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final boolean[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final boolean[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final boolean[][] plane : a) {
+            if (plane != null) {
+                for (final boolean[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final char[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final char[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final char[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final char[][] plane : a) {
+            if (plane != null) {
+                for (final char[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final byte[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final byte[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final byte[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final byte[][] plane : a) {
+            if (plane != null) {
+                for (final byte[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final short[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final short[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final short[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final short[][] plane : a) {
+            if (plane != null) {
+                for (final short[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final int[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final int[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final int[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final int[][] plane : a) {
+            if (plane != null) {
+                for (final int[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final long[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final long[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final long[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final long[][] plane : a) {
+            if (plane != null) {
+                for (final long[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final float[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final float[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final float[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final float[][] plane : a) {
+            if (plane != null) {
+                for (final float[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final double[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final double[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final double[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final double[][] plane : a) {
+            if (plane != null) {
+                for (final double[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final Object[][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final Object[] row : a) {
+            if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                throw new ArithmeticException("integer overflow");
+            }
+        }
+
+        return (int) count;
+    }
+
+    private static int flatElementCount(final Object[][][] a) throws ArithmeticException {
+        long count = 0;
+
+        for (final Object[][] plane : a) {
+            if (plane != null) {
+                for (final Object[] row : plane) {
+                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
+                        throw new ArithmeticException("integer overflow");
+                    }
+                }
+            }
+        }
+
+        return (int) count;
     }
 
     /**
@@ -22264,17 +23139,18 @@ public sealed class Arrays permits Arrays.f {
      */
     private static <R> void storeElement(final R[] target, final int index, final R value, final Class<R> targetElementType,
             final boolean translateArrayStoreException) throws IllegalArgumentException, ArrayStoreException {
+        if (!translateArrayStoreException) {
+            target[index] = value;
+            return;
+        }
+
         // Guard only the array store so an ArrayStoreException thrown by the user callback propagates unmodified
         // without wrapping the callback in a capturing lambda.
         try {
             target[index] = value;
         } catch (final ArrayStoreException e) {
-            if (translateArrayStoreException) {
-                throw new IllegalArgumentException("A produced value is not assignable to the inferred target element type " + targetElementType.getName()
-                        + ". Use the overload with targetElementType.", e);
-            }
-
-            throw e;
+            throw new IllegalArgumentException("A produced value is not assignable to the inferred target element type " + targetElementType.getTypeName()
+                    + ". Use the overload with targetElementType.", e);
         }
     }
 
@@ -22418,11 +23294,11 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             if (N.isEmpty(a)) {
-                return N.newArray(targetElementType, 0);
+                return emptyArray1D(targetElementType);
             }
 
-            final int len = N.len(a);
-            final R[] c = N.newArray(targetElementType, len);
+            final int len = a.length;
+            final R[] c = newNonEmptyArray1D(targetElementType, len);
 
             for (int i = 0; i < len; i++) {
                 c[i] = mapper.apply(a[i]);
@@ -23013,7 +23889,7 @@ public sealed class Arrays permits Arrays.f {
          * The replacement is performed in-place, modifying the original array.
          *
          * <p>This method is useful for conditional replacement operations, such as replacing null values
-         * or elements matching certain criteria.</p>
+         * or elements matching certain criteria. {@code null} or empty rows are safely skipped.</p>
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23121,14 +23997,11 @@ public sealed class Arrays permits Arrays.f {
 
             final int n = ((len - 1) / columnCount) + 1;
             final T[][] c = N.newArray(arrayClass, n);
-            @SuppressWarnings("unchecked")
-            final Class<T> componentType = (Class<T>) arrayClass.getComponentType();
 
-            for (int i = 0, from = 0; i < n; i++, from += columnCount) {
+            for (int i = 0, from = 0; i < n; i++) {
                 final int rowLen = N.min(len - from, columnCount);
-                final T[] row = N.newArray(componentType, rowLen);
-                System.arraycopy(a, from, row, 0, rowLen);
-                c[i] = row;
+                c[i] = java.util.Arrays.copyOfRange(a, from, from + rowLen);
+                from += rowLen;
             }
 
             return c;
@@ -23180,7 +24053,7 @@ public sealed class Arrays permits Arrays.f {
         public static <T> T[] flatten(final T[][] a) throws IllegalArgumentException, ArithmeticException {
             N.checkArgNotNull(a, cs.a);
 
-            final int count = Numbers.toIntExact(totalElementCount(a));
+            final int count = flatElementCount(a);
 
             final Class<T> componentType = runtimeComponentType2D(a);
             final T[] c = N.newArray(componentType, count);
@@ -23196,7 +24069,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                N.copy(element, 0, c, from, element.length);
+                System.arraycopy(element, 0, c, from, element.length);
 
                 from += element.length;
             }
@@ -23283,7 +24156,7 @@ public sealed class Arrays permits Arrays.f {
 
             for (final T[] e : a) {
                 if (N.notEmpty(e)) {
-                    N.copy(tmp, idx, e, 0, e.length);
+                    System.arraycopy(tmp, idx, e, 0, e.length);
                     idx += e.length;
                 }
             }
@@ -23401,6 +24274,7 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             final R[] emptyRow = emptyArray1D(targetElementType);
+
             return mapUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow, false);
         }
 
@@ -23427,7 +24301,7 @@ public sealed class Arrays permits Arrays.f {
                 }
 
                 final int rowLen = row.length;
-                final R[] outRow = N.newArray(targetElementType, rowLen);
+                final R[] outRow = newNonEmptyArray1D(targetElementType, rowLen);
 
                 for (int j = 0; j < rowLen; j++) {
                     storeElement(outRow, j, mapper.apply(row[j]), targetElementType, translateArrayStoreException);
@@ -23485,7 +24359,7 @@ public sealed class Arrays permits Arrays.f {
         private static <T, E extends Exception> boolean[][] mapToBooleanUnchecked(final T[][] a, final Throwables.ToBooleanFunction<? super T, E> mapper)
                 throws E {
             if (N.isEmpty(a)) {
-                return new boolean[0][];
+                return EMPTY_BOOLEAN_2D_ARRAY;
             }
 
             final int len = a.length;
@@ -23543,7 +24417,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <T, E extends Exception> char[][] mapToCharUnchecked(final T[][] a, final Throwables.ToCharFunction<? super T, E> mapper) throws E {
             if (N.isEmpty(a)) {
-                return new char[0][];
+                return EMPTY_CHAR_2D_ARRAY;
             }
 
             final int len = a.length;
@@ -23601,7 +24475,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <T, E extends Exception> byte[][] mapToByteUnchecked(final T[][] a, final Throwables.ToByteFunction<? super T, E> mapper) throws E {
             if (N.isEmpty(a)) {
-                return new byte[0][];
+                return EMPTY_BYTE_2D_ARRAY;
             }
 
             final int len = a.length;
@@ -23659,7 +24533,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <T, E extends Exception> short[][] mapToShortUnchecked(final T[][] a, final Throwables.ToShortFunction<? super T, E> mapper) throws E {
             if (N.isEmpty(a)) {
-                return new short[0][];
+                return EMPTY_SHORT_2D_ARRAY;
             }
 
             final int len = a.length;
@@ -23717,7 +24591,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <T, E extends Exception> int[][] mapToIntUnchecked(final T[][] a, final Throwables.ToIntFunction<? super T, E> mapper) throws E {
             if (N.isEmpty(a)) {
-                return new int[0][];
+                return EMPTY_INT_2D_ARRAY;
             }
 
             final int len = a.length;
@@ -23775,7 +24649,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <T, E extends Exception> long[][] mapToLongUnchecked(final T[][] a, final Throwables.ToLongFunction<? super T, E> mapper) throws E {
             if (N.isEmpty(a)) {
-                return new long[0][];
+                return EMPTY_LONG_2D_ARRAY;
             }
 
             final int len = a.length;
@@ -23833,7 +24707,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <T, E extends Exception> float[][] mapToFloatUnchecked(final T[][] a, final Throwables.ToFloatFunction<? super T, E> mapper) throws E {
             if (N.isEmpty(a)) {
-                return new float[0][];
+                return EMPTY_FLOAT_2D_ARRAY;
             }
 
             final int len = a.length;
@@ -23893,7 +24767,7 @@ public sealed class Arrays permits Arrays.f {
         private static <T, E extends Exception> double[][] mapToDoubleUnchecked(final T[][] a, final Throwables.ToDoubleFunction<? super T, E> mapper)
                 throws E {
             if (N.isEmpty(a)) {
-                return new double[0][];
+                return EMPTY_DOUBLE_2D_ARRAY;
             }
 
             final int len = a.length;
@@ -23944,7 +24818,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the first two-dimensional array (must not be {@code null}; used to infer the result element type).
          * @param b the second two-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the function to combine paired elements (must not be {@code null}).
-         * @return a new two-dimensional array containing the combined elements.
+         * @return a new two-dimensional array containing the combined elements; the element type is the runtime type of {@code a} with
+         *         two array dimensions removed, which can be narrower than {@code A} (use the overload with {@code targetElementType} if
+         *         {@code zipFunction} can return other {@code A} values).
          * @throws IllegalArgumentException if {@code a} or {@code zipFunction} is {@code null}, or if a combined value is not assignable
          *         to the inferred runtime element type.
          * @throws E if the zip function throws an exception.
@@ -24015,6 +24891,7 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             final R[] emptyRow = emptyArray1D(targetElementType);
+
             return zipUnchecked(a, b, zipFunction, targetElementType, runtimeArrayClass(emptyRow), emptyRow, false);
         }
 
@@ -24040,7 +24917,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                final R[] ret = N.newArray(targetElementType, minLen);
+                final R[] ret = newNonEmptyArray1D(targetElementType, minLen);
 
                 for (int j = 0; j < minLen; j++) {
                     storeElement(ret, j, zipFunction.apply(aa[j], bb[j]), targetElementType, translateArrayStoreException);
@@ -24089,8 +24966,8 @@ public sealed class Arrays permits Arrays.f {
          * @param <A> the element type of the first array and the result.
          * @param <B> the element type of the second array.
          * @param <E> the type of exception that may be thrown by the zip function.
-         * @param a the first two-dimensional array (can be {@code null}).
-         * @param b the second two-dimensional array (can be {@code null}).
+         * @param a the first two-dimensional array (can be {@code null} when {@code defaultValueA} is non-null; treated as empty).
+         * @param b the second two-dimensional array (can be {@code null}, treated as empty).
          * @param defaultValueA default value used when first array has no element at a position.
          * @param defaultValueB default value used when second array has no element at a position.
          * @param zipFunction the function to combine elements (must not be {@code null}).
@@ -24120,11 +24997,12 @@ public sealed class Arrays permits Arrays.f {
                 @SuppressWarnings("unchecked")
                 final Class<A> elementType = (Class<A>) rowArrayClass.getComponentType();
                 targetElementType = elementType;
-                emptyRow = null;
+                emptyRow = null; // looked up lazily by the helper, only if an empty row occurs
             } else {
                 @SuppressWarnings("unchecked")
                 final Class<A> elementType = (Class<A>) defaultValueA.getClass();
                 targetElementType = elementType;
+                // arrayClass would look up this same cached empty row; keep it so empty rows reuse it without another lookup.
                 emptyRow = emptyArray1D(targetElementType);
                 rowArrayClass = runtimeArrayClass(emptyRow);
             }
@@ -24191,6 +25069,7 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             final R[] emptyRow = emptyArray1D(targetElementType);
+
             return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, runtimeArrayClass(emptyRow), emptyRow, false);
         }
 
@@ -24258,7 +25137,9 @@ public sealed class Arrays permits Arrays.f {
          * @param b the second two-dimensional array (can be {@code null}, treated as empty).
          * @param c the third two-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the function to combine three elements (must not be {@code null}).
-         * @return a new two-dimensional array containing the combined elements.
+         * @return a new two-dimensional array containing the combined elements; the element type is the runtime type of {@code a} with
+         *         two array dimensions removed, which can be narrower than {@code A} (use the overload with {@code targetElementType} if
+         *         {@code zipFunction} can return other {@code A} values).
          * @throws IllegalArgumentException if {@code a} or {@code zipFunction} is {@code null}, or if a combined value is not assignable
          *         to the inferred runtime element type.
          * @throws E if the zip function throws an exception.
@@ -24337,6 +25218,7 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             final R[] emptyRow = emptyArray1D(targetElementType);
+
             return zipUnchecked(a, b, c, zipFunction, targetElementType, runtimeArrayClass(emptyRow), emptyRow, false);
         }
 
@@ -24365,7 +25247,7 @@ public sealed class Arrays permits Arrays.f {
                     continue;
                 }
 
-                final R[] ret = N.newArray(targetElementType, minLen);
+                final R[] ret = newNonEmptyArray1D(targetElementType, minLen);
 
                 for (int j = 0; j < minLen; j++) {
                     storeElement(ret, j, zipFunction.apply(aa[j], bb[j], cc[j]), targetElementType, translateArrayStoreException);
@@ -24415,9 +25297,9 @@ public sealed class Arrays permits Arrays.f {
          * @param <B> the element type of the second array.
          * @param <C> the element type of the third array.
          * @param <E> the type of exception that may be thrown by the zip function.
-         * @param a the first two-dimensional array (can be {@code null}).
-         * @param b the second two-dimensional array (can be {@code null}).
-         * @param c the third two-dimensional array (can be {@code null}).
+         * @param a the first two-dimensional array (can be {@code null} when {@code defaultValueA} is non-null; treated as empty).
+         * @param b the second two-dimensional array (can be {@code null}, treated as empty).
+         * @param c the third two-dimensional array (can be {@code null}, treated as empty).
          * @param defaultValueA default value for the first array.
          * @param defaultValueB default value for the second array.
          * @param defaultValueC default value for the third array.
@@ -24449,11 +25331,12 @@ public sealed class Arrays permits Arrays.f {
                 @SuppressWarnings("unchecked")
                 final Class<A> elementType = (Class<A>) rowArrayClass.getComponentType();
                 targetElementType = elementType;
-                emptyRow = null;
+                emptyRow = null; // looked up lazily by the helper, only if an empty row occurs
             } else {
                 @SuppressWarnings("unchecked")
                 final Class<A> elementType = (Class<A>) defaultValueA.getClass();
                 targetElementType = elementType;
+                // arrayClass would look up this same cached empty row; keep it so empty rows reuse it without another lookup.
                 emptyRow = emptyArray1D(targetElementType);
                 rowArrayClass = runtimeArrayClass(emptyRow);
             }
@@ -24525,6 +25408,7 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             final R[] emptyRow = emptyArray1D(targetElementType);
+
             return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, runtimeArrayClass(emptyRow), emptyRow,
                     false);
         }
@@ -24586,7 +25470,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenB = N.len(b);
             final int len = N.max(lenA, lenB); // Use max to ensure we cover the longer array
 
-            final R[] result = N.newArray(targetElementType, len);
+            final R[] result = len == 0 ? emptyArray1D(targetElementType) : newNonEmptyArray1D(targetElementType, len);
 
             for (int i = 0, min = N.min(lenA, lenB); i < min; i++) {
                 storeElement(result, i, zipFunction.apply(a[i], b[i]), targetElementType, translateArrayStoreException);
@@ -24637,7 +25521,7 @@ public sealed class Arrays permits Arrays.f {
             final int len = N.max(lenA, lenB, lenC); // Use max to ensure we cover the longest array
             final int minLen = N.min(lenA, lenB, lenC);
 
-            final R[] result = N.newArray(targetElementType, len);
+            final R[] result = len == 0 ? emptyArray1D(targetElementType) : newNonEmptyArray1D(targetElementType, len);
 
             for (int i = 0; i < minLen; i++) {
                 storeElement(result, i, zipFunction.apply(a[i], b[i], c[i]), targetElementType, translateArrayStoreException);
@@ -24953,7 +25837,8 @@ public sealed class Arrays permits Arrays.f {
          * original array rather than creating a new one.
          *
          * <p>This method is useful for conditional bulk updates, such as replacing all null
-         * values, replacing values that meet certain criteria, or normalizing data.</p>
+         * values, replacing values that meet certain criteria, or normalizing data.
+         * {@code null} or empty sub-arrays at any level are safely skipped.</p>
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25069,18 +25954,15 @@ public sealed class Arrays permits Arrays.f {
             final long blockSize = (long) rowCount * columnCount;
             final int n = (int) (((len - 1L) / blockSize) + 1L);
             final T[][][] c = N.newArray(planeArrayClass, n);
-            @SuppressWarnings("unchecked")
-            final Class<T> componentType = (Class<T>) arrayClass.getComponentType();
 
             for (int i = 0, from = 0; i < n; i++) {
                 final int currentBlockRows = (i < n - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
                 final T[][] block = N.newArray(arrayClass, currentBlockRows);
 
-                for (int j = 0; j < currentBlockRows; j++, from += columnCount) {
+                for (int j = 0; j < currentBlockRows; j++) {
                     final int rowLen = N.min(len - from, columnCount);
-                    final T[] row = N.newArray(componentType, rowLen);
-                    System.arraycopy(a, from, row, 0, rowLen);
-                    block[j] = row;
+                    block[j] = java.util.Arrays.copyOfRange(a, from, from + rowLen);
+                    from += rowLen;
                 }
 
                 c[i] = block;
@@ -25136,7 +26018,7 @@ public sealed class Arrays permits Arrays.f {
         public static <T> T[] flatten(final T[][][] a) throws IllegalArgumentException, ArithmeticException {
             N.checkArgNotNull(a, cs.a);
 
-            final int count = Numbers.toIntExact(totalElementCount(a));
+            final int count = flatElementCount(a);
 
             final Class<T> componentType = runtimeComponentType3D(a);
             final T[] c = N.newArray(componentType, count);
@@ -25157,7 +26039,7 @@ public sealed class Arrays permits Arrays.f {
                         continue;
                     }
 
-                    N.copy(ts, 0, c, from, ts.length);
+                    System.arraycopy(ts, 0, c, from, ts.length);
 
                     from += ts.length;
                 }
@@ -25243,7 +26125,7 @@ public sealed class Arrays permits Arrays.f {
                 if (N.notEmpty(e)) {
                     for (final T[] ee : e) {
                         if (N.notEmpty(ee)) {
-                            N.copy(tmp, idx, ee, 0, ee.length);
+                            System.arraycopy(tmp, idx, ee, 0, ee.length);
                             idx += ee.length;
                         }
                     }
@@ -25306,7 +26188,7 @@ public sealed class Arrays permits Arrays.f {
             final Class<T[]> rowArrayClass = (Class<T[]>) planeArrayClass.getComponentType();
             @SuppressWarnings("unchecked")
             final Class<T> targetElementType = (Class<T>) rowArrayClass.getComponentType();
-            return mapUnchecked(a, mapper, targetElementType, rowArrayClass, planeArrayClass, null, null, true);
+            return mapUnchecked(a, mapper, targetElementType, rowArrayClass, planeArrayClass, null, true);
         }
 
         /**
@@ -25363,14 +26245,14 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
             checkTargetElementType(targetElementType);
 
+            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray1D(targetElementType);
             final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
-            final R[][] emptyPlane = emptyArray2D(rowArrayClass);
-            return mapUnchecked(a, mapper, targetElementType, rowArrayClass, runtimeArrayClass(emptyPlane), emptyRow, emptyPlane, false);
+            return mapUnchecked(a, mapper, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
         }
 
         private static <T, R, E extends Exception> R[][][] mapUnchecked(final T[][][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
-                final Class<R> targetElementType, final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane,
+                final Class<R> targetElementType, final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow,
                 final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             if (N.isEmpty(a)) {
                 return N.newArray(planeArrayClass, 0);
@@ -25378,6 +26260,7 @@ public sealed class Arrays permits Arrays.f {
 
             final int len = a.length;
             final R[][][] c = N.newArray(planeArrayClass, len);
+            R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
                 final T[][] plane = a[i];
@@ -25440,7 +26323,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
 
             if (N.isEmpty(a)) {
-                return new boolean[0][][];
+                return EMPTY_BOOLEAN_3D_ARRAY;
             }
 
             final int len = a.length;
@@ -25498,7 +26381,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
 
             if (N.isEmpty(a)) {
-                return new char[0][][];
+                return EMPTY_CHAR_3D_ARRAY;
             }
 
             final int len = a.length;
@@ -25557,7 +26440,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
 
             if (N.isEmpty(a)) {
-                return new byte[0][][];
+                return EMPTY_BYTE_3D_ARRAY;
             }
 
             final int len = a.length;
@@ -25616,7 +26499,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
 
             if (N.isEmpty(a)) {
-                return new short[0][][];
+                return EMPTY_SHORT_3D_ARRAY;
             }
 
             final int len = a.length;
@@ -25675,7 +26558,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
 
             if (N.isEmpty(a)) {
-                return new int[0][][];
+                return EMPTY_INT_3D_ARRAY;
             }
 
             final int len = a.length;
@@ -25734,7 +26617,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
 
             if (N.isEmpty(a)) {
-                return new long[0][][];
+                return EMPTY_LONG_3D_ARRAY;
             }
 
             final int len = a.length;
@@ -25793,7 +26676,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
 
             if (N.isEmpty(a)) {
-                return new float[0][][];
+                return EMPTY_FLOAT_3D_ARRAY;
             }
 
             final int len = a.length;
@@ -25853,7 +26736,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
 
             if (N.isEmpty(a)) {
-                return new double[0][][];
+                return EMPTY_DOUBLE_3D_ARRAY;
             }
 
             final int len = a.length;
@@ -25906,7 +26789,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the first three-dimensional array (must not be {@code null}; used to infer the result element type).
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the binary function to combine corresponding elements (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements.
+         * @return a new three-dimensional array with combined elements; the element type is the runtime type of {@code a} with three
+         *         array dimensions removed, which can be narrower than {@code A} (use the overload with {@code targetElementType} if
+         *         {@code zipFunction} can return other {@code A} values).
          * @throws IllegalArgumentException if {@code a} or {@code zipFunction} is {@code null}, or if a combined value is not assignable
          *         to the inferred runtime element type.
          * @throws E if the zip function throws an exception.
@@ -25924,7 +26809,7 @@ public sealed class Arrays permits Arrays.f {
             final Class<A[]> rowArrayClass = (Class<A[]>) planeArrayClass.getComponentType();
             @SuppressWarnings("unchecked")
             final Class<A> targetElementType = (Class<A>) rowArrayClass.getComponentType();
-            return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, planeArrayClass, null, null, true);
+            return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, planeArrayClass, null, true);
         }
 
         /**
@@ -25984,20 +26869,21 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
+            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray1D(targetElementType);
             final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
-            final R[][] emptyPlane = emptyArray2D(rowArrayClass);
-            return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, runtimeArrayClass(emptyPlane), emptyRow, emptyPlane, false);
+            return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
         }
 
         private static <A, B, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType, final Class<R[]> rowArrayClass,
-                final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
+                final Class<R[][]> planeArrayClass, final R[] emptyRow, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
             final int lenA = N.len(a);
             final int lenB = N.len(b);
 
             final R[][][] result = N.newArray(planeArrayClass, N.min(lenA, lenB));
+            R[][] emptyPlane = null;
 
             for (int i = 0, len = result.length; i < len; i++) {
                 final A[][] aa = a[i];
@@ -26055,7 +26941,7 @@ public sealed class Arrays permits Arrays.f {
          * @param <A> the element type of the first array and the result.
          * @param <B> the element type of the second array.
          * @param <E> the type of exception that may be thrown by the function.
-         * @param a the first three-dimensional array (can be {@code null}, treated as empty).
+         * @param a the first three-dimensional array (can be {@code null} when {@code defaultValueA} is non-null; treated as empty).
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param defaultValueA default value when first array element is missing.
          * @param defaultValueB default value when second array element is missing.
@@ -26081,7 +26967,6 @@ public sealed class Arrays permits Arrays.f {
             final Class<A[]> rowArrayClass;
             final Class<A> targetElementType;
             final A[] emptyRow;
-            final A[][] emptyPlane;
 
             if (a != null) {
                 planeArrayClass = runtimePlaneArrayClass3D(a);
@@ -26091,19 +26976,18 @@ public sealed class Arrays permits Arrays.f {
                 @SuppressWarnings("unchecked")
                 final Class<A> elementType = (Class<A>) rowArrayClass.getComponentType();
                 targetElementType = elementType;
-                emptyRow = null;
-                emptyPlane = null;
+                emptyRow = null; // looked up lazily by the helper, only if an empty row occurs
             } else {
                 @SuppressWarnings("unchecked")
                 final Class<A> elementType = (Class<A>) defaultValueA.getClass();
                 targetElementType = elementType;
+                // arrayClass would look up this same cached empty row; keep it so empty rows reuse it without another lookup.
                 emptyRow = emptyArray1D(targetElementType);
                 rowArrayClass = runtimeArrayClass(emptyRow);
-                emptyPlane = emptyArray2D(rowArrayClass);
-                planeArrayClass = runtimeArrayClass(emptyPlane);
+                planeArrayClass = arrayClass(rowArrayClass);
             }
 
-            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, planeArrayClass, emptyRow, emptyPlane, true);
+            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, planeArrayClass, emptyRow, true);
         }
 
         /**
@@ -26165,22 +27049,22 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
+            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray1D(targetElementType);
             final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
-            final R[][] emptyPlane = emptyArray2D(rowArrayClass);
-            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, runtimeArrayClass(emptyPlane), emptyRow,
-                    emptyPlane, false);
+            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
         }
 
         private static <A, B, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType, final Class<R[]> rowArrayClass,
-                final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
+                final Class<R[][]> planeArrayClass, final R[] emptyRow, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
             final int lenA = N.len(a);
             final int lenB = N.len(b);
             final int len = N.max(lenA, lenB);
 
             final R[][][] result = N.newArray(planeArrayClass, len);
+            R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
                 final A[][] pa = i < lenA ? a[i] : null;
@@ -26245,7 +27129,9 @@ public sealed class Arrays permits Arrays.f {
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param c the third three-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the tri-function to combine corresponding elements (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements.
+         * @return a new three-dimensional array with combined elements; the element type is the runtime type of {@code a} with three
+         *         array dimensions removed, which can be narrower than {@code A} (use the overload with {@code targetElementType} if
+         *         {@code zipFunction} can return other {@code A} values).
          * @throws IllegalArgumentException if {@code a} or {@code zipFunction} is {@code null}, or if a combined value is not assignable
          *         to the inferred runtime element type.
          * @throws E if the zip function throws an exception.
@@ -26264,7 +27150,7 @@ public sealed class Arrays permits Arrays.f {
             final Class<A[]> rowArrayClass = (Class<A[]>) planeArrayClass.getComponentType();
             @SuppressWarnings("unchecked")
             final Class<A> targetElementType = (Class<A>) rowArrayClass.getComponentType();
-            return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, planeArrayClass, null, null, true);
+            return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, planeArrayClass, null, true);
         }
 
         /**
@@ -26329,21 +27215,22 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
+            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray1D(targetElementType);
             final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
-            final R[][] emptyPlane = emptyArray2D(rowArrayClass);
-            return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, runtimeArrayClass(emptyPlane), emptyRow, emptyPlane, false);
+            return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
         }
 
         private static <A, B, C, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final C[][][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R> targetElementType,
-                final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane,
-                final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
+                final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow, final boolean translateArrayStoreException)
+                throws IllegalArgumentException, E, ArrayStoreException {
             final int lenA = N.len(a);
             final int lenB = N.len(b);
             final int lenC = N.len(c);
 
             final R[][][] result = N.newArray(planeArrayClass, N.min(lenA, lenB, lenC));
+            R[][] emptyPlane = null;
 
             for (int i = 0, len = result.length; i < len; i++) {
                 final A[][] aa = a[i];
@@ -26404,7 +27291,7 @@ public sealed class Arrays permits Arrays.f {
          * @param <B> the element type of the second array.
          * @param <C> the element type of the third array.
          * @param <E> the type of exception that may be thrown by the function.
-         * @param a the first three-dimensional array (can be {@code null}, treated as empty).
+         * @param a the first three-dimensional array (can be {@code null} when {@code defaultValueA} is non-null; treated as empty).
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param c the third three-dimensional array (can be {@code null}, treated as empty).
          * @param defaultValueA default value when first array element is missing.
@@ -26433,7 +27320,6 @@ public sealed class Arrays permits Arrays.f {
             final Class<A[]> rowArrayClass;
             final Class<A> targetElementType;
             final A[] emptyRow;
-            final A[][] emptyPlane;
 
             if (a != null) {
                 planeArrayClass = runtimePlaneArrayClass3D(a);
@@ -26443,20 +27329,19 @@ public sealed class Arrays permits Arrays.f {
                 @SuppressWarnings("unchecked")
                 final Class<A> elementType = (Class<A>) rowArrayClass.getComponentType();
                 targetElementType = elementType;
-                emptyRow = null;
-                emptyPlane = null;
+                emptyRow = null; // looked up lazily by the helper, only if an empty row occurs
             } else {
                 @SuppressWarnings("unchecked")
                 final Class<A> elementType = (Class<A>) defaultValueA.getClass();
                 targetElementType = elementType;
+                // arrayClass would look up this same cached empty row; keep it so empty rows reuse it without another lookup.
                 emptyRow = emptyArray1D(targetElementType);
                 rowArrayClass = runtimeArrayClass(emptyRow);
-                emptyPlane = emptyArray2D(rowArrayClass);
-                planeArrayClass = runtimeArrayClass(emptyPlane);
+                planeArrayClass = arrayClass(rowArrayClass);
             }
 
             return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass, planeArrayClass, emptyRow,
-                    emptyPlane, true);
+                    true);
         }
 
         /**
@@ -26525,16 +27410,16 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
+            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray1D(targetElementType);
             final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
-            final R[][] emptyPlane = emptyArray2D(rowArrayClass);
-            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass,
-                    runtimeArrayClass(emptyPlane), emptyRow, emptyPlane, false);
+            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass),
+                    emptyRow, false);
         }
 
         private static <A, B, C, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final C[][][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
-                final Class<R> targetElementType, final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane,
+                final Class<R> targetElementType, final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow,
                 final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final int lenA = N.len(a);
             final int lenB = N.len(b);
@@ -26542,6 +27427,7 @@ public sealed class Arrays permits Arrays.f {
             final int len = N.max(lenA, lenB, lenC);
 
             final R[][][] result = N.newArray(planeArrayClass, len);
+            R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
                 final A[][] pa = i < lenA ? a[i] : null;

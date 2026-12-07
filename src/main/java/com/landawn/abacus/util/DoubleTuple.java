@@ -36,8 +36,10 @@ import com.landawn.abacus.util.stream.DoubleStream;
  *
  * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
  * overloads to create a specific arity; {@link #from(double[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, and
- * element-wise functional helpers, along with inherited whole-tuple helpers
+ * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * {@link #forEach(Throwables.DoubleConsumer) forEach} iteration helpers (with element-unpacking
+ * {@code accept}/{@code map}/{@code filter} overloads on {@link DoubleTuple2} and {@link DoubleTuple3}),
+ * along with inherited whole-tuple helpers
  * {@link #accept(Throwables.Consumer) accept},
  * {@link #map(Throwables.Function) map},
  * {@link #filter(Throwables.Predicate) filter}, and
@@ -49,10 +51,12 @@ import com.landawn.abacus.util.stream.DoubleStream;
  *
  * <p><b>Numeric semantics:</b> {@link #min()} and {@link #max()} follow {@link Math#min(double, double)}
  * and {@link Math#max(double, double)} (propagating {@code NaN} and treating {@code -0.0} as less than
- * {@code +0.0}); {@link #sum()} and {@link #average()} delegate to {@link N#sum(double...)} and
- * {@link N#average(double...)} (compensated, overflow-safe summation with {@code NaN} propagation), except that a
- * one-element tuple returns its element as is, so {@code DoubleTuple.of(-0.0).sum()} is {@code -0.0} whereas
- * {@code N.sum(-0.0)} is {@code 0.0}.
+ * {@code +0.0}); {@link #sum()} and {@link #average()} return bit-for-bit what {@link N#sum(double...)} and
+ * {@link N#average(double...)} return (compensated, overflow-safe summation with {@code NaN} propagation; the bit pattern
+ * of a {@code NaN} result is unspecified), except that a
+ * one-element tuple returns its element as is, so {@code DoubleTuple.of(-0.0).sum()} is {@code -0.0} and
+ * {@code DoubleTuple.of(-0.0).average()} is {@code OptionalDouble.of(-0.0)}, whereas {@code N.sum(-0.0)} and
+ * {@code N.average(-0.0)} yield {@code +0.0}.
  * {@link #median()}, {@link #lowerMedian()}, {@link #contains(double)}, and {@link #equals(Object)}
  * order and compare elements with {@link Double#compare(double, double)} semantics ({@code NaN} equal
  * to itself and greater than any other value, {@code -0.0} less than {@code 0.0}).
@@ -71,18 +75,19 @@ import com.landawn.abacus.util.stream.DoubleStream;
  * @see FloatTuple
  */
 @SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@com.landawn.abacus.annotation.Immutable
 public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends PrimitiveTuple<TP>
         permits DoubleTuple0, DoubleTuple1, DoubleTuple2, DoubleTuple3, DoubleTuple4, DoubleTuple5, DoubleTuple6, DoubleTuple7, DoubleTuple8, DoubleTuple9 {
 
-    /** Internal element storage; lazily initialized when {@link #elements()} is first called. */
-    protected volatile double[] elements;
+    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
+    volatile double[] elements;
 
     /**
-     * Protected constructor for subclass instantiation.
+     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(double)}, {@link #of(double, double)}, etc., to create tuple instances.
      */
-    protected DoubleTuple() {
+    DoubleTuple() {
     }
 
     /**
@@ -525,7 +530,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * Returns the sum of all double values in this tuple, computed exactly as {@link N#sum(double...)} computes it.
+     * Returns the sum of all double values in this tuple (matching {@link N#sum(double...)} for arity zero and
+     * arities two and above, while a one-element tuple returns {@code _1} as-is, preserving {@code -0.0}).
      * <p>
      * For an empty tuple, returns {@code 0.0}. If any element is not finite, the result is the IEEE-754 sum of
      * the non-finite elements alone: {@code NaN} if any is {@code NaN} or both infinities occur, otherwise that
@@ -575,8 +581,10 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * Returns the arithmetic mean of all double values in this tuple, computed exactly as
-     * {@link N#average(double...)} computes it.
+     * Returns the arithmetic mean of all double values in this tuple as an {@link OptionalDouble}.
+     * Returns {@link OptionalDouble#empty()} if this tuple is empty, {@code OptionalDouble.of(_1)} for a
+     * one-element tuple (preserving {@code -0.0}), and for arities two and above computes the mean
+     * identically to {@link N#average(double...)}.
      * <p>
      * If any element is {@code NaN}, the mean is {@code NaN}. Infinities
      * follow standard IEEE-754 rules; as with {@link #sum()}, finite elements never turn an infinity of a single
@@ -940,7 +948,9 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * @see #toList()
      */
     public DoubleStream stream() {
-        return DoubleStream.of(elements());
+        final double[] a = elements;
+
+        return DoubleStream.of(a != null ? a : toArray());
     }
 
     /**
@@ -1039,6 +1049,42 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
+     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
+     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * DoubleTuple.of(1.0, 2.0, 3.0).toString();   // returns "(1.0, 2.0, 3.0)"
+     * DoubleTuple.from(new double[0]).toString();   // returns "()"
+     * }</pre>
+     *
+     * @return a string representation of this tuple
+     */
+    @Override
+    public String toString() {
+        final double[] a = elements();
+
+        if (a.length == 0) {
+            return "()";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('(').append(a[0]);
+
+            for (int i = 1; i < a.length; i++) {
+                sb.append(", ").append(a[i]);
+            }
+
+            return sb.append(')').toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    /**
      * Returns the internal array containing all double elements in this tuple.
      * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
      * Modifying the returned array will compromise the immutability of this tuple.
@@ -1047,19 +1093,411 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * @return the internal array of double elements
      */
-    protected abstract double[] elements();
+    abstract double[] elements();
+
+    private static final long EXP_MASK = 0x7ff0000000000000L;
+    private static final long EXACT_THRESHOLD_EXP = 0x7bf0000000000000L; // raw exponent bits of 2^960
+
+    private static double fastCompensatedSum(final double _1, final double _2, final double _3) {
+        if ((Double.doubleToRawLongBits(_1) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        double sum = 0.0 + _1;
+        double correction = 0.0;
+        double next;
+        if ((Double.doubleToRawLongBits(_2) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _2;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_2) ? (sum - next) + _2 : (_2 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_3) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _3;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_3) ? (sum - next) + _3 : (_3 - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double fastCompensatedSum(final double _1, final double _2, final double _3, final double _4) {
+        if ((Double.doubleToRawLongBits(_1) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        double sum = 0.0 + _1;
+        double correction = 0.0;
+        double next;
+        if ((Double.doubleToRawLongBits(_2) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _2;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_2) ? (sum - next) + _2 : (_2 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_3) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _3;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_3) ? (sum - next) + _3 : (_3 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_4) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _4;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_4) ? (sum - next) + _4 : (_4 - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double fastCompensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5) {
+        if ((Double.doubleToRawLongBits(_1) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        double sum = 0.0 + _1;
+        double correction = 0.0;
+        double next;
+        if ((Double.doubleToRawLongBits(_2) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _2;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_2) ? (sum - next) + _2 : (_2 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_3) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _3;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_3) ? (sum - next) + _3 : (_3 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_4) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _4;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_4) ? (sum - next) + _4 : (_4 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_5) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _5;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_5) ? (sum - next) + _5 : (_5 - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double fastCompensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6) {
+        if ((Double.doubleToRawLongBits(_1) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        double sum = 0.0 + _1;
+        double correction = 0.0;
+        double next;
+        if ((Double.doubleToRawLongBits(_2) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _2;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_2) ? (sum - next) + _2 : (_2 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_3) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _3;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_3) ? (sum - next) + _3 : (_3 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_4) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _4;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_4) ? (sum - next) + _4 : (_4 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_5) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _5;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_5) ? (sum - next) + _5 : (_5 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_6) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _6;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_6) ? (sum - next) + _6 : (_6 - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double fastCompensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6,
+            final double _7) {
+        if ((Double.doubleToRawLongBits(_1) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        double sum = 0.0 + _1;
+        double correction = 0.0;
+        double next;
+        if ((Double.doubleToRawLongBits(_2) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _2;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_2) ? (sum - next) + _2 : (_2 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_3) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _3;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_3) ? (sum - next) + _3 : (_3 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_4) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _4;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_4) ? (sum - next) + _4 : (_4 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_5) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _5;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_5) ? (sum - next) + _5 : (_5 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_6) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _6;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_6) ? (sum - next) + _6 : (_6 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_7) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _7;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_7) ? (sum - next) + _7 : (_7 - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double fastCompensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6,
+            final double _7, final double _8) {
+        if ((Double.doubleToRawLongBits(_1) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        double sum = 0.0 + _1;
+        double correction = 0.0;
+        double next;
+        if ((Double.doubleToRawLongBits(_2) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _2;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_2) ? (sum - next) + _2 : (_2 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_3) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _3;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_3) ? (sum - next) + _3 : (_3 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_4) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _4;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_4) ? (sum - next) + _4 : (_4 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_5) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _5;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_5) ? (sum - next) + _5 : (_5 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_6) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _6;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_6) ? (sum - next) + _6 : (_6 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_7) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _7;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_7) ? (sum - next) + _7 : (_7 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_8) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _8;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_8) ? (sum - next) + _8 : (_8 - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double fastCompensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6,
+            final double _7, final double _8, final double _9) {
+        if ((Double.doubleToRawLongBits(_1) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        double sum = 0.0 + _1;
+        double correction = 0.0;
+        double next;
+        if ((Double.doubleToRawLongBits(_2) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _2;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_2) ? (sum - next) + _2 : (_2 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_3) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _3;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_3) ? (sum - next) + _3 : (_3 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_4) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _4;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_4) ? (sum - next) + _4 : (_4 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_5) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _5;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_5) ? (sum - next) + _5 : (_5 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_6) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _6;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_6) ? (sum - next) + _6 : (_6 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_7) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _7;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_7) ? (sum - next) + _7 : (_7 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_8) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _8;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_8) ? (sum - next) + _8 : (_8 - next) + sum;
+        sum = next;
+        if ((Double.doubleToRawLongBits(_9) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        next = sum + _9;
+        if ((Double.doubleToRawLongBits(next) & EXP_MASK) >= EXACT_THRESHOLD_EXP) {
+            return Double.NaN;
+        }
+        correction -= Math.abs(sum) >= Math.abs(_9) ? (sum - next) + _9 : (_9 - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
 
     /**
      * An empty DoubleTuple containing no elements (arity 0).
      * <p>
-     * This package-private class is exposed only through the base {@code DoubleTuple} type
-     * via the singleton instance returned by {@link #from(double[])} when invoked with a
+     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
+     * {@link DoubleTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
+     * remains package-private; callers obtain the shared instance via {@link #from(double[])} with a
      * {@code null} or zero-length array. {@link #sum()} returns 0.0 and {@link #average()} returns an empty {@code OptionalDouble}, while
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw
      * {@link java.util.NoSuchElementException}.
      * </p>
      */
-    static final class DoubleTuple0 extends DoubleTuple<DoubleTuple0> {
+    public static final class DoubleTuple0 extends DoubleTuple<DoubleTuple0> {
 
         /** The shared empty double tuple. */
         private static final DoubleTuple0 EMPTY = new DoubleTuple0();
@@ -1237,7 +1675,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return an empty double array
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             return N.EMPTY_DOUBLE_ARRAY;
         }
     }
@@ -1246,16 +1684,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * A {@code DoubleTuple} containing exactly one {@code double} element.
      * <p>
      * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
+     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
      * that single element.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple1 tuple = DoubleTuple.of((double) 42);
-     * double value = tuple._1;   // 42
-     * double min = tuple.min();  // 42 (single element)
-     * double max = tuple.max();  // 42 (single element)
+     * DoubleTuple.DoubleTuple1 tuple = DoubleTuple.of(42.0);
+     * double value = tuple._1;   // 42.0
+     * double min = tuple.min();  // 42.0 (single element)
+     * double max = tuple.max();  // 42.0 (single element)
      * }</pre>
      */
     public static final class DoubleTuple1 extends DoubleTuple<DoubleTuple1> {
@@ -1574,7 +2012,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * String sInf = DoubleTuple.of(Double.POSITIVE_INFINITY).toString();  // "(Infinity)"
          * }</pre>
          *
-         * @return "(value)" where value is _1
+         * @return {@code "(_1)"}
          */
         @Override
         public String toString() {
@@ -1600,7 +2038,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {
@@ -1761,8 +2199,9 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            // Starting from 0.0 preserves +0.0 for (-0.0, -0.0) and matches two-element compensated summation in N.sum bit-for-bit:
-            // the compensation term is the exact rounding error of _1 + _2, so adding it back leaves the rounded sum unchanged.
+            // Starting from 0.0 preserves +0.0 for (-0.0, -0.0) and matches two-element compensated summation in N.sum bit-for-bit
+            // (apart from the unspecified bit pattern of a NaN result): the compensation term is the exact rounding error of
+            // _1 + _2, so adding it back leaves the rounded sum unchanged.
             return 0.0 + _1 + _2;
         }
 
@@ -1791,9 +2230,12 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double[] a = elements;
+            // Halve before adding only when two finite operands overflow binary64; otherwise (0.0 + _1 + _2) / 2d
+            // preserves +0.0 for (-0.0, -0.0), avoids subnormal double-rounding, and matches N.average(_1, _2) bit-for-bit
+            // (apart from the unspecified bit pattern of a NaN result).
+            final double sum = 0.0 + _1 + _2;
 
-            return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2));
+            return OptionalDouble.of(Double.isInfinite(sum) && Double.isFinite(_1) && Double.isFinite(_2) ? _1 / 2d + _2 / 2d : sum / 2d);
         }
 
         /**
@@ -1893,7 +2335,12 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public boolean contains(final double value) {
-            return N.equals(_1, value) || N.equals(_2, value);
+            if (Double.isNaN(value)) {
+                return Double.isNaN(_1) || Double.isNaN(_2);
+            }
+
+            final long bits = Double.doubleToRawLongBits(value);
+            return Double.doubleToRawLongBits(_1) == bits || Double.doubleToRawLongBits(_2) == bits;
         }
 
         /**
@@ -2128,7 +2575,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * String sInf = DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).toString();   // "(Infinity, -Infinity)"
          * }</pre>
          *
-         * @return "(_1, _2)"
+         * @return {@code "(_1, _2)"}
          */
         @Override
         public String toString() {
@@ -2154,7 +2601,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {
@@ -2177,7 +2624,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of((double) 10, (double) 20, (double) 30);
+     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(10.0, 20.0, 30.0);
      * double first = tuple._1;   // 10
      * double second = tuple._2;  // 20
      * double third = tuple._3;   // 30
@@ -2304,8 +2751,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3);
 
+            if (!Double.isNaN(fast)) {
+                return fast;
+            }
+
+            final double[] a = elements;
             return a != null ? N.sum(a) : N.sum(_1, _2, _3);
         }
 
@@ -2329,8 +2781,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3);
 
+            if (!Double.isNaN(fast)) {
+                return OptionalDouble.of(fast / 3d);
+            }
+
+            final double[] a = elements;
             return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3));
         }
 
@@ -2429,7 +2886,12 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public boolean contains(final double value) {
-            return N.equals(_1, value) || N.equals(_2, value) || N.equals(_3, value);
+            if (Double.isNaN(value)) {
+                return Double.isNaN(_1) || Double.isNaN(_2) || Double.isNaN(_3);
+            }
+
+            final long bits = Double.doubleToRawLongBits(value);
+            return Double.doubleToRawLongBits(_1) == bits || Double.doubleToRawLongBits(_2) == bits || Double.doubleToRawLongBits(_3) == bits;
         }
 
         /**
@@ -2669,7 +3131,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * String sInf = DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0).toString();  // "(Infinity, -Infinity, 0.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3)"
+         * @return {@code "(_1, _2, _3)"}
          */
         @Override
         public String toString() {
@@ -2695,7 +3157,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {
@@ -2717,7 +3179,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of((double) 10, (double) 20, (double) 30, (double) 40);
+     * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0);
      * double first = tuple._1;         // 10
      * double fourth = tuple._4;        // 40
      * // even arity: sorted 10,20,30,40 -> lower middle 20; statistical median 25.0
@@ -2844,8 +3306,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4);
 
+            if (!Double.isNaN(fast)) {
+                return fast;
+            }
+
+            final double[] a = elements;
             return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4);
         }
 
@@ -2860,7 +3327,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(-2.0, -1.0, 1.0, 2.0);
          * t2.average(); // returns OptionalDouble.of(0.0)
          * DoubleTuple.DoubleTuple4 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0);
-         * tNaN.average().getAsDouble(); // returns Double.NaN
+         * Double.isNaN(tNaN.average().getAsDouble()); // returns true
          * DoubleTuple.DoubleTuple4 tSame = DoubleTuple.of(3.0, 3.0, 3.0, 3.0);
          * tSame.average(); // returns OptionalDouble.of(3.0)
          * }</pre>
@@ -2869,8 +3336,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4);
 
+            if (!Double.isNaN(fast)) {
+                return OptionalDouble.of(fast / 4d);
+            }
+
+            final double[] a = elements;
             return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4));
         }
 
@@ -3107,7 +3579,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * t2.toString(); // returns "(-1.5, 0.0, 3.5, -2.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4)"
+         * @return {@code "(_1, _2, _3, _4)"}
          */
         @Override
         public String toString() {
@@ -3133,7 +3605,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {
@@ -3156,7 +3628,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of((double) 10, (double) 20, (double) 30, (double) 40, (double) 50);
+     * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0);
      * double first = tuple._1;  // 10
      * double fifth = tuple._5;  // 50
      * double sum = tuple.sum();  // 150.0
@@ -3286,8 +3758,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5);
 
+            if (!Double.isNaN(fast)) {
+                return fast;
+            }
+
+            final double[] a = elements;
             return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5);
         }
 
@@ -3302,7 +3779,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(-2.0, -1.0, 0.0, 1.0, 2.0);
          * t2.average(); // returns OptionalDouble.of(0.0)
          * DoubleTuple.DoubleTuple5 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0);
-         * tNaN.average().getAsDouble(); // returns Double.NaN
+         * Double.isNaN(tNaN.average().getAsDouble()); // returns true
          * DoubleTuple.DoubleTuple5 tSame = DoubleTuple.of(4.0, 4.0, 4.0, 4.0, 4.0);
          * tSame.average(); // returns OptionalDouble.of(4.0)
          * }</pre>
@@ -3311,8 +3788,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5);
 
+            if (!Double.isNaN(fast)) {
+                return OptionalDouble.of(fast / 5d);
+            }
+
+            final double[] a = elements;
             return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5));
         }
 
@@ -3554,7 +4036,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * t2.toString(); // returns "(-1.5, 0.0, 3.5, -2.0, 1.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5)"
+         * @return {@code "(_1, _2, _3, _4, _5)"}
          */
         @Override
         public String toString() {
@@ -3580,7 +4062,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {
@@ -3603,7 +4085,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of((double) 10, (double) 20, (double) 30, (double) 40, (double) 50, (double) 60);
+     * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0);
      * double first = tuple._1;                            // 10
      * double sixth = tuple._6;                            // 60
      * DoubleTuple.DoubleTuple6 reversed = tuple.reversed();  // (60, 50, 40, 30, 20, 10)
@@ -3737,8 +4219,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5, _6);
 
+            if (!Double.isNaN(fast)) {
+                return fast;
+            }
+
+            final double[] a = elements;
             return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5, _6);
         }
 
@@ -3753,7 +4240,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(-2.0, -1.0, 0.0, 1.0, 2.0, 3.0);
          * t2.average(); // returns OptionalDouble.of(0.5)
          * DoubleTuple.DoubleTuple6 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0);
-         * tNaN.average().getAsDouble(); // returns Double.NaN
+         * Double.isNaN(tNaN.average().getAsDouble()); // returns true
          * DoubleTuple.DoubleTuple6 tSame = DoubleTuple.of(5.0, 5.0, 5.0, 5.0, 5.0, 5.0);
          * tSame.average(); // returns OptionalDouble.of(5.0)
          * }</pre>
@@ -3762,9 +4249,155 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5, _6);
 
+            if (!Double.isNaN(fast)) {
+                return OptionalDouble.of(fast / 6d);
+            }
+
+            final double[] a = elements;
             return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6));
+        }
+
+        /**
+         * Returns the statistical median of this 6-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the six elements are sorted
+         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         * The mean is IEEE-754 arithmetic, so {@code +Infinity} and {@code -Infinity} middle values yield {@code NaN}; see {@link DoubleTuple#median()}.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).median();   // 3.5
+         * DoubleTuple.of(6.0, 1.0, 4.0, 2.0, 5.0, 3.0).median();   // 3.5
+         * }</pre>
+         *
+         * @return the statistical median of the six elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (2 and 3) without array allocation.
+            double v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            double t;
+            if (Double.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Double.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Double.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v1, v4) > 0) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (Double.compare(v3, v5) > 0) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v0, v1) > 0) {
+                v1 = v0;
+            }
+            if (Double.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Double.compare(v4, v5) > 0) {
+                v4 = v5;
+            }
+            if (Double.compare(v1, v2) > 0) {
+                v2 = v1;
+            }
+            if (Double.compare(v3, v4) > 0) {
+                v3 = v4;
+            }
+            return medianOf(v2, v3);
+        }
+
+        /**
+         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted
+         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).lowerMedian();   // 3.0
+         * DoubleTuple.of(6.0, 1.0, 4.0, 2.0, 5.0, 3.0).lowerMedian();   // 3.0
+         * }</pre>
+         *
+         * @return the lower-median double value when the six elements are sorted
+         * @see #median()
+         */
+        @Override
+        public double lowerMedian() {
+            // Register selection network for rank 2 without array allocation.
+            double v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            double t;
+            if (Double.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Double.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Double.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v1, v4) > 0) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (Double.compare(v3, v5) > 0) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v0, v1) > 0) {
+                v1 = v0;
+            }
+            if (Double.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Double.compare(v4, v5) > 0) {
+                v4 = v5;
+            }
+            if (Double.compare(v1, v2) > 0) {
+                v2 = v1;
+            }
+            if (Double.compare(v3, v4) > 0) {
+                v3 = v4;
+            }
+            if (Double.compare(v2, v3) > 0) {
+                v2 = v3;
+            }
+            return v2;
         }
 
         /**
@@ -3924,7 +4557,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * t2.toString(); // returns "(-1.5, 0.0, 3.5, -2.0, 1.0, 4.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5, _6)"
+         * @return {@code "(_1, _2, _3, _4, _5, _6)"}
          */
         @Override
         public String toString() {
@@ -3950,7 +4583,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {
@@ -3973,7 +4606,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of((double) 10, (double) 20, (double) 30, (double) 40, (double) 50, (double) 60, (double) 70);
+     * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0);
      * double first = tuple._1;           // 10
      * double seventh = tuple._7;         // 70
      * double[] array = tuple.toArray();  // [10, 20, 30, 40, 50, 60, 70]
@@ -4120,8 +4753,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5, _6, _7);
 
+            if (!Double.isNaN(fast)) {
+                return fast;
+            }
+
+            final double[] a = elements;
             return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5, _6, _7);
         }
 
@@ -4148,9 +4786,122 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5, _6, _7);
 
+            if (!Double.isNaN(fast)) {
+                return OptionalDouble.of(fast / 7d);
+            }
+
+            final double[] a = elements;
             return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7));
+        }
+
+        /**
+         * Returns the statistical median of this 7-element tuple as a {@code double}:
+         * the middle value when the seven elements are sorted
+         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0).median();   // 4.0
+         * DoubleTuple.of(7.0, 1.0, 5.0, 2.0, 6.0, 3.0, 4.0).median();   // 4.0
+         * }</pre>
+         *
+         * @return the statistical median of the seven elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted
+         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0).lowerMedian();   // 4.0
+         * DoubleTuple.of(7.0, 1.0, 5.0, 2.0, 6.0, 3.0, 4.0).lowerMedian();   // 4.0
+         * }</pre>
+         *
+         * @return the lower-median double value when the seven elements are sorted
+         * @see #median()
+         */
+        @Override
+        public double lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            double v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
+            double t;
+            if (Double.compare(v1, v2) > 0) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v3, v4) > 0) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (Double.compare(v5, v6) > 0) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v3, v5) > 0) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v4, v6) > 0) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Double.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v2, v6) > 0) {
+                v2 = v6;
+            }
+            if (Double.compare(v0, v4) > 0) {
+                t = v0;
+                v0 = v4;
+                v4 = t;
+            }
+            if (Double.compare(v1, v5) > 0) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v0, v3) > 0) {
+                v3 = v0;
+            }
+            if (Double.compare(v2, v5) > 0) {
+                v2 = v5;
+            }
+            if (Double.compare(v1, v3) > 0) {
+                v3 = v1;
+            }
+            if (Double.compare(v2, v4) > 0) {
+                v2 = v4;
+            }
+            if (Double.compare(v2, v3) > 0) {
+                v3 = v2;
+            }
+            return v3;
         }
 
         /**
@@ -4343,7 +5094,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * String sInf = withInf.toString();   // returns "(Infinity, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5, _6, _7)"
+         * @return {@code "(_1, _2, _3, _4, _5, _6, _7)"}
          */
         @Override
         public String toString() {
@@ -4369,7 +5120,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {
@@ -4392,7 +5143,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of((double) 10, (double) 20, (double) 30, (double) 40, (double) 50, (double) 60, (double) 70, (double) 80);
+     * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0);
      * double first = tuple._1;   // 10
      * double eighth = tuple._8;  // 80
      * DoubleList list = tuple.toList();
@@ -4546,8 +5297,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5, _6, _7, _8);
 
+            if (!Double.isNaN(fast)) {
+                return fast;
+            }
+
+            final double[] a = elements;
             return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
@@ -4574,9 +5330,217 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5, _6, _7, _8);
 
+            if (!Double.isNaN(fast)) {
+                return OptionalDouble.of(fast / 8d);
+            }
+
+            final double[] a = elements;
             return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7, _8));
+        }
+
+        /**
+         * Returns the statistical median of this 8-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the eight elements are sorted
+         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         * The mean is IEEE-754 arithmetic, so {@code +Infinity} and {@code -Infinity} middle values yield {@code NaN}; see {@link DoubleTuple#median()}.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).median();   // 4.5
+         * DoubleTuple.of(8.0, 1.0, 6.0, 2.0, 7.0, 3.0, 5.0, 4.0).median();   // 4.5
+         * }</pre>
+         *
+         * @return the statistical median of the eight elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (3 and 4) without array allocation.
+            double v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            double t;
+            if (Double.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Double.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Double.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v6, v7) > 0) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (Double.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v1, v3) > 0) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (Double.compare(v4, v6) > 0) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v5, v7) > 0) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (Double.compare(v1, v2) > 0) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v5, v6) > 0) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v0, v4) > 0) {
+                v4 = v0;
+            }
+            if (Double.compare(v3, v7) > 0) {
+                v3 = v7;
+            }
+            if (Double.compare(v1, v5) > 0) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v2, v6) > 0) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v1, v4) > 0) {
+                v4 = v1;
+            }
+            if (Double.compare(v3, v6) > 0) {
+                v3 = v6;
+            }
+            if (Double.compare(v2, v4) > 0) {
+                v4 = v2;
+            }
+            if (Double.compare(v3, v5) > 0) {
+                v3 = v5;
+            }
+            return medianOf(v3, v4);
+        }
+
+        /**
+         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted
+         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).lowerMedian();   // 4.0
+         * DoubleTuple.of(8.0, 1.0, 6.0, 2.0, 7.0, 3.0, 5.0, 4.0).lowerMedian();   // 4.0
+         * }</pre>
+         *
+         * @return the lower-median double value when the eight elements are sorted
+         * @see #median()
+         */
+        @Override
+        public double lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            double v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            double t;
+            if (Double.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Double.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Double.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v6, v7) > 0) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (Double.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v1, v3) > 0) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (Double.compare(v4, v6) > 0) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v5, v7) > 0) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (Double.compare(v1, v2) > 0) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v5, v6) > 0) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v0, v4) > 0) {
+                v4 = v0;
+            }
+            if (Double.compare(v3, v7) > 0) {
+                v3 = v7;
+            }
+            if (Double.compare(v1, v5) > 0) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v2, v6) > 0) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v1, v4) > 0) {
+                v4 = v1;
+            }
+            if (Double.compare(v3, v6) > 0) {
+                v3 = v6;
+            }
+            if (Double.compare(v2, v4) > 0) {
+                v4 = v2;
+            }
+            if (Double.compare(v3, v5) > 0) {
+                v3 = v5;
+            }
+            if (Double.compare(v3, v4) > 0) {
+                v3 = v4;
+            }
+            return v3;
         }
 
         /**
@@ -4772,7 +5736,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * String sInf = withInf.toString();   // returns "(Infinity, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5, _6, _7, _8)"
+         * @return {@code "(_1, _2, _3, _4, _5, _6, _7, _8)"}
          */
         @Override
         public String toString() {
@@ -4798,7 +5762,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {
@@ -4821,7 +5785,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of((double) 10, (double) 20, (double) 30, (double) 40, (double) 50, (double) 60, (double) 70, (double) 80, (double) 90);
+     * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0);
      * double first = tuple._1;      // 10
      * double ninth = tuple._9;      // 90
      * int arity = tuple.arity();  // 9
@@ -4980,8 +5944,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5, _6, _7, _8, _9);
 
+            if (!Double.isNaN(fast)) {
+                return fast;
+            }
+
+            final double[] a = elements;
             return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
@@ -5008,9 +5977,138 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double[] a = elements;
+            final double fast = fastCompensatedSum(_1, _2, _3, _4, _5, _6, _7, _8, _9);
 
+            if (!Double.isNaN(fast)) {
+                return OptionalDouble.of(fast / 9d);
+            }
+
+            final double[] a = elements;
             return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7, _8, _9));
+        }
+
+        /**
+         * Returns the statistical median of this 9-element tuple as a {@code double}:
+         * the middle value when the nine elements are sorted
+         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0).median();   // 5.0
+         * DoubleTuple.of(9.0, 1.0, 7.0, 2.0, 8.0, 3.0, 6.0, 4.0, 5.0).median();   // 5.0
+         * }</pre>
+         *
+         * @return the statistical median of the nine elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted
+         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0).lowerMedian();   // 5.0
+         * DoubleTuple.of(9.0, 1.0, 7.0, 2.0, 8.0, 3.0, 6.0, 4.0, 5.0).lowerMedian();   // 5.0
+         * }</pre>
+         *
+         * @return the lower-median double value when the nine elements are sorted
+         * @see #median()
+         */
+        @Override
+        public double lowerMedian() {
+            // Register selection network for rank 4 without array allocation.
+            double v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
+            double t;
+            if (Double.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Double.compare(v3, v4) > 0) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (Double.compare(v6, v7) > 0) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (Double.compare(v1, v2) > 0) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (Double.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v7, v8) > 0) {
+                t = v7;
+                v7 = v8;
+                v8 = t;
+            }
+            if (Double.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Double.compare(v3, v4) > 0) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (Double.compare(v6, v7) > 0) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (Double.compare(v0, v3) > 0) {
+                v3 = v0;
+            }
+            if (Double.compare(v3, v6) > 0) {
+                v6 = v3;
+            }
+            if (Double.compare(v1, v4) > 0) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (Double.compare(v4, v7) > 0) {
+                v4 = v7;
+            }
+            if (Double.compare(v1, v4) > 0) {
+                v4 = v1;
+            }
+            if (Double.compare(v2, v5) > 0) {
+                t = v2;
+                v2 = v5;
+                v5 = t;
+            }
+            if (Double.compare(v5, v8) > 0) {
+                v5 = v8;
+            }
+            if (Double.compare(v2, v5) > 0) {
+                v2 = v5;
+            }
+            if (Double.compare(v2, v6) > 0) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            if (Double.compare(v4, v6) > 0) {
+                v4 = v6;
+            }
+            if (Double.compare(v2, v4) > 0) {
+                v4 = v2;
+            }
+            return v4;
         }
 
         /**
@@ -5208,7 +6306,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * String sInf = withInf.toString();   // returns "(Infinity, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5, _6, _7, _8, _9)"
+         * @return {@code "(_1, _2, _3, _4, _5, _6, _7, _8, _9)"}
          */
         @Override
         public String toString() {
@@ -5234,7 +6332,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the internal array of double elements
          */
         @Override
-        protected double[] elements() {
+        double[] elements() {
             double[] a = elements;
 
             if (a == null) {

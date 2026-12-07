@@ -2495,6 +2495,63 @@ class PrimitiveTupleTest {
             Optional<IntTuple2> filtered = tuple.filter(t -> t._1 == 0);
             assertTrue(filtered.isPresent());
         }
+
+        @Test
+        void sealedHierarchyExposesPublicZeroArityTypesWithoutLeakingInternalCache() throws Exception {
+            final Class<?>[] families = { BooleanTuple.class, ByteTuple.class, CharTuple.class, ShortTuple.class, IntTuple.class, LongTuple.class,
+                    FloatTuple.class, DoubleTuple.class };
+            final Class<?>[] zeroTypes = { BooleanTuple.BooleanTuple0.class, ByteTuple.ByteTuple0.class, CharTuple.CharTuple0.class,
+                    ShortTuple.ShortTuple0.class, IntTuple.IntTuple0.class, LongTuple.LongTuple0.class, FloatTuple.FloatTuple0.class,
+                    DoubleTuple.DoubleTuple0.class };
+
+            for (int i = 0; i < families.length; i++) {
+                final Class<?> family = families[i];
+                final Class<?> zeroType = zeroTypes[i];
+
+                // *Tuple0 must be public static final so external Java 21+ pattern-matching switches are exhaustive without default.
+                assertTrue(Modifier.isPublic(zeroType.getModifiers()), zeroType.getSimpleName() + " should be public");
+                assertTrue(Modifier.isStatic(zeroType.getModifiers()), zeroType.getSimpleName() + " should be static");
+                assertTrue(Modifier.isFinal(zeroType.getModifiers()), zeroType.getSimpleName() + " should be final");
+
+                // *Tuple0 constructors remain non-public so the singleton empty instance cannot be bypassed externally.
+                for (final var ctor : zeroType.getDeclaredConstructors()) {
+                    assertFalse(Modifier.isPublic(ctor.getModifiers()), zeroType.getSimpleName() + " constructor must not be public");
+                    assertFalse(Modifier.isProtected(ctor.getModifiers()), zeroType.getSimpleName() + " constructor must not be protected");
+                }
+
+                // Internal mutable cache field and helper must stay package-private rather than protected/public.
+                final int fieldMods = family.getDeclaredField("elements").getModifiers();
+                assertFalse(Modifier.isPublic(fieldMods) || Modifier.isProtected(fieldMods));
+                final int methodMods = family.getDeclaredMethod("elements").getModifiers();
+                assertFalse(Modifier.isPublic(methodMods) || Modifier.isProtected(methodMods));
+
+                for (final var ctor : family.getDeclaredConstructors()) {
+                    assertFalse(Modifier.isPublic(ctor.getModifiers()) || Modifier.isProtected(ctor.getModifiers()));
+                }
+            }
+
+            // Exhaustive pattern-matching switch over sealed IntTuple<?> without a default branch.
+            final List<IntTuple<?>> samples = List.<IntTuple<?>> of(IntTuple.from(new int[0]), IntTuple.of(1), IntTuple.of(1, 2), IntTuple.of(1, 2, 3),
+                    IntTuple.of(1, 2, 3, 4), IntTuple.of(1, 2, 3, 4, 5), IntTuple.of(1, 2, 3, 4, 5, 6), IntTuple.of(1, 2, 3, 4, 5, 6, 7),
+                    IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8), IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9));
+
+            for (int expectedArity = 0; expectedArity < samples.size(); expectedArity++) {
+                final IntTuple<?> sample = samples.get(expectedArity);
+                final int matchedArity = switch (sample) {
+                    case IntTuple.IntTuple0 ignored -> 0;
+                    case IntTuple.IntTuple1 ignored -> 1;
+                    case IntTuple.IntTuple2 ignored -> 2;
+                    case IntTuple.IntTuple3 ignored -> 3;
+                    case IntTuple.IntTuple4 ignored -> 4;
+                    case IntTuple.IntTuple5 ignored -> 5;
+                    case IntTuple.IntTuple6 ignored -> 6;
+                    case IntTuple.IntTuple7 ignored -> 7;
+                    case IntTuple.IntTuple8 ignored -> 8;
+                    case IntTuple.IntTuple9 ignored -> 9;
+                };
+                assertEquals(expectedArity, matchedArity);
+            }
+        }
     }
 
     private static void assertSealedTupleFamily(final Class<?> tupleType, final Class<?>... permittedTypes) {

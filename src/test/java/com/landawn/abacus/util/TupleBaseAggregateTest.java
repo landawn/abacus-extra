@@ -653,6 +653,56 @@ class TupleBaseAggregateTest {
             assertFalse((boolean) doubleEquals.invoke(doubleNaN, DoubleTuple.of(Double.NaN)));
             assertFalse((boolean) doubleEquals.invoke(doubleNaN, (Object) null));
         }
+
+        @Test
+        void baseToStringAndStreamMatchArityOverridesWithoutPinningUncachedArrays() {
+            Base booleanToString = Base.of(BooleanTuple.class, "toString", String.class);
+            Base byteToString = Base.of(ByteTuple.class, "toString", String.class);
+            Base charToString = Base.of(CharTuple.class, "toString", String.class);
+            Base shortToString = Base.of(ShortTuple.class, "toString", String.class);
+            Base intToString = Base.of(IntTuple.class, "toString", String.class);
+            Base longToString = Base.of(LongTuple.class, "toString", String.class);
+            Base floatToString = Base.of(FloatTuple.class, "toString", String.class);
+            Base doubleToString = Base.of(DoubleTuple.class, "toString", String.class);
+
+            assertEquals("()", booleanToString.invoke(BooleanTuple.from(new boolean[0])));
+            assertEquals("(true)", booleanToString.invoke(BooleanTuple.of(true)));
+            assertEquals("(true, false, true)", booleanToString.invoke(BooleanTuple.of(true, false, true)));
+
+            assertEquals("()", byteToString.invoke(ByteTuple.from(new byte[0])));
+            assertEquals("(1, -2, 3)", byteToString.invoke(ByteTuple.of((byte) 1, (byte) -2, (byte) 3)));
+
+            assertEquals("()", charToString.invoke(CharTuple.from(new char[0])));
+            assertEquals("(A, Z)", charToString.invoke(CharTuple.of('A', 'Z')));
+
+            assertEquals("()", shortToString.invoke(ShortTuple.from(new short[0])));
+            assertEquals("(-5, 9)", shortToString.invoke(ShortTuple.of((short) -5, (short) 9)));
+
+            assertEquals("()", intToString.invoke(IntTuple.from(new int[0])));
+            assertEquals("(10, 20, 30)", intToString.invoke(IntTuple.of(10, 20, 30)));
+
+            assertEquals("()", longToString.invoke(LongTuple.from(new long[0])));
+            assertEquals("(" + Long.MIN_VALUE + ", " + Long.MAX_VALUE + ")", longToString.invoke(LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE)));
+
+            assertEquals("()", floatToString.invoke(FloatTuple.from(new float[0])));
+            assertEquals("(NaN, -0.0)", floatToString.invoke(FloatTuple.of(Float.NaN, -0.0f)));
+
+            assertEquals("()", doubleToString.invoke(DoubleTuple.from(new double[0])));
+            assertEquals("(NaN, -0.0, Infinity)", doubleToString.invoke(DoubleTuple.of(Double.NaN, -0.0, Double.POSITIVE_INFINITY)));
+
+            // Base stream() must not populate this.elements when initially null, and must reuse it when already cached.
+            Base booleanStream = Base.of(BooleanTuple.class, "stream", com.landawn.abacus.util.stream.Stream.class);
+            BooleanTuple.BooleanTuple3 boolTriple = BooleanTuple.of(true, false, true);
+            assertEquals(List.of(true, false, true), ((com.landawn.abacus.util.stream.Stream<?>) booleanStream.invoke(boolTriple)).toList());
+            assertTrue(boolTriple.elements == null);
+
+            Base intStream = Base.of(IntTuple.class, "stream", com.landawn.abacus.util.stream.IntStream.class);
+            IntTuple.IntTuple3 intTriple = IntTuple.of(7, 8, 9);
+            assertArrayEquals(new int[] { 7, 8, 9 }, ((com.landawn.abacus.util.stream.IntStream) intStream.invoke(intTriple)).toArray());
+            assertTrue(intTriple.elements == null);
+            intTriple.elements();
+            assertArrayEquals(new int[] { 7, 8, 9 }, ((com.landawn.abacus.util.stream.IntStream) intStream.invoke(intTriple)).toArray());
+        }
     }
 
     private static void assertArrayUnchanged(IntTuple.IntTuple3 tuple, int[] expected) {

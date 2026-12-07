@@ -36,8 +36,10 @@ import com.landawn.abacus.util.stream.CharStream;
  *
  * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
  * overloads to create a specific arity; {@link #from(char[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, and
- * element-wise functional helpers, along with inherited whole-tuple helpers
+ * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * {@link #forEach(Throwables.CharConsumer) forEach} iteration helpers (with element-unpacking
+ * {@code accept}/{@code map}/{@code filter} overloads on {@link CharTuple2} and {@link CharTuple3}),
+ * along with inherited whole-tuple helpers
  * {@link #accept(Throwables.Consumer) accept},
  * {@link #map(Throwables.Function) map},
  * {@link #filter(Throwables.Predicate) filter}, and
@@ -66,18 +68,19 @@ import com.landawn.abacus.util.stream.CharStream;
  * @see DoubleTuple
  */
 @SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@com.landawn.abacus.annotation.Immutable
 public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends PrimitiveTuple<TP>
         permits CharTuple0, CharTuple1, CharTuple2, CharTuple3, CharTuple4, CharTuple5, CharTuple6, CharTuple7, CharTuple8, CharTuple9 {
 
-    /** Internal element storage; lazily initialized when {@link #elements()} is first called. */
-    protected volatile char[] elements;
+    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
+    volatile char[] elements;
 
     /**
-     * Protected constructor for subclass instantiation.
+     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(char)}, {@link #of(char, char)}, etc., to create tuple instances.
      */
-    protected CharTuple() {
+    CharTuple() {
     }
 
     /**
@@ -596,7 +599,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
             throw new NoSuchElementException("Cannot compute lowerMedian() for an empty tuple");
         }
 
-        N.sort(a);
+        java.util.Arrays.sort(a);
 
         return a[(a.length - 1) / 2];
     }
@@ -829,7 +832,9 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @see #toList()
      */
     public CharStream stream() {
-        return CharStream.of(elements());
+        final char[] a = elements;
+
+        return CharStream.of(a != null ? a : toArray());
     }
 
     /**
@@ -933,6 +938,42 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
+     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
+     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}. Each {@code char} element is appended directly as its raw, unquoted, unescaped UTF-16 code unit.
+     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * CharTuple.of('A', 'B', 'C').toString();   // returns "(A, B, C)"
+     * CharTuple.from(new char[0]).toString();   // returns "()"
+     * }</pre>
+     *
+     * @return a string representation of this tuple
+     */
+    @Override
+    public String toString() {
+        final char[] a = elements();
+
+        if (a.length == 0) {
+            return "()";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('(').append(a[0]);
+
+            for (int i = 1; i < a.length; i++) {
+                sb.append(", ").append(a[i]);
+            }
+
+            return sb.append(')').toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    /**
      * Returns the internal array containing all char elements in this tuple.
      * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
      * Modifying the returned array will compromise the immutability of this tuple.
@@ -941,7 +982,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      *
      * @return the internal array of char elements
      */
-    protected abstract char[] elements();
+    abstract char[] elements();
 
     private static char minOf(final char a, final char b) {
         return a <= b ? a : b;
@@ -954,14 +995,16 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     /**
      * An empty {@code CharTuple} (arity 0).
      * <p>
-     * Package-private; callers obtain the shared instance only via {@link #from(char[])} with a
+     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
+     * {@link CharTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
+     * remains package-private; callers obtain the shared instance via {@link #from(char[])} with a
      * {@code null} or zero-length array (deprecated). Aggregate contracts for the empty instance:
      * {@link #sum()} is {@code 0}, {@link #average()} is empty, and
      * {@link #min()}, {@link #max()}, and {@link #lowerMedian()} throw
      * {@link NoSuchElementException}. {@link #reversed()} returns this same instance.
      * </p>
      */
-    static final class CharTuple0 extends CharTuple<CharTuple0> {
+    public static final class CharTuple0 extends CharTuple<CharTuple0> {
 
         /** The shared empty char tuple. */
         private static final CharTuple0 EMPTY = new CharTuple0();
@@ -1128,7 +1171,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return an empty char array
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             return N.EMPTY_CHAR_ARRAY;
         }
     }
@@ -1490,7 +1533,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing the single element
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {
@@ -1604,7 +1647,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return N.min(_1, _2);
+            return minOf(_1, _2);
         }
 
         /**
@@ -1632,7 +1675,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return N.max(_1, _2);
+            return maxOf(_1, _2);
         }
 
         /**
@@ -1716,7 +1759,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            return N.min(_1, _2);
+            return minOf(_1, _2);
         }
 
         /**
@@ -2039,7 +2082,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing all elements in order
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {
@@ -2155,7 +2198,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return N.min(_1, _2, _3);
+            return minOf(minOf(_1, _2), _3);
         }
 
         /**
@@ -2183,7 +2226,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return N.max(_1, _2, _3);
+            return maxOf(maxOf(_1, _2), _3);
         }
 
         /**
@@ -2268,7 +2311,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            return N.median(_1, _2, _3);
+            return maxOf(minOf(_1, _2), minOf(maxOf(_1, _2), _3));
         }
 
         /**
@@ -2592,7 +2635,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing all elements in order
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {
@@ -3026,7 +3069,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing all elements in order
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {
@@ -3482,7 +3525,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing all elements in order
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {
@@ -3685,6 +3728,68 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6) / 6d);
+        }
+
+        /**
+         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted
+         * by unsigned code-unit value.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('A', 'B', 'C', 'D', 'E', 'F').lowerMedian();   // 'C'
+         * CharTuple.of('F', 'A', 'D', 'B', 'E', 'C').lowerMedian();   // 'C'
+         * }</pre>
+         *
+         * @return the lower-median char value when the six elements are sorted
+         * @see #min()
+         * @see #max()
+         */
+        @Override
+        public char lowerMedian() {
+            // Register selection network for rank 2 without array allocation.
+            char v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            char t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v4) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (v3 > v5) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            v1 = maxOf(v0, v1);
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            v4 = minOf(v4, v5);
+            v2 = maxOf(v1, v2);
+            v3 = minOf(v3, v4);
+            v2 = minOf(v2, v3);
+            return v2;
         }
 
         /**
@@ -3897,7 +4002,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing all elements in order
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {
@@ -4013,7 +4118,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * CharTuple.CharTuple7 same = CharTuple.of('x', 'x', 'x', 'x', 'x', 'x', 'x');
          * char min3 = same.min();   // 'x'
          *
-         * // boundary: space char (' ' = 32) is minimum
+         * // lowest printable ASCII char (' ' = 32) is minimum in this tuple
          * CharTuple.CharTuple7 bnd = CharTuple.of(' ', 'a', 'b', 'c', 'd', 'e', 'f');
          * char min4 = bnd.min();   // ' '
          * }</pre>
@@ -4104,6 +4209,84 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7) / 7d);
+        }
+
+        /**
+         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted
+         * by unsigned code-unit value.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G').lowerMedian();   // 'D'
+         * CharTuple.of('G', 'A', 'E', 'B', 'F', 'C', 'D').lowerMedian();   // 'D'
+         * }</pre>
+         *
+         * @return the lower-median char value when the seven elements are sorted
+         * @see #min()
+         * @see #max()
+         */
+        @Override
+        public char lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            char v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
+            char t;
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v5 > v6) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v3 > v5) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (v4 > v6) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            v2 = minOf(v2, v6);
+            if (v0 > v4) {
+                t = v0;
+                v0 = v4;
+                v4 = t;
+            }
+            if (v1 > v5) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            v3 = maxOf(v0, v3);
+            v2 = minOf(v2, v5);
+            v3 = maxOf(v1, v3);
+            v2 = minOf(v2, v4);
+            v3 = maxOf(v2, v3);
+            return v3;
         }
 
         /**
@@ -4318,7 +4501,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing all elements in order
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {
@@ -4441,7 +4624,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * CharTuple.CharTuple8 same = CharTuple.of('x', 'x', 'x', 'x', 'x', 'x', 'x', 'x');
          * char min3 = same.min();   // 'x'
          *
-         * // boundary: space char (' ' = 32) is minimum
+         * // lowest printable ASCII char (' ' = 32) is minimum in this tuple
          * CharTuple.CharTuple8 bnd = CharTuple.of(' ', 'a', 'b', 'c', 'd', 'e', 'f', 'g');
          * char min4 = bnd.min();   // ' '
          * }</pre>
@@ -4532,6 +4715,95 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7 + _8) / 8d);
+        }
+
+        /**
+         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted
+         * by unsigned code-unit value.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H').lowerMedian();   // 'D'
+         * CharTuple.of('H', 'A', 'F', 'B', 'G', 'C', 'E', 'D').lowerMedian();   // 'D'
+         * }</pre>
+         *
+         * @return the lower-median char value when the eight elements are sorted
+         * @see #min()
+         * @see #max()
+         */
+        @Override
+        public char lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            char v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            char t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v3) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (v4 > v6) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (v5 > v7) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v5 > v6) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v0, v4);
+            v3 = minOf(v3, v7);
+            if (v1 > v5) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (v2 > v6) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v1, v4);
+            v3 = minOf(v3, v6);
+            v4 = maxOf(v2, v4);
+            v3 = minOf(v3, v5);
+            v3 = minOf(v3, v4);
+            return v3;
         }
 
         /**
@@ -4748,7 +5020,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing all elements in order
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {
@@ -4875,7 +5147,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * CharTuple.CharTuple9 same = CharTuple.of('x', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x');
          * char min3 = same.min();   // 'x'
          *
-         * // boundary: space char (' ' = 32) is minimum
+         * // lowest printable ASCII char (' ' = 32) is minimum in this tuple
          * CharTuple.CharTuple9 bnd = CharTuple.of(' ', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h');
          * char min4 = bnd.min();   // ' '
          * }</pre>
@@ -4966,6 +5238,96 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9) / 9d);
+        }
+
+        /**
+         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted
+         * by unsigned code-unit value.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I').lowerMedian();   // 'E'
+         * CharTuple.of('I', 'A', 'G', 'B', 'H', 'C', 'F', 'D', 'E').lowerMedian();   // 'E'
+         * }</pre>
+         *
+         * @return the lower-median char value when the nine elements are sorted
+         * @see #min()
+         * @see #max()
+         */
+        @Override
+        public char lowerMedian() {
+            // Register selection network for rank 4 without array allocation.
+            char v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
+            char t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v7 > v8) {
+                t = v7;
+                v7 = v8;
+                v8 = t;
+            }
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            v3 = maxOf(v0, v3);
+            v6 = maxOf(v3, v6);
+            if (v1 > v4) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            v4 = minOf(v4, v7);
+            v4 = maxOf(v1, v4);
+            if (v2 > v5) {
+                t = v2;
+                v2 = v5;
+                v5 = t;
+            }
+            v5 = minOf(v5, v8);
+            v2 = minOf(v2, v5);
+            if (v2 > v6) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            v4 = minOf(v4, v6);
+            v4 = maxOf(v2, v4);
+            return v4;
         }
 
         /**
@@ -5183,7 +5545,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a char array containing all elements in order
          */
         @Override
-        protected char[] elements() {
+        char[] elements() {
             char[] a = elements;
 
             if (a == null) {

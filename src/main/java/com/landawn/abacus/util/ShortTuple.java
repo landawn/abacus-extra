@@ -36,8 +36,10 @@ import com.landawn.abacus.util.stream.ShortStream;
  *
  * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
  * overloads to create a specific arity; {@link #from(short[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, and
- * element-wise functional helpers, along with inherited whole-tuple helpers
+ * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * {@link #forEach(Throwables.ShortConsumer) forEach} iteration helpers (with element-unpacking
+ * {@code accept}/{@code map}/{@code filter} overloads on {@link ShortTuple2} and {@link ShortTuple3}),
+ * along with inherited whole-tuple helpers
  * {@link #accept(Throwables.Consumer) accept},
  * {@link #map(Throwables.Function) map},
  * {@link #filter(Throwables.Predicate) filter}, and
@@ -64,18 +66,19 @@ import com.landawn.abacus.util.stream.ShortStream;
  * @see DoubleTuple
  */
 @SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@com.landawn.abacus.annotation.Immutable
 public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends PrimitiveTuple<TP>
         permits ShortTuple0, ShortTuple1, ShortTuple2, ShortTuple3, ShortTuple4, ShortTuple5, ShortTuple6, ShortTuple7, ShortTuple8, ShortTuple9 {
 
-    /** Internal element storage; lazily initialized when {@link #elements()} is first called. */
-    protected volatile short[] elements;
+    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
+    volatile short[] elements;
 
     /**
-     * Protected constructor for subclass instantiation.
+     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(short)}, {@link #of(short, short)}, etc., to create tuple instances.
      */
-    protected ShortTuple() {
+    ShortTuple() {
     }
 
     /**
@@ -486,6 +489,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @return the minimum short value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #max()
+     * @see #median()
      * @see #lowerMedian()
      */
     public short min() throws NoSuchElementException {
@@ -524,6 +528,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @return the maximum short value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #min()
+     * @see #median()
      * @see #lowerMedian()
      */
     public short max() throws NoSuchElementException {
@@ -549,8 +554,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
      * t.sum();                           // returns 6  (int, not short)
      *
-     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 100, (short) 200);
-     * pair.sum();                        // returns 300
+     * // result can exceed the short range; returned as int (not truncated)
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 20000, (short) 20000);
+     * pair.sum();                        // returns 40000
      *
      * // Edge: empty tuple returns 0
      * ShortTuple<?> empty = ShortTuple.from(new short[0]);
@@ -644,7 +650,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         // Sort the detached copy directly instead of retaining a cache and copying it again for selection.
-        N.sort(a);
+        java.util.Arrays.sort(a);
         final int middle = a.length / 2;
 
         return a.length % 2 == 0 ? (a[middle - 1] + a[middle]) / 2d : a[middle];
@@ -696,7 +702,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
             throw new NoSuchElementException("Cannot compute lowerMedian() for an empty tuple");
         }
 
-        N.sort(a);
+        java.util.Arrays.sort(a);
 
         return a[(a.length - 1) / 2];
     }
@@ -916,7 +922,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @see #toList()
      */
     public ShortStream stream() {
-        return ShortStream.of(elements());
+        final short[] a = elements;
+
+        return ShortStream.of(a != null ? a : toArray());
     }
 
     /**
@@ -1008,6 +1016,42 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
+     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
+     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * ShortTuple.of((short) 1, (short) 2, (short) 3).toString();   // returns "(1, 2, 3)"
+     * ShortTuple.from(new short[0]).toString();   // returns "()"
+     * }</pre>
+     *
+     * @return a string representation of this tuple
+     */
+    @Override
+    public String toString() {
+        final short[] a = elements();
+
+        if (a.length == 0) {
+            return "()";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('(').append(a[0]);
+
+            for (int i = 1; i < a.length; i++) {
+                sb.append(", ").append(a[i]);
+            }
+
+            return sb.append(')').toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    /**
      * Returns the internal array containing all short elements in this tuple.
      * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
      * Modifying the returned array will compromise the immutability of this tuple.
@@ -1016,7 +1060,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      *
      * @return the internal array of short elements
      */
-    protected abstract short[] elements();
+    abstract short[] elements();
 
     private static short minOf(final short a, final short b) {
         return a <= b ? a : b;
@@ -1029,13 +1073,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     /**
      * An empty ShortTuple containing no elements (arity 0).
      * <p>
-     * This package-private class is exposed only through the base {@code ShortTuple} type
-     * via the singleton instance returned by {@link #from(short[])} when invoked with a
+     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
+     * {@link ShortTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
+     * remains package-private; callers obtain the shared instance via {@link #from(short[])} with a
      * {@code null} or zero-length array. {@link #sum()} returns 0 and {@link #average()} returns an empty {@code OptionalDouble}, while
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw {@link java.util.NoSuchElementException}.
      * </p>
      */
-    static final class ShortTuple0 extends ShortTuple<ShortTuple0> {
+    public static final class ShortTuple0 extends ShortTuple<ShortTuple0> {
 
         /** The shared empty short tuple. */
         private static final ShortTuple0 EMPTY = new ShortTuple0();
@@ -1214,7 +1259,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return an empty short array
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             return N.EMPTY_SHORT_ARRAY;
         }
     }
@@ -1223,7 +1268,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * A {@code ShortTuple} containing exactly one {@code short} element.
      * <p>
      * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
+     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
      * that single element.
      * </p>
      *
@@ -1594,7 +1639,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {
@@ -1790,12 +1835,12 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE).median();   // -0.5
          * }</pre>
          *
-         * @return {@code ((_1 + _2) / 2.0)} with operands widened to {@code double}
+         * @return {@code (_1 + _2) / 2.0}
          * @see #lowerMedian()
          */
         @Override
         public double median() {
-            return ((double) _1 + (double) _2) / 2d;
+            return (_1 + _2) / 2d;
         }
 
         /**
@@ -2137,7 +2182,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {
@@ -2340,7 +2385,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            return N.median(_1, _2, _3);
+            return lowerMedian();
         }
 
         /**
@@ -2366,7 +2411,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public short lowerMedian() {
-            return N.median(_1, _2, _3);
+            return (short) Math.max(Math.min(_1, _2), Math.min(Math.max(_1, _2), _3));
         }
 
         /**
@@ -2683,7 +2728,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {
@@ -3070,7 +3115,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {
@@ -3476,7 +3521,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {
@@ -3659,6 +3704,126 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
+         * Returns the statistical median of this 6-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the six elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6).median();   // 3.5
+         * ShortTuple.of((short) 6, (short) 1, (short) 4, (short) 2, (short) 5, (short) 3).median();   // 3.5
+         * }</pre>
+         *
+         * @return the statistical median of the six elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (2 and 3) without array allocation.
+            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            short t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v4) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (v3 > v5) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            v1 = maxOf(v0, v1);
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            v4 = minOf(v4, v5);
+            v2 = maxOf(v1, v2);
+            v3 = minOf(v3, v4);
+            return (v2 + v3) / 2d;
+        }
+
+        /**
+         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6).lowerMedian();   // (short) 3
+         * ShortTuple.of((short) 6, (short) 1, (short) 4, (short) 2, (short) 5, (short) 3).lowerMedian();   // (short) 3
+         * }</pre>
+         *
+         * @return the lower-median short value when the six elements are sorted
+         * @see #median()
+         */
+        @Override
+        public short lowerMedian() {
+            // Register selection network for rank 2 without array allocation.
+            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            short t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v4) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (v3 > v5) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            v1 = maxOf(v0, v1);
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            v4 = minOf(v4, v5);
+            v2 = maxOf(v1, v2);
+            v3 = minOf(v3, v4);
+            v2 = minOf(v2, v3);
+            return v2;
+        }
+
+        /**
          * Returns a new ShortTuple.ShortTuple6 with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -3824,7 +3989,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {
@@ -4017,6 +4182,100 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
+         * Returns the statistical median of this 7-element tuple as a {@code double}:
+         * the middle value when the seven elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7).median();   // 4.0
+         * ShortTuple.of((short) 7, (short) 1, (short) 5, (short) 2, (short) 6, (short) 3, (short) 4).median();   // 4.0
+         * }</pre>
+         *
+         * @return the statistical median of the seven elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7).lowerMedian();   // (short) 4
+         * ShortTuple.of((short) 7, (short) 1, (short) 5, (short) 2, (short) 6, (short) 3, (short) 4).lowerMedian();   // (short) 4
+         * }</pre>
+         *
+         * @return the lower-median short value when the seven elements are sorted
+         * @see #median()
+         */
+        @Override
+        public short lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
+            short t;
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v5 > v6) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v3 > v5) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (v4 > v6) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            v2 = minOf(v2, v6);
+            if (v0 > v4) {
+                t = v0;
+                v0 = v4;
+                v4 = t;
+            }
+            if (v1 > v5) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            v3 = maxOf(v0, v3);
+            v2 = minOf(v2, v5);
+            v3 = maxOf(v1, v3);
+            v2 = minOf(v2, v4);
+            v3 = maxOf(v2, v3);
+            return v3;
+        }
+
+        /**
          * Returns a new ShortTuple.ShortTuple7 with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -4195,7 +4454,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {
@@ -4399,6 +4658,180 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
+         * Returns the statistical median of this 8-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the eight elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8).median();   // 4.5
+         * ShortTuple.of((short) 8, (short) 1, (short) 6, (short) 2, (short) 7, (short) 3, (short) 5, (short) 4).median();   // 4.5
+         * }</pre>
+         *
+         * @return the statistical median of the eight elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (3 and 4) without array allocation.
+            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            short t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v3) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (v4 > v6) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (v5 > v7) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v5 > v6) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v0, v4);
+            v3 = minOf(v3, v7);
+            if (v1 > v5) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (v2 > v6) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v1, v4);
+            v3 = minOf(v3, v6);
+            v4 = maxOf(v2, v4);
+            v3 = minOf(v3, v5);
+            return (v3 + v4) / 2d;
+        }
+
+        /**
+         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8).lowerMedian();   // (short) 4
+         * ShortTuple.of((short) 8, (short) 1, (short) 6, (short) 2, (short) 7, (short) 3, (short) 5, (short) 4).lowerMedian();   // (short) 4
+         * }</pre>
+         *
+         * @return the lower-median short value when the eight elements are sorted
+         * @see #median()
+         */
+        @Override
+        public short lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            short t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v2 > v3) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (v0 > v2) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (v1 > v3) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (v4 > v6) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (v5 > v7) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v5 > v6) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v0, v4);
+            v3 = minOf(v3, v7);
+            if (v1 > v5) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (v2 > v6) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            v4 = maxOf(v1, v4);
+            v3 = minOf(v3, v6);
+            v4 = maxOf(v2, v4);
+            v3 = minOf(v3, v5);
+            v3 = minOf(v3, v4);
+            return v3;
+        }
+
+        /**
          * Returns a new ShortTuple.ShortTuple8 with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -4579,7 +5012,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {
@@ -4788,6 +5221,112 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
+         * Returns the statistical median of this 9-element tuple as a {@code double}:
+         * the middle value when the nine elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9).median();   // 5.0
+         * ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 2, (short) 8, (short) 3, (short) 6, (short) 4, (short) 5).median();   // 5.0
+         * }</pre>
+         *
+         * @return the statistical median of the nine elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9).lowerMedian();   // (short) 5
+         * ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 2, (short) 8, (short) 3, (short) 6, (short) 4, (short) 5).lowerMedian();   // (short) 5
+         * }</pre>
+         *
+         * @return the lower-median short value when the nine elements are sorted
+         * @see #median()
+         */
+        @Override
+        public short lowerMedian() {
+            // Register selection network for rank 4 without array allocation.
+            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
+            short t;
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (v1 > v2) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (v4 > v5) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (v7 > v8) {
+                t = v7;
+                v7 = v8;
+                v8 = t;
+            }
+            if (v0 > v1) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (v3 > v4) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (v6 > v7) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            v3 = maxOf(v0, v3);
+            v6 = maxOf(v3, v6);
+            if (v1 > v4) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            v4 = minOf(v4, v7);
+            v4 = maxOf(v1, v4);
+            if (v2 > v5) {
+                t = v2;
+                v2 = v5;
+                v5 = t;
+            }
+            v5 = minOf(v5, v8);
+            v2 = minOf(v2, v5);
+            if (v2 > v6) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            v4 = minOf(v4, v6);
+            v4 = maxOf(v2, v4);
+            return v4;
+        }
+
+        /**
          * Returns a new ShortTuple.ShortTuple9 with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -4969,7 +5508,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @return the internal array of short elements
          */
         @Override
-        protected short[] elements() {
+        short[] elements() {
             short[] a = elements;
 
             if (a == null) {

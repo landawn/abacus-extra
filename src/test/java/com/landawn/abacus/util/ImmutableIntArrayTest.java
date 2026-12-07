@@ -1512,6 +1512,27 @@ class ImmutableIntArrayTest {
             assertThrows(java.util.NoSuchElementException.class, empty::min);
             assertThrows(java.util.NoSuchElementException.class, empty::max);
         }
+
+        @Test
+        void directLoopAggregatesHandleExtremeBoundariesAndOverflow() {
+            final ImmutableIntArray singleMin = ImmutableIntArray.copyOf(new int[] { Integer.MIN_VALUE });
+            assertEquals(Integer.MIN_VALUE, singleMin.min());
+            assertEquals(Integer.MIN_VALUE, singleMin.max());
+            assertEquals(Integer.MIN_VALUE, singleMin.sum());
+            assertEquals(Integer.MIN_VALUE, singleMin.average().getAsDouble());
+
+            final ImmutableIntArray exactMax = ImmutableIntArray.copyOf(new int[] { Integer.MAX_VALUE - 10, 10 });
+            assertEquals(Integer.MAX_VALUE, exactMax.sum());
+
+            final ImmutableIntArray overflow = ImmutableIntArray.copyOf(new int[] { Integer.MAX_VALUE, Integer.MAX_VALUE });
+            assertThrows(ArithmeticException.class, overflow::sum);
+            // average() accumulates in 64-bit long, so it must still succeed when sum() overflows int.
+            assertEquals(Integer.MAX_VALUE, overflow.average().getAsDouble());
+
+            final ImmutableIntArray underflow = ImmutableIntArray.copyOf(new int[] { Integer.MIN_VALUE, -1 });
+            assertThrows(ArithmeticException.class, underflow::sum);
+            assertEquals((Integer.MIN_VALUE - 1.0d) / 2.0d, underflow.average().getAsDouble());
+        }
     }
 
     private int[] randomData(final java.util.Random r, final int len) {

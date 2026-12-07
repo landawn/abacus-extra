@@ -2654,12 +2654,102 @@ class BooleanTupleTest {
         void tuple1_stream_avoidsElementsAllocationAndPreservesCaching() {
             for (boolean val : new boolean[] { false, true }) {
                 BooleanTuple1 tuple = BooleanTuple.of(val);
+                Object[] streamArray = tuple.stream().toArray();
+                assertEquals(Object[].class, streamArray.getClass());
+                assertArrayEquals(new Object[] { val }, streamArray);
+                // Stream.toArray() must return a true Object[] so callers can store non-Boolean elements without ArrayStoreException.
+                streamArray[0] = "compatible-with-Object[]";
+                assertEquals("compatible-with-Object[]", streamArray[0]);
+
                 assertEquals(List.of(val), tuple.stream().toList());
                 assertTrue(tuple.elements == null);
 
                 boolean[] cached = tuple.elements();
                 assertArrayEquals(new boolean[] { val }, cached);
                 assertSame(cached, tuple.elements());
+            }
+        }
+
+        /** A target collection that keeps (and later mutates) the collection handed to {@code addAll}. */
+        private final class RetainingCollection extends java.util.AbstractCollection<Boolean> {
+            private final List<Boolean> inner = new ArrayList<>();
+            private java.util.Collection<? extends Boolean> retained;
+
+            @Override
+            public boolean addAll(final java.util.Collection<? extends Boolean> c) {
+                retained = c;
+                return inner.addAll(c);
+            }
+
+            @Override
+            public boolean add(final Boolean b) {
+                return inner.add(b);
+            }
+
+            @Override
+            public java.util.Iterator<Boolean> iterator() {
+                return inner.iterator();
+            }
+
+            @Override
+            public int size() {
+                return inner.size();
+            }
+        }
+
+        @Test
+        @SuppressWarnings("unchecked")
+        void stream_mutatingTheRetainedToCollectionSourceCannotLeakIntoOtherStreams() {
+            // Regression: arities 1..3 used to stream shared static arrays, and toCollection passes a writable Arrays.asList
+            // view of the stream's array to a non-ArrayList target's addAll. Mutating that view rewrote what every later
+            // stream of an equal tuple returned, including tuples created afterwards.
+            for (int arity = 1; arity <= 9; arity++) {
+                for (int pattern = 0; pattern < (1 << arity); pattern++) {
+                    final boolean[] values = new boolean[arity];
+                    final List<Boolean> expected = new ArrayList<>(arity);
+                    for (int i = 0; i < arity; i++) {
+                        values[i] = ((pattern >>> i) & 1) != 0;
+                        expected.add(values[i]);
+                    }
+
+                    final BooleanTuple<?> tuple = BooleanTuple.from(values);
+                    final RetainingCollection target = tuple.stream().toCollection(RetainingCollection::new);
+                    assertEquals(expected, new ArrayList<>(target));
+
+                    if (target.retained instanceof List) {
+                        final List<Object> view = (List<Object>) (java.util.Collection<?>) target.retained;
+                        try {
+                            for (int i = 0; i < view.size(); i++) {
+                                view.set(i, !((Boolean) view.get(i)));
+                            }
+                        } catch (final UnsupportedOperationException ignored) {
+                            // a read-only view is also acceptable
+                        }
+                    }
+
+                    assertEquals(expected, tuple.stream().toList(), "original tuple, arity " + arity);
+                    assertEquals(expected, BooleanTuple.from(values.clone()).stream().toList(), "new tuple, arity " + arity);
+                }
+            }
+        }
+
+        @Test
+        void stream_acrossAllArities_returnsExactElementsWithoutPopulatingElementsCache() {
+            for (int arity = 0; arity <= 9; arity++) {
+                boolean[] values = new boolean[arity];
+                List<Boolean> expected = new ArrayList<>(arity);
+                for (int i = 0; i < arity; i++) {
+                    values[i] = ((i * 3 + arity) & 1) == 0;
+                    expected.add(values[i]);
+                }
+
+                BooleanTuple<?> tuple = BooleanTuple.from(values);
+                Object[] raw = tuple.stream().toArray();
+                assertEquals(Object[].class, raw.getClass());
+                assertEquals(expected, tuple.stream().toList());
+                if (arity > 0) {
+                    assertTrue(tuple.elements == null, "stream() must not pin this.elements for arity " + arity);
+                }
             }
         }
 

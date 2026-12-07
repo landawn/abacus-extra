@@ -15,7 +15,9 @@ package com.landawn.abacus.util;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -286,7 +288,11 @@ class ArraysContractTest {
                     () -> Arrays.ff.reshape(arrayWithDimensions(255), 1), () -> Arrays.fff.reshape(arrayWithDimensions(254), 1, 1));
 
             for (final Executable operation : operations) {
-                assertThrows(IllegalArgumentException.class, operation);
+                final IllegalArgumentException e = assertThrows(IllegalArgumentException.class, operation);
+                // Surfaced as Array.newInstance's own IAE, not a translated Class.arrayType() UnsupportedOperationException
+                // whose message would just be "java.lang.IllegalArgumentException".
+                assertFalse(e.getCause() instanceof UnsupportedOperationException, String.valueOf(e.getCause()));
+                assertNotEquals(IllegalArgumentException.class.getName(), e.getMessage());
             }
 
             // The 255-dimension boundary itself is legal, including on empty inputs.
@@ -351,6 +357,131 @@ class ArraysContractTest {
             assertEquals(maxPlaneCount * 2L, Arrays.addElementCountExact(maxPlaneCount, maxPlaneCount));
             assertThrows(ArithmeticException.class, () -> Arrays.addElementCountExact(maxPlaneCount * 2L, maxPlaneCount));
             assertThrows(ArithmeticException.class, () -> Arrays.addElementCountExact(Long.MAX_VALUE - 5L, 6L));
+        }
+
+        @Test
+        void inferredOperationsFormatArrayTargetElementTypesWithReadableTypeNames() {
+            final Object[][][] grid = new String[][][] { { { "a" } } };
+            final Object[][][][] cube = new String[][][][] { (String[][][]) grid };
+
+            final IllegalArgumentException map2dError = assertThrows(IllegalArgumentException.class, () -> Arrays.ff.map(grid, ignored -> new Integer[] { 1 }));
+            assertTrue(map2dError.getMessage().contains("java.lang.String[]"), map2dError.getMessage());
+
+            final IllegalArgumentException map3dError = assertThrows(IllegalArgumentException.class,
+                    () -> Arrays.fff.map(cube, ignored -> new Integer[] { 1 }));
+            assertTrue(map3dError.getMessage().contains("java.lang.String[]"), map3dError.getMessage());
+
+            final IllegalArgumentException zip2dError = assertThrows(IllegalArgumentException.class,
+                    () -> Arrays.ff.zip(grid, grid, (left, right) -> new Integer[] { 1 }));
+            assertTrue(zip2dError.getMessage().contains("java.lang.String[]"), zip2dError.getMessage());
+        }
+
+        @Test
+        void sparseMappingsConversionsZipsAndReshapesReuseSharedZeroLengthArrays() {
+            final class CustomCell {
+            }
+
+            // Reference empty-array cache reuses empty 1D rows and 2D planes across planes and separate calls.
+            final int[][][] sparseCube = { null, { null, {}, { 1 } }, { {} } };
+            final CustomCell[][][] mapped1 = Arrays.mapToObj(sparseCube, v -> new CustomCell(), CustomCell.class);
+            final CustomCell[][][] mapped2 = Arrays.mapToObj(sparseCube, v -> new CustomCell(), CustomCell.class);
+            assertSame(mapped1[0], mapped2[0]);
+            assertSame(mapped1[1][0], mapped1[1][1]);
+            assertSame(mapped1[1][0], mapped1[2][0]);
+            assertSame(mapped1[1][0], mapped2[1][0]);
+
+            final CustomCell[] empty1 = Arrays.f.map((String[]) null, s -> new CustomCell(), CustomCell.class);
+            final CustomCell[] empty2 = Arrays.f.map(new String[0], s -> new CustomCell(), CustomCell.class);
+            assertSame(empty1, empty2);
+
+            // Primitive 1D/2D/3D empty results reuse shared empty constants.
+            assertSame(N.EMPTY_INT_ARRAY, Arrays.zip(new int[0], new int[] { 1 }, Integer::sum));
+            assertSame(N.EMPTY_INT_ARRAY, Arrays.zip((int[]) null, (int[]) null, 0, 0, Integer::sum));
+            assertSame(Arrays.reshape((int[]) null, 3), Arrays.reshape(new int[0], 3));
+            assertSame(Arrays.reshape((int[]) null, 2, 3), Arrays.reshape(new int[0], 2, 3));
+            assertSame(Arrays.toInt((byte[][]) null), Arrays.toInt(new byte[0][]));
+            assertSame(Arrays.toInt((byte[][][]) null), Arrays.toInt(new byte[0][][]));
+            assertSame(Arrays.zip((int[][]) null, new int[][] { { 1 } }, Integer::sum), Arrays.reshape((int[]) null, 2));
+            assertSame(Arrays.zip((int[][][]) null, new int[][][] { { { 1 } } }, Integer::sum), Arrays.reshape((int[]) null, 2, 2));
+
+            // Default-value 2D/3D zips of two null inputs (maxLen == 0) and the other numeric families share the same constants.
+            assertSame(Arrays.reshape((int[]) null, 2), Arrays.zip((int[][]) null, (int[][]) null, 0, 0, Integer::sum));
+            assertSame(Arrays.reshape((int[]) null, 2, 2), Arrays.zip((int[][][]) null, (int[][][]) null, 0, 0, Integer::sum));
+            assertSame(N.EMPTY_LONG_ARRAY, Arrays.zip(new long[0], new long[] { 1L }, Long::sum));
+            assertSame(Arrays.reshape((long[]) null, 2), Arrays.zip((long[][]) null, (long[][]) null, 0L, 0L, Long::sum));
+            assertSame(Arrays.reshape((long[]) null, 2, 2), Arrays.zip((long[][][]) null, (long[][][]) null, 0L, 0L, Long::sum));
+            assertSame(N.EMPTY_FLOAT_ARRAY, Arrays.zip(new float[0], new float[] { 1f }, (x, y) -> x + y));
+            assertSame(Arrays.reshape((float[]) null, 2), Arrays.zip((float[][]) null, (float[][]) null, 0f, 0f, (x, y) -> x + y));
+            assertSame(Arrays.reshape((float[]) null, 2, 2), Arrays.zip((float[][][]) null, (float[][][]) null, 0f, 0f, (x, y) -> x + y));
+            assertSame(N.EMPTY_DOUBLE_ARRAY, Arrays.zip(new double[0], new double[] { 1d }, Double::sum));
+            assertSame(Arrays.reshape((double[]) null, 2), Arrays.zip((double[][]) null, (double[][]) null, 0d, 0d, Double::sum));
+            assertSame(Arrays.reshape((double[]) null, 2, 2), Arrays.zip((double[][][]) null, (double[][][]) null, 0d, 0d, Double::sum));
+            assertSame(Arrays.reshape((long[]) null, 2), Arrays.mapToLong((int[][]) null, v -> v));
+            assertSame(Arrays.reshape((double[]) null, 2, 2), Arrays.mapToDouble((int[][][]) null, v -> v));
+            assertSame(Arrays.reshape((long[]) null, 2), Arrays.toLong(new int[0][]));
+            assertSame(Arrays.reshape((double[]) null, 2, 2), Arrays.toDouble(new float[0][][]));
+
+            // columnCount == Integer.MAX_VALUE: reshape now advances its source offset by the copied row length, so no
+            // offset arithmetic approaches the int limit (the old offset += columnCount only overflowed after the last row).
+            assertArrayEquals(new int[][] { { 1, 2, 3 } }, Arrays.reshape(new int[] { 1, 2, 3 }, Integer.MAX_VALUE));
+            assertArrayEquals(new int[][][] { { { 1, 2, 3 } } }, Arrays.reshape(new int[] { 1, 2, 3 }, Integer.MAX_VALUE, Integer.MAX_VALUE));
+            assertArrayEquals(new String[][] { { "a", "b" } }, Arrays.ff.reshape(new String[] { "a", "b" }, Integer.MAX_VALUE));
+            assertArrayEquals(new String[][][] { { { "a", "b" } } }, Arrays.fff.reshape(new String[] { "a", "b" }, Integer.MAX_VALUE, Integer.MAX_VALUE));
+        }
+
+        @Test
+        void flattenFailsFastWithArithmeticExceptionWhenAliasedCountExceedsMaxInt() {
+            final int[] sharedIntRow = new int[1 << 16];
+            final int[][] aliasedInt2D = new int[(1 << 15) + 2][];
+            java.util.Arrays.fill(aliasedInt2D, sharedIntRow);
+            assertThrows(ArithmeticException.class, () -> Arrays.flatten(aliasedInt2D));
+
+            final int[][][] aliasedInt3D = { aliasedInt2D };
+            assertThrows(ArithmeticException.class, () -> Arrays.flatten(aliasedInt3D));
+
+            final String[] sharedObjRow = new String[1 << 16];
+            final String[][] aliasedObj2D = new String[(1 << 15) + 2][];
+            java.util.Arrays.fill(aliasedObj2D, sharedObjRow);
+            assertThrows(ArithmeticException.class, () -> Arrays.ff.flatten(aliasedObj2D));
+
+            final String[][][] aliasedObj3D = { aliasedObj2D };
+            assertThrows(ArithmeticException.class, () -> Arrays.fff.flatten(aliasedObj3D));
+
+            // 3D object arrays: two planes that each fit below Integer.MAX_VALUE but exceed it together (catches a per-plane counter).
+            final String[][] halfObjPlane = new String[(1 << 14) + 1][];
+            java.util.Arrays.fill(halfObjPlane, sharedObjRow);
+            assertThrows(ArithmeticException.class, () -> Arrays.fff.flatten(new String[][][] { halfObjPlane, halfObjPlane }));
+        }
+
+        @Test
+        void flattenFailsFastForEveryPrimitiveTypeIn2DAnd3D() throws Exception {
+            // Each primitive family has its own 2D and 3D element-count code. Rows alias one 2^16-element array, so the logical
+            // element count exceeds Integer.MAX_VALUE while the physical allocation stays small.
+            final Class<?>[] componentTypes = { boolean.class, char.class, byte.class, short.class, int.class, long.class, float.class, double.class };
+
+            for (final Class<?> componentType : componentTypes) {
+                final Object sharedRow = java.lang.reflect.Array.newInstance(componentType, 1 << 16);
+
+                // 2D: 2^15 + 2 rows of 2^16 elements = 2^31 + 2^17 elements.
+                final Object[] aliased2D = (Object[]) java.lang.reflect.Array.newInstance(sharedRow.getClass(), (1 << 15) + 2);
+                java.util.Arrays.fill(aliased2D, sharedRow);
+                assertFlattenOverflows(aliased2D, componentType + "[][]");
+
+                // 3D: two planes of 2^14 + 1 rows each; either plane alone (2^30 + 2^16 elements) fits, both together do not.
+                final Object[] halfPlane = (Object[]) java.lang.reflect.Array.newInstance(sharedRow.getClass(), (1 << 14) + 1);
+                java.util.Arrays.fill(halfPlane, sharedRow);
+                final Object[] split3D = (Object[]) java.lang.reflect.Array.newInstance(halfPlane.getClass(), 2);
+                split3D[0] = halfPlane;
+                split3D[1] = halfPlane;
+                assertFlattenOverflows(split3D, componentType + "[][][]");
+            }
+        }
+
+        private void assertFlattenOverflows(final Object array, final String description) throws Exception {
+            final java.lang.reflect.Method flatten = Arrays.class.getMethod("flatten", array.getClass());
+            final java.lang.reflect.InvocationTargetException e = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                    () -> flatten.invoke(null, array), description);
+            assertInstanceOf(ArithmeticException.class, e.getCause(), description);
         }
     }
 

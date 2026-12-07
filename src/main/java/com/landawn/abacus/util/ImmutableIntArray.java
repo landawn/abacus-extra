@@ -42,6 +42,7 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * @see Immutable
  */
 @Beta
+@com.landawn.abacus.annotation.Immutable
 public final class ImmutableIntArray implements Immutable {
     private static final ImmutableIntArray EMPTY = new ImmutableIntArray(N.EMPTY_INT_ARRAY);
 
@@ -282,10 +283,21 @@ public final class ImmutableIntArray implements Immutable {
      * @see #average()
      */
     public int min() throws NoSuchElementException {
-        if (elements.length == 0) {
+        final int[] a = elements;
+
+        if (a.length == 0) {
             throw new NoSuchElementException("ImmutableIntArray is empty");
         }
-        return N.min(elements);
+
+        int min = a[0];
+
+        for (int i = 1; i < a.length; i++) {
+            if (a[i] < min) {
+                min = a[i];
+            }
+        }
+
+        return min;
     }
 
     /**
@@ -317,10 +329,21 @@ public final class ImmutableIntArray implements Immutable {
      * @see #average()
      */
     public int max() throws NoSuchElementException {
-        if (elements.length == 0) {
+        final int[] a = elements;
+
+        if (a.length == 0) {
             throw new NoSuchElementException("ImmutableIntArray is empty");
         }
-        return N.max(elements);
+
+        int max = a[0];
+
+        for (int i = 1; i < a.length; i++) {
+            if (a[i] > max) {
+                max = a[i];
+            }
+        }
+
+        return max;
     }
 
     /**
@@ -362,7 +385,7 @@ public final class ImmutableIntArray implements Immutable {
      * @see #max()
      */
     public int sum() throws ArithmeticException {
-        return N.sum(elements);
+        return Math.toIntExact(sumToLong());
     }
 
     /**
@@ -403,19 +426,31 @@ public final class ImmutableIntArray implements Immutable {
      * @see #max()
      */
     public OptionalDouble average() {
-        if (elements.length == 0) {
+        final int len = elements.length;
+
+        if (len == 0) {
             return OptionalDouble.empty();
         }
 
-        final long total = N.sumToLong(elements);
+        final long total = sumToLong();
 
         // Converting a total beyond 2^53 to double already rounds, so dividing it would round twice (N.average does).
         // That needs more than 4,194,304 elements; divide such totals exactly so the mean is rounded only once.
         if (Math.abs(total) <= 1L << 53) {
-            return OptionalDouble.of((double) total / elements.length);
+            return OptionalDouble.of((double) total / len);
         }
 
-        return OptionalDouble.of(new BigDecimal(total).divide(BigDecimal.valueOf(elements.length), AVERAGE_CONTEXT).doubleValue());
+        return OptionalDouble.of(new BigDecimal(total).divide(BigDecimal.valueOf(len), AVERAGE_CONTEXT).doubleValue());
+    }
+
+    private long sumToLong() {
+        long total = 0L;
+
+        for (final int element : elements) {
+            total += element;
+        }
+
+        return total;
     }
 
     /**

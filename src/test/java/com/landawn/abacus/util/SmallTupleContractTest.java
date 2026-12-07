@@ -136,6 +136,50 @@ class SmallTupleContractTest {
                 assertArrayEquals(expectedShorts, shortTuple.stream().toArray());
             }
         }
+
+        @Test
+        void highAritySelectionNetworksAndStreamsAvoidCacheAndCheckedThrows() throws Exception {
+            for (int arity = 6; arity <= 9; arity++) {
+                final Class<?> byteCls = Class.forName(ByteTuple.class.getName() + "$ByteTuple" + arity);
+                final Class<?> shortCls = Class.forName(ShortTuple.class.getName() + "$ShortTuple" + arity);
+                final Class<?> charCls = Class.forName(CharTuple.class.getName() + "$CharTuple" + arity);
+
+                assertEquals(0, byteCls.getDeclaredMethod("median").getExceptionTypes().length);
+                assertEquals(0, byteCls.getDeclaredMethod("lowerMedian").getExceptionTypes().length);
+                assertEquals(0, shortCls.getDeclaredMethod("median").getExceptionTypes().length);
+                assertEquals(0, shortCls.getDeclaredMethod("lowerMedian").getExceptionTypes().length);
+                assertEquals(0, charCls.getDeclaredMethod("lowerMedian").getExceptionTypes().length);
+
+                final byte[] bytes = new byte[arity];
+                final short[] shorts = new short[arity];
+                final char[] chars = new char[arity];
+                for (int i = 0; i < arity; i++) {
+                    bytes[i] = (byte) (50 - i * 11);
+                    shorts[i] = (short) (5000 - i * 1111);
+                    chars[i] = (char) ('z' - i * 3);
+                }
+
+                final ByteTuple<?> bt = ByteTuple.from(bytes);
+                final ShortTuple<?> st = ShortTuple.from(shorts);
+                final CharTuple<?> ct = CharTuple.from(chars);
+
+                assertEquals(N.median(bytes), bt.median());
+                assertEquals(N.lowerMedian(bytes), bt.lowerMedian());
+                assertEquals(N.median(shorts), st.median());
+                assertEquals(N.lowerMedian(shorts), st.lowerMedian());
+                assertEquals(N.lowerMedian(chars), ct.lowerMedian());
+                assertNull(bt.elements);
+                assertNull(st.elements);
+                assertNull(ct.elements);
+
+                assertArrayEquals(bytes, bt.stream().toArray());
+                assertArrayEquals(shorts, st.stream().toArray());
+                assertArrayEquals(chars, ct.stream().toArray());
+                assertNull(bt.elements, "ByteTuple.stream() must not populate elements cache");
+                assertNull(st.elements, "ShortTuple.stream() must not populate elements cache");
+                assertNull(ct.elements, "CharTuple.stream() must not populate elements cache");
+            }
+        }
     }
 
     @Nested

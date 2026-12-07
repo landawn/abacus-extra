@@ -2894,7 +2894,7 @@ class FloatTupleTest {
 
         @Test
         void sumAndAverage_matchUpstreamCompensatedSummationBitForBit() {
-            // sum() and average() delegate to N.sum(float...) and N.average(float...), so they must match them bit for bit.
+            // sum() and average() reimplement N.sum(float...) and N.average(float...) per arity, so they must match them bit for bit.
             // Random bit patterns cover subnormals, infinities, NaN payloads, and wide magnitude ranges.
             final java.util.Random random = new java.util.Random(20261102L);
             final float[] specials = { 0.0f, -0.0f, 1.0f, -1.0f, 0x1p-24f, 16777216f, Float.MIN_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, Float.NaN,

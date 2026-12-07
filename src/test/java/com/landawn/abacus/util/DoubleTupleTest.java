@@ -755,8 +755,10 @@ class DoubleTupleTest {
         @Test
         void sum_andAverageMatchNBitForBit() {
             final java.util.Random random = new java.util.Random(20261113L);
-            final double[] specials = { 0.0, -0.0, 1.0, -1.0, 1.0E16, -1.0E16, 0x1p969, -0x1p969, 0x1p1023, Double.MAX_VALUE, -Double.MAX_VALUE,
-                    Double.MIN_VALUE, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY };
+            // 0x1p959 and nextDown(0x1p960) are below the 2^960 exact-summation threshold on their own, so they reach it only
+            // through the running total, exercising that exit of the per-arity compensated sums.
+            final double[] specials = { 0.0, -0.0, 1.0, -1.0, 1.0E16, -1.0E16, 0x1p959, -0x1p959, Math.nextDown(0x1p960), 0x1p969, -0x1p969, 0x1p1023,
+                    Double.MAX_VALUE, -Double.MAX_VALUE, Double.MIN_VALUE, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY };
 
             for (int round = 0; round < 20_000; round++) {
                 final double[] values = new double[2 + round % 8];
@@ -766,9 +768,22 @@ class DoubleTupleTest {
                 }
 
                 final DoubleTuple<?> tuple = DoubleTuple.from(values);
-                assertEquals(Double.doubleToRawLongBits(N.sum(values)), Double.doubleToRawLongBits(tuple.sum()), java.util.Arrays.toString(values));
-                assertEquals(Double.doubleToRawLongBits(N.average(values)), Double.doubleToRawLongBits(tuple.average().getAsDouble()),
+                // doubleToLongBits, not the raw bits: it still tells -0.0 from 0.0 and checks every non-NaN result exactly, but which NaN
+                // payload an operation returns is unspecified (it can depend on JIT operand order), so all NaNs compare equal.
+                assertEquals(Double.doubleToLongBits(N.sum(values)), Double.doubleToLongBits(tuple.sum()), java.util.Arrays.toString(values));
+                assertEquals(Double.doubleToLongBits(N.average(values)), Double.doubleToLongBits(tuple.average().getAsDouble()),
                         java.util.Arrays.toString(values));
+            }
+
+            // Two distinct NaN payloads: both results must be NaN, whichever payload survives.
+            final double nan1 = Double.longBitsToDouble(0x7ff8000000000001L);
+            final double nan2 = Double.longBitsToDouble(0x7ff8000000000002L);
+            for (final double[] values : new double[][] { { nan1, nan2 }, { nan1, 1.0, nan2 }, { 1.0, nan2, 2.0, nan1, 3.0, 4.0, 5.0, 6.0, 7.0 } }) {
+                final DoubleTuple<?> tuple = DoubleTuple.from(values);
+                assertEquals(Double.doubleToLongBits(N.sum(values)), Double.doubleToLongBits(tuple.sum()), java.util.Arrays.toString(values));
+                assertEquals(Double.doubleToLongBits(N.average(values)), Double.doubleToLongBits(tuple.average().getAsDouble()),
+                        java.util.Arrays.toString(values));
+                assertTrue(Double.isNaN(tuple.sum()) && Double.isNaN(tuple.average().getAsDouble()), java.util.Arrays.toString(values));
             }
         }
 

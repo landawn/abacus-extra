@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1025,14 +1026,41 @@ class LongTupleTest {
             }
 
             @Test
-            void average_powerOfTwoArityIsNotImmuneOnTheOverflowBranch() {
-                // once the long total overflows, N.average switches to a quotient/remainder decomposition
-                // that can round twice at ANY arity -- including 2. This is what the javadoc now states.
+            void average_isCorrectlyRoundedOnTheOverflowBranch() {
+                // Since abacus-common 8.3.5, N.average keeps an overflowing total in 128 bits and rounds the mean once. The
+                // LongTuple3..9 overrides delegate to it on that branch and LongTuple2 rounds the exact pair total once via
+                // medianOf, so the documented example is the nearest double
+                // (the old per-element quotient/remainder fallback returned 4.611686018427388E18 here, one ulp off).
                 assertTrue(prefixOverflows(Long.MAX_VALUE, 1026L));
                 final double got = LongTuple.of(Long.MAX_VALUE, 1026L).average().getAsDouble();
-                assertEquals(4.611686018427388E18, got);
-                assertNotEquals(exactOnce(Long.MAX_VALUE, 1026L), got);
                 assertEquals(4.611686018427389E18, exactOnce(Long.MAX_VALUE, 1026L));
+                assertEquals(exactOnce(Long.MAX_VALUE, 1026L), got);
+            }
+
+            @Test
+            void average_overflowBranchMatchesExactMeanAndNAverageForEveryArity() {
+                // Regression guard: every LongTuple2..9 override must return the correctly rounded mean (bit-identical to
+                // N.average) whenever a running prefix overflows, without populating the elements cache.
+                final java.util.Random r = new java.util.Random(20261206L);
+                for (int n = 2; n <= 9; n++) {
+                    int overflowing = 0;
+                    for (int i = 0; i < 20000; i++) {
+                        final long[] v = new long[n];
+                        for (int j = 0; j < n; j++) {
+                            v[j] = (i & 1) == 0 ? r.nextLong() : (r.nextBoolean() ? Long.MAX_VALUE - r.nextInt(1 << 20) : Long.MIN_VALUE + r.nextInt(1 << 20));
+                        }
+                        if (!prefixOverflows(v)) {
+                            continue;
+                        }
+                        overflowing++;
+                        final LongTuple<?> t = LongTuple.from(v);
+                        final double got = t.average().getAsDouble();
+                        assertEquals(Double.doubleToLongBits(exactOnce(v)), Double.doubleToLongBits(got), () -> java.util.Arrays.toString(v));
+                        assertEquals(Double.doubleToLongBits(N.average(v)), Double.doubleToLongBits(got), () -> java.util.Arrays.toString(v));
+                        assertNull(t.elements);
+                    }
+                    assertTrue(overflowing > 1000, "arity " + n + " must reach the overflow branch, got " + overflowing);
+                }
             }
 
             /** True when a running left-to-right prefix sum overflows, which is what selects the fallback. */
@@ -1071,17 +1099,16 @@ class LongTupleTest {
             }
 
             @Test
-            void average_canBeSeveralUlpsOffOnTheOverflowBranchWhenElementsCancel() {
-                // the fallback adds a rounded fraction to a quotient, so near-total cancellation of large
-                // elements costs far more than one ulp -- this is why the javadoc does not promise a bound
+            void average_isExactOnTheOverflowBranchEvenWhenElementsNearlyCancel() {
+                // Near-total cancellation of large elements: the exact 128-bit total is -1, so the mean must be the
+                // nearest double to -1/9 (the old quotient/remainder fallback returned -0.11111111111111072, 28 ulps off).
                 final long[] v = { 6748534329674943672L, 7183318492732822330L, -6748534329674943653L, -7183318492732822325L, -17L, 18L, -5L, -6L, -15L };
                 assertTrue(prefixOverflows(v));
                 assertEquals(-1L, java.util.Arrays.stream(v).reduce(0L, Long::sum), "the exact total is -1");
 
                 final double got = LongTuple.from(v).average().getAsDouble();
-                assertEquals(-0.11111111111111072, got);
                 assertEquals(-0.1111111111111111, exactOnce(v));
-                assertTrue(Math.abs(got - exactOnce(v)) > Math.ulp(exactOnce(v)), "more than one ulp off");
+                assertEquals(exactOnce(v), got);
             }
 
             @Test
@@ -1271,11 +1298,12 @@ class LongTupleTest {
             }
 
             @Test
-            void pairMedian_isCorrectWhereAverageIsNotOnTheOverflowBranch() {
-                // median() now rounds once (BigInteger sum); average() still uses the quotient/remainder
-                // fallback when the long total overflows, so the two can differ by one ulp there.
+            void pairMedian_agreesWithAverageOnTheOverflowBranch() {
+                // Both median() and average() now round the exact pair total once, so they agree even when _1 + _2
+                // overflows long (average() used to be one ulp lower here: 4.611686018427388E18).
                 assertEquals(4.611686018427389E18, LongTuple.of(Long.MAX_VALUE, 1026L).median());
-                assertEquals(4.611686018427388E18, LongTuple.of(Long.MAX_VALUE, 1026L).average().getAsDouble());
+                assertEquals(4.611686018427389E18, LongTuple.of(Long.MAX_VALUE, 1026L).average().getAsDouble());
+                assertEquals(LongTuple.of(Long.MIN_VALUE, -1026L).median(), LongTuple.of(Long.MIN_VALUE, -1026L).average().getAsDouble());
             }
 
             @Test

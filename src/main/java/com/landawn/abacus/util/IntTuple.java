@@ -36,8 +36,10 @@ import com.landawn.abacus.util.stream.IntStream;
  *
  * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
  * overloads to create a specific arity; {@link #from(int[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, and
- * element-wise functional helpers, along with inherited whole-tuple helpers
+ * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * {@link #forEach(Throwables.IntConsumer) forEach} iteration helpers (with element-unpacking
+ * {@code accept}/{@code map}/{@code filter} overloads on {@link IntTuple2} and {@link IntTuple3}),
+ * along with inherited whole-tuple helpers
  * {@link #accept(Throwables.Consumer) accept},
  * {@link #map(Throwables.Function) map},
  * {@link #filter(Throwables.Predicate) filter}, and
@@ -64,18 +66,19 @@ import com.landawn.abacus.util.stream.IntStream;
  * @see DoubleTuple
  */
 @SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@com.landawn.abacus.annotation.Immutable
 public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends PrimitiveTuple<TP>
         permits IntTuple0, IntTuple1, IntTuple2, IntTuple3, IntTuple4, IntTuple5, IntTuple6, IntTuple7, IntTuple8, IntTuple9 {
 
-    /** Internal element storage; lazily initialized when {@link #elements()} is first called. */
-    protected volatile int[] elements;
+    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
+    volatile int[] elements;
 
     /**
-     * Protected constructor for subclass instantiation.
+     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(int)}, {@link #of(int, int)}, etc., to create tuple instances.
      */
-    protected IntTuple() {
+    IntTuple() {
     }
 
     /**
@@ -451,6 +454,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @return the minimum int value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #max()
+     * @see #median()
      * @see #lowerMedian()
      */
     public int min() throws NoSuchElementException {
@@ -487,6 +491,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @return the maximum int value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #min()
+     * @see #median()
      * @see #lowerMedian()
      */
     public int max() throws NoSuchElementException {
@@ -869,7 +874,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @see #toList()
      */
     public IntStream stream() {
-        return IntStream.of(elements());
+        final int[] a = elements;
+
+        return IntStream.of(a != null ? a : toArray());
     }
 
     /**
@@ -959,6 +966,42 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
+     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
+     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.of(1, 2, 3).toString();   // returns "(1, 2, 3)"
+     * IntTuple.from(new int[0]).toString();   // returns "()"
+     * }</pre>
+     *
+     * @return a string representation of this tuple
+     */
+    @Override
+    public String toString() {
+        final int[] a = elements();
+
+        if (a.length == 0) {
+            return "()";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('(').append(a[0]);
+
+            for (int i = 1; i < a.length; i++) {
+                sb.append(", ").append(a[i]);
+            }
+
+            return sb.append(')').toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    /**
      * Returns the internal array containing all int elements in this tuple.
      * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
      * Modifying the returned array will compromise the immutability of this tuple.
@@ -967,18 +1010,19 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      *
      * @return the internal array of int elements
      */
-    protected abstract int[] elements();
+    abstract int[] elements();
 
     /**
      * An empty IntTuple containing no elements (arity 0).
      * <p>
-     * This package-private class is exposed only through the base {@code IntTuple} type
-     * via the singleton instance returned by {@link #from(int[])} when invoked with a
+     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
+     * {@link IntTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
+     * remains package-private; callers obtain the shared instance via {@link #from(int[])} with a
      * {@code null} or zero-length array. {@link #sum()} returns 0 and {@link #average()} returns an empty {@code OptionalDouble}, while
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw {@link java.util.NoSuchElementException}.
      * </p>
      */
-    static final class IntTuple0 extends IntTuple<IntTuple0> {
+    public static final class IntTuple0 extends IntTuple<IntTuple0> {
 
         /** The shared empty int tuple. */
         private static final IntTuple0 EMPTY = new IntTuple0();
@@ -1156,7 +1200,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return an empty int array
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             return N.EMPTY_INT_ARRAY;
         }
     }
@@ -1165,7 +1209,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * An {@code IntTuple} containing exactly one {@code int} element.
      * <p>
      * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
+     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
      * that single element.
      * </p>
      *
@@ -1471,7 +1515,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {
@@ -1926,7 +1970,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {
@@ -2093,7 +2137,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public double median() {
-            return N.median(_1, _2, _3);
+            return lowerMedian();
         }
 
         /**
@@ -2113,7 +2157,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return N.median(_1, _2, _3);
+            return Math.max(Math.min(_1, _2), Math.min(Math.max(_1, _2), _3));
         }
 
         /**
@@ -2383,7 +2427,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {
@@ -2796,7 +2840,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {
@@ -3220,7 +3264,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {
@@ -3409,6 +3453,98 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
+         * Returns the statistical median of this 6-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the six elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6).median();   // 3.5
+         * IntTuple.of(6, 1, 4, 2, 5, 3).median();   // 3.5
+         * }</pre>
+         *
+         * @return the statistical median of the six elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (2 and 3) without array allocation.
+            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            int t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v1;
+            v1 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v3;
+            v3 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v1 = Math.max(v0, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            v4 = Math.min(v4, v5);
+            v2 = Math.max(v1, v2);
+            v3 = Math.min(v3, v4);
+            return ((double) v2 + v3) / 2d;
+        }
+
+        /**
+         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6).lowerMedian();   // 3
+         * IntTuple.of(6, 1, 4, 2, 5, 3).lowerMedian();   // 3
+         * }</pre>
+         *
+         * @return the lower-median int value when the six elements are sorted
+         * @see #median()
+         */
+        @Override
+        public int lowerMedian() {
+            // Register selection network for rank 2 without array allocation.
+            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            int t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v1;
+            v1 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v3;
+            v3 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v1 = Math.max(v0, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            v4 = Math.min(v4, v5);
+            v2 = Math.max(v1, v2);
+            v3 = Math.min(v3, v4);
+            v2 = Math.min(v2, v3);
+            return v2;
+        }
+
+        /**
          * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -3594,7 +3730,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {
@@ -3788,6 +3924,80 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
+         * Returns the statistical median of this 7-element tuple as a {@code double}:
+         * the middle value when the seven elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7).median();   // 4.0
+         * IntTuple.of(7, 1, 5, 2, 6, 3, 4).median();   // 4.0
+         * }</pre>
+         *
+         * @return the statistical median of the seven elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7).lowerMedian();   // 4
+         * IntTuple.of(7, 1, 5, 2, 6, 3, 4).lowerMedian();   // 4
+         * }</pre>
+         *
+         * @return the lower-median int value when the seven elements are sorted
+         * @see #median()
+         */
+        @Override
+        public int lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
+            int t;
+            t = v1;
+            v1 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v3;
+            v3 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v5;
+            v5 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v3;
+            v3 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v4;
+            v4 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v2 = Math.min(v2, v6);
+            t = v0;
+            v0 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v1;
+            v1 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v3 = Math.max(v0, v3);
+            v2 = Math.min(v2, v5);
+            v3 = Math.max(v1, v3);
+            v2 = Math.min(v2, v4);
+            v3 = Math.max(v2, v3);
+            return v3;
+        }
+
+        /**
          * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -3976,7 +4186,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {
@@ -4176,6 +4386,132 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
+         * Returns the statistical median of this 8-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the eight elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8).median();   // 4.5
+         * IntTuple.of(8, 1, 6, 2, 7, 3, 5, 4).median();   // 4.5
+         * }</pre>
+         *
+         * @return the statistical median of the eight elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (3 and 4) without array allocation.
+            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            int t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v6;
+            v6 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v1;
+            v1 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            t = v5;
+            v5 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v1;
+            v1 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v5;
+            v5 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.max(v0, v4);
+            v3 = Math.min(v3, v7);
+            t = v1;
+            v1 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v2;
+            v2 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.max(v1, v4);
+            v3 = Math.min(v3, v6);
+            v4 = Math.max(v2, v4);
+            v3 = Math.min(v3, v5);
+            return ((double) v3 + v4) / 2d;
+        }
+
+        /**
+         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8).lowerMedian();   // 4
+         * IntTuple.of(8, 1, 6, 2, 7, 3, 5, 4).lowerMedian();   // 4
+         * }</pre>
+         *
+         * @return the lower-median int value when the eight elements are sorted
+         * @see #median()
+         */
+        @Override
+        public int lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            int t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v6;
+            v6 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v1;
+            v1 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            t = v5;
+            v5 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v1;
+            v1 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v5;
+            v5 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.max(v0, v4);
+            v3 = Math.min(v3, v7);
+            t = v1;
+            v1 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v2;
+            v2 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.max(v1, v4);
+            v3 = Math.min(v3, v6);
+            v4 = Math.max(v2, v4);
+            v3 = Math.min(v3, v5);
+            v3 = Math.min(v3, v4);
+            return v3;
+        }
+
+        /**
          * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -4366,7 +4702,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {
@@ -4570,6 +4906,88 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
+         * Returns the statistical median of this 9-element tuple as a {@code double}:
+         * the middle value when the nine elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9).median();   // 5.0
+         * IntTuple.of(9, 1, 7, 2, 8, 3, 6, 4, 5).median();   // 5.0
+         * }</pre>
+         *
+         * @return the statistical median of the nine elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9).lowerMedian();   // 5
+         * IntTuple.of(9, 1, 7, 2, 8, 3, 6, 4, 5).lowerMedian();   // 5
+         * }</pre>
+         *
+         * @return the lower-median int value when the nine elements are sorted
+         * @see #median()
+         */
+        @Override
+        public int lowerMedian() {
+            // Register selection network for rank 4 without array allocation.
+            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
+            int t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v3;
+            v3 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v6;
+            v6 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v1;
+            v1 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v7;
+            v7 = Math.min(t, v8);
+            v8 = Math.max(t, v8);
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v3;
+            v3 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v6;
+            v6 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            v3 = Math.max(v0, v3);
+            v6 = Math.max(v3, v6);
+            t = v1;
+            v1 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            v4 = Math.min(v4, v7);
+            v4 = Math.max(v1, v4);
+            t = v2;
+            v2 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v5 = Math.min(v5, v8);
+            v2 = Math.min(v2, v5);
+            t = v2;
+            v2 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.min(v4, v6);
+            v4 = Math.max(v2, v4);
+            return v4;
+        }
+
+        /**
          * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
@@ -4761,7 +5179,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the internal array of int elements
          */
         @Override
-        protected int[] elements() {
+        int[] elements() {
             int[] a = elements;
 
             if (a == null) {

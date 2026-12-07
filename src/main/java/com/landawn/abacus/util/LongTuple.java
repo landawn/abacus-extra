@@ -14,7 +14,6 @@
 
 package com.landawn.abacus.util;
 
-import java.math.BigInteger;
 import java.util.NoSuchElementException;
 
 import com.landawn.abacus.annotation.MayReturnNull;
@@ -37,8 +36,10 @@ import com.landawn.abacus.util.stream.LongStream;
  *
  * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
  * overloads to create a specific arity; {@link #from(long[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, and
- * element-wise functional helpers, along with inherited whole-tuple helpers
+ * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * {@link #forEach(Throwables.LongConsumer) forEach} iteration helpers (with element-unpacking
+ * {@code accept}/{@code map}/{@code filter} overloads on {@link LongTuple2} and {@link LongTuple3}),
+ * along with inherited whole-tuple helpers
  * {@link #accept(Throwables.Consumer) accept},
  * {@link #map(Throwables.Function) map},
  * {@link #filter(Throwables.Predicate) filter}, and
@@ -66,18 +67,19 @@ import com.landawn.abacus.util.stream.LongStream;
  * @see DoubleTuple
  */
 @SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@com.landawn.abacus.annotation.Immutable
 public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends PrimitiveTuple<TP>
         permits LongTuple0, LongTuple1, LongTuple2, LongTuple3, LongTuple4, LongTuple5, LongTuple6, LongTuple7, LongTuple8, LongTuple9 {
 
-    /** Internal element storage; lazily initialized when {@link #elements()} is first called. */
-    protected volatile long[] elements;
+    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
+    volatile long[] elements;
 
     /**
-     * Protected constructor for subclass instantiation.
+     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(long)}, {@link #of(long, long)}, etc., to create tuple instances.
      */
-    protected LongTuple() {
+    LongTuple() {
     }
 
     /**
@@ -559,7 +561,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * <p>
      * The computation avoids {@code long} overflow. How close the result is to the true mean depends on
      * which of two internal paths is taken, selected by whether any running <i>left-to-right prefix</i>
-     * sum overflows {@code long} — not by whether the total does.
+     * sum overflows {@code long} — not by whether the total does (so permuting or reversing elements that
+     * cross the {@code long} overflow boundary in one order but not another can change the rounded result).
      * </p>
      * <p>
      * When no prefix overflows, the exact total is narrowed to {@code double} and then divided. That is
@@ -570,16 +573,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * one ulp below the true mean {@code 3002399751580331.0}, which is itself exactly representable.
      * </p>
      * <p>
-     * When a prefix does overflow, a quotient/remainder decomposition is used instead. This path can
-     * round twice even when the arity is a power of two:
-     * {@code LongTuple.of(Long.MAX_VALUE, 1026L).average().getAsDouble()} returns {@code 4.611686018427388E18},
-     * while the nearest {@code double} is {@code 4.611686018427389E18}.
-     * Adding a rounded fraction to a quotient can also leave the result <i>tens of</i> ulps off when
-     * large elements very nearly cancel. For example a nine-element tuple built from
+     * When a prefix does overflow, the exact total is divided without being rounded first, so the mean is
+     * rounded only once and is the nearest {@code double} to the true mean:
+     * {@code LongTuple.of(Long.MAX_VALUE, 1026L).average().getAsDouble()} returns {@code 4.611686018427389E18},
+     * and a nine-element tuple built from
      * {@code 6748534329674943672L, 7183318492732822330L, -6748534329674943653L, -7183318492732822325L,
-     * -17L, 18L, -5L, -6L, -15L} has an exact total of {@code -1} and a true mean of
-     * {@code -0.1111111111111111}, but {@code average().getAsDouble()} returns {@code -0.11111111111111072}
-     * (28 ulps away).
+     * -17L, 18L, -5L, -6L, -15L} (exact total {@code -1}) returns {@code -0.1111111111111111}.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -620,9 +619,10 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * sorted. For an even arity, this is the arithmetic mean of the two middle values. That differs
      * from {@link #lowerMedian()}, which returns a {@code long} and, for even arities, the lower
      * middle element only. The two middle values are summed exactly before the single rounding to
-     * {@code double}, so the even-arity mean neither overflows nor rounds twice. Note that widening a
-     * {@code long} with magnitude above {@code 2^53} to {@code double} can lose low-order bits; use
-     * {@link #lowerMedian()} when exact {@code long} precision is required.
+     * {@code double}, so the even-arity mean neither overflows nor rounds twice. Note that half-integer
+     * ({@code .5}) midpoints above {@code 2^52} in magnitude cannot be represented exactly in {@code double},
+     * and integer values above {@code 2^53} in magnitude may not be; use {@link #lowerMedian()} when exact
+     * {@code long} precision is required.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -668,8 +668,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     private static double medianOf(final long first, final long second) {
         final long sum = first + second;
 
-        // Convert the exact sum before dividing; widening the operands first loses near-cancelling values.
-        return ((first ^ sum) & (second ^ sum)) < 0 ? BigInteger.valueOf(first).add(BigInteger.valueOf(second)).doubleValue() / 2d : sum / 2d;
+        if (((first ^ sum) & (second ^ sum)) >= 0) {
+            return sum / 2d;
+        }
+
+        // Signed long addition overflowed, so both operands have the same sign. Fold the low bit into bit 0
+        // (round-to-odd) on the exact 64-bit unsigned magnitude of |first + second| before a single IEEE-754
+        // round-to-nearest-even conversion to double, avoiding BigInteger allocation while remaining bit-exact.
+        if (first >= 0) {
+            return (sum >>> 1) | (sum & 1L);
+        }
+
+        final long mag = -sum;
+        return mag == 0L ? (double) Long.MIN_VALUE : -((double) ((mag >>> 1) | (mag & 1L)));
     }
 
     /**
@@ -932,7 +943,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * @see #toList()
      */
     public LongStream stream() {
-        return LongStream.of(elements());
+        final long[] a = elements;
+
+        return LongStream.of(a != null ? a : toArray());
     }
 
     /**
@@ -947,15 +960,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * <pre>{@code
      * LongTuple.LongTuple3 a = LongTuple.of(1L, 2L, 3L);
      * LongTuple.LongTuple3 b = LongTuple.of(1L, 2L, 3L);
-     * assert a.hashCode() == b.hashCode(); // returns true (equal tuples have equal hash codes)
+     * assert a.hashCode() == b.hashCode(); // passes (equal tuples have equal hash codes)
      *
      * // These different element orders produce different hashes; collisions remain possible
      * LongTuple.LongTuple3 c = LongTuple.of(3L, 2L, 1L);
-     * assert a.hashCode() != c.hashCode(); // returns true
+     * assert a.hashCode() != c.hashCode(); // passes
      *
      * // Edge: empty tuple has a stable hash code
      * LongTuple<?> empty = LongTuple.from(new long[0]);
-     * assert empty.hashCode() == LongTuple.from(new long[0]).hashCode(); // returns true
+     * assert empty.hashCode() == LongTuple.from(new long[0]).hashCode(); // passes
      * }</pre>
      *
      * @return a hash code value for this tuple
@@ -1030,6 +1043,42 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
+     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
+     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * LongTuple.of(1L, 2L, 3L).toString();   // returns "(1, 2, 3)"
+     * LongTuple.from(new long[0]).toString();   // returns "()"
+     * }</pre>
+     *
+     * @return a string representation of this tuple
+     */
+    @Override
+    public String toString() {
+        final long[] a = elements();
+
+        if (a.length == 0) {
+            return "()";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('(').append(a[0]);
+
+            for (int i = 1; i < a.length; i++) {
+                sb.append(", ").append(a[i]);
+            }
+
+            return sb.append(')').toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    /**
      * Returns the internal array containing all long elements in this tuple.
      * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
      * Modifying the returned array will compromise the immutability of this tuple.
@@ -1038,19 +1087,20 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * @return the internal array of long elements
      */
-    protected abstract long[] elements();
+    abstract long[] elements();
 
     /**
      * An empty LongTuple containing no elements (arity 0).
      * <p>
-     * This package-private class is exposed only through the base {@code LongTuple} type
-     * via the singleton instance returned by {@link #from(long[])} when invoked with a
+     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
+     * {@link LongTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
+     * remains package-private; callers obtain the shared instance via {@link #from(long[])} with a
      * {@code null} or zero-length array. {@link #sum()} returns {@code 0L} and {@link #average()} returns an empty {@code OptionalDouble}, while
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw
      * {@link java.util.NoSuchElementException}.
      * </p>
      */
-    static final class LongTuple0 extends LongTuple<LongTuple0> {
+    public static final class LongTuple0 extends LongTuple<LongTuple0> {
 
         /** The shared empty long tuple. */
         private static final LongTuple0 EMPTY = new LongTuple0();
@@ -1228,7 +1278,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return an empty long array
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             return N.EMPTY_LONG_ARRAY;
         }
     }
@@ -1237,7 +1287,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * A {@code LongTuple} containing exactly one {@code long} element.
      * <p>
      * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
+     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
      * that single element.
      * </p>
      *
@@ -1587,7 +1637,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {
@@ -1717,6 +1767,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the sum of the two elements.
+         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1744,10 +1795,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         /**
          * Returns the average of the two elements.
          * <p>
-         * When {@code _1 + _2} overflows {@code long}, the result comes from the quotient/remainder fallback
-         * described on {@link LongTuple#average()} and can be one ulp from the correctly rounded mean that
-         * {@link #median()} returns: {@code LongTuple.of(Long.MAX_VALUE, 1026L)} has {@code average()}
-         * {@code 4.611686018427388E18} but {@code median()} {@code 4.611686018427389E18}.
+         * The result is always the correctly rounded mean and equals {@link #median()}, even when {@code _1 + _2}
+         * overflows {@code long}: {@code LongTuple.of(Long.MAX_VALUE, 1026L).average()} returns
+         * {@code OptionalDouble.of(4.611686018427389E18)}.
          * </p>
          *
          * <p><b>Usage Examples:</b></p>
@@ -1770,14 +1820,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            try {
-                // Left-to-right Math.addExact matches N.average's exact prefix-overflow boundary.
-                return OptionalDouble.of(Math.addExact(_1, _2) / 2d);
-            } catch (final ArithmeticException e) {
-                final long[] a = elements;
-
-                return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2));
-            }
+            // The pair mean is the pair median: medianOf returns sum / 2d when _1 + _2 fits in a long (as N.average does) and
+            // otherwise rounds the exact 65-bit total once, matching N.average's 128-bit path without its addExact retry and division.
+            return OptionalDouble.of(medianOf(_1, _2));
         }
 
         /**
@@ -2131,7 +2176,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {
@@ -2259,6 +2304,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the sum of all three elements.
+         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -2287,7 +2333,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * Returns the average of all three elements.
          * <p>
          * The result can differ from the correctly rounded mean only when the total exceeds 2<sup>53</sup> in
-         * magnitude or a running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
+         * magnitude and no running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
          * </p>
          *
          * <p><b>Usage Examples:</b></p>
@@ -2310,15 +2356,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            try {
-                // Left-to-right Math.addExact matches N.average's exact prefix-overflow boundary.
-                final long sum = Math.addExact(Math.addExact(_1, _2), _3);
-                return OptionalDouble.of(sum / 3d);
-            } catch (final ArithmeticException e) {
-                final long[] a = elements;
+            // Bitwise signed-overflow checks use N.average's left-to-right prefix-overflow boundary without throwing ArithmeticException.
+            final long s2 = _1 + _2;
+            final long s3 = s2 + _3;
 
-                return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3));
+            if ((((_1 ^ s2) & (_2 ^ s2)) | ((s2 ^ s3) & (_3 ^ s3))) < 0) {
+                // Rare overflow path: N.average keeps the exact 128-bit total and rounds the mean once (abacus-common 8.3.5+);
+                // a per-element quotient/remainder decomposition would round twice and can be several ulps off.
+                return OptionalDouble.of(N.average(_1, _2, _3));
             }
+
+            return OptionalDouble.of(s3 / 3d);
         }
 
         /**
@@ -2675,7 +2723,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {
@@ -2807,6 +2855,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the sum of all four elements.
+         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -2835,7 +2884,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * Returns the average of all four elements.
          * <p>
          * Because the arity is a power of two, the result is the correctly rounded mean, even when the total
-         * exceeds 2<sup>53</sup> in magnitude, unless a running left-to-right sum overflows {@code long}; see
+         * exceeds 2<sup>53</sup> in magnitude or a running left-to-right sum overflows {@code long}; see
          * {@link LongTuple#average()}.
          * </p>
          *
@@ -2859,17 +2908,24 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            try {
-                // Left-to-right Math.addExact matches N.average's exact prefix-overflow boundary.
-                long sum = Math.addExact(_1, _2);
-                sum = Math.addExact(sum, _3);
-                sum = Math.addExact(sum, _4);
-                return OptionalDouble.of(sum / 4d);
-            } catch (final ArithmeticException e) {
-                final long[] a = elements;
+            // Track left-to-right signed overflow in the sign bit of ovf (N.average's exact-path boundary) without exceptions or array allocation.
+            long sum = _1 + _2;
+            long ovf = (_1 ^ sum) & (_2 ^ sum);
+            long next;
+            next = sum + _3;
+            ovf |= (sum ^ next) & (_3 ^ next);
+            sum = next;
+            next = sum + _4;
+            ovf |= (sum ^ next) & (_4 ^ next);
+            sum = next;
 
-                return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4));
+            if (ovf < 0) {
+                // Rare overflow path: N.average keeps the exact 128-bit total and rounds the mean once (abacus-common 8.3.5+);
+                // a per-element quotient/remainder decomposition would round twice and can be several ulps off.
+                return OptionalDouble.of(N.average(_1, _2, _3, _4));
             }
+
+            return OptionalDouble.of(sum / 4d);
         }
 
         /**
@@ -3121,7 +3177,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {
@@ -3258,6 +3314,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the sum of all five elements.
+         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -3286,7 +3343,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * Returns the average of all five elements.
          * <p>
          * The result can differ from the correctly rounded mean only when the total exceeds 2<sup>53</sup> in
-         * magnitude or a running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
+         * magnitude and no running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
          * </p>
          *
          * <p><b>Usage Examples:</b></p>
@@ -3309,18 +3366,27 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            try {
-                // Left-to-right Math.addExact matches N.average's exact prefix-overflow boundary.
-                long sum = Math.addExact(_1, _2);
-                sum = Math.addExact(sum, _3);
-                sum = Math.addExact(sum, _4);
-                sum = Math.addExact(sum, _5);
-                return OptionalDouble.of(sum / 5d);
-            } catch (final ArithmeticException e) {
-                final long[] a = elements;
+            // Track left-to-right signed overflow in the sign bit of ovf (N.average's exact-path boundary) without exceptions or array allocation.
+            long sum = _1 + _2;
+            long ovf = (_1 ^ sum) & (_2 ^ sum);
+            long next;
+            next = sum + _3;
+            ovf |= (sum ^ next) & (_3 ^ next);
+            sum = next;
+            next = sum + _4;
+            ovf |= (sum ^ next) & (_4 ^ next);
+            sum = next;
+            next = sum + _5;
+            ovf |= (sum ^ next) & (_5 ^ next);
+            sum = next;
 
-                return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5));
+            if (ovf < 0) {
+                // Rare overflow path: N.average keeps the exact 128-bit total and rounds the mean once (abacus-common 8.3.5+);
+                // a per-element quotient/remainder decomposition would round twice and can be several ulps off.
+                return OptionalDouble.of(N.average(_1, _2, _3, _4, _5));
             }
+
+            return OptionalDouble.of(sum / 5d);
         }
 
         /**
@@ -3576,7 +3642,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {
@@ -3716,6 +3782,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the sum of all six elements.
+         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -3744,7 +3811,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * Returns the average of all six elements.
          * <p>
          * The result can differ from the correctly rounded mean only when the total exceeds 2<sup>53</sup> in
-         * magnitude or a running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
+         * magnitude and no running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
          * </p>
          *
          * <p><b>Usage Examples:</b></p>
@@ -3767,19 +3834,122 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            try {
-                // Left-to-right Math.addExact matches N.average's exact prefix-overflow boundary.
-                long sum = Math.addExact(_1, _2);
-                sum = Math.addExact(sum, _3);
-                sum = Math.addExact(sum, _4);
-                sum = Math.addExact(sum, _5);
-                sum = Math.addExact(sum, _6);
-                return OptionalDouble.of(sum / 6d);
-            } catch (final ArithmeticException e) {
-                final long[] a = elements;
+            // Track left-to-right signed overflow in the sign bit of ovf (N.average's exact-path boundary) without exceptions or array allocation.
+            long sum = _1 + _2;
+            long ovf = (_1 ^ sum) & (_2 ^ sum);
+            long next;
+            next = sum + _3;
+            ovf |= (sum ^ next) & (_3 ^ next);
+            sum = next;
+            next = sum + _4;
+            ovf |= (sum ^ next) & (_4 ^ next);
+            sum = next;
+            next = sum + _5;
+            ovf |= (sum ^ next) & (_5 ^ next);
+            sum = next;
+            next = sum + _6;
+            ovf |= (sum ^ next) & (_6 ^ next);
+            sum = next;
 
-                return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6));
+            if (ovf < 0) {
+                // Rare overflow path: N.average keeps the exact 128-bit total and rounds the mean once (abacus-common 8.3.5+);
+                // a per-element quotient/remainder decomposition would round twice and can be several ulps off.
+                return OptionalDouble.of(N.average(_1, _2, _3, _4, _5, _6));
             }
+
+            return OptionalDouble.of(sum / 6d);
+        }
+
+        /**
+         * Returns the statistical median of this 6-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the six elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L).median();   // 3.5
+         * LongTuple.of(6L, 1L, 4L, 2L, 5L, 3L).median();   // 3.5
+         * }</pre>
+         *
+         * @return the statistical median of the six elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (2 and 3) without array allocation.
+            long v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            long t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v1;
+            v1 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v3;
+            v3 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v1 = Math.max(v0, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            v4 = Math.min(v4, v5);
+            v2 = Math.max(v1, v2);
+            v3 = Math.min(v3, v4);
+            return medianOf(v2, v3);
+        }
+
+        /**
+         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L).lowerMedian();   // 3L
+         * LongTuple.of(6L, 1L, 4L, 2L, 5L, 3L).lowerMedian();   // 3L
+         * }</pre>
+         *
+         * @return the lower-median long value when the six elements are sorted
+         * @see #median()
+         */
+        @Override
+        public long lowerMedian() {
+            // Register selection network for rank 2 without array allocation.
+            long v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            long t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v1;
+            v1 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v3;
+            v3 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v1 = Math.max(v0, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            v4 = Math.min(v4, v5);
+            v2 = Math.max(v1, v2);
+            v3 = Math.min(v3, v4);
+            v2 = Math.min(v2, v3);
+            return v2;
         }
 
         /**
@@ -3980,7 +4150,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {
@@ -4119,6 +4289,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the sum of all seven elements.
+         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -4143,7 +4314,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * Returns the average of all seven elements.
          * <p>
          * The result can differ from the correctly rounded mean only when the total exceeds 2<sup>53</sup> in
-         * magnitude or a running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
+         * magnitude and no running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
          * </p>
          *
          * <p><b>Usage Examples:</b></p>
@@ -4163,20 +4334,107 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            try {
-                // Left-to-right Math.addExact matches N.average's exact prefix-overflow boundary.
-                long sum = Math.addExact(_1, _2);
-                sum = Math.addExact(sum, _3);
-                sum = Math.addExact(sum, _4);
-                sum = Math.addExact(sum, _5);
-                sum = Math.addExact(sum, _6);
-                sum = Math.addExact(sum, _7);
-                return OptionalDouble.of(sum / 7d);
-            } catch (final ArithmeticException e) {
-                final long[] a = elements;
+            // Track left-to-right signed overflow in the sign bit of ovf (N.average's exact-path boundary) without exceptions or array allocation.
+            long sum = _1 + _2;
+            long ovf = (_1 ^ sum) & (_2 ^ sum);
+            long next;
+            next = sum + _3;
+            ovf |= (sum ^ next) & (_3 ^ next);
+            sum = next;
+            next = sum + _4;
+            ovf |= (sum ^ next) & (_4 ^ next);
+            sum = next;
+            next = sum + _5;
+            ovf |= (sum ^ next) & (_5 ^ next);
+            sum = next;
+            next = sum + _6;
+            ovf |= (sum ^ next) & (_6 ^ next);
+            sum = next;
+            next = sum + _7;
+            ovf |= (sum ^ next) & (_7 ^ next);
+            sum = next;
 
-                return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7));
+            if (ovf < 0) {
+                // Rare overflow path: N.average keeps the exact 128-bit total and rounds the mean once (abacus-common 8.3.5+);
+                // a per-element quotient/remainder decomposition would round twice and can be several ulps off.
+                return OptionalDouble.of(N.average(_1, _2, _3, _4, _5, _6, _7));
             }
+
+            return OptionalDouble.of(sum / 7d);
+        }
+
+        /**
+         * Returns the statistical median of this 7-element tuple as a {@code double}:
+         * the middle value when the seven elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L).median();   // 4.0
+         * LongTuple.of(7L, 1L, 5L, 2L, 6L, 3L, 4L).median();   // 4.0
+         * }</pre>
+         *
+         * @return the statistical median of the seven elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L).lowerMedian();   // 4L
+         * LongTuple.of(7L, 1L, 5L, 2L, 6L, 3L, 4L).lowerMedian();   // 4L
+         * }</pre>
+         *
+         * @return the lower-median long value when the seven elements are sorted
+         * @see #median()
+         */
+        @Override
+        public long lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            long v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
+            long t;
+            t = v1;
+            v1 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v3;
+            v3 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v5;
+            v5 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v3;
+            v3 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v4;
+            v4 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v2 = Math.min(v2, v6);
+            t = v0;
+            v0 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v1;
+            v1 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v3 = Math.max(v0, v3);
+            v2 = Math.min(v2, v5);
+            v3 = Math.max(v1, v3);
+            v2 = Math.min(v2, v4);
+            v3 = Math.max(v2, v3);
+            return v3;
         }
 
         /**
@@ -4345,7 +4603,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {
@@ -4491,6 +4749,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the sum of all eight elements.
+         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -4515,7 +4774,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * Returns the average of all eight elements.
          * <p>
          * Because the arity is a power of two, the result is the correctly rounded mean, even when the total
-         * exceeds 2<sup>53</sup> in magnitude, unless a running left-to-right sum overflows {@code long}; see
+         * exceeds 2<sup>53</sup> in magnitude or a running left-to-right sum overflows {@code long}; see
          * {@link LongTuple#average()}.
          * </p>
          *
@@ -4536,21 +4795,162 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            try {
-                // Left-to-right Math.addExact matches N.average's exact prefix-overflow boundary.
-                long sum = Math.addExact(_1, _2);
-                sum = Math.addExact(sum, _3);
-                sum = Math.addExact(sum, _4);
-                sum = Math.addExact(sum, _5);
-                sum = Math.addExact(sum, _6);
-                sum = Math.addExact(sum, _7);
-                sum = Math.addExact(sum, _8);
-                return OptionalDouble.of(sum / 8d);
-            } catch (final ArithmeticException e) {
-                final long[] a = elements;
+            // Track left-to-right signed overflow in the sign bit of ovf (N.average's exact-path boundary) without exceptions or array allocation.
+            long sum = _1 + _2;
+            long ovf = (_1 ^ sum) & (_2 ^ sum);
+            long next;
+            next = sum + _3;
+            ovf |= (sum ^ next) & (_3 ^ next);
+            sum = next;
+            next = sum + _4;
+            ovf |= (sum ^ next) & (_4 ^ next);
+            sum = next;
+            next = sum + _5;
+            ovf |= (sum ^ next) & (_5 ^ next);
+            sum = next;
+            next = sum + _6;
+            ovf |= (sum ^ next) & (_6 ^ next);
+            sum = next;
+            next = sum + _7;
+            ovf |= (sum ^ next) & (_7 ^ next);
+            sum = next;
+            next = sum + _8;
+            ovf |= (sum ^ next) & (_8 ^ next);
+            sum = next;
 
-                return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7, _8));
+            if (ovf < 0) {
+                // Rare overflow path: N.average keeps the exact 128-bit total and rounds the mean once (abacus-common 8.3.5+);
+                // a per-element quotient/remainder decomposition would round twice and can be several ulps off.
+                return OptionalDouble.of(N.average(_1, _2, _3, _4, _5, _6, _7, _8));
             }
+
+            return OptionalDouble.of(sum / 8d);
+        }
+
+        /**
+         * Returns the statistical median of this 8-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the eight elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).median();   // 4.5
+         * LongTuple.of(8L, 1L, 6L, 2L, 7L, 3L, 5L, 4L).median();   // 4.5
+         * }</pre>
+         *
+         * @return the statistical median of the eight elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (3 and 4) without array allocation.
+            long v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            long t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v6;
+            v6 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v1;
+            v1 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            t = v5;
+            v5 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v1;
+            v1 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v5;
+            v5 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.max(v0, v4);
+            v3 = Math.min(v3, v7);
+            t = v1;
+            v1 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v2;
+            v2 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.max(v1, v4);
+            v3 = Math.min(v3, v6);
+            v4 = Math.max(v2, v4);
+            v3 = Math.min(v3, v5);
+            return medianOf(v3, v4);
+        }
+
+        /**
+         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).lowerMedian();   // 4L
+         * LongTuple.of(8L, 1L, 6L, 2L, 7L, 3L, 5L, 4L).lowerMedian();   // 4L
+         * }</pre>
+         *
+         * @return the lower-median long value when the eight elements are sorted
+         * @see #median()
+         */
+        @Override
+        public long lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            long v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            long t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v2;
+            v2 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v6;
+            v6 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v0;
+            v0 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v1;
+            v1 = Math.min(t, v3);
+            v3 = Math.max(t, v3);
+            t = v4;
+            v4 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            t = v5;
+            v5 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v1;
+            v1 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v5;
+            v5 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.max(v0, v4);
+            v3 = Math.min(v3, v7);
+            t = v1;
+            v1 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v2;
+            v2 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.max(v1, v4);
+            v3 = Math.min(v3, v6);
+            v4 = Math.max(v2, v4);
+            v3 = Math.min(v3, v5);
+            v3 = Math.min(v3, v4);
+            return v3;
         }
 
         /**
@@ -4723,7 +5123,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {
@@ -4873,6 +5273,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the sum of all nine elements.
+         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -4897,7 +5298,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * Returns the average of all nine elements.
          * <p>
          * The result can differ from the correctly rounded mean only when the total exceeds 2<sup>53</sup> in
-         * magnitude or a running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
+         * magnitude and no running left-to-right sum overflows {@code long}; see {@link LongTuple#average()}.
          * </p>
          *
          * <p><b>Usage Examples:</b></p>
@@ -4917,22 +5318,121 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            try {
-                // Left-to-right Math.addExact matches N.average's exact prefix-overflow boundary.
-                long sum = Math.addExact(_1, _2);
-                sum = Math.addExact(sum, _3);
-                sum = Math.addExact(sum, _4);
-                sum = Math.addExact(sum, _5);
-                sum = Math.addExact(sum, _6);
-                sum = Math.addExact(sum, _7);
-                sum = Math.addExact(sum, _8);
-                sum = Math.addExact(sum, _9);
-                return OptionalDouble.of(sum / 9d);
-            } catch (final ArithmeticException e) {
-                final long[] a = elements;
+            // Track left-to-right signed overflow in the sign bit of ovf (N.average's exact-path boundary) without exceptions or array allocation.
+            long sum = _1 + _2;
+            long ovf = (_1 ^ sum) & (_2 ^ sum);
+            long next;
+            next = sum + _3;
+            ovf |= (sum ^ next) & (_3 ^ next);
+            sum = next;
+            next = sum + _4;
+            ovf |= (sum ^ next) & (_4 ^ next);
+            sum = next;
+            next = sum + _5;
+            ovf |= (sum ^ next) & (_5 ^ next);
+            sum = next;
+            next = sum + _6;
+            ovf |= (sum ^ next) & (_6 ^ next);
+            sum = next;
+            next = sum + _7;
+            ovf |= (sum ^ next) & (_7 ^ next);
+            sum = next;
+            next = sum + _8;
+            ovf |= (sum ^ next) & (_8 ^ next);
+            sum = next;
+            next = sum + _9;
+            ovf |= (sum ^ next) & (_9 ^ next);
+            sum = next;
 
-                return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7, _8, _9));
+            if (ovf < 0) {
+                // Rare overflow path: N.average keeps the exact 128-bit total and rounds the mean once (abacus-common 8.3.5+);
+                // a per-element quotient/remainder decomposition would round twice and can be several ulps off.
+                return OptionalDouble.of(N.average(_1, _2, _3, _4, _5, _6, _7, _8, _9));
             }
+
+            return OptionalDouble.of(sum / 9d);
+        }
+
+        /**
+         * Returns the statistical median of this 9-element tuple as a {@code double}:
+         * the middle value when the nine elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L).median();   // 5.0
+         * LongTuple.of(9L, 1L, 7L, 2L, 8L, 3L, 6L, 4L, 5L).median();   // 5.0
+         * }</pre>
+         *
+         * @return the statistical median of the nine elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L).lowerMedian();   // 5L
+         * LongTuple.of(9L, 1L, 7L, 2L, 8L, 3L, 6L, 4L, 5L).lowerMedian();   // 5L
+         * }</pre>
+         *
+         * @return the lower-median long value when the nine elements are sorted
+         * @see #median()
+         */
+        @Override
+        public long lowerMedian() {
+            // Register selection network for rank 4 without array allocation.
+            long v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
+            long t;
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v3;
+            v3 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v6;
+            v6 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            t = v1;
+            v1 = Math.min(t, v2);
+            v2 = Math.max(t, v2);
+            t = v4;
+            v4 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            t = v7;
+            v7 = Math.min(t, v8);
+            v8 = Math.max(t, v8);
+            t = v0;
+            v0 = Math.min(t, v1);
+            v1 = Math.max(t, v1);
+            t = v3;
+            v3 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            t = v6;
+            v6 = Math.min(t, v7);
+            v7 = Math.max(t, v7);
+            v3 = Math.max(v0, v3);
+            v6 = Math.max(v3, v6);
+            t = v1;
+            v1 = Math.min(t, v4);
+            v4 = Math.max(t, v4);
+            v4 = Math.min(v4, v7);
+            v4 = Math.max(v1, v4);
+            t = v2;
+            v2 = Math.min(t, v5);
+            v5 = Math.max(t, v5);
+            v5 = Math.min(v5, v8);
+            v2 = Math.min(v2, v5);
+            t = v2;
+            v2 = Math.min(t, v6);
+            v6 = Math.max(t, v6);
+            v4 = Math.min(v4, v6);
+            v4 = Math.max(v2, v4);
+            return v4;
         }
 
         /**
@@ -5106,7 +5606,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the internal array of long elements
          */
         @Override
-        protected long[] elements() {
+        long[] elements() {
             long[] a = elements;
 
             if (a == null) {

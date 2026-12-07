@@ -472,6 +472,72 @@ class NumericTupleContractTest {
     @Nested
     class LowerMedianTests {
 
+        /**
+         * Exhaustive guard for the per-arity selection networks: every input over a small alphabet (which, by the 0-1
+         * principle for min/max networks, covers every ordering pattern including ties) must give exactly what
+         * {@code N.median}/{@code N.lowerMedian} give, bit for bit, for arities 1..9 in every numeric family.
+         */
+        @Test
+        void selectionNetworksMatchNForEveryInputOverSmallAlphabets() {
+            final int[] ints = { Integer.MIN_VALUE, 0, Integer.MAX_VALUE };
+            final long[] longs = { Long.MIN_VALUE, 0L, Long.MAX_VALUE };
+            final float[] floats = { Float.NEGATIVE_INFINITY, -0.0f, 0.0f, Float.NaN };
+            final double[] doubles = { Double.NEGATIVE_INFINITY, -0.0, 0.0, Double.NaN };
+            final char[] chars = { 0, 0x8000, 0xFFFF };
+
+            for (int arity = 1; arity <= 9; arity++) {
+                final int[] digits = new int[arity];
+
+                for (int code = 0, total = (int) Math.pow(3, arity); code < total; code++) {
+                    for (int i = 0, c = code; i < arity; i++, c /= 3) {
+                        digits[i] = c % 3;
+                    }
+
+                    final int[] iv = new int[arity];
+                    final long[] lv = new long[arity];
+                    final byte[] bv = new byte[arity];
+                    final short[] sv = new short[arity];
+                    final char[] cv = new char[arity];
+
+                    for (int i = 0; i < arity; i++) {
+                        iv[i] = ints[digits[i]];
+                        lv[i] = longs[digits[i]];
+                        bv[i] = (byte) (digits[i] == 0 ? Byte.MIN_VALUE : digits[i] == 1 ? 0 : Byte.MAX_VALUE);
+                        sv[i] = (short) (digits[i] == 0 ? Short.MIN_VALUE : digits[i] == 1 ? 0 : Short.MAX_VALUE);
+                        cv[i] = chars[digits[i]];
+                    }
+
+                    final String ctx = "arity " + arity + ", code " + code;
+                    assertEquals(Double.doubleToLongBits(N.median(iv)), Double.doubleToLongBits(IntTuple.from(iv).median()), ctx);
+                    assertEquals(N.lowerMedian(iv), IntTuple.from(iv).lowerMedian(), ctx);
+                    assertEquals(Double.doubleToLongBits(N.median(lv)), Double.doubleToLongBits(LongTuple.from(lv).median()), ctx);
+                    assertEquals(N.lowerMedian(lv), LongTuple.from(lv).lowerMedian(), ctx);
+                    assertEquals(Double.doubleToLongBits(N.median(bv)), Double.doubleToLongBits(ByteTuple.from(bv).median()), ctx);
+                    assertEquals(N.lowerMedian(bv), ByteTuple.from(bv).lowerMedian(), ctx);
+                    assertEquals(Double.doubleToLongBits(N.median(sv)), Double.doubleToLongBits(ShortTuple.from(sv).median()), ctx);
+                    assertEquals(N.lowerMedian(sv), ShortTuple.from(sv).lowerMedian(), ctx);
+                    assertEquals(N.lowerMedian(cv), CharTuple.from(cv).lowerMedian(), ctx);
+                }
+
+                for (int code = 0, total = 1 << (2 * arity); code < total; code++) {
+                    final float[] fv = new float[arity];
+                    final double[] dv = new double[arity];
+
+                    for (int i = 0; i < arity; i++) {
+                        final int digit = (code >>> (2 * i)) & 3;
+                        fv[i] = floats[digit];
+                        dv[i] = doubles[digit];
+                    }
+
+                    final String ctx = "arity " + arity + ", code " + code;
+                    assertEquals(Double.doubleToLongBits(N.median(fv)), Double.doubleToLongBits(FloatTuple.from(fv).median()), ctx);
+                    assertEquals(Float.floatToIntBits(N.lowerMedian(fv)), Float.floatToIntBits(FloatTuple.from(fv).lowerMedian()), ctx);
+                    assertEquals(Double.doubleToLongBits(N.median(dv)), Double.doubleToLongBits(DoubleTuple.from(dv).median()), ctx);
+                    assertEquals(Double.doubleToLongBits(N.lowerMedian(dv)), Double.doubleToLongBits(DoubleTuple.from(dv).lowerMedian()), ctx);
+                }
+            }
+        }
+
         @Test
         void lowerMedianFloatingPointTotalOrder() {
             final float[] floatValues = { Float.NEGATIVE_INFINITY, -Float.MAX_VALUE, -Float.MIN_VALUE, -0f, 0f, Float.MIN_VALUE, Float.MAX_VALUE,
@@ -625,6 +691,97 @@ class NumericTupleContractTest {
             final LongTuple.LongTuple3 permutedLongs = LongTuple.of(-1L, 0L, 1L);
             assertNotEquals(longs, permutedLongs);
             assertEquals(longs.hashCode(), permutedLongs.hashCode());
+        }
+
+        @Test
+        void highArityMediansLongAveragesFloatSumsAndStreamsAvoidCacheAllocation() throws Exception {
+            for (int arity = 6; arity <= 9; arity++) {
+                for (final Class<?> family : new Class<?>[] { IntTuple.class, LongTuple.class, FloatTuple.class, DoubleTuple.class }) {
+                    final Class<?> subtype = Class.forName(family.getName() + "$" + family.getSimpleName() + arity);
+                    assertEquals(0, subtype.getDeclaredMethod("median").getExceptionTypes().length);
+                    assertEquals(0, subtype.getDeclaredMethod("lowerMedian").getExceptionTypes().length);
+                }
+            }
+
+            final Random rng = new Random(0x99887766L);
+            for (int arity = 2; arity <= 9; arity++) {
+                // Verify LongTuple2..9 bitwise-overflow average() matches N.average(long...) bit-for-bit without caching elements.
+                final long[][] longCases = { new long[arity], fillLongs(arity, Long.MAX_VALUE), fillLongs(arity, Long.MIN_VALUE), prefixOverflowPositive(arity),
+                        prefixOverflowNegative(arity) };
+                for (final long[] lc : longCases) {
+                    final LongTuple<?> lt = LongTuple.from(lc);
+                    assertEquals(Double.doubleToLongBits(N.average(lc)), Double.doubleToLongBits(lt.average().getAsDouble()), Arrays.toString(lc));
+                    assertNull(lt.elements);
+                }
+                for (int it = 0; it < 50; it++) {
+                    final long[] randLongs = new long[arity];
+                    final float[] randFloats = new float[arity];
+                    for (int i = 0; i < arity; i++) {
+                        randLongs[i] = (it % 2 == 0) ? (rng.nextBoolean() ? Long.MAX_VALUE - rng.nextInt(16) : Long.MIN_VALUE + rng.nextInt(16))
+                                : rng.nextLong();
+                        randFloats[i] = (it % 3 == 0) ? (i == 0 ? 1.0f : (i % 2 == 1 ? 1.0e38f : -1.0e38f)) : (rng.nextFloat() - 0.5f) * 1.0e20f;
+                    }
+                    final LongTuple<?> lt = LongTuple.from(randLongs);
+                    assertEquals(Double.doubleToLongBits(N.average(randLongs)), Double.doubleToLongBits(lt.average().getAsDouble()));
+                    assertNull(lt.elements);
+
+                    final FloatTuple<?> ft = FloatTuple.from(randFloats);
+                    assertEquals(Float.floatToIntBits(N.sum(randFloats)), Float.floatToIntBits(ft.sum()));
+                    assertEquals(Double.doubleToLongBits(N.average(randFloats)), Double.doubleToLongBits(ft.average().getAsDouble()));
+                    assertNull(ft.elements);
+                }
+
+                // Verify stream() across arities 2..9 does not populate this.elements.
+                final int[] ints = new int[arity];
+                final long[] longs = new long[arity];
+                final float[] floats = new float[arity];
+                final double[] doubles = new double[arity];
+                for (int i = 0; i < arity; i++) {
+                    ints[i] = i * 7 - 3;
+                    longs[i] = i * 11L - 5L;
+                    floats[i] = i * 1.5f;
+                    doubles[i] = i * 2.25d;
+                }
+                final IntTuple<?> itup = IntTuple.from(ints);
+                final LongTuple<?> ltup = LongTuple.from(longs);
+                final FloatTuple<?> ftup = FloatTuple.from(floats);
+                final DoubleTuple<?> dtup = DoubleTuple.from(doubles);
+
+                assertArrayEquals(ints, itup.stream().toArray());
+                assertArrayEquals(longs, ltup.stream().toArray());
+                assertArrayEquals(floats, ftup.stream().toArray());
+                assertArrayEquals(doubles, dtup.stream().toArray());
+                assertNull(itup.elements);
+                assertNull(ltup.elements);
+                assertNull(ftup.elements);
+                assertNull(dtup.elements);
+            }
+        }
+
+        private static long[] fillLongs(final int arity, final long value) {
+            final long[] a = new long[arity];
+            Arrays.fill(a, value);
+            return a;
+        }
+
+        private static long[] prefixOverflowPositive(final int arity) {
+            final long[] a = new long[arity];
+            a[0] = Long.MAX_VALUE;
+            a[1] = Long.MAX_VALUE;
+            if (arity > 2) {
+                a[2] = Long.MIN_VALUE;
+            }
+            return a;
+        }
+
+        private static long[] prefixOverflowNegative(final int arity) {
+            final long[] a = new long[arity];
+            a[0] = Long.MIN_VALUE;
+            a[1] = Long.MIN_VALUE;
+            if (arity > 2) {
+                a[2] = Long.MAX_VALUE;
+            }
+            return a;
         }
     }
 

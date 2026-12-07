@@ -36,8 +36,10 @@ import com.landawn.abacus.util.stream.FloatStream;
  *
  * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
  * overloads to create a specific arity; {@link #from(float[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, and
- * element-wise functional helpers, along with inherited whole-tuple helpers
+ * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * {@link #forEach(Throwables.FloatConsumer) forEach} iteration helpers (with element-unpacking
+ * {@code accept}/{@code map}/{@code filter} overloads on {@link FloatTuple2} and {@link FloatTuple3}),
+ * along with inherited whole-tuple helpers
  * {@link #accept(Throwables.Consumer) accept},
  * {@link #map(Throwables.Function) map},
  * {@link #filter(Throwables.Predicate) filter}, and
@@ -49,10 +51,10 @@ import com.landawn.abacus.util.stream.FloatStream;
  *
  * <p><b>Numeric semantics:</b> {@link #min()} and {@link #max()} follow {@link Math#min(float, float)}
  * and {@link Math#max(float, float)} (propagating {@code NaN} and treating {@code -0.0f} as less than
- * {@code +0.0f}); {@link #sum()} and {@link #average()} delegate to {@link N#sum(float...)} and
- * {@link N#average(float...)} (compensated {@code double} summation with {@code NaN} propagation, with
- * {@code sum()} narrowing its result to {@code float}), except that a one-element tuple returns its element as is,
- * so {@code FloatTuple.of(-0.0f).sum()} is {@code -0.0f} whereas {@code N.sum(-0.0f)} is {@code 0.0f}.
+ * {@code +0.0f}); {@link #sum()} and {@link #average()} return bit-for-bit what {@link N#sum(float...)} and
+ * {@link N#average(float...)} return (compensated {@code double} summation with {@code NaN} propagation, with
+ * {@code sum()} narrowing its result to {@code float}; the bit pattern of a {@code NaN} result is unspecified), except that a one-element tuple returns its element as is,
+ * so {@code FloatTuple.of(-0.0f).sum()} is {@code -0.0f} and {@code FloatTuple.of(-0.0f).average()} is {@code OptionalDouble.of(-0.0)}, whereas {@code N.sum(-0.0f)} and {@code N.average(-0.0f)} yield {@code +0.0}.
  * {@link #median()}, {@link #lowerMedian()}, {@link #contains(float)}, and {@link #equals(Object)}
  * order and compare elements with {@link Float#compare(float, float)} semantics ({@code NaN} equal
  * to itself and greater than any other value, {@code -0.0f} less than {@code 0.0f}).
@@ -71,18 +73,19 @@ import com.landawn.abacus.util.stream.FloatStream;
  * @see DoubleTuple
  */
 @SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@com.landawn.abacus.annotation.Immutable
 public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends PrimitiveTuple<TP>
         permits FloatTuple0, FloatTuple1, FloatTuple2, FloatTuple3, FloatTuple4, FloatTuple5, FloatTuple6, FloatTuple7, FloatTuple8, FloatTuple9 {
 
-    /** Internal element storage; lazily initialized when {@link #elements()} is first called. */
-    protected volatile float[] elements;
+    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
+    volatile float[] elements;
 
     /**
-     * Protected constructor for subclass instantiation.
+     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(float)}, {@link #of(float, float)}, etc., to create tuple instances.
      */
-    protected FloatTuple() {
+    FloatTuple() {
     }
 
     /**
@@ -579,7 +582,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * @see #average()
      */
     public float sum() {
-        return N.sum(elements());
+        final float[] a = elements();
+
+        return a.length == 0 ? 0.0f : (float) sumToDouble(a);
     }
 
     /**
@@ -625,7 +630,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     public OptionalDouble average() {
         final float[] a = elements();
 
-        return a.length == 0 ? OptionalDouble.empty() : OptionalDouble.of(N.average(a));
+        return a.length == 0 ? OptionalDouble.empty() : OptionalDouble.of(sumToDouble(a) / a.length);
     }
 
     /**
@@ -927,7 +932,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * @see #toList()
      */
     public FloatStream stream() {
-        return FloatStream.of(elements());
+        final float[] a = elements;
+
+        return FloatStream.of(a != null ? a : toArray());
     }
 
     /**
@@ -1020,6 +1027,42 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
+     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
+     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * FloatTuple.of(1.0f, 2.0f, 3.0f).toString();   // returns "(1.0, 2.0, 3.0)"
+     * FloatTuple.from(new float[0]).toString();   // returns "()"
+     * }</pre>
+     *
+     * @return a string representation of this tuple
+     */
+    @Override
+    public String toString() {
+        final float[] a = elements();
+
+        if (a.length == 0) {
+            return "()";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('(').append(a[0]);
+
+            for (int i = 1; i < a.length; i++) {
+                sb.append(", ").append(a[i]);
+            }
+
+            return sb.append(')').toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    /**
      * Returns the internal array containing all float elements in this tuple.
      * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
      * Modifying the returned array will compromise the immutability of this tuple.
@@ -1028,19 +1071,264 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * @return the internal array of float elements
      */
-    protected abstract float[] elements();
+    abstract float[] elements();
+
+    /**
+     * Computes the compensated (Kahan-Babuska / Neumaier) sum in {@code double} precision without allocating a
+     * temporary {@code float[]}, mirroring abacus-common's {@code N.compensatedSum(float[])} that backs
+     * {@link N#sum(float...)} and {@link N#average(float...)}, so the results are bit-identical (apart from the unspecified
+     * bit pattern of a {@code NaN} result). Up to nine finite
+     * {@code float} values cannot overflow a {@code double}, so a non-finite total arises only from non-finite
+     * elements, and then the plain IEEE-754 sum of the elements ({@code simpleSum}) is the result.
+     */
+    private static double sumToDouble(final float[] a) {
+        double simpleSum = 0.0d;
+        double sum = 0.0d;
+        double correction = 0.0d;
+
+        for (final float v : a) {
+            final double dv = v;
+            simpleSum += dv;
+            final double next = sum + dv;
+            correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+            sum = next;
+        }
+
+        return Double.isFinite(simpleSum) ? sum - correction : simpleSum;
+    }
+
+    private static double sumToDouble(final float _1, final float _2, final float _3) {
+        final double simpleSum = 0.0d + _1 + _2 + _3;
+        if (!Double.isFinite(simpleSum)) {
+            return simpleSum;
+        }
+        double sum = 0.0d + _1;
+        double correction = 0.0d;
+        double dv, next;
+        dv = _2;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _3;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double sumToDouble(final float _1, final float _2, final float _3, final float _4) {
+        final double simpleSum = 0.0d + _1 + _2 + _3 + _4;
+        if (!Double.isFinite(simpleSum)) {
+            return simpleSum;
+        }
+        double sum = 0.0d + _1;
+        double correction = 0.0d;
+        double dv, next;
+        dv = _2;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _3;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _4;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double sumToDouble(final float _1, final float _2, final float _3, final float _4, final float _5) {
+        final double simpleSum = 0.0d + _1 + _2 + _3 + _4 + _5;
+        if (!Double.isFinite(simpleSum)) {
+            return simpleSum;
+        }
+        double sum = 0.0d + _1;
+        double correction = 0.0d;
+        double dv, next;
+        dv = _2;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _3;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _4;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _5;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double sumToDouble(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6) {
+        final double simpleSum = 0.0d + _1 + _2 + _3 + _4 + _5 + _6;
+        if (!Double.isFinite(simpleSum)) {
+            return simpleSum;
+        }
+        double sum = 0.0d + _1;
+        double correction = 0.0d;
+        double dv, next;
+        dv = _2;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _3;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _4;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _5;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _6;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double sumToDouble(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7) {
+        final double simpleSum = 0.0d + _1 + _2 + _3 + _4 + _5 + _6 + _7;
+        if (!Double.isFinite(simpleSum)) {
+            return simpleSum;
+        }
+        double sum = 0.0d + _1;
+        double correction = 0.0d;
+        double dv, next;
+        dv = _2;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _3;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _4;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _5;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _6;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _7;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double sumToDouble(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7,
+            final float _8) {
+        final double simpleSum = 0.0d + _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8;
+        if (!Double.isFinite(simpleSum)) {
+            return simpleSum;
+        }
+        double sum = 0.0d + _1;
+        double correction = 0.0d;
+        double dv, next;
+        dv = _2;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _3;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _4;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _5;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _6;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _7;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _8;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
+
+    private static double sumToDouble(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7,
+            final float _8, final float _9) {
+        final double simpleSum = 0.0d + _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9;
+        if (!Double.isFinite(simpleSum)) {
+            return simpleSum;
+        }
+        double sum = 0.0d + _1;
+        double correction = 0.0d;
+        double dv, next;
+        dv = _2;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _3;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _4;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _5;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _6;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _7;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _8;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        dv = _9;
+        next = sum + dv;
+        correction -= Math.abs(sum) >= Math.abs(dv) ? (sum - next) + dv : (dv - next) + sum;
+        sum = next;
+        return sum - correction;
+    }
 
     /**
      * An empty {@code FloatTuple} (arity 0).
      * <p>
-     * Package-private; callers obtain the shared instance only via {@link #from(float[])} with a
+     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
+     * {@link FloatTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
+     * remains package-private; callers obtain the shared instance via {@link #from(float[])} with a
      * {@code null} or zero-length array (deprecated). Aggregate contracts for the empty instance:
      * {@link #sum()} is {@code 0.0f}, {@link #average()} is empty, and
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
      * {@link NoSuchElementException}. {@link #reversed()} returns this same instance.
      * </p>
      */
-    static final class FloatTuple0 extends FloatTuple<FloatTuple0> {
+    public static final class FloatTuple0 extends FloatTuple<FloatTuple0> {
 
         /** The shared empty float tuple. */
         private static final FloatTuple0 EMPTY = new FloatTuple0();
@@ -1218,7 +1506,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return an empty float array
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             return N.EMPTY_FLOAT_ARRAY;
         }
     }
@@ -1227,16 +1515,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * A {@code FloatTuple} containing exactly one {@code float} element.
      * <p>
      * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
+     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
      * that single element.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple1 tuple = FloatTuple.of((float) 42);
-     * float value = tuple._1;   // 42
-     * float min = tuple.min();  // 42 (single element)
-     * float max = tuple.max();  // 42 (single element)
+     * FloatTuple.FloatTuple1 tuple = FloatTuple.of(42.0f);
+     * float value = tuple._1;   // 42.0f
+     * float min = tuple.min();  // 42.0f (single element)
+     * float max = tuple.max();  // 42.0f (single element)
      * }</pre>
      */
     public static final class FloatTuple1 extends FloatTuple<FloatTuple1> {
@@ -1556,7 +1844,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String ns2 = nan.toString();   // returns "(NaN)"
          * }</pre>
          *
-         * @return "(value)" where value is _1
+         * @return {@code "(_1)"}
          */
         @Override
         public String toString() {
@@ -1582,7 +1870,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
@@ -1747,7 +2035,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            // Starting from 0.0d preserves +0.0 for (-0.0f, -0.0f) and matches two-element Neumaier summation in N.sum bit-for-bit.
+            // Starting from 0.0d preserves +0.0 for (-0.0f, -0.0f) and matches two-element Neumaier summation in N.sum bit-for-bit
+            // (apart from the unspecified bit pattern of a NaN result).
             return (float) (0.0d + _1 + _2);
         }
 
@@ -1774,7 +2063,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            // Starting from 0.0d preserves +0.0 for (-0.0f, -0.0f) and matches two-element Neumaier summation in N.average bit-for-bit.
+            // Starting from 0.0d preserves +0.0 for (-0.0f, -0.0f) and matches two-element Neumaier summation in N.average bit-for-bit
+            // (apart from the unspecified bit pattern of a NaN result).
             return OptionalDouble.of((0.0d + _1 + _2) / 2d);
         }
 
@@ -1875,7 +2165,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public boolean contains(final float value) {
-            return N.equals(_1, value) || N.equals(_2, value);
+            if (Float.isNaN(value)) {
+                return Float.isNaN(_1) || Float.isNaN(_2);
+            }
+
+            final int bits = Float.floatToRawIntBits(value);
+            return Float.floatToRawIntBits(_1) == bits || Float.floatToRawIntBits(_2) == bits;
         }
 
         /**
@@ -2113,7 +2408,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String ns2 = nan.toString();   // returns "(NaN, 0.0)"
          * }</pre>
          *
-         * @return "(_1, _2)"
+         * @return {@code "(_1, _2)"}
          */
         @Override
         public String toString() {
@@ -2139,7 +2434,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
@@ -2162,10 +2457,10 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple3 tuple = FloatTuple.of((float) 10, (float) 20, (float) 30);
-     * float first = tuple._1;   // 10
-     * float second = tuple._2;  // 20
-     * float third = tuple._3;   // 30
+     * FloatTuple.FloatTuple3 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f);
+     * float first = tuple._1;   // 10.0f
+     * float second = tuple._2;  // 20.0f
+     * float third = tuple._3;   // 30.0f
      *
      * // Using statistical operations
      * float min = tuple.min();         // 10
@@ -2304,9 +2599,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            final float[] a = elements;
-
-            return a != null ? N.sum(a) : N.sum(_1, _2, _3);
+            return (float) sumToDouble(_1, _2, _3);
         }
 
         /**
@@ -2332,9 +2625,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            final float[] a = elements;
-
-            return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3));
+            return OptionalDouble.of(sumToDouble(_1, _2, _3) / 3d);
         }
 
         /**
@@ -2434,7 +2725,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public boolean contains(final float value) {
-            return N.equals(_1, value) || N.equals(_2, value) || N.equals(_3, value);
+            if (Float.isNaN(value)) {
+                return Float.isNaN(_1) || Float.isNaN(_2) || Float.isNaN(_3);
+            }
+
+            final int bits = Float.floatToRawIntBits(value);
+            return Float.floatToRawIntBits(_1) == bits || Float.floatToRawIntBits(_2) == bits || Float.floatToRawIntBits(_3) == bits;
         }
 
         /**
@@ -2673,7 +2969,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String ns2 = nan.toString();   // returns "(NaN, 1.0, 2.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3)"
+         * @return {@code "(_1, _2, _3)"}
          */
         @Override
         public String toString() {
@@ -2699,7 +2995,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
@@ -2721,9 +3017,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple4 tuple = FloatTuple.of((float) 10, (float) 20, (float) 30, (float) 40);
-     * float first = tuple._1;         // 10
-     * float fourth = tuple._4;        // 40
+     * FloatTuple.FloatTuple4 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f);
+     * float first = tuple._1;         // 10.0f
+     * float fourth = tuple._4;        // 40.0f
      * // even arity: sorted 10,20,30,40 -> lower middle 20; statistical median 25.0
      * float lowerMed = tuple.lowerMedian();  // 20
      * double med = tuple.median();          // 25.0
@@ -2858,9 +3154,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            final float[] a = elements;
-
-            return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4);
+            return (float) sumToDouble(_1, _2, _3, _4);
         }
 
         /**
@@ -2886,9 +3180,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            final float[] a = elements;
-
-            return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4));
+            return OptionalDouble.of(sumToDouble(_1, _2, _3, _4) / 4d);
         }
 
         /**
@@ -3152,7 +3444,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String s4 = withInf.toString();   // returns "(Infinity, -Infinity, 0.0, 0.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4)"
+         * @return {@code "(_1, _2, _3, _4)"}
          */
         @Override
         public String toString() {
@@ -3178,7 +3470,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
@@ -3201,9 +3493,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple5 tuple = FloatTuple.of((float) 10, (float) 20, (float) 30, (float) 40, (float) 50);
-     * float first = tuple._1;  // 10
-     * float fifth = tuple._5;  // 50
+     * FloatTuple.FloatTuple5 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f);
+     * float first = tuple._1;  // 10.0f
+     * float fifth = tuple._5;  // 50.0f
      * float sum = tuple.sum();  // 150.0f
      * }</pre>
      *
@@ -3341,9 +3633,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            final float[] a = elements;
-
-            return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5);
+            return (float) sumToDouble(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -3369,9 +3659,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            final float[] a = elements;
-
-            return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5));
+            return OptionalDouble.of(sumToDouble(_1, _2, _3, _4, _5) / 5d);
         }
 
         /**
@@ -3642,7 +3930,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String s4 = withInf.toString();   // returns "(Infinity, -Infinity, 0.0, 0.0, 1.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5)"
+         * @return {@code "(_1, _2, _3, _4, _5)"}
          */
         @Override
         public String toString() {
@@ -3668,7 +3956,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
@@ -3691,9 +3979,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple6 tuple = FloatTuple.of((float) 10, (float) 20, (float) 30, (float) 40, (float) 50, (float) 60);
-     * float first = tuple._1;                            // 10
-     * float sixth = tuple._6;                            // 60
+     * FloatTuple.FloatTuple6 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f);
+     * float first = tuple._1;                            // 10.0f
+     * float sixth = tuple._6;                            // 60.0f
      * FloatTuple.FloatTuple6 reversed = tuple.reversed();  // (60, 50, 40, 30, 20, 10)
      * }</pre>
      *
@@ -3835,9 +4123,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            final float[] a = elements;
-
-            return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5, _6);
+            return (float) sumToDouble(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3863,9 +4149,148 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            final float[] a = elements;
+            return OptionalDouble.of(sumToDouble(_1, _2, _3, _4, _5, _6) / 6d);
+        }
 
-            return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6));
+        /**
+         * Returns the statistical median of this 6-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the six elements are sorted
+         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         * The mean is IEEE-754 arithmetic, so {@code +Infinity} and {@code -Infinity} middle values yield {@code NaN}; see {@link FloatTuple#median()}.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).median();   // 3.5
+         * FloatTuple.of(6.0f, 1.0f, 4.0f, 2.0f, 5.0f, 3.0f).median();   // 3.5
+         * }</pre>
+         *
+         * @return the statistical median of the six elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (2 and 3) without array allocation.
+            float v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            float t;
+            if (Float.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Float.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Float.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v1, v4) > 0) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (Float.compare(v3, v5) > 0) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v0, v1) > 0) {
+                v1 = v0;
+            }
+            if (Float.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Float.compare(v4, v5) > 0) {
+                v4 = v5;
+            }
+            if (Float.compare(v1, v2) > 0) {
+                v2 = v1;
+            }
+            if (Float.compare(v3, v4) > 0) {
+                v3 = v4;
+            }
+            return ((double) v2 + v3) / 2d;
+        }
+
+        /**
+         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted
+         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).lowerMedian();   // 3.0f
+         * FloatTuple.of(6.0f, 1.0f, 4.0f, 2.0f, 5.0f, 3.0f).lowerMedian();   // 3.0f
+         * }</pre>
+         *
+         * @return the lower-median float value when the six elements are sorted
+         * @see #median()
+         */
+        @Override
+        public float lowerMedian() {
+            // Register selection network for rank 2 without array allocation.
+            float v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
+            float t;
+            if (Float.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Float.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Float.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v1, v4) > 0) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (Float.compare(v3, v5) > 0) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v0, v1) > 0) {
+                v1 = v0;
+            }
+            if (Float.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Float.compare(v4, v5) > 0) {
+                v4 = v5;
+            }
+            if (Float.compare(v1, v2) > 0) {
+                v2 = v1;
+            }
+            if (Float.compare(v3, v4) > 0) {
+                v3 = v4;
+            }
+            if (Float.compare(v2, v3) > 0) {
+                v2 = v3;
+            }
+            return v2;
         }
 
         /**
@@ -4054,7 +4479,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String s4 = withInf.toString();   // returns "(Infinity, -Infinity, 0.0, 0.0, 1.0, 2.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5, _6)"
+         * @return {@code "(_1, _2, _3, _4, _5, _6)"}
          */
         @Override
         public String toString() {
@@ -4080,7 +4505,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
@@ -4103,9 +4528,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple7 tuple = FloatTuple.of((float) 10, (float) 20, (float) 30, (float) 40, (float) 50, (float) 60, (float) 70);
-     * float first = tuple._1;           // 10
-     * float seventh = tuple._7;         // 70
+     * FloatTuple.FloatTuple7 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f);
+     * float first = tuple._1;           // 10.0f
+     * float seventh = tuple._7;         // 70.0f
      * float[] array = tuple.toArray();  // [10, 20, 30, 40, 50, 60, 70]
      * }</pre>
      *
@@ -4251,9 +4676,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            final float[] a = elements;
-
-            return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5, _6, _7);
+            return (float) sumToDouble(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -4279,9 +4702,115 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            final float[] a = elements;
+            return OptionalDouble.of(sumToDouble(_1, _2, _3, _4, _5, _6, _7) / 7d);
+        }
 
-            return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7));
+        /**
+         * Returns the statistical median of this 7-element tuple as a {@code double}:
+         * the middle value when the seven elements are sorted
+         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).median();   // 4.0
+         * FloatTuple.of(7.0f, 1.0f, 5.0f, 2.0f, 6.0f, 3.0f, 4.0f).median();   // 4.0
+         * }</pre>
+         *
+         * @return the statistical median of the seven elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted
+         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).lowerMedian();   // 4.0f
+         * FloatTuple.of(7.0f, 1.0f, 5.0f, 2.0f, 6.0f, 3.0f, 4.0f).lowerMedian();   // 4.0f
+         * }</pre>
+         *
+         * @return the lower-median float value when the seven elements are sorted
+         * @see #median()
+         */
+        @Override
+        public float lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            float v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
+            float t;
+            if (Float.compare(v1, v2) > 0) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v3, v4) > 0) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (Float.compare(v5, v6) > 0) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v3, v5) > 0) {
+                t = v3;
+                v3 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v4, v6) > 0) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Float.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v2, v6) > 0) {
+                v2 = v6;
+            }
+            if (Float.compare(v0, v4) > 0) {
+                t = v0;
+                v0 = v4;
+                v4 = t;
+            }
+            if (Float.compare(v1, v5) > 0) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v0, v3) > 0) {
+                v3 = v0;
+            }
+            if (Float.compare(v2, v5) > 0) {
+                v2 = v5;
+            }
+            if (Float.compare(v1, v3) > 0) {
+                v3 = v1;
+            }
+            if (Float.compare(v2, v4) > 0) {
+                v2 = v4;
+            }
+            if (Float.compare(v2, v3) > 0) {
+                v3 = v2;
+            }
+            return v3;
         }
 
         /**
@@ -4471,7 +5000,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String zeroS = zeros.toString(); // returns "(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5, _6, _7)"
+         * @return {@code "(_1, _2, _3, _4, _5, _6, _7)"}
          */
         @Override
         public String toString() {
@@ -4497,7 +5026,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
@@ -4520,9 +5049,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple8 tuple = FloatTuple.of((float) 10, (float) 20, (float) 30, (float) 40, (float) 50, (float) 60, (float) 70, (float) 80);
-     * float first = tuple._1;   // 10
-     * float eighth = tuple._8;  // 80
+     * FloatTuple.FloatTuple8 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f);
+     * float first = tuple._1;   // 10.0f
+     * float eighth = tuple._8;  // 80.0f
      * FloatList list = tuple.toList();
      * }</pre>
      *
@@ -4680,9 +5209,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            final float[] a = elements;
-
-            return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5, _6, _7, _8);
+            return (float) sumToDouble(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -4708,9 +5235,210 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            final float[] a = elements;
+            return OptionalDouble.of(sumToDouble(_1, _2, _3, _4, _5, _6, _7, _8) / 8d);
+        }
 
-            return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7, _8));
+        /**
+         * Returns the statistical median of this 8-element tuple as a {@code double}:
+         * the arithmetic mean of the two middle values when the eight elements are sorted
+         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         * The mean is IEEE-754 arithmetic, so {@code +Infinity} and {@code -Infinity} middle values yield {@code NaN}; see {@link FloatTuple#median()}.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).median();   // 4.5
+         * FloatTuple.of(8.0f, 1.0f, 6.0f, 2.0f, 7.0f, 3.0f, 5.0f, 4.0f).median();   // 4.5
+         * }</pre>
+         *
+         * @return the statistical median of the eight elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            // Register selection network for the two middle ranks (3 and 4) without array allocation.
+            float v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            float t;
+            if (Float.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Float.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Float.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v6, v7) > 0) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (Float.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v1, v3) > 0) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (Float.compare(v4, v6) > 0) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v5, v7) > 0) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (Float.compare(v1, v2) > 0) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v5, v6) > 0) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v0, v4) > 0) {
+                v4 = v0;
+            }
+            if (Float.compare(v3, v7) > 0) {
+                v3 = v7;
+            }
+            if (Float.compare(v1, v5) > 0) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v2, v6) > 0) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v1, v4) > 0) {
+                v4 = v1;
+            }
+            if (Float.compare(v3, v6) > 0) {
+                v3 = v6;
+            }
+            if (Float.compare(v2, v4) > 0) {
+                v4 = v2;
+            }
+            if (Float.compare(v3, v5) > 0) {
+                v3 = v5;
+            }
+            return ((double) v3 + v4) / 2d;
+        }
+
+        /**
+         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted
+         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).lowerMedian();   // 4.0f
+         * FloatTuple.of(8.0f, 1.0f, 6.0f, 2.0f, 7.0f, 3.0f, 5.0f, 4.0f).lowerMedian();   // 4.0f
+         * }</pre>
+         *
+         * @return the lower-median float value when the eight elements are sorted
+         * @see #median()
+         */
+        @Override
+        public float lowerMedian() {
+            // Register selection network for rank 3 without array allocation.
+            float v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
+            float t;
+            if (Float.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Float.compare(v2, v3) > 0) {
+                t = v2;
+                v2 = v3;
+                v3 = t;
+            }
+            if (Float.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v6, v7) > 0) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (Float.compare(v0, v2) > 0) {
+                t = v0;
+                v0 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v1, v3) > 0) {
+                t = v1;
+                v1 = v3;
+                v3 = t;
+            }
+            if (Float.compare(v4, v6) > 0) {
+                t = v4;
+                v4 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v5, v7) > 0) {
+                t = v5;
+                v5 = v7;
+                v7 = t;
+            }
+            if (Float.compare(v1, v2) > 0) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v5, v6) > 0) {
+                t = v5;
+                v5 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v0, v4) > 0) {
+                v4 = v0;
+            }
+            if (Float.compare(v3, v7) > 0) {
+                v3 = v7;
+            }
+            if (Float.compare(v1, v5) > 0) {
+                t = v1;
+                v1 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v2, v6) > 0) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v1, v4) > 0) {
+                v4 = v1;
+            }
+            if (Float.compare(v3, v6) > 0) {
+                v3 = v6;
+            }
+            if (Float.compare(v2, v4) > 0) {
+                v4 = v2;
+            }
+            if (Float.compare(v3, v5) > 0) {
+                v3 = v5;
+            }
+            if (Float.compare(v3, v4) > 0) {
+                v3 = v4;
+            }
+            return v3;
         }
 
         /**
@@ -4903,7 +5631,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String zeroS = zeros.toString(); // returns "(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5, _6, _7, _8)"
+         * @return {@code "(_1, _2, _3, _4, _5, _6, _7, _8)"}
          */
         @Override
         public String toString() {
@@ -4929,7 +5657,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
@@ -4952,9 +5680,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple9 tuple = FloatTuple.of((float) 10, (float) 20, (float) 30, (float) 40, (float) 50, (float) 60, (float) 70, (float) 80, (float) 90);
-     * float first = tuple._1;      // 10
-     * float ninth = tuple._9;      // 90
+     * FloatTuple.FloatTuple9 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f, 90.0f);
+     * float first = tuple._1;      // 10.0f
+     * float ninth = tuple._9;      // 90.0f
      * int arity = tuple.arity();  // 9
      * }</pre>
      *
@@ -5117,9 +5845,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            final float[] a = elements;
-
-            return a != null ? N.sum(a) : N.sum(_1, _2, _3, _4, _5, _6, _7, _8, _9);
+            return (float) sumToDouble(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -5145,9 +5871,131 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            final float[] a = elements;
+            return OptionalDouble.of(sumToDouble(_1, _2, _3, _4, _5, _6, _7, _8, _9) / 9d);
+        }
 
-            return OptionalDouble.of(a != null ? N.average(a) : N.average(_1, _2, _3, _4, _5, _6, _7, _8, _9));
+        /**
+         * Returns the statistical median of this 9-element tuple as a {@code double}:
+         * the middle value when the nine elements are sorted
+         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f).median();   // 5.0
+         * FloatTuple.of(9.0f, 1.0f, 7.0f, 2.0f, 8.0f, 3.0f, 6.0f, 4.0f, 5.0f).median();   // 5.0
+         * }</pre>
+         *
+         * @return the statistical median of the nine elements as a {@code double}
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
+        }
+
+        /**
+         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted
+         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f).lowerMedian();   // 5.0f
+         * FloatTuple.of(9.0f, 1.0f, 7.0f, 2.0f, 8.0f, 3.0f, 6.0f, 4.0f, 5.0f).lowerMedian();   // 5.0f
+         * }</pre>
+         *
+         * @return the lower-median float value when the nine elements are sorted
+         * @see #median()
+         */
+        @Override
+        public float lowerMedian() {
+            // Register selection network for rank 4 without array allocation.
+            float v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
+            float t;
+            if (Float.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Float.compare(v3, v4) > 0) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (Float.compare(v6, v7) > 0) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (Float.compare(v1, v2) > 0) {
+                t = v1;
+                v1 = v2;
+                v2 = t;
+            }
+            if (Float.compare(v4, v5) > 0) {
+                t = v4;
+                v4 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v7, v8) > 0) {
+                t = v7;
+                v7 = v8;
+                v8 = t;
+            }
+            if (Float.compare(v0, v1) > 0) {
+                t = v0;
+                v0 = v1;
+                v1 = t;
+            }
+            if (Float.compare(v3, v4) > 0) {
+                t = v3;
+                v3 = v4;
+                v4 = t;
+            }
+            if (Float.compare(v6, v7) > 0) {
+                t = v6;
+                v6 = v7;
+                v7 = t;
+            }
+            if (Float.compare(v0, v3) > 0) {
+                v3 = v0;
+            }
+            if (Float.compare(v3, v6) > 0) {
+                v6 = v3;
+            }
+            if (Float.compare(v1, v4) > 0) {
+                t = v1;
+                v1 = v4;
+                v4 = t;
+            }
+            if (Float.compare(v4, v7) > 0) {
+                v4 = v7;
+            }
+            if (Float.compare(v1, v4) > 0) {
+                v4 = v1;
+            }
+            if (Float.compare(v2, v5) > 0) {
+                t = v2;
+                v2 = v5;
+                v5 = t;
+            }
+            if (Float.compare(v5, v8) > 0) {
+                v5 = v8;
+            }
+            if (Float.compare(v2, v5) > 0) {
+                v2 = v5;
+            }
+            if (Float.compare(v2, v6) > 0) {
+                t = v2;
+                v2 = v6;
+                v6 = t;
+            }
+            if (Float.compare(v4, v6) > 0) {
+                v4 = v6;
+            }
+            if (Float.compare(v2, v4) > 0) {
+                v4 = v2;
+            }
+            return v4;
         }
 
         /**
@@ -5342,7 +6190,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * String zeroS = zeros.toString(); // returns "(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)"
          * }</pre>
          *
-         * @return "(_1, _2, _3, _4, _5, _6, _7, _8, _9)"
+         * @return {@code "(_1, _2, _3, _4, _5, _6, _7, _8, _9)"}
          */
         @Override
         public String toString() {
@@ -5368,7 +6216,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the internal array of float elements
          */
         @Override
-        protected float[] elements() {
+        float[] elements() {
             float[] a = elements;
 
             if (a == null) {
