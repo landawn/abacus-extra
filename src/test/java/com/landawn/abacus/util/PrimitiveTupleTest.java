@@ -2,6 +2,7 @@ package com.landawn.abacus.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,7 +38,33 @@ class PrimitiveTupleTest {
     class ArityTests {
 
         @Test
-        void arity_alwaysPositive() {
+        void zeroArgumentFactoriesReturnTheSharedEmptyTuples() {
+            final BooleanTuple.BooleanTuple0 booleans = BooleanTuple.of();
+            final ByteTuple.ByteTuple0 bytes = ByteTuple.of();
+            final CharTuple.CharTuple0 chars = CharTuple.of();
+            final ShortTuple.ShortTuple0 shorts = ShortTuple.of();
+            final IntTuple.IntTuple0 ints = IntTuple.of();
+            final LongTuple.LongTuple0 longs = LongTuple.of();
+            final FloatTuple.FloatTuple0 floats = FloatTuple.of();
+            final DoubleTuple.DoubleTuple0 doubles = DoubleTuple.of();
+
+            assertSame(BooleanTuple.from(new boolean[0]), booleans);
+            assertSame(ByteTuple.from(new byte[0]), bytes);
+            assertSame(CharTuple.from(new char[0]), chars);
+            assertSame(ShortTuple.from(new short[0]), shorts);
+            assertSame(IntTuple.from(new int[0]), ints);
+            assertSame(LongTuple.from(new long[0]), longs);
+            assertSame(FloatTuple.from(new float[0]), floats);
+            assertSame(DoubleTuple.from(new double[0]), doubles);
+
+            for (final PrimitiveTuple<?> empty : List.<PrimitiveTuple<?>> of(booleans, bytes, chars, shorts, ints, longs, floats, doubles)) {
+                assertEquals(0, empty.arity());
+                assertEquals("()", empty.toString());
+            }
+        }
+
+        @Test
+        void arity_positiveForNonemptyTuples() {
             IntTuple1 tuple1 = IntTuple.of(5);
             IntTuple2 tuple2 = IntTuple.of(5, 10);
             IntTuple3 tuple3 = IntTuple.of(5, 10, 15);
@@ -1887,12 +1914,12 @@ class PrimitiveTupleTest {
         }
 
         @Test
-        void toOptional_notNull() {
+        void toOptional_preservesTupleIdentity() {
             IntTuple2 tuple = IntTuple.of(10, 20);
 
             Optional<IntTuple2> result = tuple.toOptional();
 
-            assertNotNull(result);
+            assertSame(tuple, result.get());
         }
 
         @Test
@@ -2010,6 +2037,30 @@ class PrimitiveTupleTest {
             DoubleTuple1 result = tuple.toOptional().filter(t -> t._1 > 100).orElse(DoubleTuple.of(0.0));
 
             assertEquals(0.0, result._1, 0.001);
+        }
+    }
+
+    @Nested
+    class EqualsTests {
+
+        @Test
+        void primitiveFamiliesRemainDistinctEvenWhenHashesMatch() {
+            final List<PrimitiveTuple<?>> empty = List.of(BooleanTuple.of(), ByteTuple.of(), CharTuple.of(), ShortTuple.of(), IntTuple.of(), LongTuple.of(),
+                    FloatTuple.of(), DoubleTuple.of());
+            final List<PrimitiveTuple<?>> zeros = List.of(ByteTuple.of((byte) 0), CharTuple.of('\0'), ShortTuple.of((short) 0), IntTuple.of(0),
+                    LongTuple.of(0L), FloatTuple.of(0f), DoubleTuple.of(0d));
+
+            for (final List<PrimitiveTuple<?>> tuples : List.of(empty, zeros)) {
+                assertEquals(tuples.size(), Set.copyOf(tuples).size());
+                for (final PrimitiveTuple<?> left : tuples) {
+                    for (final PrimitiveTuple<?> right : tuples) {
+                        if (left != right) {
+                            assertEquals(left.hashCode(), right.hashCode());
+                            assertNotEquals(left, right);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -2497,7 +2548,7 @@ class PrimitiveTupleTest {
         }
 
         @Test
-        void sealedHierarchyExposesPublicZeroArityTypesWithoutLeakingInternalCache() throws Exception {
+        void sealedHierarchyExposesPublicZeroArityTypesWithImmutableStorage() {
             final Class<?>[] families = { BooleanTuple.class, ByteTuple.class, CharTuple.class, ShortTuple.class, IntTuple.class, LongTuple.class,
                     FloatTuple.class, DoubleTuple.class };
             final Class<?>[] zeroTypes = { BooleanTuple.BooleanTuple0.class, ByteTuple.ByteTuple0.class, CharTuple.CharTuple0.class,
@@ -2519,11 +2570,16 @@ class PrimitiveTupleTest {
                     assertFalse(Modifier.isProtected(ctor.getModifiers()), zeroType.getSimpleName() + " constructor must not be protected");
                 }
 
-                // Internal mutable cache field and helper must stay package-private rather than protected/public.
-                final int fieldMods = family.getDeclaredField("elements").getModifiers();
-                assertFalse(Modifier.isPublic(fieldMods) || Modifier.isProtected(fieldMods));
-                final int methodMods = family.getDeclaredMethod("elements").getModifiers();
-                assertFalse(Modifier.isPublic(methodMods) || Modifier.isProtected(methodMods));
+                // Include inherited fields so a mutable array on a common base cannot slip into every tuple.
+                for (final Class<?> subtype : family.getPermittedSubclasses()) {
+                    for (Class<?> type = subtype; type != Object.class; type = type.getSuperclass()) {
+                        for (final var field : type.getDeclaredFields()) {
+                            if (!Modifier.isStatic(field.getModifiers())) {
+                                assertTrue(Modifier.isFinal(field.getModifiers()) && field.getType().isPrimitive(), field::toString);
+                            }
+                        }
+                    }
+                }
 
                 for (final var ctor : family.getDeclaredConstructors()) {
                     assertFalse(Modifier.isPublic(ctor.getModifiers()) || Modifier.isProtected(ctor.getModifiers()));

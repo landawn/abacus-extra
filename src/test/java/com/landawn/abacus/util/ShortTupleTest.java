@@ -3,6 +3,7 @@ package com.landawn.abacus.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -150,16 +151,8 @@ class ShortTupleTest {
     class FromTests {
 
         @Test
-        void create_emptyArray() {
-            ShortTuple0 tuple = ShortTuple.from(new short[0]);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
         void create_multipleElementsArray() {
-            ShortTuple3 tuple = ShortTuple.from(new short[] { (short) 1, (short) 2, (short) 3 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ShortTuple3.class, ShortTuple.from(new short[] { (short) 1, (short) 2, (short) 3 }));
             assertEquals(3, tuple.arity());
             assertEquals((short) 1, tuple._1);
             assertEquals((short) 2, tuple._2);
@@ -167,16 +160,8 @@ class ShortTupleTest {
         }
 
         @Test
-        void create_nullArray() {
-            ShortTuple0 tuple = ShortTuple.from(null);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
         void create_singleElementArray() {
-            ShortTuple1 tuple = ShortTuple.from(new short[] { (short) 42 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ShortTuple1.class, ShortTuple.from(new short[] { (short) 42 }));
             assertEquals(1, tuple.arity());
             assertEquals((short) 42, tuple._1);
         }
@@ -209,17 +194,17 @@ class ShortTupleTest {
             assertEquals(0, empty.arity());
 
             // Test array with 1 element
-            ShortTuple.ShortTuple1 tuple1 = ShortTuple.from(new short[] { 5 });
+            var tuple1 = assertInstanceOf(ShortTuple.ShortTuple1.class, ShortTuple.from(new short[] { 5 }));
             assertEquals(1, tuple1.arity());
             assertEquals(5, tuple1._1);
 
             // Test array with 5 elements
-            ShortTuple.ShortTuple5 tuple5 = ShortTuple.from(new short[] { 5, 10, 15, 20, 25 });
+            var tuple5 = assertInstanceOf(ShortTuple.ShortTuple5.class, ShortTuple.from(new short[] { 5, 10, 15, 20, 25 }));
             assertEquals(5, tuple5.arity());
             assertEquals(25, tuple5._5);
 
             // Test array with 9 elements
-            ShortTuple.ShortTuple9 tuple9 = ShortTuple.from(new short[] { 5, 10, 15, 20, 25, 30, 35, 40, 45 });
+            var tuple9 = assertInstanceOf(ShortTuple.ShortTuple9.class, ShortTuple.from(new short[] { 5, 10, 15, 20, 25, 30, 35, 40, 45 }));
             assertEquals(9, tuple9.arity());
             assertEquals(45, tuple9._9);
 
@@ -229,21 +214,21 @@ class ShortTupleTest {
 
         @Test
         void from_sizeEight() {
-            ShortTuple8 tuple = ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+            var tuple = assertInstanceOf(ShortTuple8.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
             assertEquals(8, tuple.arity());
             assertEquals((short) 8, tuple._8);
         }
 
         @Test
         void from_sizeFive() {
-            ShortTuple5 tuple = ShortTuple.from(new short[] { 1, 2, 3, 4, 5 });
+            var tuple = assertInstanceOf(ShortTuple5.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5 }));
             assertEquals(5, tuple.arity());
             assertEquals((short) 5, tuple._5);
         }
 
         @Test
         void from_sizeFour() {
-            ShortTuple4 tuple = ShortTuple.from(new short[] { 1, 2, 3, 4 });
+            var tuple = assertInstanceOf(ShortTuple4.class, ShortTuple.from(new short[] { 1, 2, 3, 4 }));
             assertEquals(4, tuple.arity());
             assertEquals((short) 1, tuple._1);
             assertEquals((short) 4, tuple._4);
@@ -251,35 +236,35 @@ class ShortTupleTest {
 
         @Test
         void from_sizeNine() {
-            ShortTuple9 tuple = ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+            var tuple = assertInstanceOf(ShortTuple9.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
             assertEquals(9, tuple.arity());
             assertEquals((short) 9, tuple._9);
         }
 
         @Test
         void from_sizeOne() {
-            ShortTuple1 tuple = ShortTuple.from(new short[] { 1 });
+            var tuple = assertInstanceOf(ShortTuple1.class, ShortTuple.from(new short[] { 1 }));
             assertEquals(1, tuple.arity());
             assertEquals((short) 1, tuple._1);
         }
 
         @Test
         void from_sizeSeven() {
-            ShortTuple7 tuple = ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7 });
+            var tuple = assertInstanceOf(ShortTuple7.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7 }));
             assertEquals(7, tuple.arity());
             assertEquals((short) 7, tuple._7);
         }
 
         @Test
         void from_sizeSix() {
-            ShortTuple6 tuple = ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6 });
+            var tuple = assertInstanceOf(ShortTuple6.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6 }));
             assertEquals(6, tuple.arity());
             assertEquals((short) 6, tuple._6);
         }
 
         @Test
         void from_sizeThree() {
-            ShortTuple3 tuple = ShortTuple.from(new short[] { 1, 2, 3 });
+            var tuple = assertInstanceOf(ShortTuple3.class, ShortTuple.from(new short[] { 1, 2, 3 }));
             assertEquals(3, tuple.arity());
             assertEquals((short) 1, tuple._1);
             assertEquals((short) 3, tuple._3);
@@ -287,7 +272,7 @@ class ShortTupleTest {
 
         @Test
         void from_sizeTwo() {
-            ShortTuple2 tuple = ShortTuple.from(new short[] { 1, 2 });
+            var tuple = assertInstanceOf(ShortTuple2.class, ShortTuple.from(new short[] { 1, 2 }));
             assertEquals(2, tuple.arity());
             assertEquals((short) 1, tuple._1);
             assertEquals((short) 2, tuple._2);
@@ -300,41 +285,41 @@ class ShortTupleTest {
 
         @Test
         void from1() {
-            ShortTuple1 tuple = ShortTuple.from(new short[] { (short) 1 });
+            var tuple = assertInstanceOf(ShortTuple1.class, ShortTuple.from(new short[] { (short) 1 }));
             assertEquals((short) 1, tuple._1);
             assertEquals(1, tuple.arity());
         }
 
         @Test
         void from2Through8() {
-            ShortTuple2 tuple2 = ShortTuple.from(new short[] { 1, 2 });
+            var tuple2 = assertInstanceOf(ShortTuple2.class, ShortTuple.from(new short[] { 1, 2 }));
             assertEquals((short) 1, tuple2._1);
             assertEquals((short) 2, tuple2._2);
 
-            ShortTuple4 tuple4 = ShortTuple.from(new short[] { 1, 2, 3, 4 });
+            var tuple4 = assertInstanceOf(ShortTuple4.class, ShortTuple.from(new short[] { 1, 2, 3, 4 }));
             assertEquals((short) 1, tuple4._1);
             assertEquals((short) 4, tuple4._4);
 
-            ShortTuple5 tuple5 = ShortTuple.from(new short[] { 1, 2, 3, 4, 5 });
+            var tuple5 = assertInstanceOf(ShortTuple5.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5 }));
             assertEquals((short) 1, tuple5._1);
             assertEquals((short) 5, tuple5._5);
 
-            ShortTuple6 tuple6 = ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6 });
+            var tuple6 = assertInstanceOf(ShortTuple6.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6 }));
             assertEquals((short) 1, tuple6._1);
             assertEquals((short) 6, tuple6._6);
 
-            ShortTuple7 tuple7 = ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7 });
+            var tuple7 = assertInstanceOf(ShortTuple7.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7 }));
             assertEquals((short) 1, tuple7._1);
             assertEquals((short) 7, tuple7._7);
 
-            ShortTuple8 tuple8 = ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+            var tuple8 = assertInstanceOf(ShortTuple8.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
             assertEquals((short) 1, tuple8._1);
             assertEquals((short) 8, tuple8._8);
         }
 
         @Test
         void from3() {
-            ShortTuple3 tuple = ShortTuple.from(new short[] { (short) 1, (short) 2, (short) 3 });
+            var tuple = assertInstanceOf(ShortTuple3.class, ShortTuple.from(new short[] { (short) 1, (short) 2, (short) 3 }));
             assertEquals((short) 1, tuple._1);
             assertEquals((short) 2, tuple._2);
             assertEquals((short) 3, tuple._3);
@@ -342,16 +327,14 @@ class ShortTupleTest {
 
         @Test
         void from9() {
-            ShortTuple9 tuple = ShortTuple
-                    .from(new short[] { (short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9 });
+            var tuple = assertInstanceOf(ShortTuple9.class, ShortTuple.from(new short[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
             assertEquals((short) 1, tuple._1);
             assertEquals((short) 9, tuple._9);
         }
 
         @Test
         void fromEmpty() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             assertEquals(0, tuple.arity());
         }
 
@@ -383,8 +366,7 @@ class ShortTupleTest {
 
         @Test
         void fromNull() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(null);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(null));
             assertEquals(0, tuple.arity());
         }
 
@@ -426,31 +408,12 @@ class ShortTupleTest {
     }
 
     @Nested
-    class ElementsTests {
-
-        @Test
-        void elementsMethod() {
-            // Just test that elements are cached properly
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            short[] elements1 = tuple.elements();
-            short[] elements2 = tuple.elements();
-            assertSame(elements1, elements2); // Should return same cached array
-        }
-    }
-
-    @Nested
     class MinTests {
-
-        @Test
-        void arity0_min_throwsException() {
-            ShortTuple0 tuple = ShortTuple.from(new short[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.min());
-        }
 
         @Test
         void arity1_min() {
             ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
-            assertNotNull(tuple.min());
+            assertEquals((short) 1, tuple.min());
         }
 
         @Test
@@ -462,7 +425,7 @@ class ShortTupleTest {
         @Test
         void arity2_min() {
             ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            assertNotNull(tuple.min());
+            assertEquals((short) 1, tuple.min());
         }
 
         @Test
@@ -474,7 +437,7 @@ class ShortTupleTest {
         @Test
         void arity3_min() {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            assertNotNull(tuple.min());
+            assertEquals((short) 1, tuple.min());
         }
 
         @Test
@@ -493,7 +456,7 @@ class ShortTupleTest {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 15, (short) 5, (short) 10);
             assertEquals(5, tuple.min());
 
-            ShortTuple.ShortTuple0 empty = ShortTuple.from(new short[0]);
+            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
             assertThrows(NoSuchElementException.class, () -> empty.min());
         }
 
@@ -524,7 +487,7 @@ class ShortTupleTest {
 
         @Test
         void minTuple0ThrowsException() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
@@ -545,15 +508,9 @@ class ShortTupleTest {
     class MaxTests {
 
         @Test
-        void arity0_max_throwsException() {
-            ShortTuple0 tuple = ShortTuple.from(new short[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.max());
-        }
-
-        @Test
         void arity1_max() {
             ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
-            assertNotNull(tuple.max());
+            assertEquals((short) 1, tuple.max());
         }
 
         @Test
@@ -565,7 +522,7 @@ class ShortTupleTest {
         @Test
         void arity2_max() {
             ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            assertNotNull(tuple.max());
+            assertEquals((short) 2, tuple.max());
         }
 
         @Test
@@ -577,7 +534,7 @@ class ShortTupleTest {
         @Test
         void arity3_max() {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            assertNotNull(tuple.max());
+            assertEquals((short) 3, tuple.max());
         }
 
         @Test
@@ -596,7 +553,7 @@ class ShortTupleTest {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 15, (short) 5, (short) 10);
             assertEquals(15, tuple.max());
 
-            ShortTuple.ShortTuple0 empty = ShortTuple.from(new short[0]);
+            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
             assertThrows(NoSuchElementException.class, () -> empty.max());
         }
 
@@ -621,7 +578,7 @@ class ShortTupleTest {
 
         @Test
         void maxTuple0ThrowsException() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
@@ -650,15 +607,9 @@ class ShortTupleTest {
     class SumTests {
 
         @Test
-        void arity0_sum() {
-            ShortTuple0 tuple = ShortTuple.from(new short[0]);
-            assertEquals(0, tuple.sum());
-        }
-
-        @Test
         void arity1_sum() {
             ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
-            assertNotNull(tuple.sum());
+            assertEquals(1, tuple.sum());
         }
 
         @Test
@@ -670,7 +621,7 @@ class ShortTupleTest {
         @Test
         void arity2_sum() {
             ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            assertNotNull(tuple.sum());
+            assertEquals(3, tuple.sum());
         }
 
         @Test
@@ -682,7 +633,7 @@ class ShortTupleTest {
         @Test
         void arity3_sum() {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            assertNotNull(tuple.sum());
+            assertEquals(6, tuple.sum());
         }
 
         @Test
@@ -704,7 +655,7 @@ class ShortTupleTest {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
             assertEquals(30, tuple.sum());
 
-            ShortTuple.ShortTuple0 empty = ShortTuple.from(new short[0]);
+            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
             assertEquals(0, empty.sum());
         }
 
@@ -723,7 +674,7 @@ class ShortTupleTest {
 
         @Test
         void sumTuple0() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             assertEquals(0, tuple.sum());
         }
 
@@ -744,15 +695,9 @@ class ShortTupleTest {
     class AverageTests {
 
         @Test
-        void arity0_average_returnsEmpty() {
-            ShortTuple0 tuple = ShortTuple.from(new short[0]);
-            assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
         void arity1_average() {
             ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(1.0, tuple.average().getAsDouble());
         }
 
         @Test
@@ -764,7 +709,7 @@ class ShortTupleTest {
         @Test
         void arity2_average() {
             ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(1.5, tuple.average().getAsDouble());
         }
 
         @Test
@@ -776,7 +721,7 @@ class ShortTupleTest {
         @Test
         void arity3_average() {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(2.0, tuple.average().getAsDouble());
         }
 
         @Test
@@ -800,7 +745,7 @@ class ShortTupleTest {
             assertEquals(0.0, balanced.average().getAsDouble());
             assertEquals(-0.5, ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE).average().getAsDouble());
 
-            ShortTuple.ShortTuple0 empty = ShortTuple.from(new short[0]);
+            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
             assertTrue(empty.average().isEmpty());
         }
 
@@ -836,7 +781,7 @@ class ShortTupleTest {
 
         @Test
         void averageTuple0ReturnsEmpty() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             assertTrue(tuple.average().isEmpty());
         }
 
@@ -857,15 +802,10 @@ class ShortTupleTest {
     class MedianTests {
 
         @Test
-        void arity0_median_throwsException() {
-            ShortTuple0 tuple = ShortTuple.from(new short[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
         void arity1_median() {
             ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(1.0, tuple.median());
+            assertEquals((short) 1, tuple.lowerMedian());
         }
 
         @Test
@@ -877,7 +817,8 @@ class ShortTupleTest {
         @Test
         void arity2_median() {
             ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(1.5, tuple.median());
+            assertEquals((short) 1, tuple.lowerMedian());
         }
 
         @Test
@@ -890,7 +831,8 @@ class ShortTupleTest {
         @Test
         void arity3_median() {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(2.0, tuple.median());
+            assertEquals((short) 2, tuple.lowerMedian());
         }
 
         @Test
@@ -926,7 +868,7 @@ class ShortTupleTest {
             ShortTuple.ShortTuple4 evenTuple = ShortTuple.of((short) 5, (short) 10, (short) 15, (short) 20);
             assertEquals((short) 10, evenTuple.lowerMedian()); // even arity returns the lower of the two middle values: 10
 
-            ShortTuple.ShortTuple0 empty = ShortTuple.from(new short[0]);
+            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
             assertThrows(NoSuchElementException.class, () -> empty.lowerMedian());
         }
 
@@ -960,7 +902,7 @@ class ShortTupleTest {
 
         @Test
         void medianTuple0ThrowsException() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
         }
 
@@ -1002,7 +944,7 @@ class ShortTupleTest {
 
         @Test
         void arity0_reversed() {
-            ShortTuple0 tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             ShortTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
         }
@@ -1011,7 +953,7 @@ class ShortTupleTest {
         void arity1_reversed() {
             ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
             ShortTuple.ShortTuple1 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._1);
+            assertSame(tuple, reversed);
             assertEquals(tuple._1, reversed._1);
         }
 
@@ -1113,7 +1055,7 @@ class ShortTupleTest {
         @Test
         void reversed_reversesElementOrder() {
             // Test Tuple0
-            ShortTuple.ShortTuple0 empty = ShortTuple.from(new short[0]);
+            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
             ShortTuple.ShortTuple0 reversedEmpty = empty.reversed();
             assertEquals(0, reversedEmpty.arity());
 
@@ -1189,7 +1131,7 @@ class ShortTupleTest {
 
         @Test
         void reversedTuple0() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             ShortTuple<ShortTuple0> reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(0, reversed.arity());
@@ -1379,7 +1321,7 @@ class ShortTupleTest {
 
         @Test
         void toArrayTuple0() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             short[] array = tuple.toArray();
             assertEquals(0, array.length);
         }
@@ -1463,7 +1405,7 @@ class ShortTupleTest {
 
         @Test
         void toListTuple0() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             ShortList list = tuple.toList();
             assertEquals(0, list.size());
         }
@@ -1696,7 +1638,7 @@ class ShortTupleTest {
 
         @Test
         void forEachTuple0() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             List<Short> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
             assertEquals(0, result.size());
@@ -1802,7 +1744,7 @@ class ShortTupleTest {
 
         @Test
         void streamTuple0() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             ShortStream stream = tuple.stream();
             assertEquals(0, stream.count());
         }
@@ -1964,7 +1906,7 @@ class ShortTupleTest {
         void arity2_map_biFunction() {
             ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
             String result = tuple.map((a, b) -> "test");
-            assertNotNull(result);
+            assertEquals("test", result);
         }
 
         @Test
@@ -1978,7 +1920,7 @@ class ShortTupleTest {
         void arity3_map_triFunction() {
             ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
             String result = tuple.map((a, b, c) -> "test");
-            assertNotNull(result);
+            assertEquals("test", result);
         }
 
         @Test
@@ -2540,12 +2482,6 @@ class ShortTupleTest {
     class ToStringTests {
 
         @Test
-        void arity0_toString() {
-            ShortTuple0 tuple = ShortTuple.from(new short[0]);
-            assertEquals("()", tuple.toString());
-        }
-
-        @Test
         void arity1_toString() {
             ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
             assertNotNull(tuple.toString());
@@ -2613,7 +2549,7 @@ class ShortTupleTest {
 
         @Test
         void toString_formatsValue() {
-            ShortTuple.ShortTuple0 empty = ShortTuple.from(new short[0]);
+            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
             assertEquals("()", empty.toString());
 
             ShortTuple.ShortTuple1 single = ShortTuple.of((short) 5);
@@ -2648,7 +2584,7 @@ class ShortTupleTest {
 
         @Test
         void toStringTuple0() {
-            ShortTuple<ShortTuple0> tuple = ShortTuple.from(new short[0]);
+            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
             assertEquals("()", tuple.toString());
         }
 
@@ -2680,7 +2616,7 @@ class ShortTupleTest {
 
         @Test
         void allTupleSizes() {
-            ShortTuple0 t0 = ShortTuple.from(null);
+            var t0 = assertInstanceOf(ShortTuple0.class, ShortTuple.from(null));
             ShortTuple1 t1 = ShortTuple.of((short) 1);
             ShortTuple2 t2 = ShortTuple.of((short) 1, (short) 2);
             ShortTuple3 t3 = ShortTuple.of((short) 1, (short) 2, (short) 3);
@@ -2763,14 +2699,14 @@ class ShortTupleTest {
         @Test
         void immutability() {
             short[] arr = new short[] { 1, 2, 3 };
-            ShortTuple3 tuple = ShortTuple.from(arr);
+            var tuple = assertInstanceOf(ShortTuple3.class, ShortTuple.from(arr));
             arr[0] = 999;
             assertEquals((short) 1, tuple._1);
         }
 
         @Test
         void inheritedAggregateEmptyBehavior() {
-            final ShortTuple.ShortTuple0 tuple = ShortTuple.from(new short[0]);
+            final var tuple = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
 
             assertThrows(NoSuchElementException.class, tuple::min);
             assertThrows(NoSuchElementException.class, tuple::max);
@@ -3167,7 +3103,7 @@ class ShortTupleTest {
 
         @Test
         void tuple0_fastPathOverrides_preserveContract() {
-            ShortTuple0 empty = ShortTuple.from(new short[0]);
+            var empty = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
 
             short[] a1 = empty.toArray();
             short[] a2 = empty.toArray();
@@ -3280,7 +3216,7 @@ class ShortTupleTest {
                     assertEquals(N.max(arr), tuple.max());
                     assertEquals(N.sum(arr), tuple.sum());
                     assertEquals(N.average(arr), tuple.average().getAsDouble());
-                    assertSame(tuple.elements(), tuple.elements());
+                    assertArrayEquals(arr, tuple.toArray());
                 }
             }
         }

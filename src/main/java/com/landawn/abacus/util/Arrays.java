@@ -13,6 +13,8 @@
  */
 package com.landawn.abacus.util;
 
+import java.util.IdentityHashMap;
+
 import com.landawn.abacus.annotation.Beta;
 import com.landawn.abacus.annotation.SuppressFBWarnings;
 
@@ -31,32 +33,45 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * {@code map} on {@link Arrays.f}/{@link Arrays.ff}/{@link Arrays.fff} transforms object arrays into a new array.</p>
  *
  * <p>Element-wise callbacks run in increasing index order, row by row for nested arrays. Each occurrence of a
- * shared row is visited independently; in-place updates can therefore process the same storage more than once.
+ * shared row is visited independently. In-place updates can therefore process the same storage more than once.
+ * Similarly, {@code totalElementCount} counts every occurrence of a shared row or plane.
  * The {@code updateAll} and {@code replaceIf} methods apply each write immediately. If a callback or array store
  * throws, earlier writes remain applied. These traversal rules also apply to the nested object-array helpers.</p>
  *
  * <p>Object-array operations copy or store element references, not copies of the element objects. Mapping callbacks
  * receive the original objects and may mutate them, even when the result uses newly allocated array storage.</p>
  *
- * <p>Where a method is documented to return "a new array", that applies to non-empty arrays only: a zero-length
- * result, and any zero-length row or plane inside a multi-dimensional result, may be a shared instance reused across
- * rows and calls. Zero-length arrays have no elements to modify, so the sharing is observable only through
- * reference identity ({@code ==}).</p>
+ * <p>{@code reshape} fills rows and planes in order without padding. Only the final row can be shorter than
+ * {@code columnCount}, and only the final plane can contain fewer rows than {@code rowCount}.
+ * {@code flatten} includes shared rows and planes once per occurrence and discards the shape.
+ * {@code mutateViaFlatArray} gives each occurrence its own range in the flat array. After the
+ * action returns normally, it copies those ranges into the current rows in index order.
+ * If a row occurs more than once, the last successful copy determines its contents.
+ * A failed array store can also change the compatible prefix of the failing row.</p>
+ *
+ * <p>For large shared planes, three-dimensional counting and flattening can reuse a plane's
+ * count or a previously copied range, even across intervening planes. Each occurrence
+ * contributes to the total. {@code totalElementCount} checks for {@code long} overflow.
+ * {@code flatten} and {@code mutateViaFlatArray} throw {@link ArithmeticException} if the
+ * count exceeds {@link Integer#MAX_VALUE}, before allocating the flat array or calling
+ * the action. Cached information is local to the call. Write-back observes replacements
+ * of rows and planes made by the action.</p>
+ *
+ * <p>For jagged arrays, {@code zip} computes the output length independently at each level, including each pair
+ * or triple of corresponding rows. It takes the shortest length without defaults and the longest length with
+ * defaults. A null row or plane has length zero. A null element in an object row occupies a position, so the
+ * callback receives that null even when a default was supplied.</p>
+ *
+ * <p>Printing follows the dimensionality of the selected overload. Nested object-array elements
+ * are expanded iteratively, so even very deep chains of arrays do not consume the Java call stack.
+ * A cycle on the current path is shown as {@code [...]} and shared sibling arrays are expanded
+ * at each occurrence. Non-array objects control their own {@code toString()} behavior.</p>
+ *
+ * <p>Unless a method specifies otherwise, a new array means independent storage for nonempty arrays.
+ * Zero-length results, rows, and planes may be shared across calls. Avoid relying on their identity.</p>
  */
 @Beta
 public sealed class Arrays permits Arrays.f {
-
-    /** The {@code char} value {@code 0}. */
-    static final char CHAR_0 = (char) 0;
-
-    /** The {@code byte} value {@code 0}, used to encode {@code false} when converting boolean arrays to byte arrays. */
-    static final byte BYTE_0 = (byte) 0;
-
-    /** The {@code byte} value {@code 1}, used to encode {@code true} when mapping booleans to bytes. */
-    static final byte BYTE_1 = (byte) 1;
-
-    /** The {@code short} value {@code 0}. */
-    static final short SHORT_0 = (short) 0;
 
     private static final boolean[][] EMPTY_BOOLEAN_2D_ARRAY = new boolean[0][];
     private static final boolean[][][] EMPTY_BOOLEAN_3D_ARRAY = new boolean[0][][];
@@ -75,39 +90,22 @@ public sealed class Arrays permits Arrays.f {
     private static final double[][] EMPTY_DOUBLE_2D_ARRAY = new double[0][];
     private static final double[][][] EMPTY_DOUBLE_3D_ARRAY = new double[0][][];
 
-    /** The line separator inserted between sub-arrays when printing multi-dimensional arrays. */
-    static final String ARRAY_PRINT_SEPARATOR = IOUtil.LINE_SEPARATOR_UNIX;
-
-    /** Delimiter inserted between top-level rows when printing two- and three-dimensional arrays. */
-    private static final String ARRAY_PRINT_ROW_SEPARATOR = "," + ARRAY_PRINT_SEPARATOR + " ";
-
-    /** Delimiter inserted between nested rows within a plane when printing three-dimensional arrays. */
-    private static final String ARRAY_PRINT_SUB_ROW_SEPARATOR = "," + ARRAY_PRINT_SEPARATOR + "  ";
-
     /** Prevents instantiation of this utility class. */
     private Arrays() {
         // utility class.
     }
 
     /**
-     * Prints a string representation of a one-dimensional object array to the console and returns the string.
+     * Prints a one-dimensional {@code Object} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional object array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>Array-valued elements are rendered by content, with cyclic array references shown as {@code [...]};
-     * other elements, including collections, use their own {@code toString()} representation, so arrays nested
-     * inside them are not expanded.</p>
+     * <p>This overload adds no internal line breaks, even for {@code Arrays.println((Object[]) matrix)}.
+     * Nested arrays expand by content, with {@code [...]} marking a reference to an array on the
+     * current path. Shared children expand again when encountered on another path. Other elements
+     * use their own {@code toString()}, including collections that contain arrays.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: mixed-type elements
      * Object[] array = {"Hello", "World", 123};
@@ -129,52 +127,32 @@ public sealed class Arrays permits Arrays.f {
      * // returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional object array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
      * @see #println(Object[][]) for two-dimensional array printing
      * @see #println(Object[][][]) for three-dimensional array printing
      * @see N#println(Object) for the underlying print implementation
      */
     public static String println(final Object[] a) throws RuntimeException {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            // Match the 2D/3D printers: N.toString(Object[]) keeps no visited set, so an array that contains
-            // itself would recurse until StackOverflowError; deepToString renders such a cycle as "[...]".
-            // Like those printers it also renders every non-array element, including a Collection, with its own
-            // toString(), so arrays nested inside a collection are no longer expanded.
-            return N.println(N.deepToString(a));
-        }
+        return N.println(ArrayPrinter.format(a, 1));
     }
 
     /**
-     * Prints a string representation of a two-dimensional object array to the console and returns the string.
+     * Prints a two-dimensional {@code Object} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional object array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>Array-valued elements are rendered by content, with cyclic array references shown as {@code [...]};
-     * other elements use their own {@code toString()} representation. Cycle detection starts separately at each
-     * element, so an element that refers back to its own row or to {@code a} is expanded one more level before
-     * {@code [...]} appears: a row {@code r} with {@code r[1] == r} prints as {@code [1, [1, [...]]]}.</p>
+     * <p>Indentation follows the selected overload. Passing a three-dimensional array as
+     * {@code Object[][]} separates only its outermost entries with line breaks.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
+     * <p>Array-valued elements expand inline. Other elements use their own {@code toString()}.
+     * Cycle detection starts separately at each element. A reference back to the row or an
+     * enclosing array expands once before {@code [...]} marks the cycle. For example, a row
+     * {@code r} with {@code r[0] = 1} and {@code r[1] = r} prints as {@code [1, [1, [...]]]}.</p>
      *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: single-row array
      * Object[][] single = {{"a", "b", "c"}};
@@ -196,11 +174,8 @@ public sealed class Arrays permits Arrays.f {
      * // returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional object array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
      * @see #println(Object[]) for one-dimensional array printing
      * @see #println(Object[][][]) for three-dimensional array printing
@@ -210,31 +185,20 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a three-dimensional object array to the console and returns the string.
+     * Prints a three-dimensional {@code Object} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional object array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>Array-valued elements are rendered by content, with cyclic array references shown as {@code [...]};
-     * other elements use their own {@code toString()} representation. Cycle detection starts separately at each
-     * element, so an element that refers back to its own row, to its enclosing two-dimensional sub-array, or to
-     * {@code a} is expanded one more level before {@code [...]} appears: a row {@code r} with {@code r[1] == r}
-     * prints as {@code [1, [1, [...]]]}.</p>
+     * <p>Array-valued elements inside a row expand inline. Non-array elements use their own
+     * {@code toString()} representation.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
+     * <p>Cycle detection starts separately at each element. A reference back to the row or an
+     * enclosing array expands once before {@code [...]} marks the cycle. For example, a row
+     * {@code r} with {@code r[0] = 1} and {@code r[1] = r} prints as {@code [1, [1, [...]]]}.</p>
      *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Single-element at deepest level
      * Object[][][] single = {{{"x"}}};
@@ -256,12 +220,8 @@ public sealed class Arrays permits Arrays.f {
      * // returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional object array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
      * @see #println(Object[]) for one-dimensional array printing
      * @see #println(Object[][]) for two-dimensional array printing
@@ -313,7 +273,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray1D(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -363,9 +323,9 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        final T[] emptyRow = emptyArray1D(targetElementType);
+        final T[] emptyRow = emptyArray(targetElementType);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
+        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
     }
 
     /**
@@ -415,31 +375,19 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-        final T[] emptyRow = emptyArray1D(targetElementType);
-        final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
 
-        if (N.isEmpty(a)) {
-            return N.newArray(planeArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][][] result = N.newArray(planeArrayType, len);
-        T[][] emptyPlane = null;
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final boolean[][] plane = a[i];
 
-            if (N.isEmpty(plane)) {
-                if (emptyPlane == null) {
-                    emptyPlane = emptyArray2D(rowArrayType);
-                }
-
-                result[i] = emptyPlane;
-            } else {
-                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-            }
+            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -448,7 +396,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final boolean[] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = newNonEmptyArray1D(targetElementType, len);
+        final T[] result = newNonEmptyArray(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -458,26 +406,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final boolean[][] a, final Throwables.BooleanFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        if (N.isEmpty(a)) {
-            return N.newArray(rowArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][] result = N.newArray(rowArrayType, len);
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+        final int len = N.len(a);
+        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final boolean[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                if (emptyRow == null) {
-                    emptyRow = emptyArray1D(targetElementType);
-                }
-
-                result[i] = emptyRow;
-            } else {
-                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
-            }
+            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
         }
 
         return result;
@@ -526,7 +462,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray1D(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -576,9 +512,9 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        final T[] emptyRow = emptyArray1D(targetElementType);
+        final T[] emptyRow = emptyArray(targetElementType);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
+        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
     }
 
     /**
@@ -628,31 +564,19 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-        final T[] emptyRow = emptyArray1D(targetElementType);
-        final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
 
-        if (N.isEmpty(a)) {
-            return N.newArray(planeArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][][] result = N.newArray(planeArrayType, len);
-        T[][] emptyPlane = null;
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final char[][] plane = a[i];
 
-            if (N.isEmpty(plane)) {
-                if (emptyPlane == null) {
-                    emptyPlane = emptyArray2D(rowArrayType);
-                }
-
-                result[i] = emptyPlane;
-            } else {
-                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-            }
+            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -661,7 +585,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final char[] a, final Throwables.CharFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = newNonEmptyArray1D(targetElementType, len);
+        final T[] result = newNonEmptyArray(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -671,26 +595,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final char[][] a, final Throwables.CharFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        if (N.isEmpty(a)) {
-            return N.newArray(rowArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][] result = N.newArray(rowArrayType, len);
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+        final int len = N.len(a);
+        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final char[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                if (emptyRow == null) {
-                    emptyRow = emptyArray1D(targetElementType);
-                }
-
-                result[i] = emptyRow;
-            } else {
-                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
-            }
+            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
         }
 
         return result;
@@ -739,7 +651,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray1D(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -789,9 +701,9 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        final T[] emptyRow = emptyArray1D(targetElementType);
+        final T[] emptyRow = emptyArray(targetElementType);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
+        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
     }
 
     /**
@@ -841,31 +753,19 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-        final T[] emptyRow = emptyArray1D(targetElementType);
-        final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
 
-        if (N.isEmpty(a)) {
-            return N.newArray(planeArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][][] result = N.newArray(planeArrayType, len);
-        T[][] emptyPlane = null;
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final byte[][] plane = a[i];
 
-            if (N.isEmpty(plane)) {
-                if (emptyPlane == null) {
-                    emptyPlane = emptyArray2D(rowArrayType);
-                }
-
-                result[i] = emptyPlane;
-            } else {
-                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-            }
+            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -874,7 +774,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final byte[] a, final Throwables.ByteFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = newNonEmptyArray1D(targetElementType, len);
+        final T[] result = newNonEmptyArray(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -884,26 +784,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final byte[][] a, final Throwables.ByteFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        if (N.isEmpty(a)) {
-            return N.newArray(rowArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][] result = N.newArray(rowArrayType, len);
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+        final int len = N.len(a);
+        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final byte[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                if (emptyRow == null) {
-                    emptyRow = emptyArray1D(targetElementType);
-                }
-
-                result[i] = emptyRow;
-            } else {
-                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
-            }
+            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
         }
 
         return result;
@@ -952,7 +840,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray1D(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -1002,9 +890,9 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        final T[] emptyRow = emptyArray1D(targetElementType);
+        final T[] emptyRow = emptyArray(targetElementType);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
+        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
     }
 
     /**
@@ -1054,31 +942,19 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-        final T[] emptyRow = emptyArray1D(targetElementType);
-        final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
 
-        if (N.isEmpty(a)) {
-            return N.newArray(planeArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][][] result = N.newArray(planeArrayType, len);
-        T[][] emptyPlane = null;
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final short[][] plane = a[i];
 
-            if (N.isEmpty(plane)) {
-                if (emptyPlane == null) {
-                    emptyPlane = emptyArray2D(rowArrayType);
-                }
-
-                result[i] = emptyPlane;
-            } else {
-                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-            }
+            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1087,7 +963,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final short[] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = newNonEmptyArray1D(targetElementType, len);
+        final T[] result = newNonEmptyArray(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1097,26 +973,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final short[][] a, final Throwables.ShortFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        if (N.isEmpty(a)) {
-            return N.newArray(rowArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][] result = N.newArray(rowArrayType, len);
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+        final int len = N.len(a);
+        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final short[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                if (emptyRow == null) {
-                    emptyRow = emptyArray1D(targetElementType);
-                }
-
-                result[i] = emptyRow;
-            } else {
-                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
-            }
+            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
         }
 
         return result;
@@ -1165,7 +1029,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray1D(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -1215,9 +1079,9 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        final T[] emptyRow = emptyArray1D(targetElementType);
+        final T[] emptyRow = emptyArray(targetElementType);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
+        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
     }
 
     /**
@@ -1267,31 +1131,19 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-        final T[] emptyRow = emptyArray1D(targetElementType);
-        final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
 
-        if (N.isEmpty(a)) {
-            return N.newArray(planeArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][][] result = N.newArray(planeArrayType, len);
-        T[][] emptyPlane = null;
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final int[][] plane = a[i];
 
-            if (N.isEmpty(plane)) {
-                if (emptyPlane == null) {
-                    emptyPlane = emptyArray2D(rowArrayType);
-                }
-
-                result[i] = emptyPlane;
-            } else {
-                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-            }
+            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1300,7 +1152,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final int[] a, final Throwables.IntFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = newNonEmptyArray1D(targetElementType, len);
+        final T[] result = newNonEmptyArray(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1310,26 +1162,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final int[][] a, final Throwables.IntFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        if (N.isEmpty(a)) {
-            return N.newArray(rowArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][] result = N.newArray(rowArrayType, len);
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+        final int len = N.len(a);
+        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final int[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                if (emptyRow == null) {
-                    emptyRow = emptyArray1D(targetElementType);
-                }
-
-                result[i] = emptyRow;
-            } else {
-                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
-            }
+            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
         }
 
         return result;
@@ -1378,7 +1218,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray1D(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -1428,9 +1268,9 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        final T[] emptyRow = emptyArray1D(targetElementType);
+        final T[] emptyRow = emptyArray(targetElementType);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
+        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
     }
 
     /**
@@ -1481,31 +1321,19 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-        final T[] emptyRow = emptyArray1D(targetElementType);
-        final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
 
-        if (N.isEmpty(a)) {
-            return N.newArray(planeArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][][] result = N.newArray(planeArrayType, len);
-        T[][] emptyPlane = null;
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final long[][] plane = a[i];
 
-            if (N.isEmpty(plane)) {
-                if (emptyPlane == null) {
-                    emptyPlane = emptyArray2D(rowArrayType);
-                }
-
-                result[i] = emptyPlane;
-            } else {
-                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-            }
+            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1514,7 +1342,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final long[] a, final Throwables.LongFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = newNonEmptyArray1D(targetElementType, len);
+        final T[] result = newNonEmptyArray(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1524,26 +1352,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final long[][] a, final Throwables.LongFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        if (N.isEmpty(a)) {
-            return N.newArray(rowArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][] result = N.newArray(rowArrayType, len);
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+        final int len = N.len(a);
+        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final long[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                if (emptyRow == null) {
-                    emptyRow = emptyArray1D(targetElementType);
-                }
-
-                result[i] = emptyRow;
-            } else {
-                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
-            }
+            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
         }
 
         return result;
@@ -1592,7 +1408,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray1D(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -1606,12 +1422,12 @@ public sealed class Arrays permits Arrays.f {
      * <pre>{@code
      * // Basic case: 2×2 float grid formatted to one decimal place
      * float[][] grid = {{1.1f, 2.2f}, {3.3f, 4.4f}};
-     * String[][] result = Arrays.mapToObj(grid, f -> String.format("%.1f", f), String.class);
+     * String[][] result = Arrays.mapToObj(grid, f -> String.format(java.util.Locale.ROOT, "%.1f", f), String.class);
      * // returns {{"1.1", "2.2"}, {"3.3", "4.4"}}
      *
      * // Single-row grid
      * float[][] single = {{2.5f}};
-     * String[][] singleResult = Arrays.mapToObj(single, f -> String.format("%.1f", f), String.class);
+     * String[][] singleResult = Arrays.mapToObj(single, f -> String.format(java.util.Locale.ROOT, "%.1f", f), String.class);
      * // returns {{"2.5"}}
      *
      * // Null input - returns empty 2-D array
@@ -1642,9 +1458,9 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        final T[] emptyRow = emptyArray1D(targetElementType);
+        final T[] emptyRow = emptyArray(targetElementType);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
+        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
     }
 
     /**
@@ -1694,31 +1510,19 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-        final T[] emptyRow = emptyArray1D(targetElementType);
-        final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
 
-        if (N.isEmpty(a)) {
-            return N.newArray(planeArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][][] result = N.newArray(planeArrayType, len);
-        T[][] emptyPlane = null;
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final float[][] plane = a[i];
 
-            if (N.isEmpty(plane)) {
-                if (emptyPlane == null) {
-                    emptyPlane = emptyArray2D(rowArrayType);
-                }
-
-                result[i] = emptyPlane;
-            } else {
-                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-            }
+            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1727,7 +1531,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final float[] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = newNonEmptyArray1D(targetElementType, len);
+        final T[] result = newNonEmptyArray(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1737,26 +1541,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final float[][] a, final Throwables.FloatFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        if (N.isEmpty(a)) {
-            return N.newArray(rowArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][] result = N.newArray(rowArrayType, len);
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+        final int len = N.len(a);
+        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final float[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                if (emptyRow == null) {
-                    emptyRow = emptyArray1D(targetElementType);
-                }
-
-                result[i] = emptyRow;
-            } else {
-                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
-            }
+            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
         }
 
         return result;
@@ -1769,12 +1561,12 @@ public sealed class Arrays permits Arrays.f {
      * <pre>{@code
      * // Basic case: format doubles to one decimal place
      * double[] doubles = {1.5, 2.5, 3.5};
-     * String[] strings = Arrays.mapToObj(doubles, d -> String.format("%.1f", d), String.class);
+     * String[] strings = Arrays.mapToObj(doubles, d -> String.format(java.util.Locale.ROOT, "%.1f", d), String.class);
      * // returns ["1.5", "2.5", "3.5"]
      *
      * // Single-element formatted to two decimal places
      * double[] single = {3.14};
-     * String[] singleResult = Arrays.mapToObj(single, d -> String.format("%.2f", d), String.class);
+     * String[] singleResult = Arrays.mapToObj(single, d -> String.format(java.util.Locale.ROOT, "%.2f", d), String.class);
      * // returns ["3.14"]
      *
      * // Null input - returns empty array
@@ -1805,7 +1597,7 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray1D(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -1819,12 +1611,12 @@ public sealed class Arrays permits Arrays.f {
      * <pre>{@code
      * // Basic case: 2×2 double grid formatted to one decimal place
      * double[][] doubles = {{1.5, 2.5}, {3.5, 4.5}};
-     * String[][] strings = Arrays.mapToObj(doubles, d -> String.format("%.1f", d), String.class);
+     * String[][] strings = Arrays.mapToObj(doubles, d -> String.format(java.util.Locale.ROOT, "%.1f", d), String.class);
      * // returns {{"1.5", "2.5"}, {"3.5", "4.5"}}
      *
      * // Single-row grid
      * double[][] single = {{9.9}};
-     * String[][] singleResult = Arrays.mapToObj(single, d -> String.format("%.1f", d), String.class);
+     * String[][] singleResult = Arrays.mapToObj(single, d -> String.format(java.util.Locale.ROOT, "%.1f", d), String.class);
      * // returns {{"9.9"}}
      *
      * // Null input - returns empty 2-D array
@@ -1855,9 +1647,9 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        final T[] emptyRow = emptyArray1D(targetElementType);
+        final T[] emptyRow = emptyArray(targetElementType);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow);
+        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
     }
 
     /**
@@ -1907,31 +1699,19 @@ public sealed class Arrays permits Arrays.f {
         N.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-        final T[] emptyRow = emptyArray1D(targetElementType);
-        final Class<T[]> rowArrayType = runtimeArrayClass(emptyRow);
-        final Class<T[][]> planeArrayType = arrayClass(rowArrayType);
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
 
-        if (N.isEmpty(a)) {
-            return N.newArray(planeArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][][] result = N.newArray(planeArrayType, len);
-        T[][] emptyPlane = null;
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final double[][] plane = a[i];
 
-            if (N.isEmpty(plane)) {
-                if (emptyPlane == null) {
-                    emptyPlane = emptyArray2D(rowArrayType);
-                }
-
-                result[i] = emptyPlane;
-            } else {
-                result[i] = mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-            }
+            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1940,7 +1720,7 @@ public sealed class Arrays permits Arrays.f {
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final double[] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
         final int len = a.length;
-        final T[] result = newNonEmptyArray1D(targetElementType, len);
+        final T[] result = newNonEmptyArray(targetElementType, len);
 
         for (int i = 0; i < len; i++) {
             result[i] = mapper.apply(a[i]);
@@ -1950,26 +1730,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <T, E extends Exception> T[][] mapToObjUnchecked(final double[][] a, final Throwables.DoubleFunction<? extends T, E> mapper,
-            final Class<T> targetElementType, final Class<T[]> rowArrayType, T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        if (N.isEmpty(a)) {
-            return N.newArray(rowArrayType, 0);
-        }
-
-        final int len = a.length;
-        final T[][] result = N.newArray(rowArrayType, len);
+            final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
+        final int len = N.len(a);
+        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final double[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                if (emptyRow == null) {
-                    emptyRow = emptyArray1D(targetElementType);
-                }
-
-                result[i] = emptyRow;
-            } else {
-                result[i] = mapToObjNonEmpty(row, mapper, targetElementType);
-            }
+            result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
         }
 
         return result;
@@ -3524,7 +3292,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional boolean array to flatten (can be {@code null} or contain {@code null} sub-arrays).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(boolean[][][]) for three-dimensional arrays
      * @see #mutateViaFlatArray(boolean[][], Throwables.Consumer) for performing operations on flattened arrays
@@ -3535,23 +3304,10 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-
         final boolean[] result = new boolean[count];
 
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final boolean[] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            System.arraycopy(element, 0, result, from, element.length);
-
-            from += element.length;
+        if (count != 0) {
+            copyRows(a, result, 0);
         }
 
         return result;
@@ -3587,7 +3343,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional boolean array to flatten (can be {@code null} or contain {@code null} sub-arrays at any level).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(boolean[][]) for flattening two-dimensional arrays
      * @see #mutateViaFlatArray(boolean[][][], Throwables.Consumer) for performing operations on flattened three-dimensional arrays
@@ -3597,33 +3354,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BOOLEAN_ARRAY;
         }
 
-        final int count = flatElementCount(a);
-
-        final boolean[] result = new boolean[count];
-
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final boolean[][] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            for (final boolean[] booleans : element) {
-                if (N.isEmpty(booleans)) {
-                    continue;
-                }
-
-                System.arraycopy(booleans, 0, result, from, booleans.length);
-
-                from += booleans.length;
-            }
-        }
-
-        return result;
+        return flattenPlanes(a, Arrays::flatElementCount, boolean[]::new, Arrays::copyRows);
     }
 
     /**
@@ -3687,14 +3418,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final boolean[] e : a) {
-            if (N.notEmpty(e)) {
-                System.arraycopy(tmp, idx, e, 0, e.length);
-                idx += e.length;
-            }
-        }
+        copyBackRows(a, tmp, 0);
     }
 
     /**
@@ -3757,18 +3481,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final boolean[][] e : a) {
-            if (N.notEmpty(e)) {
-                for (final boolean[] ee : e) {
-                    if (N.notEmpty(ee)) {
-                        System.arraycopy(tmp, idx, ee, 0, ee.length);
-                        idx += ee.length;
-                    }
-                }
-            }
-        }
+        copyBackPlanes(a, tmp, Arrays::copyBackRows);
     }
 
     /**
@@ -4477,11 +4190,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -4574,10 +4285,8 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipFunction.applyAsBoolean(a[i], b[i], c[i]);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipFunction.applyAsBoolean(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipFunction.applyAsBoolean(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
         }
 
         return result;
@@ -4670,11 +4379,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -4754,31 +4461,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(boolean[][]) for two-dimensional arrays
      */
     public static long totalElementCount(final boolean[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long count = 0;
-
-        for (final boolean[][] plane : a) {
-            if (N.isEmpty(plane)) {
-                continue;
-            }
-
-            // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-            // so accumulating planeCount in plain long arithmetic cannot overflow.
-            long planeCount = 0;
-
-            for (final boolean[] row : plane) {
-                if (row != null) {
-                    planeCount += row.length;
-                }
-            }
-
-            count = addElementCountExact(count, planeCount);
-        }
-
-        return count;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -4872,20 +4555,11 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a one-dimensional boolean array to the console and returns the string.
+     * Prints a one-dimensional {@code boolean} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional boolean array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: mixed true/false values
      * boolean[] array = {true, false, true};
@@ -4905,41 +4579,22 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult: "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional boolean array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(boolean[][]) for two-dimensional array printing
      * @see #println(boolean[][][]) for three-dimensional array printing
      */
     public static String println(final boolean[] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            return N.println(N.toString(a));
-        }
+        return N.println(N.toString(a));
     }
 
     /**
-     * Prints a string representation of a two-dimensional boolean array to the console and returns the string.
+     * Prints a two-dimensional {@code boolean} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional boolean array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: two rows; rows are separated by ",\n " in the output string
      * boolean[][] array = {{true, false}, {false, true}};
@@ -4960,79 +4615,23 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult: "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional boolean array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(boolean[]) for one-dimensional array printing
      * @see #println(boolean[][][]) for three-dimensional array printing
      */
     public static String println(final boolean[][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final boolean[] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[').append(row[0]);
-
-                        for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                            sb.append(", ").append(row[j]);
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 2));
     }
 
     /**
-     * Prints a string representation of a three-dimensional boolean array to the console and returns the string.
+     * Prints a three-dimensional {@code boolean} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional boolean array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: two blocks; blocks separated by ",\n "; rows within a block by ",\n  " (2 spaces)
      * boolean[][][] array = {{{true, false}, {false, true}}, {{true}}};
@@ -5053,76 +4652,13 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult: "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional boolean array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(boolean[]) for one-dimensional array printing
      * @see #println(boolean[][]) for two-dimensional array printing
      */
     public static String println(final boolean[][][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final boolean[][] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[');
-
-                        for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                            if (j > 0) {
-                                sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                            }
-
-                            final boolean[] subRow = row[j];
-
-                            if (subRow == null) {
-                                sb.append("null");
-                            } else if (subRow.length == 0) {
-                                sb.append("[]");
-                            } else {
-                                sb.append('[').append(subRow[0]);
-
-                                for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                    sb.append(", ").append(subRow[k]);
-                                }
-
-                                sb.append(']');
-                            }
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 3));
     }
 
     /**
@@ -5591,7 +5127,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional character array to flatten (can be {@code null} or contain {@code null} sub-arrays).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(char[][][]) for three-dimensional arrays
      * @see #mutateViaFlatArray(char[][], Throwables.Consumer) for flatten-operate-copy-back
@@ -5602,23 +5139,10 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-
         final char[] result = new char[count];
 
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final char[] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            System.arraycopy(element, 0, result, from, element.length);
-
-            from += element.length;
+        if (count != 0) {
+            copyRows(a, result, 0);
         }
 
         return result;
@@ -5654,7 +5178,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional character array to flatten (can be {@code null} or contain {@code null} sub-arrays at any level).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(char[][]) for two-dimensional arrays
      * @see #mutateViaFlatArray(char[][][], Throwables.Consumer) for flatten-operate-copy-back
@@ -5664,33 +5189,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_CHAR_ARRAY;
         }
 
-        final int count = flatElementCount(a);
-
-        final char[] result = new char[count];
-
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final char[][] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            for (final char[] chars : element) {
-                if (N.isEmpty(chars)) {
-                    continue;
-                }
-
-                System.arraycopy(chars, 0, result, from, chars.length);
-
-                from += chars.length;
-            }
-        }
-
-        return result;
+        return flattenPlanes(a, Arrays::flatElementCount, char[]::new, Arrays::copyRows);
     }
 
     /**
@@ -5759,14 +5258,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final char[] e : a) {
-            if (N.notEmpty(e)) {
-                System.arraycopy(tmp, idx, e, 0, e.length);
-                idx += e.length;
-            }
-        }
+        copyBackRows(a, tmp, 0);
     }
 
     /**
@@ -5831,18 +5323,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final char[][] e : a) {
-            if (N.notEmpty(e)) {
-                for (final char[] ee : e) {
-                    if (N.notEmpty(ee)) {
-                        System.arraycopy(tmp, idx, ee, 0, ee.length);
-                        idx += ee.length;
-                    }
-                }
-            }
-        }
+        copyBackPlanes(a, tmp, Arrays::copyBackRows);
     }
 
     /**
@@ -6528,11 +6009,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -6624,10 +6103,8 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipFunction.applyAsChar(a[i], b[i], c[i]);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipFunction.applyAsChar(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipFunction.applyAsChar(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
         }
 
         return result;
@@ -6720,11 +6197,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -6811,31 +6286,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(char[][]) for two-dimensional arrays
      */
     public static long totalElementCount(final char[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long count = 0;
-
-        for (final char[][] plane : a) {
-            if (N.isEmpty(plane)) {
-                continue;
-            }
-
-            // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-            // so accumulating planeCount in plain long arithmetic cannot overflow.
-            long planeCount = 0;
-
-            for (final char[] row : plane) {
-                if (row != null) {
-                    planeCount += row.length;
-                }
-            }
-
-            count = addElementCountExact(count, planeCount);
-        }
-
-        return count;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -6939,20 +6390,13 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a one-dimensional character array to the console and returns the string.
+     * Prints a one-dimensional {@code char} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional character array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
+     * <p>Characters are printed as supplied, without quotes or escaping.</p>
      *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints and returns a comma-separated bracket notation
      * char[] array = {'H', 'e', 'l', 'l', 'o'};
@@ -6974,41 +6418,24 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult is "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional character array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(char[][]) for two-dimensional array printing
      * @see #println(char[][][]) for three-dimensional array printing
      */
     public static String println(final char[] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            return N.println(N.toString(a));
-        }
+        return N.println(N.toString(a));
     }
 
     /**
-     * Prints a string representation of a two-dimensional character array to the console and returns the string.
+     * Prints a two-dimensional {@code char} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional character array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
+     * <p>Characters are printed as supplied, without quotes or escaping.</p>
      *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: sub-arrays printed with comma-and-newline separation, null/empty handled
      * char[][] array = {{'a', 'b', 'c'}, {'d', 'e'}, null, {}, {'f'}};
@@ -7030,79 +6457,25 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult is "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional character array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(char[]) for one-dimensional array printing
      * @see #println(char[][][]) for three-dimensional array printing
      */
     public static String println(final char[][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final char[] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[').append(row[0]);
-
-                        for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                            sb.append(", ").append(row[j]);
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 2));
     }
 
     /**
-     * Prints a string representation of a three-dimensional character array to the console and returns the string.
+     * Prints a three-dimensional {@code char} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional character array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
+     * <p>Characters are printed as supplied, without quotes or escaping.</p>
      *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: deeply nested structure with null and empty at various levels
      * char[][][] array = {{{'a', 'b', 'c'}, {'d', 'e'}}, {{'f', 'g'}, null, {}}, null};
@@ -7124,76 +6497,13 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult is "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional character array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(char[]) for one-dimensional array printing
      * @see #println(char[][]) for two-dimensional array printing
      */
     public static String println(final char[][][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final char[][] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[');
-
-                        for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                            if (j > 0) {
-                                sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                            }
-
-                            final char[] subRow = row[j];
-
-                            if (subRow == null) {
-                                sb.append("null");
-                            } else if (subRow.length == 0) {
-                                sb.append("[]");
-                            } else {
-                                sb.append('[').append(subRow[0]);
-
-                                for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                    sb.append(", ").append(subRow[k]);
-                                }
-
-                                sb.append(']');
-                            }
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 3));
     }
 
     /**
@@ -7675,7 +6985,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional byte array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(byte[][][]) for three-dimensional arrays
      * @see #mutateViaFlatArray(byte[][], Throwables.Consumer) for flatten-operate-copy-back
@@ -7686,23 +6997,10 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-
         final byte[] result = new byte[count];
 
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final byte[] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            System.arraycopy(element, 0, result, from, element.length);
-
-            from += element.length;
+        if (count != 0) {
+            copyRows(a, result, 0);
         }
 
         return result;
@@ -7741,7 +7039,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional byte array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(byte[][]) for two-dimensional arrays
      * @see #mutateViaFlatArray(byte[][][], Throwables.Consumer) for flatten-operate-copy-back
@@ -7751,33 +7050,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BYTE_ARRAY;
         }
 
-        final int count = flatElementCount(a);
-
-        final byte[] result = new byte[count];
-
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final byte[][] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            for (final byte[] bytes : element) {
-                if (N.isEmpty(bytes)) {
-                    continue;
-                }
-
-                System.arraycopy(bytes, 0, result, from, bytes.length);
-
-                from += bytes.length;
-            }
-        }
-
-        return result;
+        return flattenPlanes(a, Arrays::flatElementCount, byte[]::new, Arrays::copyRows);
     }
 
     /**
@@ -7842,14 +7115,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final byte[] e : a) {
-            if (N.notEmpty(e)) {
-                System.arraycopy(tmp, idx, e, 0, e.length);
-                idx += e.length;
-            }
-        }
+        copyBackRows(a, tmp, 0);
     }
 
     /**
@@ -7915,18 +7181,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final byte[][] e : a) {
-            if (N.notEmpty(e)) {
-                for (final byte[] ee : e) {
-                    if (N.notEmpty(ee)) {
-                        System.arraycopy(tmp, idx, ee, 0, ee.length);
-                        idx += ee.length;
-                    }
-                }
-            }
-        }
+        copyBackPlanes(a, tmp, Arrays::copyBackRows);
     }
 
     /**
@@ -8550,11 +7805,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -8646,10 +7899,8 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipFunction.applyAsByte(a[i], b[i], c[i]);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipFunction.applyAsByte(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipFunction.applyAsByte(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
         }
 
         return result;
@@ -8742,11 +7993,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -8821,31 +8070,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(byte[][]) for two-dimensional arrays
      */
     public static long totalElementCount(final byte[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long count = 0;
-
-        for (final byte[][] plane : a) {
-            if (N.isEmpty(plane)) {
-                continue;
-            }
-
-            // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-            // so accumulating planeCount in plain long arithmetic cannot overflow.
-            long planeCount = 0;
-
-            for (final byte[] row : plane) {
-                if (row != null) {
-                    planeCount += row.length;
-                }
-            }
-
-            count = addElementCountExact(count, planeCount);
-        }
-
-        return count;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -8939,20 +8164,11 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a one-dimensional byte array to the console and returns the string.
+     * Prints a one-dimensional {@code byte} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional byte array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints and returns the string representation
      * byte[] array = {1, 2, 3, 4, 5};
@@ -8974,41 +8190,22 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult: "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional byte array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(byte[][]) for two-dimensional array printing
      * @see #println(byte[][][]) for three-dimensional array printing
      */
     public static String println(final byte[] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            return N.println(N.toString(a));
-        }
+        return N.println(N.toString(a));
     }
 
     /**
-     * Prints a string representation of a two-dimensional byte array to the console and returns the string.
+     * Prints a two-dimensional {@code byte} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional byte array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints each row on its own line with separators
      * byte[][] array = {{1, 2, 3}, {4, 5}, null, {}, {6}};
@@ -9030,79 +8227,23 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult: "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional byte array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(byte[]) for one-dimensional array printing
      * @see #println(byte[][][]) for three-dimensional array printing
      */
     public static String println(final byte[][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final byte[] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[').append(row[0]);
-
-                        for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                            sb.append(", ").append(row[j]);
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 2));
     }
 
     /**
-     * Prints a string representation of a three-dimensional byte array to the console and returns the string.
+     * Prints a three-dimensional {@code byte} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional byte array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints with line separators between slices and within each 2D slice
      * byte[][][] array = {{{1, 2, 3}, {4, 5}}, {{6, 7}, null, {}}, null};
@@ -9124,76 +8265,13 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult: "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional byte array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(byte[]) for one-dimensional array printing
      * @see #println(byte[][]) for two-dimensional array printing
      */
     public static String println(final byte[][][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final byte[][] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[');
-
-                        for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                            if (j > 0) {
-                                sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                            }
-
-                            final byte[] subRow = row[j];
-
-                            if (subRow == null) {
-                                sb.append("null");
-                            } else if (subRow.length == 0) {
-                                sb.append("[]");
-                            } else {
-                                sb.append('[').append(subRow[0]);
-
-                                for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                    sb.append(", ").append(subRow[k]);
-                                }
-
-                                sb.append(']');
-                            }
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 3));
     }
 
     /**
@@ -9656,7 +8734,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(short[][][]) for three-dimensional arrays
      * @see #mutateViaFlatArray(short[][], Throwables.Consumer) for flatten-operate-copy-back
@@ -9667,23 +8746,10 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-
         final short[] result = new short[count];
 
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final short[] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            System.arraycopy(element, 0, result, from, element.length);
-
-            from += element.length;
+        if (count != 0) {
+            copyRows(a, result, 0);
         }
 
         return result;
@@ -9719,7 +8785,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(short[][]) for two-dimensional arrays
      * @see #mutateViaFlatArray(short[][][], Throwables.Consumer) for flatten-operate-copy-back
@@ -9729,33 +8796,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_SHORT_ARRAY;
         }
 
-        final int count = flatElementCount(a);
-
-        final short[] result = new short[count];
-
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final short[][] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            for (final short[] shorts : element) {
-                if (N.isEmpty(shorts)) {
-                    continue;
-                }
-
-                System.arraycopy(shorts, 0, result, from, shorts.length);
-
-                from += shorts.length;
-            }
-        }
-
-        return result;
+        return flattenPlanes(a, Arrays::flatElementCount, short[]::new, Arrays::copyRows);
     }
 
     /**
@@ -9818,14 +8859,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final short[] e : a) {
-            if (N.notEmpty(e)) {
-                System.arraycopy(tmp, idx, e, 0, e.length);
-                idx += e.length;
-            }
-        }
+        copyBackRows(a, tmp, 0);
     }
 
     /**
@@ -9890,18 +8924,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final short[][] e : a) {
-            if (N.notEmpty(e)) {
-                for (final short[] ee : e) {
-                    if (N.notEmpty(ee)) {
-                        System.arraycopy(tmp, idx, ee, 0, ee.length);
-                        idx += ee.length;
-                    }
-                }
-            }
-        }
+        copyBackPlanes(a, tmp, Arrays::copyBackRows);
     }
 
     /**
@@ -10543,11 +9566,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -10639,10 +9660,8 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipFunction.applyAsShort(a[i], b[i], c[i]);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipFunction.applyAsShort(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipFunction.applyAsShort(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
         }
 
         return result;
@@ -10735,11 +9754,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -10819,31 +9836,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(short[][]) for two-dimensional arrays
      */
     public static long totalElementCount(final short[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long count = 0;
-
-        for (final short[][] plane : a) {
-            if (N.isEmpty(plane)) {
-                continue;
-            }
-
-            // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-            // so accumulating planeCount in plain long arithmetic cannot overflow.
-            long planeCount = 0;
-
-            for (final short[] row : plane) {
-                if (row != null) {
-                    planeCount += row.length;
-                }
-            }
-
-            count = addElementCountExact(count, planeCount);
-        }
-
-        return count;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -10937,20 +9930,11 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a one-dimensional short array to the console and returns the string.
+     * Prints a one-dimensional {@code short} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional short array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: array with multiple elements
      * short[] array = {1, 2, 3, 4, 5};
@@ -10971,41 +9955,22 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional short array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(short[][]) for two-dimensional array printing
      * @see #println(short[][][]) for three-dimensional array printing
      */
     public static String println(final short[] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            return N.println(N.toString(a));
-        }
+        return N.println(N.toString(a));
     }
 
     /**
-     * Prints a string representation of a two-dimensional short array to the console and returns the string.
+     * Prints a two-dimensional {@code short} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional short array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: array with mixed rows (including null and empty sub-arrays)
      * short[][] array = {{1, 2, 3}, {4, 5}, null, {}, {6}};
@@ -11031,79 +9996,23 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional short array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(short[]) for one-dimensional array printing
      * @see #println(short[][][]) for three-dimensional array printing
      */
     public static String println(final short[][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final short[] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[').append(row[0]);
-
-                        for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                            sb.append(", ").append(row[j]);
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 2));
     }
 
     /**
-     * Prints a string representation of a three-dimensional short array to the console and returns the string.
+     * Prints a three-dimensional {@code short} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional short array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: 3D array with mixed sub-arrays (null, empty) at various levels
      * short[][][] array = {{{1, 2, 3}, {4, 5}}, {{6, 7}, null, {}}, null};
@@ -11130,76 +10039,13 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional short array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(short[]) for one-dimensional array printing
      * @see #println(short[][]) for two-dimensional array printing
      */
     public static String println(final short[][][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final short[][] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[');
-
-                        for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                            if (j > 0) {
-                                sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                            }
-
-                            final short[] subRow = row[j];
-
-                            if (subRow == null) {
-                                sb.append("null");
-                            } else if (subRow.length == 0) {
-                                sb.append("[]");
-                            } else {
-                                sb.append('[').append(subRow[0]);
-
-                                for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                    sb.append(", ").append(subRow[k]);
-                                }
-
-                                sb.append(']');
-                            }
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 3));
     }
 
     /**
@@ -11714,7 +10560,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(int[][][]) for three-dimensional arrays
      * @see #mutateViaFlatArray(int[][], Throwables.Consumer) for flatten-operate-copy-back
@@ -11725,23 +10572,10 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-
         final int[] result = new int[count];
 
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final int[] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            System.arraycopy(element, 0, result, from, element.length);
-
-            from += element.length;
+        if (count != 0) {
+            copyRows(a, result, 0);
         }
 
         return result;
@@ -11784,7 +10618,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(int[][]) for two-dimensional arrays
      * @see #mutateViaFlatArray(int[][][], Throwables.Consumer) for flatten-operate-copy-back
@@ -11794,33 +10629,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        final int count = flatElementCount(a);
-
-        final int[] result = new int[count];
-
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final int[][] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            for (final int[] ints : element) {
-                if (N.isEmpty(ints)) {
-                    continue;
-                }
-
-                System.arraycopy(ints, 0, result, from, ints.length);
-
-                from += ints.length;
-            }
-        }
-
-        return result;
+        return flattenPlanes(a, Arrays::flatElementCount, int[]::new, Arrays::copyRows);
     }
 
     /**
@@ -11888,14 +10697,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final int[] e : a) {
-            if (N.notEmpty(e)) {
-                System.arraycopy(tmp, idx, e, 0, e.length);
-                idx += e.length;
-            }
-        }
+        copyBackRows(a, tmp, 0);
     }
 
     /**
@@ -11963,18 +10765,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final int[][] e : a) {
-            if (N.notEmpty(e)) {
-                for (final int[] ee : e) {
-                    if (N.notEmpty(ee)) {
-                        System.arraycopy(tmp, idx, ee, 0, ee.length);
-                        idx += ee.length;
-                    }
-                }
-            }
-        }
+        copyBackPlanes(a, tmp, Arrays::copyBackRows);
     }
 
     /**
@@ -12600,11 +11391,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -12696,10 +11485,8 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipFunction.applyAsInt(a[i], b[i], c[i]);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipFunction.applyAsInt(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipFunction.applyAsInt(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
         }
 
         return result;
@@ -12791,11 +11578,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -12882,31 +11667,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(int[][]) for two-dimensional arrays
      */
     public static long totalElementCount(final int[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long count = 0;
-
-        for (final int[][] plane : a) {
-            if (N.isEmpty(plane)) {
-                continue;
-            }
-
-            // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-            // so accumulating planeCount in plain long arithmetic cannot overflow.
-            long planeCount = 0;
-
-            for (final int[] row : plane) {
-                if (row != null) {
-                    planeCount += row.length;
-                }
-            }
-
-            count = addElementCountExact(count, planeCount);
-        }
-
-        return count;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -13007,20 +11768,11 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a one-dimensional integer array to the console and returns the string.
+     * Prints a one-dimensional {@code int} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional integer array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: standard array
      * String result = Arrays.println(new int[]{1, 2, 3, 4, 5});
@@ -13043,41 +11795,22 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional integer array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(int[][]) for two-dimensional array printing
      * @see #println(int[][][]) for three-dimensional array printing
      */
     public static String println(final int[] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            return N.println(N.toString(a));
-        }
+        return N.println(N.toString(a));
     }
 
     /**
-     * Prints a string representation of a two-dimensional integer array to the console and returns the string.
+     * Prints a two-dimensional {@code int} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional integer array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: single row
      * String result = Arrays.println(new int[][]{{1, 2, 3}});
@@ -13096,79 +11829,23 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional integer array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(int[]) for one-dimensional array printing
      * @see #println(int[][][]) for three-dimensional array printing
      */
     public static String println(final int[][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final int[] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[').append(row[0]);
-
-                        for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                            sb.append(", ").append(row[j]);
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 2));
     }
 
     /**
-     * Prints a string representation of a three-dimensional integer array to the console and returns the string.
+     * Prints a three-dimensional {@code int} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional integer array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: single element
      * String result = Arrays.println(new int[][][]{{{42}}});
@@ -13187,76 +11864,13 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional integer array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(int[]) for one-dimensional array printing
      * @see #println(int[][]) for two-dimensional array printing
      */
     public static String println(final int[][][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final int[][] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[');
-
-                        for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                            if (j > 0) {
-                                sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                            }
-
-                            final int[] subRow = row[j];
-
-                            if (subRow == null) {
-                                sb.append("null");
-                            } else if (subRow.length == 0) {
-                                sb.append("[]");
-                            } else {
-                                sb.append('[').append(subRow[0]);
-
-                                for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                    sb.append(", ").append(subRow[k]);
-                                }
-
-                                sb.append(']');
-                            }
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 3));
     }
 
     /**
@@ -13700,7 +12314,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(long[][][]) for three-dimensional arrays
      * @see #mutateViaFlatArray(long[][], Throwables.Consumer) for flatten-operate-copy-back
@@ -13711,23 +12326,10 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-
         final long[] result = new long[count];
 
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final long[] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            System.arraycopy(element, 0, result, from, element.length);
-
-            from += element.length;
+        if (count != 0) {
+            copyRows(a, result, 0);
         }
 
         return result;
@@ -13761,7 +12363,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(long[][]) for two-dimensional arrays
      * @see #mutateViaFlatArray(long[][][], Throwables.Consumer) for flatten-operate-copy-back
@@ -13771,33 +12374,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        final int count = flatElementCount(a);
-
-        final long[] result = new long[count];
-
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final long[][] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            for (final long[] longs : element) {
-                if (N.isEmpty(longs)) {
-                    continue;
-                }
-
-                System.arraycopy(longs, 0, result, from, longs.length);
-
-                from += longs.length;
-            }
-        }
-
-        return result;
+        return flattenPlanes(a, Arrays::flatElementCount, long[]::new, Arrays::copyRows);
     }
 
     /**
@@ -13859,14 +12436,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final long[] e : a) {
-            if (N.notEmpty(e)) {
-                System.arraycopy(tmp, idx, e, 0, e.length);
-                idx += e.length;
-            }
-        }
+        copyBackRows(a, tmp, 0);
     }
 
     /**
@@ -13928,18 +12498,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final long[][] e : a) {
-            if (N.notEmpty(e)) {
-                for (final long[] ee : e) {
-                    if (N.notEmpty(ee)) {
-                        System.arraycopy(tmp, idx, ee, 0, ee.length);
-                        idx += ee.length;
-                    }
-                }
-            }
-        }
+        copyBackPlanes(a, tmp, Arrays::copyBackRows);
     }
 
     /**
@@ -14541,11 +13100,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -14637,10 +13194,8 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipFunction.applyAsLong(a[i], b[i], c[i]);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipFunction.applyAsLong(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipFunction.applyAsLong(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
         }
 
         return result;
@@ -14733,11 +13288,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -14813,31 +13366,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(long[][]) for two-dimensional arrays
      */
     public static long totalElementCount(final long[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long count = 0;
-
-        for (final long[][] plane : a) {
-            if (N.isEmpty(plane)) {
-                continue;
-            }
-
-            // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-            // so accumulating planeCount in plain long arithmetic cannot overflow.
-            long planeCount = 0;
-
-            for (final long[] row : plane) {
-                if (row != null) {
-                    planeCount += row.length;
-                }
-            }
-
-            count = addElementCountExact(count, planeCount);
-        }
-
-        return count;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -14927,20 +13456,11 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a one-dimensional long array to the console and returns the string.
+     * Prints a one-dimensional {@code long} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional long array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * long[] a = {1L, 2L, 3L, 4L, 5L};
      * String r1 = Arrays.println(a);
@@ -14959,41 +13479,22 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional long array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(long[][]) for two-dimensional array printing
      * @see #println(long[][][]) for three-dimensional array printing
      */
     public static String println(final long[] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            return N.println(N.toString(a));
-        }
+        return N.println(N.toString(a));
     }
 
     /**
-     * Prints a string representation of a two-dimensional long array to the console and returns the string.
+     * Prints a two-dimensional {@code long} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional long array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * long[][] a = {{1L, 2L, 3L}, {4L, 5L}};
      * String r1 = Arrays.println(a);
@@ -15013,79 +13514,23 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional long array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(long[]) for one-dimensional array printing
      * @see #println(long[][][]) for three-dimensional array printing
      */
     public static String println(final long[][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final long[] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[').append(row[0]);
-
-                        for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                            sb.append(", ").append(row[j]);
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 2));
     }
 
     /**
-     * Prints a string representation of a three-dimensional long array to the console and returns the string.
+     * Prints a three-dimensional {@code long} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional long array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * long[][][] a = {{{1L, 2L}, {3L}}, {{4L, 5L}}};
      * String r1 = Arrays.println(a);
@@ -15105,76 +13550,13 @@ public sealed class Arrays permits Arrays.f {
      * // prints and returns "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional long array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(long[]) for one-dimensional array printing
      * @see #println(long[][]) for two-dimensional array printing
      */
     public static String println(final long[][][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final long[][] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[');
-
-                        for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                            if (j > 0) {
-                                sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                            }
-
-                            final long[] subRow = row[j];
-
-                            if (subRow == null) {
-                                sb.append("null");
-                            } else if (subRow.length == 0) {
-                                sb.append("[]");
-                            } else {
-                                sb.append('[').append(subRow[0]);
-
-                                for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                    sb.append(", ").append(subRow[k]);
-                                }
-
-                                sb.append(']');
-                            }
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 3));
     }
 
     /**
@@ -15651,7 +14033,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(float[][][]) for three-dimensional arrays
      * @see #mutateViaFlatArray(float[][], Throwables.Consumer) for performing operations on flattened arrays
@@ -15662,23 +14045,10 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-
         final float[] result = new float[count];
 
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final float[] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            System.arraycopy(element, 0, result, from, element.length);
-
-            from += element.length;
+        if (count != 0) {
+            copyRows(a, result, 0);
         }
 
         return result;
@@ -15720,7 +14090,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(float[][]) for flattening two-dimensional arrays
      * @see #mutateViaFlatArray(float[][][], Throwables.Consumer) for performing operations on flattened arrays
@@ -15730,33 +14101,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        final int count = flatElementCount(a);
-
-        final float[] result = new float[count];
-
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final float[][] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            for (final float[] floats : element) {
-                if (N.isEmpty(floats)) {
-                    continue;
-                }
-
-                System.arraycopy(floats, 0, result, from, floats.length);
-
-                from += floats.length;
-            }
-        }
-
-        return result;
+        return flattenPlanes(a, Arrays::flatElementCount, float[]::new, Arrays::copyRows);
     }
 
     /**
@@ -15820,14 +14165,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final float[] e : a) {
-            if (N.notEmpty(e)) {
-                System.arraycopy(tmp, idx, e, 0, e.length);
-                idx += e.length;
-            }
-        }
+        copyBackRows(a, tmp, 0);
     }
 
     /**
@@ -15891,18 +14229,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final float[][] e : a) {
-            if (N.notEmpty(e)) {
-                for (final float[] ee : e) {
-                    if (N.notEmpty(ee)) {
-                        System.arraycopy(tmp, idx, ee, 0, ee.length);
-                        idx += ee.length;
-                    }
-                }
-            }
-        }
+        copyBackPlanes(a, tmp, Arrays::copyBackRows);
     }
 
     /**
@@ -16543,11 +14870,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -16639,10 +14964,8 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipFunction.applyAsFloat(a[i], b[i], c[i]);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipFunction.applyAsFloat(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipFunction.applyAsFloat(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
         }
 
         return result;
@@ -16735,11 +15058,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -16821,31 +15142,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(float[][]) for two-dimensional arrays
      */
     public static long totalElementCount(final float[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long count = 0;
-
-        for (final float[][] plane : a) {
-            if (N.isEmpty(plane)) {
-                continue;
-            }
-
-            // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-            // so accumulating planeCount in plain long arithmetic cannot overflow.
-            long planeCount = 0;
-
-            for (final float[] row : plane) {
-                if (row != null) {
-                    planeCount += row.length;
-                }
-            }
-
-            count = addElementCountExact(count, planeCount);
-        }
-
-        return count;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -16940,20 +15237,11 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a one-dimensional float array to the console and returns the string.
+     * Prints a one-dimensional {@code float} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional float array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints and returns a formatted float array string
      * float[] array = {1.1f, 2.2f, 3.3f, 4.4f, 5.5f};
@@ -16977,41 +15265,22 @@ public sealed class Arrays permits Arrays.f {
      * // Prints "[1.0, NaN, Infinity]" and r3 equals "[1.0, NaN, Infinity]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional float array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(float[][]) for two-dimensional array printing
      * @see #println(float[][][]) for three-dimensional array printing
      */
     public static String println(final float[] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            return N.println(N.toString(a));
-        }
+        return N.println(N.toString(a));
     }
 
     /**
-     * Prints a string representation of a two-dimensional float array to the console and returns the string.
+     * Prints a two-dimensional {@code float} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional float array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: mixed null/empty sub-arrays; rows are separated by comma + newline
      * float[][] array = {{1.1f, 2.2f, 3.3f}, {4.4f, 5.5f}, null, {}, {6.6f}};
@@ -17040,79 +15309,23 @@ public sealed class Arrays permits Arrays.f {
      * // Prints "[[NaN, Infinity]]" and r3 equals "[[NaN, Infinity]]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional float array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(float[]) for one-dimensional array printing
      * @see #println(float[][][]) for three-dimensional array printing
      */
     public static String println(final float[][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final float[] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[').append(row[0]);
-
-                        for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                            sb.append(", ").append(row[j]);
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 2));
     }
 
     /**
-     * Prints a string representation of a three-dimensional float array to the console and returns the string.
+     * Prints a three-dimensional {@code float} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional float array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: mixed null/empty sub-arrays at multiple levels; blocks separated by comma + newline
      * float[][][] array = {{{1.1f, 2.2f, 3.3f}, {4.4f, 5.5f}}, {{6.6f, 7.7f}, null, {}}, null};
@@ -17142,76 +15355,13 @@ public sealed class Arrays permits Arrays.f {
      * // Prints "[[[NaN, Infinity]]]" and r3 equals "[[[NaN, Infinity]]]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional float array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(float[]) for one-dimensional array printing
      * @see #println(float[][]) for two-dimensional array printing
      */
     public static String println(final float[][][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final float[][] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[');
-
-                        for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                            if (j > 0) {
-                                sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                            }
-
-                            final float[] subRow = row[j];
-
-                            if (subRow == null) {
-                                sb.append("null");
-                            } else if (subRow.length == 0) {
-                                sb.append("[]");
-                            } else {
-                                sb.append('[').append(subRow[0]);
-
-                                for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                    sb.append(", ").append(subRow[k]);
-                                }
-
-                                sb.append(']');
-                            }
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 3));
     }
 
     /**
@@ -17675,7 +15825,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(double[][][]) for three-dimensional arrays
      * @see #mutateViaFlatArray(double[][], Throwables.Consumer) for performing operations on flattened arrays
@@ -17686,23 +15837,10 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-
         final double[] result = new double[count];
 
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final double[] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            System.arraycopy(element, 0, result, from, element.length);
-
-            from += element.length;
+        if (count != 0) {
+            copyRows(a, result, 0);
         }
 
         return result;
@@ -17738,7 +15876,8 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return a one-dimensional array containing all elements from the input array (newly allocated unless {@code a} is {@code null} or empty, in which case a shared empty array is returned); empty if {@code a} is {@code null}, empty, or has no elements after skipping null/empty sub-arrays.
+     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
+     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
      * @see #flatten(double[][]) for flattening two-dimensional arrays
      * @see #mutateViaFlatArray(double[][][], Throwables.Consumer) for performing operations on flattened arrays
@@ -17748,33 +15887,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        final int count = flatElementCount(a);
-
-        final double[] result = new double[count];
-
-        if (count == 0) {
-            return result;
-        }
-
-        int from = 0;
-
-        for (final double[][] element : a) {
-            if (N.isEmpty(element)) {
-                continue;
-            }
-
-            for (final double[] doubles : element) {
-                if (N.isEmpty(doubles)) {
-                    continue;
-                }
-
-                System.arraycopy(doubles, 0, result, from, doubles.length);
-
-                from += doubles.length;
-            }
-        }
-
-        return result;
+        return flattenPlanes(a, Arrays::flatElementCount, double[]::new, Arrays::copyRows);
     }
 
     /**
@@ -17838,14 +15951,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final double[] e : a) {
-            if (N.notEmpty(e)) {
-                System.arraycopy(tmp, idx, e, 0, e.length);
-                idx += e.length;
-            }
-        }
+        copyBackRows(a, tmp, 0);
     }
 
     /**
@@ -17909,18 +16015,7 @@ public sealed class Arrays permits Arrays.f {
 
         action.accept(tmp);
 
-        int idx = 0;
-
-        for (final double[][] e : a) {
-            if (N.notEmpty(e)) {
-                for (final double[] ee : e) {
-                    if (N.notEmpty(ee)) {
-                        System.arraycopy(tmp, idx, ee, 0, ee.length);
-                        idx += ee.length;
-                    }
-                }
-            }
-        }
+        copyBackPlanes(a, tmp, Arrays::copyBackRows);
     }
 
     /**
@@ -18538,11 +16633,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -18635,10 +16728,8 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipFunction.applyAsDouble(a[i], b[i], c[i]);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipFunction.applyAsDouble(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipFunction.applyAsDouble(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC);
         }
 
         return result;
@@ -18731,11 +16822,9 @@ public sealed class Arrays permits Arrays.f {
             result[i] = zipUnchecked(a[i], b[i], c[i], defaultValueA, defaultValueB, defaultValueC, zipFunction);
         }
 
-        if (minLen < maxLen) {
-            for (int i = minLen; i < maxLen; i++) {
-                result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
-                        zipFunction);
-            }
+        for (int i = minLen; i < maxLen; i++) {
+            result[i] = zipUnchecked(i < lenA ? a[i] : null, i < lenB ? b[i] : null, i < lenC ? c[i] : null, defaultValueA, defaultValueB, defaultValueC,
+                    zipFunction);
         }
 
         return result;
@@ -18817,31 +16906,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(double[][]) for two-dimensional arrays
      */
     public static long totalElementCount(final double[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long count = 0;
-
-        for (final double[][] plane : a) {
-            if (N.isEmpty(plane)) {
-                continue;
-            }
-
-            // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-            // so accumulating planeCount in plain long arithmetic cannot overflow.
-            long planeCount = 0;
-
-            for (final double[] row : plane) {
-                if (row != null) {
-                    planeCount += row.length;
-                }
-            }
-
-            count = addElementCountExact(count, planeCount);
-        }
-
-        return count;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -18936,20 +17001,11 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Prints a string representation of a one-dimensional double array to the console and returns the string.
+     * Prints a one-dimensional {@code double} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a one-dimensional double array as a readable string representation with standard
-     * bracket notation. The method handles null arrays and empty arrays gracefully, providing
-     * appropriate string representations for each case.</p>
+     * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
+     * as {@code null} and an empty array as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[element1, element2, element3]"</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: standard non-empty array
      * double[] array = {1.1, 2.2, 3.3, 4.4, 5.5};
@@ -18973,41 +17029,22 @@ public sealed class Arrays permits Arrays.f {
      * // special is "[1.0, NaN, Infinity]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the one-dimensional double array to print (can be {@code null}).
-     * @return the string representation of the array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(double[][]) for two-dimensional array printing
      * @see #println(double[][][]) for three-dimensional array printing
      */
     public static String println(final double[] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            return N.println(N.toString(a));
-        }
+        return N.println(N.toString(a));
     }
 
     /**
-     * Prints a string representation of a two-dimensional double array to the console and returns the string.
+     * Prints a two-dimensional {@code double} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a two-dimensional double array as a readable string representation with proper
-     * nested bracket notation. Each sub-array is displayed on its own line for better readability.
-     * The method handles null arrays, empty arrays, null sub-arrays, and empty sub-arrays gracefully.</p>
+     * <p>Rows are enclosed in square brackets and separated by {@code ",\n "} on every platform.
+     * Elements within each row are separated by {@code ", "}. A null array or row prints
+     * as {@code null} and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[element1, element2], [element3, element4]]" (rows separated by {@code ",\n "} regardless of platform)</li>
-     *   <li>Null sub-array: "null" within the outer brackets</li>
-     *   <li>Empty sub-array: "[]" within the outer brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: mixed rows including null and empty sub-arrays
      * double[][] array = {{1.1, 2.2, 3.3}, {4.4, 5.5}, null, {}, {6.6}};
@@ -19027,79 +17064,23 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult is "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use.</p>
-     *
-     * @param a the two-dimensional double array to print (can be {@code null}).
-     * @return the string representation of the two-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(double[]) for one-dimensional array printing
      * @see #println(double[][][]) for three-dimensional array printing
      */
     public static String println(final double[][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final double[] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[').append(row[0]);
-
-                        for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                            sb.append(", ").append(row[j]);
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 2));
     }
 
     /**
-     * Prints a string representation of a three-dimensional double array to the console and returns the string.
+     * Prints a three-dimensional {@code double} array to standard output and returns the formatted text.
      *
-     * <p>This method formats a three-dimensional double array as a readable string representation with proper
-     * nested bracket notation. Each two-dimensional sub-array and its inner one-dimensional arrays are displayed with
-     * appropriate line separators and indentation for better readability. The method handles
-     * null arrays, empty arrays, null sub-arrays at any level, and empty sub-arrays gracefully.</p>
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * elements within each row by {@code ", "}. These separators are platform-independent.
+     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * and an empty one as {@code []}.</p>
      *
-     * <p>The output format follows this pattern:</p>
-     * <ul>
-     *   <li>Null array: "null"</li>
-     *   <li>Empty array: "[]"</li>
-     *   <li>Non-empty array: "[[[element1, element2]], [[element3, element4]]]" (outer slices separated by {@code ",\n "} and inner rows by {@code ",\n  "} regardless of platform)</li>
-     *   <li>Null two-dimensional sub-array: "null" within the outer brackets</li>
-     *   <li>Empty two-dimensional sub-array: "[]" within the outer brackets</li>
-     *   <li>Null one-dimensional sub-array: "null" within the two-dimensional sub-array brackets</li>
-     *   <li>Empty one-dimensional sub-array: "[]" within the two-dimensional sub-array brackets</li>
-     * </ul>
-     *
-     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: 3D with null and empty sub-arrays at inner levels
      * double[][][] array = {{{1.1, 2.2, 3.3}, {4.4, 5.5}}, {{6.6, 7.7}, null, {}}, null};
@@ -19119,76 +17100,13 @@ public sealed class Arrays permits Arrays.f {
      * // emptyResult is "[]"
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Side effect:</b> This method both prints to the console and returns
-     * the formatted string for potential further use. The formatting includes proper indentation
-     * with two spaces for nested levels to enhance readability of complex three-dimensional structures.</p>
-     *
-     * @param a the three-dimensional double array to print (can be {@code null}).
-     * @return the string representation of the three-dimensional array that was printed to console.
+     * @param a the array to print, possibly {@code null}
+     * @return the printed text without the final platform line separator
      * @see #println(double[]) for one-dimensional array printing
      * @see #println(double[][]) for two-dimensional array printing
      */
     public static String println(final double[][][] a) {
-        if (a == null) {
-            return N.println("null");
-        } else if (a.length == 0) {
-            return N.println("[]");
-        } else {
-            final StringBuilder sb = Objectory.createStringBuilder();
-            final int len = a.length;
-            String str = null;
-
-            try {
-                sb.append('[');
-
-                for (int i = 0; i < len; i++) {
-                    if (i > 0) {
-                        sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                    }
-
-                    final double[][] row = a[i];
-
-                    if (row == null) {
-                        sb.append("null");
-                    } else if (row.length == 0) {
-                        sb.append("[]");
-                    } else {
-                        sb.append('[');
-
-                        for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                            if (j > 0) {
-                                sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                            }
-
-                            final double[] subRow = row[j];
-
-                            if (subRow == null) {
-                                sb.append("null");
-                            } else if (subRow.length == 0) {
-                                sb.append("[]");
-                            } else {
-                                sb.append('[').append(subRow[0]);
-
-                                for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                    sb.append(", ").append(subRow[k]);
-                                }
-
-                                sb.append(']');
-                            }
-                        }
-
-                        sb.append(']');
-                    }
-                }
-
-                sb.append(']');
-                str = sb.toString();
-            } finally {
-                Objectory.recycle(sb);
-            }
-
-            return N.println(str);
-        }
+        return N.println(ArrayPrinter.format(a, 3));
     }
 
     /**
@@ -19486,8 +17404,8 @@ public sealed class Arrays permits Arrays.f {
      * // Edge: 0 casts to the null character '\0'
      * char[] nullChar = Arrays.toChar(new int[]{0}); // returns {'\0'}
      *
-     * // Edge: 65535 casts to '\u005CuFFFF' (max char value)
-     * char[] maxChar = Arrays.toChar(new int[]{65535}); // returns {'\u005CuFFFF'}
+     * // The largest unsigned 16-bit value fits in a char.
+     * char[] maxChar = Arrays.toChar(new int[]{65535}); // returns {Character.MAX_VALUE}
      * }</pre>
      *
      * @param a the array of integers to convert. Can be {@code null}.
@@ -19638,7 +17556,7 @@ public sealed class Arrays permits Arrays.f {
         final byte[] result = new byte[len];
 
         for (int i = 0; i < len; i++) {
-            result[i] = a[i] ? BYTE_1 : BYTE_0;
+            result[i] = (byte) (a[i] ? 1 : 0);
         }
 
         return result;
@@ -20008,11 +17926,12 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Converts an array of chars to an array of integers by widening each char value. Because
      * {@code char} is a 16-bit unsigned type, every result is in the range {@code 0..65535} (no sign
-     * extension); the conversion is lossless.
+     * extension). The conversion preserves UTF-16 code units, so a surrogate pair produces two
+     * integers. To decode a string into Unicode code points, use {@link String#codePoints()}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: uppercase letters produce their ASCII/Unicode code points
+     * // Each UTF-16 code unit becomes a separate integer.
      * char[] chars = {'A', 'B', 'C'};
      * int[] ints = Arrays.toInt(chars); // returns {65, 66, 67}
      *
@@ -20028,8 +17947,8 @@ public sealed class Arrays permits Arrays.f {
      * // Edge: null character '\0' produces 0
      * int[] nullChar = Arrays.toInt(new char[]{'\0'}); // returns {0}
      *
-     * // Edge: max char value '\u005CuFFFF' produces 65535
-     * int[] maxChar = Arrays.toInt(new char[]{'\u005CuFFFF'}); // returns {65535}
+     * int[] maxChar = Arrays.toInt(new char[]{Character.MAX_VALUE}); // returns {65535}
+     * int[] pair = Arrays.toInt(Character.toChars(0x1F600)); // returns {55357, 56832}
      * }</pre>
      *
      * @param a the array of chars to convert. Can be {@code null}.
@@ -22722,74 +20641,16 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    /**
-     * Returns the runtime class of an object array while retaining its declared element type.
-     * The runtime class may have a narrower component type because Java arrays are covariant;
-     * preserving that class is intentional so newly allocated arrays keep the same store checks.
-     *
-     * @param <T> the declared element type
-     * @param array the source array
-     * @return the runtime array class
-     */
+    // Arrays are covariant. Keep the possibly narrower runtime class for allocations and store checks.
     @SuppressWarnings("unchecked")
-    private static <T> Class<T[]> runtimeArrayClass(final T[] array) {
-        return (Class<T[]>) array.getClass();
+    private static <T> Class<T> runtimeClass(final T value) {
+        return (Class<T>) value.getClass();
     }
 
-    /**
-     * Returns the runtime element type after the two dimensions represented by {@code T[][]}.
-     * The returned type can be narrower than {@code T}; this deliberately preserves the
-     * source array's runtime component type and its array-store checks. If {@code T} is itself
-     * an array type, that additional dimension remains part of the returned class.
-     *
-     * @param <T> the declared element type after two dimensions
-     * @param array the two-dimensional source array
-     * @return the runtime element type after two dimensions
-     */
+    // Strip exactly one dimension at a time. An element may itself be an array.
     @SuppressWarnings("unchecked")
-    private static <T> Class<T> runtimeComponentType2D(final T[][] array) {
-        return (Class<T>) array.getClass().getComponentType().getComponentType();
-    }
-
-    /**
-     * Returns the runtime element type after the three dimensions represented by {@code T[][][]}.
-     * The returned type can be narrower than {@code T}; this deliberately preserves the
-     * source array's runtime component type and its array-store checks. If {@code T} is itself
-     * an array type, that additional dimension remains part of the returned class.
-     *
-     * @param <T> the declared element type after three dimensions
-     * @param array the three-dimensional source array
-     * @return the runtime element type after three dimensions
-     */
-    @SuppressWarnings("unchecked")
-    private static <T> Class<T> runtimeComponentType3D(final T[][][] array) {
-        return (Class<T>) array.getClass().getComponentType().getComponentType().getComponentType();
-    }
-
-    /**
-     * Returns the runtime one-dimensional row array class of a two-dimensional array, preserving
-     * any covariant runtime component type and its store checks.
-     *
-     * @param <T> the declared element type after two dimensions
-     * @param array the two-dimensional source array
-     * @return the runtime row array class
-     */
-    @SuppressWarnings("unchecked")
-    private static <T> Class<T[]> runtimeRowArrayClass2D(final T[][] array) {
-        return (Class<T[]>) array.getClass().getComponentType();
-    }
-
-    /**
-     * Returns the runtime two-dimensional plane array class of a three-dimensional array, preserving
-     * any covariant runtime component type and its store checks.
-     *
-     * @param <T> the declared element type after three dimensions
-     * @param array the three-dimensional source array
-     * @return the runtime plane array class
-     */
-    @SuppressWarnings("unchecked")
-    private static <T> Class<T[][]> runtimePlaneArrayClass3D(final T[][][] array) {
-        return (Class<T[][]>) array.getClass().getComponentType();
+    private static <T> Class<T> componentType(final Class<T[]> arrayClass) {
+        return (Class<T>) arrayClass.getComponentType();
     }
 
     /**
@@ -22805,70 +20666,26 @@ public sealed class Arrays permits Arrays.f {
     };
 
     /**
-     * Returns a shared zero-length one-dimensional array for {@code elementType}, validating that adding
-     * one array dimension does not exceed the JVM's 255-dimension limit.
-     *
-     * @param <T> the element type
-     * @param elementType the element class
-     * @return an empty {@code T[]} instance reusable across empty rows
-     * @throws IllegalArgumentException if adding one array dimension exceeds 255 dimensions
+     * Returns the shared empty array for a reference component type, which can itself be an array.
+     * Creating the cached value also checks the JVM's limit of 255 array dimensions.
      */
     @SuppressWarnings("unchecked")
-    private static <T> T[] emptyArray1D(final Class<T> elementType) throws IllegalArgumentException {
-        return (T[]) EMPTY_OBJECT_ARRAY_CACHE.get(elementType);
+    private static <T> T[] emptyArray(final Class<T> componentType) throws IllegalArgumentException {
+        return (T[]) EMPTY_OBJECT_ARRAY_CACHE.get(componentType);
     }
 
-    /**
-     * Returns a shared zero-length two-dimensional array whose component type is {@code rowArrayType},
-     * validating that adding another array dimension does not exceed the JVM's 255-dimension limit.
-     *
-     * @param <T> the innermost element type
-     * @param rowArrayType the one-dimensional row array class
-     * @return an empty {@code T[][]} instance reusable across empty planes
-     * @throws IllegalArgumentException if adding another array dimension exceeds 255 dimensions
-     */
-    @SuppressWarnings("unchecked")
-    private static <T> T[][] emptyArray2D(final Class<T[]> rowArrayType) throws IllegalArgumentException {
-        return (T[][]) EMPTY_OBJECT_ARRAY_CACHE.get(rowArrayType);
-    }
-
-    /**
-     * Returns the array class whose component type is {@code componentType}, validating that adding one array
-     * dimension does not exceed the JVM's 255-dimension limit. The class is read from the shared empty array in
-     * {@link #EMPTY_OBJECT_ARRAY_CACHE}, so no array is allocated after the first call per component type.
-     *
-     * @param <T> the component type
-     * @param componentType the component class; must be a reference type
-     * @return the runtime {@code T[]} class
-     * @throws IllegalArgumentException if adding one array dimension exceeds 255 dimensions
-     */
-    @SuppressWarnings("unchecked")
     private static <T> Class<T[]> arrayClass(final Class<T> componentType) throws IllegalArgumentException {
-        // Not Class.arrayType(): it allocates a zero-length array on every call (Array.newInstance(this, 0).getClass()) and
-        // wraps the >255-dimension IllegalArgumentException in an UnsupportedOperationException, which then needed translating
-        // into an IAE whose message was just "java.lang.IllegalArgumentException". The cache throws Array.newInstance's IAE as is.
-        return (Class<T[]>) EMPTY_OBJECT_ARRAY_CACHE.get(componentType).getClass();
+        // Reusing the cached array avoids allocating an empty array just to discover its runtime type.
+        return runtimeClass(emptyArray(componentType));
     }
 
-    /**
-     * Returns the two-dimensional array class whose component type is {@code rowArrayType},
-     * validating that adding another array dimension does not exceed the JVM's 255-dimension limit.
-     *
-     * @param <T> the innermost element type
-     * @param rowArrayType the one-dimensional row array class
-     * @return the runtime {@code T[][]} class
-     * @throws IllegalArgumentException if adding another array dimension exceeds 255 dimensions
-     */
-    private static <T> Class<T[][]> arrayClass2D(final Class<T[]> rowArrayType) throws IllegalArgumentException {
-        return arrayClass(rowArrayType);
+    private static <T> T[] newArrayOrSharedEmpty(final Class<T> componentType, final int length) throws IllegalArgumentException {
+        return length == 0 ? emptyArray(componentType) : newNonEmptyArray(componentType, length);
     }
 
-    /**
-     * Allocates a non-empty one-dimensional reference array for a validated reference {@code elementType},
-     * bypassing {@link N#newArray(Class, int)}'s null, {@code void}, and zero-length checks in hot row loops.
-     */
+    /** Allocates a reference array when the caller has already validated the element type and positive length. */
     @SuppressWarnings("unchecked")
-    private static <T> T[] newNonEmptyArray1D(final Class<T> elementType, final int length) throws IllegalArgumentException {
+    private static <T> T[] newNonEmptyArray(final Class<T> elementType, final int length) throws IllegalArgumentException {
         return elementType == Object.class ? (T[]) new Object[length] : (T[]) java.lang.reflect.Array.newInstance(elementType, length);
     }
 
@@ -22884,20 +20701,25 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final boolean[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final boolean[][] plane, final boolean[] source, int offset) {
+        for (final boolean[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
 
-        for (final boolean[][] plane : a) {
-            if (plane != null) {
-                for (final boolean[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
-                }
+    private static int copyRows(final boolean[][] plane, final boolean[] target, int offset) {
+        for (final boolean[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     private static int flatElementCount(final char[][] a) throws ArithmeticException {
@@ -22912,20 +20734,25 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final char[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final char[][] plane, final char[] source, int offset) {
+        for (final char[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
 
-        for (final char[][] plane : a) {
-            if (plane != null) {
-                for (final char[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
-                }
+    private static int copyRows(final char[][] plane, final char[] target, int offset) {
+        for (final char[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     private static int flatElementCount(final byte[][] a) throws ArithmeticException {
@@ -22940,20 +20767,25 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final byte[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final byte[][] plane, final byte[] source, int offset) {
+        for (final byte[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
 
-        for (final byte[][] plane : a) {
-            if (plane != null) {
-                for (final byte[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
-                }
+    private static int copyRows(final byte[][] plane, final byte[] target, int offset) {
+        for (final byte[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     private static int flatElementCount(final short[][] a) throws ArithmeticException {
@@ -22968,20 +20800,25 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final short[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final short[][] plane, final short[] source, int offset) {
+        for (final short[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
 
-        for (final short[][] plane : a) {
-            if (plane != null) {
-                for (final short[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
-                }
+    private static int copyRows(final short[][] plane, final short[] target, int offset) {
+        for (final short[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     private static int flatElementCount(final int[][] a) throws ArithmeticException {
@@ -22996,20 +20833,25 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final int[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final int[][] plane, final int[] source, int offset) {
+        for (final int[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
 
-        for (final int[][] plane : a) {
-            if (plane != null) {
-                for (final int[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
-                }
+    private static int copyRows(final int[][] plane, final int[] target, int offset) {
+        for (final int[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     private static int flatElementCount(final long[][] a) throws ArithmeticException {
@@ -23024,20 +20866,25 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final long[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final long[][] plane, final long[] source, int offset) {
+        for (final long[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
 
-        for (final long[][] plane : a) {
-            if (plane != null) {
-                for (final long[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
-                }
+    private static int copyRows(final long[][] plane, final long[] target, int offset) {
+        for (final long[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     private static int flatElementCount(final float[][] a) throws ArithmeticException {
@@ -23052,20 +20899,25 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final float[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final float[][] plane, final float[] source, int offset) {
+        for (final float[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
 
-        for (final float[][] plane : a) {
-            if (plane != null) {
-                for (final float[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
-                }
+    private static int copyRows(final float[][] plane, final float[] target, int offset) {
+        for (final float[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     private static int flatElementCount(final double[][] a) throws ArithmeticException {
@@ -23080,20 +20932,25 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final double[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final double[][] plane, final double[] source, int offset) {
+        for (final double[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
 
-        for (final double[][] plane : a) {
-            if (plane != null) {
-                for (final double[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
-                }
+    private static int copyRows(final double[][] plane, final double[] target, int offset) {
+        for (final double[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     private static int flatElementCount(final Object[][] a) throws ArithmeticException {
@@ -23108,20 +20965,35 @@ public sealed class Arrays permits Arrays.f {
         return (int) count;
     }
 
-    private static int flatElementCount(final Object[][][] a) throws ArithmeticException {
-        long count = 0;
+    private static int copyBackRows(final Object[][] plane, final Object[] source, final int offset) {
+        return copyBackRows(plane, source, offset, null);
+    }
 
-        for (final Object[][] plane : a) {
-            if (plane != null) {
-                for (final Object[] row : plane) {
-                    if (row != null && (count += row.length) > Integer.MAX_VALUE) {
-                        throw new ArithmeticException("integer overflow");
-                    }
+    private static int copyBackRows(final Object[][] plane, final Object[] source, int offset, final SparseRows<?> sparseRows) {
+        for (final Object[] row : plane) {
+            if (row != null && row.length != 0) {
+                // An Object[][] can itself be a destination row. Writing to it can replace any
+                // of its rows, including a previously empty one. Re-read that plane on its next visit.
+                if (sparseRows != null && row instanceof Object[][] destination) {
+                    sparseRows.invalidate(destination);
                 }
+
+                System.arraycopy(source, offset, row, 0, row.length);
+                offset += row.length;
+            }
+        }
+        return offset;
+    }
+
+    private static int copyRows(final Object[][] plane, final Object[] target, int offset) {
+        for (final Object[] row : plane) {
+            if (row != null && row.length != 0) {
+                System.arraycopy(row, 0, target, offset, row.length);
+                offset += row.length;
             }
         }
 
-        return (int) count;
+        return offset;
     }
 
     /**
@@ -23154,16 +21026,308 @@ public sealed class Arrays permits Arrays.f {
         }
     }
 
-    /**
-     * Adds an element count (such as a row or 2D plane count) to a running three-dimensional element count.
-     *
-     * @param count the count accumulated so far
-     * @param additionalCount the number of elements to add
-     * @return the exact sum
-     * @throws ArithmeticException if the sum cannot be represented as a {@code long}.
-     */
-    static long addElementCountExact(final long count, final long additionalCount) throws ArithmeticException {
-        return Math.addExact(count, additionalCount);
+    // A handful of interleaved planes can represent trillions of logical row positions. Avoid a lookup
+    // for short planes and keep scratch space bounded even when every plane is distinct.
+    private static final int MIN_CACHED_PLANE_ROWS = 4096;
+
+    // Retain the first 64 planes so a cycle of 65 planes cannot evict every useful entry.
+    // Eight rotating slots let large planes first seen after a long prefix benefit from reuse too.
+    private abstract static class PlaneCache<V> {
+        private static final int RETAINED_PLANES = 64;
+        private static final int RECENT_PLANES = 8;
+
+        final IdentityHashMap<Object[], V> entries = new IdentityHashMap<>(4);
+        private Object[][] recent;
+        private int next;
+
+        // Called only for a new key. The evicted value can be reused for the new plane.
+        final V evictFor(final Object[] plane) {
+            if (entries.size() < RETAINED_PLANES) {
+                return null;
+            }
+
+            if (recent == null) {
+                recent = new Object[RECENT_PLANES][];
+            }
+
+            final V evicted = entries.remove(recent[next]);
+            recent[next] = plane;
+            next = (next + 1) % recent.length;
+            return evicted;
+        }
+    }
+
+    private static final class PlaneRange {
+        long length;
+        int start;
+    }
+
+    private static final class PlaneIndex extends PlaneCache<PlaneRange> {
+        // Delay allocation until a different plane appears. Remember the first large plane
+        // so a short intervening plane doesn't force a second scan while counting.
+        static PlaneIndex start(final Object[] previous, final long length, final Object[] current) {
+            if (previous.length < MIN_CACHED_PLANE_ROWS && current.length < MIN_CACHED_PLANE_ROWS) {
+                return null;
+            }
+
+            final PlaneIndex ranges = new PlaneIndex();
+
+            if (previous.length >= MIN_CACHED_PLANE_ROWS) {
+                ranges.forPlane(previous).length = length;
+            }
+
+            return ranges;
+        }
+
+        PlaneRange forPlane(final Object[] plane) {
+            PlaneRange range = entries.get(plane);
+            if (range == null) {
+                range = evictFor(plane);
+                if (range == null) {
+                    range = new PlaneRange();
+                }
+
+                // Recycle entries instead of allocating per visit when the cache fills.
+                range.length = -1;
+                range.start = -1;
+                entries.put(plane, range);
+            }
+            return range;
+        }
+    }
+
+    private static <R> long countPlanes(final R[][] planes, final java.util.function.ToLongFunction<R[]> countPlane) {
+        if (planes == null) {
+            return 0;
+        }
+
+        // Counting alone needs no offsets. Even a single plane can exceed the maximum array length.
+        PlaneIndex ranges = null;
+        R[] previous = null;
+        long length = 0;
+        long total = 0;
+
+        for (final R[] plane : planes) {
+            if (plane == null || plane.length == 0) {
+                continue;
+            }
+
+            if (plane != previous) {
+                if (ranges == null && previous != null && planes.length > 2) {
+                    ranges = PlaneIndex.start(previous, length, plane);
+                }
+
+                if (ranges != null && plane.length >= MIN_CACHED_PLANE_ROWS) {
+                    final PlaneRange range = ranges.forPlane(plane);
+                    if (range.length < 0) {
+                        range.length = countPlane.applyAsLong(plane);
+                    }
+
+                    length = range.length;
+                } else {
+                    length = countPlane.applyAsLong(plane);
+                }
+
+                previous = plane;
+            }
+
+            total = Math.addExact(total, length);
+        }
+
+        return total;
+    }
+
+    @FunctionalInterface
+    private interface PlaneCopier<R> {
+        int copy(R[] plane, R flat, int offset);
+    }
+
+    private static <R> R flattenPlanes(final R[][] planes, final java.util.function.ToIntFunction<R[]> countPlane,
+            final java.util.function.IntFunction<R> factory, final PlaneCopier<R> copier) {
+        // Reject an int overflow immediately, before inspecting later planes or allocating the result.
+        PlaneIndex ranges = null;
+        R[] previous = null;
+        int length = 0;
+        int count = 0;
+
+        for (final R[] plane : planes) {
+            if (plane == null || plane.length == 0) {
+                continue;
+            }
+
+            if (plane != previous) {
+                if (ranges == null && previous != null && planes.length > 2) {
+                    ranges = PlaneIndex.start(previous, length, plane);
+                }
+
+                if (ranges != null && plane.length >= MIN_CACHED_PLANE_ROWS) {
+                    final PlaneRange range = ranges.forPlane(plane);
+                    if (range.length < 0) {
+                        range.length = countPlane.applyAsInt(plane);
+                    }
+
+                    length = (int) range.length;
+                } else {
+                    length = countPlane.applyAsInt(plane);
+                }
+
+                previous = plane;
+            }
+
+            count = Math.addExact(count, length);
+        }
+
+        final R flat = factory.apply(count);
+        if (count != 0) {
+            copyPlanes(planes, flat, copier, ranges);
+        }
+        return flat;
+    }
+
+    private static <R> void copyPlanes(final R[][] planes, final R flat, final PlaneCopier<R> copier, final PlaneIndex ranges) {
+        // Each occurrence gets a separate range. Flattening never writes to the input or calls
+        // user code, so it can copy a repeated plane from an earlier range in the result.
+        R[] previous = null;
+        int length = 0;
+        int offset = 0;
+
+        for (final R[] plane : planes) {
+            if (plane == null || plane.length == 0) {
+                continue;
+            }
+
+            final int start;
+            if (plane == previous) {
+                // Null and empty planes leave no gap. Consecutive repeats need no lookup.
+                start = offset - length;
+            } else {
+                previous = plane;
+                final PlaneRange range = ranges != null && plane.length >= MIN_CACHED_PLANE_ROWS ? ranges.forPlane(plane) : null;
+                // A length from the sizing pass is enough to skip an empty plane. For all other
+                // planes, record the offset only after writing a full copy, including after eviction.
+                if (range == null || (range.length != 0 && range.start < 0)) {
+                    final int end = copier.copy(plane, flat, offset);
+                    length = end - offset;
+                    if (range != null) {
+                        range.start = offset;
+                        range.length = length;
+                    }
+
+                    offset = end;
+                    continue;
+                }
+
+                start = range.start;
+                length = (int) range.length;
+            }
+
+            if (length != 0) {
+                System.arraycopy(flat, start, flat, offset, length);
+                offset += length;
+            }
+        }
+    }
+
+    // Only the write-back pass needs row references. They can differ from the ones read during flattening.
+    private static final class SparseRows<R> extends PlaneCache<R[]> {
+        // Share one budget across planes. A few very sparse planes can each have thousands of populated rows.
+        private int remainingRows = 1 << 16;
+
+        R[] forPlane(final R[] plane) {
+            R[] cached = entries.get(plane);
+            if (cached == null) {
+                if (!entries.containsKey(plane)) {
+                    // Mark the first visit without allocating storage for a plane we may never see again.
+                    evictFor(plane);
+                    entries.put(plane, null);
+                    return null;
+                }
+
+                cached = rowsForRepeatedCopy(plane, remainingRows);
+                entries.put(plane, cached);
+                if (cached != plane) {
+                    remainingRows -= cached.length;
+                }
+            }
+
+            // The plane itself means no compact copy was cached. A consecutive run can still
+            // use a larger temporary copy without retaining it in the map.
+            return cached == plane ? null : cached;
+        }
+
+        void invalidate(final Object[][] plane) {
+            // Discard only the compacted rows. Keep the key in its current slot so a rewritten
+            // plane cannot occupy two slots in the rotation. The allocation budget is cumulative.
+            entries.replace(plane, null);
+        }
+    }
+
+    private static <R> void copyBackPlanes(final R[][] planes, final R flat, final PlaneCopier<R> copier) {
+        SparseRows<R> sparseRows = null;
+        R[] previous = null;
+        R[] repeatedRows = null;
+        int offset = 0;
+
+        for (final R[] plane : planes) {
+            if (plane == null || plane.length == 0) {
+                continue;
+            }
+
+            // Copy back every range in order, including repeats, so incompatible stores fail at the same slot.
+            if (plane != previous) {
+                if (previous != null && plane.length >= MIN_CACHED_PLANE_ROWS && planes.length > 2) {
+                    if (sparseRows == null) {
+                        sparseRows = new SparseRows<>();
+                    }
+                    repeatedRows = sparseRows.forPlane(plane);
+                } else {
+                    repeatedRows = null;
+                }
+
+                previous = plane;
+            } else if (repeatedRows == null) {
+                repeatedRows = rowsForRepeatedCopy(plane, Integer.MAX_VALUE);
+            }
+
+            final R[] rows = repeatedRows == null ? plane : repeatedRows;
+            if (sparseRows != null && rows instanceof Object[][] referenceRows) {
+                // Only reference rows can also be planes. The flat array has the runtime row type.
+                offset = copyBackRows(referenceRows, (Object[]) flat, offset, sparseRows);
+            } else {
+                offset = copier.copy(rows, flat, offset);
+            }
+        }
+    }
+
+    // A repeated sparse plane can represent billions of row positions. Compact only when
+    // at least half the positions are empty, keeping the extra storage bounded by the flat length.
+    private static <R> R[] rowsForRepeatedCopy(final R[] plane, final int maxRows) {
+        final int limit = Math.min(plane.length / 2, maxRows);
+        int count = 0;
+        for (final R row : plane) {
+            if (row != null && java.lang.reflect.Array.getLength(row) != 0) {
+                // An Object[][] can be one of its own rows. Writes then change the plane itself.
+                count++;
+                if (row == plane || count > limit) {
+                    return plane;
+                }
+            }
+        }
+
+        // Allocate directly because every slot in a copy of the plane's prefix would be overwritten below.
+        final Class<R> rowType = componentType(runtimeClass(plane));
+        if (count == 0) {
+            return emptyArray(rowType);
+        }
+
+        final R[] rows = newNonEmptyArray(rowType, count);
+        int index = 0;
+        for (final R row : plane) {
+            if (row != null && java.lang.reflect.Array.getLength(row) != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
     }
 
     /**
@@ -23186,11 +21350,11 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Requires a positive column count for a reshape operation.
      *
-     * @param m the column count to validate
-     * @throws IllegalArgumentException if {@code m} is not positive.
+     * @param columnCount the column count to validate
+     * @throws IllegalArgumentException if {@code columnCount} is not positive.
      */
-    private static void checkColsForReshape(final int m) throws IllegalArgumentException { // NOSONAR
-        N.checkArgument(m > 0, "columnCount must be a positive number, but got: {}", m);
+    private static void checkColsForReshape(final int columnCount) throws IllegalArgumentException {
+        N.checkArgument(columnCount > 0, "columnCount must be a positive number, but got: {}", columnCount);
     }
 
     /**
@@ -23242,7 +21406,8 @@ public sealed class Arrays permits Arrays.f {
 
         /**
          * Maps each element of the input array to a new type using the provided mapping function.
-         * Returns a new array of {@code targetElementType}; {@code null} or empty input yields an empty array.
+         * The result has component type {@code targetElementType}. Null or empty input yields
+         * a zero-length array that may be shared across calls.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
          *
          * <p>The result stores the references returned by {@code mapper} without cloning them. The mapper receives
@@ -23280,7 +21445,7 @@ public sealed class Arrays permits Arrays.f {
          * @param a the input array to map (can be {@code null}).
          * @param mapper the mapping function to apply to each element (must not be {@code null}).
          * @param targetElementType the class of the target element type (must not be {@code null}).
-         * @return a new array containing the mapped elements, or an empty array if input is {@code null} or empty.
+         * @return the mapped elements in encounter order, or an empty array for null or empty input
          * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the mapping function throws an exception.
@@ -23294,11 +21459,11 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             if (N.isEmpty(a)) {
-                return emptyArray1D(targetElementType);
+                return emptyArray(targetElementType);
             }
 
             final int len = a.length;
-            final R[] c = newNonEmptyArray1D(targetElementType, len);
+            final R[] c = newNonEmptyArray(targetElementType, len);
 
             for (int i = 0; i < len; i++) {
                 c[i] = mapper.apply(a[i]);
@@ -23812,8 +21977,8 @@ public sealed class Arrays permits Arrays.f {
      * work heavily with multidimensional object arrays. Unlike {@link Arrays.f}, this class does not extend
      * {@link Arrays}; it only exposes the 2D-specific helpers declared here.</p>
      *
-     * <p>The {@code map} and {@code zip} results are newly allocated outer arrays, but empty rows in one result
-     * (including those produced for {@code null} or empty input rows) may share a single zero-length instance.</p>
+     * <p>{@code map}, {@code zip}, and {@code reshape} allocate independent storage for each nonempty result
+     * and row. Empty results and rows may be shared across calls when their runtime types match.</p>
      *
      * @see Arrays.f
      * @see Arrays.fff
@@ -23977,9 +22142,9 @@ public sealed class Arrays permits Arrays.f {
          * @param <T> the component type of the array.
          * @param a the one-dimensional array to reshape (must not be {@code null}).
          * @param columnCount the number of columns in each row.
-         * @return a new two-dimensional array with the specified column structure. Its innermost element type is the runtime
-         *         component type of {@code a}, which may be narrower than {@code T}; storing a value there
-         *         that is not assignable to that type throws {@link ArrayStoreException}.
+         * @return a two-dimensional array with independently allocated rows, or a possibly shared empty array for empty input.
+         *         Each row has the runtime component type of {@code a}, which may be narrower than {@code T}.
+         *         Storing an incompatible value throws {@link ArrayStoreException}.
          * @throws IllegalArgumentException if {@code a} is {@code null}, or if {@code columnCount} is not positive ({@code columnCount <=
          *         0}), or if the result would exceed 255 array dimensions.
          * @see Arrays.fff#reshape(Object[], int, int) for three-dimensional arrays
@@ -23988,15 +22153,15 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             checkColsForReshape(columnCount);
 
-            final Class<T[]> arrayClass = runtimeArrayClass(a);
+            final Class<T[]> arrayClass = runtimeClass(a);
             final int len = a.length;
 
             if (len == 0) {
-                return N.newArray(arrayClass, 0);
+                return emptyArray(arrayClass);
             }
 
             final int n = ((len - 1) / columnCount) + 1;
-            final T[][] c = N.newArray(arrayClass, n);
+            final T[][] c = newNonEmptyArray(arrayClass, n);
 
             for (int i = 0, from = 0; i < n; i++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -24055,31 +22220,19 @@ public sealed class Arrays permits Arrays.f {
 
             final int count = flatElementCount(a);
 
-            final Class<T> componentType = runtimeComponentType2D(a);
-            final T[] c = N.newArray(componentType, count);
+            final Class<T[]> rowArrayClass = componentType(runtimeClass(a));
+            final T[] c = N.newArray(componentType(rowArrayClass), count);
 
-            if (count == 0) {
-                return c;
-            }
-
-            int from = 0;
-
-            for (final T[] element : a) {
-                if (N.isEmpty(element)) {
-                    continue;
-                }
-
-                System.arraycopy(element, 0, c, from, element.length);
-
-                from += element.length;
+            if (count != 0) {
+                copyRows(a, c, 0);
             }
 
             return c;
         }
 
         /**
-         * Performs an operation on a temporary flat copy of a two-dimensional array, then copies the
-         * modified elements back to the original array structure.
+         * Applies an operation to a temporary flat copy of a two-dimensional array, then copies the
+         * elements back into the current rows in index order.
          *
          * <p>This method is particularly useful for operations that need to work on all elements
          * as a single sequence, such as sorting all elements across the entire two-dimensional array.</p>
@@ -24090,11 +22243,10 @@ public sealed class Arrays permits Arrays.f {
          * Rows are copied back in index order; if multiple positions reference the same row, the last copy wins.
          * The copy is shallow: mutations to referenced element objects are visible immediately.</p>
          *
-         * <p>Copy-back uses the nested arrays present after the action returns. If the action replaces nested arrays
-         * through another reference to {@code a}, their new structure determines where the flat elements are copied.
-         * If the updated rows need fewer elements, the unused suffix of the flat array is discarded. Copying a row
-         * that needs more than the remaining flat elements throws {@link IndexOutOfBoundsException}; copies into
-         * preceding rows remain applied.</p>
+         * <p>Copy-back reads each row reference when it reaches that position. The action can replace rows
+         * through another reference to {@code a}. If an array is one of its own rows, copying into that row
+         * can itself replace later rows. Unused elements at the end of the flat array are discarded.
+         * If a row needs more elements than remain, copying stops before that row and earlier writes remain in effect.</p>
          *
          * <p><b>&#9888;&#65039; Size limit:</b> If the logical element count exceeds {@code Integer.MAX_VALUE},
          * this method throws {@link ArithmeticException} before invoking the action or copying elements back.</p>
@@ -24131,8 +22283,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws IllegalArgumentException if {@code action} is {@code null}.
          * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
          * @throws E if the {@code action} throws an exception.
-         * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
-         *         its current rows requires more elements than the temporary array contains.
+         * @throws IndexOutOfBoundsException if the rows encountered during copy-back require more elements than the temporary array contains.
          * @throws ArrayStoreException if the action stores an incompatible value in the temporary array, or a value
          *         cannot be stored when copied back to a destination row. The temporary array's component type is
          *         obtained by removing two dimensions from the runtime type of {@code a}; it may be wider than
@@ -24152,26 +22303,18 @@ public sealed class Arrays permits Arrays.f {
 
             action.accept(tmp);
 
-            int idx = 0;
-
-            for (final T[] e : a) {
-                if (N.notEmpty(e)) {
-                    System.arraycopy(tmp, idx, e, 0, e.length);
-                    idx += e.length;
-                }
-            }
+            copyBackRows(a, tmp, 0);
         }
 
         /**
-         * Maps each element of a two-dimensional array to a new value using the provided function.
-         * Stores the mapped values in newly allocated rows without assigning to the input array's slots.
+         * Maps the elements of a two-dimensional array in row order without assigning to the input array's slots.
+         * Nonempty results and rows have independent storage. Empty arrays may be shared.
          *
          * <p>The result stores the references returned by {@code mapper} without cloning them. The mapper receives
          * the original element objects, so any mutations it makes to those objects are visible through the input.</p>
          *
-         * <p>This method creates a new array with the same outer length as the input array,
-         * where each element is the result of applying the function to the corresponding input element.
-         * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * <p>The result preserves the outer length and the length of each non-null row.
+         * Each null row becomes an empty row.
          * The element type of the result is the runtime type of {@code a} with two array dimensions removed;
          * mapped values must be assignable to that component type. Use the overload with
          * {@code targetElementType} for type-changing mappings. The operator is invoked for every slot, including slots whose value is {@code null}.</p>
@@ -24201,7 +22344,7 @@ public sealed class Arrays permits Arrays.f {
          * @param <E> the type of exception that may be thrown by the function.
          * @param a the source two-dimensional array (must not be {@code null}).
          * @param mapper the unary operator to apply to each element (must not be {@code null}).
-         * @return a new two-dimensional array with mapped elements; the element type is the runtime type of {@code a} with two array dimensions removed.
+         * @return the mapped elements in an array with the same runtime type as {@code a}
          * @throws IllegalArgumentException if {@code a} or {@code mapper} is {@code null}, or if a mapped value is not assignable to the
          *         inferred runtime element type.
          * @throws E if the function throws an exception during mapping.
@@ -24214,9 +22357,8 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(mapper, cs.mapper);
 
-            final Class<T[]> rowArrayClass = runtimeRowArrayClass2D(a);
-            @SuppressWarnings("unchecked")
-            final Class<T> targetElementType = (Class<T>) rowArrayClass.getComponentType();
+            final Class<T[]> rowArrayClass = componentType(runtimeClass(a));
+            final Class<T> targetElementType = componentType(rowArrayClass);
             return mapUnchecked(a, mapper, targetElementType, rowArrayClass, null, true);
         }
 
@@ -24259,7 +22401,7 @@ public sealed class Arrays permits Arrays.f {
          * @param a the source two-dimensional array (can be {@code null}).
          * @param mapper the function to transform each element (must not be {@code null}).
          * @param targetElementType the class of the target element type (must not be {@code null}).
-         * @return a new two-dimensional array with transformed elements, or an empty array if input is {@code null} or empty.
+         * @return the mapped rows, or an empty array for null or empty input. Empty arrays may be shared.
          * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the function throws an exception during mapping.
@@ -24273,27 +22415,23 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
             checkTargetElementType(targetElementType);
 
-            final R[] emptyRow = emptyArray1D(targetElementType);
+            final R[] emptyRow = emptyArray(targetElementType);
 
-            return mapUnchecked(a, mapper, targetElementType, runtimeArrayClass(emptyRow), emptyRow, false);
+            return mapUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow, false);
         }
 
         private static <T, R, E extends Exception> R[][] mapUnchecked(final T[][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R> targetElementType, final Class<R[]> rowArrayClass, R[] emptyRow, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            if (N.isEmpty(a)) {
-                return N.newArray(rowArrayClass, 0); // NOSONAR
-            }
-
-            final int len = a.length;
-            final R[][] c = N.newArray(rowArrayClass, len);
+            final int len = N.len(a);
+            final R[][] c = newArrayOrSharedEmpty(rowArrayClass, len);
 
             for (int i = 0; i < len; i++) {
                 final T[] row = a[i];
 
                 if (N.isEmpty(row)) {
                     if (emptyRow == null) {
-                        emptyRow = emptyArray1D(targetElementType);
+                        emptyRow = emptyArray(targetElementType);
                     }
 
                     c[i] = emptyRow;
@@ -24301,7 +22439,7 @@ public sealed class Arrays permits Arrays.f {
                 }
 
                 final int rowLen = row.length;
-                final R[] outRow = newNonEmptyArray1D(targetElementType, rowLen);
+                final R[] outRow = newNonEmptyArray(targetElementType, rowLen);
 
                 for (int j = 0; j < rowLen; j++) {
                     storeElement(outRow, j, mapper.apply(row[j]), targetElementType, translateArrayStoreException);
@@ -24818,9 +22956,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the first two-dimensional array (must not be {@code null}; used to infer the result element type).
          * @param b the second two-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the function to combine paired elements (must not be {@code null}).
-         * @return a new two-dimensional array containing the combined elements; the element type is the runtime type of {@code a} with
-         *         two array dimensions removed, which can be narrower than {@code A} (use the overload with {@code targetElementType} if
-         *         {@code zipFunction} can return other {@code A} values).
+         * @return the combined rows in an array with the same runtime type as {@code a}. Zero-length arrays may be shared.
+         *         The component type of each row can be narrower than {@code A}. Use the overload with
+         *         {@code targetElementType} if {@code zipFunction} can return other {@code A} values.
          * @throws IllegalArgumentException if {@code a} or {@code zipFunction} is {@code null}, or if a combined value is not assignable
          *         to the inferred runtime element type.
          * @throws E if the zip function throws an exception.
@@ -24833,17 +22971,15 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[]> rowArrayClass = runtimeRowArrayClass2D(a);
-            @SuppressWarnings("unchecked")
-            final Class<A> targetElementType = (Class<A>) rowArrayClass.getComponentType();
+            final Class<A[]> rowArrayClass = componentType(runtimeClass(a));
+            final Class<A> targetElementType = componentType(rowArrayClass);
             return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, null, true);
         }
 
         /**
-         * Combines corresponding elements from two two-dimensional arrays into a new array of a specified type.
-         * This method allows the result type to differ from the input types. The result dimensions are
-         * equal to the minimum dimensions of the two input arrays; extra elements are silently ignored.
-         * Null sub-arrays are treated as empty.
+         * Combines corresponding elements from two two-dimensional arrays into an array of the specified type.
+         * The shorter outer length determines the number of result rows. Each row uses the shorter
+         * of the two corresponding row lengths. A null array or row has length zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -24876,7 +23012,8 @@ public sealed class Arrays permits Arrays.f {
          * @param b the second two-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the function to combine paired elements (must not be {@code null}).
          * @param targetElementType the class of the result element type (must not be {@code null}).
-         * @return a new two-dimensional array of the specified type containing combined elements.
+         * @return the combined rows with {@code targetElementType} as the component type of each row.
+         *         Zero-length arrays may be shared.
          * @throws IllegalArgumentException if {@code zipFunction} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the zip function throws an exception.
@@ -24890,9 +23027,9 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
-            final R[] emptyRow = emptyArray1D(targetElementType);
+            final R[] emptyRow = emptyArray(targetElementType);
 
-            return zipUnchecked(a, b, zipFunction, targetElementType, runtimeArrayClass(emptyRow), emptyRow, false);
+            return zipUnchecked(a, b, zipFunction, targetElementType, runtimeClass(emptyRow), emptyRow, false);
         }
 
         private static <A, B, R, E extends Exception> R[][] zipUnchecked(final A[][] a, final B[][] b,
@@ -24901,7 +23038,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenA = N.len(a);
             final int lenB = N.len(b);
 
-            final R[][] result = N.newArray(rowArrayClass, N.min(lenA, lenB));
+            final R[][] result = newArrayOrSharedEmpty(rowArrayClass, N.min(lenA, lenB));
 
             for (int i = 0, len = result.length; i < len; i++) {
                 final A[] aa = a[i];
@@ -24910,14 +23047,14 @@ public sealed class Arrays permits Arrays.f {
 
                 if (minLen == 0) {
                     if (emptyRow == null) {
-                        emptyRow = emptyArray1D(targetElementType);
+                        emptyRow = emptyArray(targetElementType);
                     }
 
                     result[i] = emptyRow;
                     continue;
                 }
 
-                final R[] ret = newNonEmptyArray1D(targetElementType, minLen);
+                final R[] ret = newNonEmptyArray(targetElementType, minLen);
 
                 for (int j = 0; j < minLen; j++) {
                     storeElement(ret, j, zipFunction.apply(aa[j], bb[j]), targetElementType, translateArrayStoreException);
@@ -24960,7 +23097,7 @@ public sealed class Arrays permits Arrays.f {
          *
          * // Edge: a is null but defaultValueA is non-null - type inferred from defaultValueA
          * Integer[][] r2 = Arrays.ff.zip((Integer[][]) null, b, 0, 0, (x, y) -> x + y);
-         * // r2 contains only rows from b, each element combined with 0 (defaultA)
+         * // r2 is {{10}, {30, 40}}
          * }</pre>
          *
          * @param <A> the element type of the first array and the result.
@@ -24971,10 +23108,10 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueA default value used when first array has no element at a position.
          * @param defaultValueB default value used when second array has no element at a position.
          * @param zipFunction the function to combine elements (must not be {@code null}).
-         * @return a new two-dimensional array with combined elements using defaults where needed; the element type is the runtime type of
-         *         {@code a} with two array dimensions removed or, if {@code a} is {@code null}, the runtime class of {@code defaultValueA}.
-         *         That class can be narrower than {@code A} (for example, the class of an enum constant that has a body); use the overload
-         *         with {@code targetElementType} if {@code zipFunction} can return other {@code A} values.
+         * @return the combined rows. The component type of each row is the runtime type of {@code a} with two array
+         *         dimensions removed, or the runtime class of {@code defaultValueA} if {@code a} is null. This type can be narrower
+         *         than {@code A}, for example when an enum constant declares a class body. Use the overload with
+         *         {@code targetElementType} to allow other {@code A} values. Zero-length arrays may be shared.
          * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}, if {@code zipFunction} is
          *         {@code null}, if the type inferred from {@code defaultValueA} would make the result exceed 255 array dimensions, or if
          *         a combined value is not assignable to the inferred runtime element type.
@@ -24988,24 +23125,10 @@ public sealed class Arrays permits Arrays.f {
             checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[]> rowArrayClass;
-            final Class<A> targetElementType;
-            final A[] emptyRow;
-
-            if (a != null) {
-                rowArrayClass = runtimeRowArrayClass2D(a);
-                @SuppressWarnings("unchecked")
-                final Class<A> elementType = (Class<A>) rowArrayClass.getComponentType();
-                targetElementType = elementType;
-                emptyRow = null; // looked up lazily by the helper, only if an empty row occurs
-            } else {
-                @SuppressWarnings("unchecked")
-                final Class<A> elementType = (Class<A>) defaultValueA.getClass();
-                targetElementType = elementType;
-                // arrayClass would look up this same cached empty row; keep it so empty rows reuse it without another lookup.
-                emptyRow = emptyArray1D(targetElementType);
-                rowArrayClass = runtimeArrayClass(emptyRow);
-            }
+            // Only a missing first input needs a cached row to infer the result type from its default.
+            final A[] emptyRow = a == null ? emptyArray(runtimeClass(defaultValueA)) : null;
+            final Class<A[]> rowArrayClass = a == null ? runtimeClass(emptyRow) : componentType(runtimeClass(a));
+            final Class<A> targetElementType = componentType(rowArrayClass);
 
             return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, emptyRow, true);
         }
@@ -25054,7 +23177,8 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueB default value for the second array.
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @param targetElementType the class of the result element type (must not be {@code null}).
-         * @return a new two-dimensional array of the specified type with combined elements.
+         * @return the combined rows with {@code targetElementType} as the component type of each row.
+         *         Zero-length arrays may be shared.
          * @throws IllegalArgumentException if {@code zipFunction} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the zip function throws an exception.
@@ -25068,9 +23192,9 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
-            final R[] emptyRow = emptyArray1D(targetElementType);
+            final R[] emptyRow = emptyArray(targetElementType);
 
-            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, runtimeArrayClass(emptyRow), emptyRow, false);
+            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, runtimeClass(emptyRow), emptyRow, false);
         }
 
         private static <A, B, R, E extends Exception> R[][] zipUnchecked(final A[][] a, final B[][] b, final A defaultValueA, final B defaultValueB,
@@ -25080,7 +23204,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenB = N.len(b);
             final int len = N.max(lenA, lenB);
 
-            final R[][] result = N.newArray(rowArrayClass, len);
+            final R[][] result = newArrayOrSharedEmpty(rowArrayClass, len);
 
             for (int i = 0; i < len; i++) {
                 final A[] aa = i < lenA ? a[i] : null;
@@ -25088,12 +23212,12 @@ public sealed class Arrays permits Arrays.f {
 
                 if (N.isEmpty(aa) && N.isEmpty(bb)) {
                     if (emptyRow == null) {
-                        emptyRow = emptyArray1D(targetElementType);
+                        emptyRow = emptyArray(targetElementType);
                     }
 
                     result[i] = emptyRow;
                 } else {
-                    result[i] = zip(aa, bb, defaultValueA, defaultValueB, zipFunction, targetElementType, translateArrayStoreException);
+                    result[i] = zipNonEmpty(aa, bb, defaultValueA, defaultValueB, zipFunction, targetElementType, translateArrayStoreException);
                 }
             }
 
@@ -25137,9 +23261,9 @@ public sealed class Arrays permits Arrays.f {
          * @param b the second two-dimensional array (can be {@code null}, treated as empty).
          * @param c the third two-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the function to combine three elements (must not be {@code null}).
-         * @return a new two-dimensional array containing the combined elements; the element type is the runtime type of {@code a} with
-         *         two array dimensions removed, which can be narrower than {@code A} (use the overload with {@code targetElementType} if
-         *         {@code zipFunction} can return other {@code A} values).
+         * @return the combined rows in an array with the same runtime type as {@code a}. Zero-length arrays may be shared.
+         *         The component type of each row can be narrower than {@code A}. Use the overload with
+         *         {@code targetElementType} if {@code zipFunction} can return other {@code A} values.
          * @throws IllegalArgumentException if {@code a} or {@code zipFunction} is {@code null}, or if a combined value is not assignable
          *         to the inferred runtime element type.
          * @throws E if the zip function throws an exception.
@@ -25153,14 +23277,13 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[]> rowArrayClass = runtimeRowArrayClass2D(a);
-            @SuppressWarnings("unchecked")
-            final Class<A> targetElementType = (Class<A>) rowArrayClass.getComponentType();
+            final Class<A[]> rowArrayClass = componentType(runtimeClass(a));
+            final Class<A> targetElementType = componentType(rowArrayClass);
             return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, null, true);
         }
 
         /**
-         * Combines elements from three two-dimensional arrays into a new array of a specified type.
+         * Combines elements from three two-dimensional arrays into an array of the specified type.
          * This method allows flexible type transformation when combining three arrays. The result
          * dimensions are equal to the minimum dimensions of all three input arrays.
          * Null sub-arrays are treated as empty.
@@ -25203,7 +23326,8 @@ public sealed class Arrays permits Arrays.f {
          * @param c the third two-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the function to combine three elements (must not be {@code null}).
          * @param targetElementType the class of the result element type (must not be {@code null}).
-         * @return a new two-dimensional array of the specified type.
+         * @return the combined rows with {@code targetElementType} as the component type of each row.
+         *         Zero-length arrays may be shared.
          * @throws IllegalArgumentException if {@code zipFunction} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the zip function throws an exception.
@@ -25217,9 +23341,9 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
-            final R[] emptyRow = emptyArray1D(targetElementType);
+            final R[] emptyRow = emptyArray(targetElementType);
 
-            return zipUnchecked(a, b, c, zipFunction, targetElementType, runtimeArrayClass(emptyRow), emptyRow, false);
+            return zipUnchecked(a, b, c, zipFunction, targetElementType, runtimeClass(emptyRow), emptyRow, false);
         }
 
         private static <A, B, C, R, E extends Exception> R[][] zipUnchecked(final A[][] a, final B[][] b, final C[][] c,
@@ -25230,7 +23354,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenB = N.len(b);
             final int lenC = N.len(c);
 
-            final R[][] result = N.newArray(rowArrayClass, N.min(lenA, lenB, lenC));
+            final R[][] result = newArrayOrSharedEmpty(rowArrayClass, N.min(lenA, lenB, lenC));
 
             for (int i = 0, len = result.length; i < len; i++) {
                 final A[] aa = a[i];
@@ -25240,14 +23364,14 @@ public sealed class Arrays permits Arrays.f {
 
                 if (minLen == 0) {
                     if (emptyRow == null) {
-                        emptyRow = emptyArray1D(targetElementType);
+                        emptyRow = emptyArray(targetElementType);
                     }
 
                     result[i] = emptyRow;
                     continue;
                 }
 
-                final R[] ret = newNonEmptyArray1D(targetElementType, minLen);
+                final R[] ret = newNonEmptyArray(targetElementType, minLen);
 
                 for (int j = 0; j < minLen; j++) {
                     storeElement(ret, j, zipFunction.apply(aa[j], bb[j], cc[j]), targetElementType, translateArrayStoreException);
@@ -25290,7 +23414,7 @@ public sealed class Arrays permits Arrays.f {
          *
          * // Edge: a is null but defaultValueA is non-null - type inferred from defaultValueA
          * Integer[][] r2 = Arrays.ff.zip((Integer[][]) null, b, c, 0, 0, 0, (x, y, z) -> x + y + z);
-         * // r2 combines b and c rows with a-side always contributing 0
+         * // r2 is {{110, 20}, {200, 300}}
          * }</pre>
          *
          * @param <A> the element type of the first array and the result.
@@ -25304,10 +23428,10 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueB default value for the second array.
          * @param defaultValueC default value for the third array.
          * @param zipFunction the function to combine three elements (must not be {@code null}).
-         * @return a new two-dimensional array with combined elements using defaults where needed; the element type is the runtime type of
-         *         {@code a} with two array dimensions removed or, if {@code a} is {@code null}, the runtime class of {@code defaultValueA}.
-         *         That class can be narrower than {@code A} (for example, the class of an enum constant that has a body); use the overload
-         *         with {@code targetElementType} if {@code zipFunction} can return other {@code A} values.
+         * @return the combined rows. The component type of each row is the runtime type of {@code a} with two array
+         *         dimensions removed, or the runtime class of {@code defaultValueA} if {@code a} is null. This type can be narrower
+         *         than {@code A}, for example when an enum constant declares a class body. Use the overload with
+         *         {@code targetElementType} to allow other {@code A} values. Zero-length arrays may be shared.
          * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}, if {@code zipFunction} is
          *         {@code null}, if the type inferred from {@code defaultValueA} would make the result exceed 255 array dimensions, or if
          *         a combined value is not assignable to the inferred runtime element type.
@@ -25322,24 +23446,10 @@ public sealed class Arrays permits Arrays.f {
             checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[]> rowArrayClass;
-            final Class<A> targetElementType;
-            final A[] emptyRow;
-
-            if (a != null) {
-                rowArrayClass = runtimeRowArrayClass2D(a);
-                @SuppressWarnings("unchecked")
-                final Class<A> elementType = (Class<A>) rowArrayClass.getComponentType();
-                targetElementType = elementType;
-                emptyRow = null; // looked up lazily by the helper, only if an empty row occurs
-            } else {
-                @SuppressWarnings("unchecked")
-                final Class<A> elementType = (Class<A>) defaultValueA.getClass();
-                targetElementType = elementType;
-                // arrayClass would look up this same cached empty row; keep it so empty rows reuse it without another lookup.
-                emptyRow = emptyArray1D(targetElementType);
-                rowArrayClass = runtimeArrayClass(emptyRow);
-            }
+            // Only a missing first input needs a cached row to infer the result type from its default.
+            final A[] emptyRow = a == null ? emptyArray(runtimeClass(defaultValueA)) : null;
+            final Class<A[]> rowArrayClass = a == null ? runtimeClass(emptyRow) : componentType(runtimeClass(a));
+            final Class<A> targetElementType = componentType(rowArrayClass);
 
             return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass, emptyRow, true);
         }
@@ -25393,7 +23503,8 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueC default value for the third array.
          * @param zipFunction the function to combine three elements (must not be {@code null}).
          * @param targetElementType the class of the result element type (must not be {@code null}).
-         * @return a new two-dimensional array of the specified type with combined elements.
+         * @return the combined rows with {@code targetElementType} as the component type of each row.
+         *         Zero-length arrays may be shared.
          * @throws IllegalArgumentException if {@code zipFunction} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the zip function throws an exception.
@@ -25407,10 +23518,9 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
-            final R[] emptyRow = emptyArray1D(targetElementType);
+            final R[] emptyRow = emptyArray(targetElementType);
 
-            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, runtimeArrayClass(emptyRow), emptyRow,
-                    false);
+            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, runtimeClass(emptyRow), emptyRow, false);
         }
 
         private static <A, B, C, R, E extends Exception> R[][] zipUnchecked(final A[][] a, final B[][] b, final C[][] c, final A defaultValueA,
@@ -25422,7 +23532,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenC = N.len(c);
             final int len = N.max(lenA, lenB, lenC);
 
-            final R[][] result = N.newArray(rowArrayClass, len);
+            final R[][] result = newArrayOrSharedEmpty(rowArrayClass, len);
 
             for (int i = 0; i < len; i++) {
                 final A[] aa = i < lenA ? a[i] : null;
@@ -25431,12 +23541,13 @@ public sealed class Arrays permits Arrays.f {
 
                 if (N.isEmpty(aa) && N.isEmpty(bb) && N.isEmpty(cc)) {
                     if (emptyRow == null) {
-                        emptyRow = emptyArray1D(targetElementType);
+                        emptyRow = emptyArray(targetElementType);
                     }
 
                     result[i] = emptyRow;
                 } else {
-                    result[i] = zip(aa, bb, cc, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, translateArrayStoreException);
+                    result[i] = zipNonEmpty(aa, bb, cc, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType,
+                            translateArrayStoreException);
                 }
             }
 
@@ -25446,6 +23557,7 @@ public sealed class Arrays permits Arrays.f {
         /**
          * Zips corresponding elements from two one-dimensional arrays into a result array, using
          * default values for missing elements when one array is shorter than the other.
+         * The caller handles the case where every input is null or empty.
          *
          * @param <A> the element type of the first array.
          * @param <B> the element type of the second array.
@@ -25463,14 +23575,14 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} throws it or a value cannot be stored when not translating.
          */
-        private static <A, B, R, E extends Exception> R[] zip(final A[] a, final B[] b, final A defaultValueA, final B defaultValueB,
+        private static <A, B, R, E extends Exception> R[] zipNonEmpty(final A[] a, final B[] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType,
                 final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final int lenA = N.len(a);
             final int lenB = N.len(b);
-            final int len = N.max(lenA, lenB); // Use max to ensure we cover the longer array
+            final int len = N.max(lenA, lenB);
 
-            final R[] result = len == 0 ? emptyArray1D(targetElementType) : newNonEmptyArray1D(targetElementType, len);
+            final R[] result = newNonEmptyArray(targetElementType, len);
 
             for (int i = 0, min = N.min(lenA, lenB); i < min; i++) {
                 storeElement(result, i, zipFunction.apply(a[i], b[i]), targetElementType, translateArrayStoreException);
@@ -25492,6 +23604,7 @@ public sealed class Arrays permits Arrays.f {
         /**
          * Zips corresponding elements from three one-dimensional arrays into a result array, using
          * default values for missing elements when any array is shorter than the longest one.
+         * The caller handles the case where every input is null or empty.
          *
          * @param <A> the element type of the first array.
          * @param <B> the element type of the second array.
@@ -25512,27 +23625,24 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} throws it or a value cannot be stored when not translating.
          */
-        private static <A, B, C, R, E extends Exception> R[] zip(final A[] a, final B[] b, final C[] c, final A defaultValueA, final B defaultValueB,
+        private static <A, B, C, R, E extends Exception> R[] zipNonEmpty(final A[] a, final B[] b, final C[] c, final A defaultValueA, final B defaultValueB,
                 final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
                 final Class<R> targetElementType, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final int lenA = N.len(a);
             final int lenB = N.len(b);
             final int lenC = N.len(c);
-            final int len = N.max(lenA, lenB, lenC); // Use max to ensure we cover the longest array
+            final int len = N.max(lenA, lenB, lenC);
             final int minLen = N.min(lenA, lenB, lenC);
 
-            final R[] result = len == 0 ? emptyArray1D(targetElementType) : newNonEmptyArray1D(targetElementType, len);
+            final R[] result = newNonEmptyArray(targetElementType, len);
 
             for (int i = 0; i < minLen; i++) {
                 storeElement(result, i, zipFunction.apply(a[i], b[i], c[i]), targetElementType, translateArrayStoreException);
             }
 
-            if (minLen < len) {
-                for (int i = minLen; i < len; i++) {
-                    storeElement(result, i,
-                            zipFunction.apply(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC),
-                            targetElementType, translateArrayStoreException);
-                }
+            for (int i = minLen; i < len; i++) {
+                storeElement(result, i, zipFunction.apply(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC),
+                        targetElementType, translateArrayStoreException);
             }
 
             return result;
@@ -25695,49 +23805,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
          */
         static String println(final Object[][] a) throws RuntimeException {
-            if (a == null) {
-                return N.println("null");
-            } else if (a.length == 0) {
-                return N.println("[]");
-            } else {
-                final StringBuilder sb = Objectory.createStringBuilder();
-                final int len = a.length;
-                String str = null;
-
-                try {
-                    sb.append('[');
-
-                    for (int i = 0; i < len; i++) {
-                        if (i > 0) {
-                            sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                        }
-
-                        final Object[] row = a[i];
-
-                        if (row == null) {
-                            sb.append("null");
-                        } else if (row.length == 0) {
-                            sb.append("[]");
-                        } else {
-                            // Expand array-valued elements without recursing indefinitely through array cycles.
-                            sb.append('[').append(N.deepToString(row[0]));
-
-                            for (int j = 1, rowLen = row.length; j < rowLen; j++) {
-                                sb.append(", ").append(N.deepToString(row[j]));
-                            }
-
-                            sb.append(']');
-                        }
-                    }
-
-                    sb.append(']');
-                    str = sb.toString();
-                } finally {
-                    Objectory.recycle(sb);
-                }
-
-                return N.println(str);
-            }
+            return N.println(ArrayPrinter.format(a, 2));
         }
     }
 
@@ -25749,9 +23817,8 @@ public sealed class Arrays permits Arrays.f {
      * {@link Arrays.f} and {@link Arrays.ff} for convenient static import usage. Like {@link Arrays.ff}, this class does
      * not extend {@link Arrays}; only {@link Arrays.f} inherits the parent class's static methods.</p>
      *
-     * <p>The {@code map} and {@code zip} results are newly allocated outer arrays, but empty planes and empty rows in
-     * one result (including those produced for {@code null} or empty input sub-arrays) may share a single zero-length
-     * instance per level.</p>
+     * <p>{@code map}, {@code zip}, and {@code reshape} allocate independent storage for each nonempty result,
+     * plane, and row. Empty results, planes, and rows may be shared across calls when their runtime types match.</p>
      *
      * @see Arrays.f
      * @see Arrays.ff
@@ -25932,9 +23999,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the one-dimensional array to reshape (must not be {@code null}).
          * @param rowCount the number of rows for each two-dimensional slice. Must be positive.
          * @param columnCount the number of columns for each two-dimensional slice. Must be positive.
-         * @return a new three-dimensional array containing all elements from the input. Its innermost element type is the runtime
-         *         component type of {@code a}, which may be narrower than {@code T}; storing a value there
-         *         that is not assignable to that type throws {@link ArrayStoreException}.
+         * @return a three-dimensional array with independently allocated planes and rows, or a possibly shared empty array
+         *         for empty input. Each row has the runtime component type of {@code a}, which may be narrower than {@code T}.
+         *         Storing an incompatible value throws {@link ArrayStoreException}.
          * @throws IllegalArgumentException if {@code a} is {@code null}, {@code rowCount <= 0}, or {@code columnCount <= 0}, or if the
          *         result would exceed 255 array dimensions.
          * @see Arrays.ff#reshape(Object[], int) for two-dimensional arrays
@@ -25943,21 +24010,21 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             checkRowsAndColsForReshape(rowCount, columnCount);
 
-            final Class<T[]> arrayClass = runtimeArrayClass(a);
-            final Class<T[][]> planeArrayClass = arrayClass2D(arrayClass);
+            final Class<T[]> rowArrayClass = runtimeClass(a);
+            final Class<T[][]> planeArrayClass = arrayClass(rowArrayClass);
             final int len = a.length;
 
             if (len == 0) {
-                return N.newArray(planeArrayClass, 0);
+                return emptyArray(planeArrayClass);
             }
 
             final long blockSize = (long) rowCount * columnCount;
             final int n = (int) (((len - 1L) / blockSize) + 1L);
-            final T[][][] c = N.newArray(planeArrayClass, n);
+            final T[][][] c = newNonEmptyArray(planeArrayClass, n);
 
             for (int i = 0, from = 0; i < n; i++) {
                 final int currentBlockRows = (i < n - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
-                final T[][] block = N.newArray(arrayClass, currentBlockRows);
+                final T[][] block = newNonEmptyArray(rowArrayClass, currentBlockRows);
 
                 for (int j = 0; j < currentBlockRows; j++) {
                     final int rowLen = N.min(len - from, columnCount);
@@ -26018,43 +24085,15 @@ public sealed class Arrays permits Arrays.f {
         public static <T> T[] flatten(final T[][][] a) throws IllegalArgumentException, ArithmeticException {
             N.checkArgNotNull(a, cs.a);
 
-            final int count = flatElementCount(a);
-
-            final Class<T> componentType = runtimeComponentType3D(a);
-            final T[] c = N.newArray(componentType, count);
-
-            if (count == 0) {
-                return c;
-            }
-
-            int from = 0;
-
-            for (final T[][] element : a) {
-                if (N.isEmpty(element)) {
-                    continue;
-                }
-
-                for (final T[] ts : element) {
-                    if (N.isEmpty(ts)) {
-                        continue;
-                    }
-
-                    System.arraycopy(ts, 0, c, from, ts.length);
-
-                    from += ts.length;
-                }
-            }
-
-            return c;
+            final Class<T[][]> planeArrayClass = componentType(runtimeClass(a));
+            final Class<T[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<T> elementType = componentType(rowArrayClass);
+            return flattenPlanes(a, Arrays::flatElementCount, length -> N.newArray(elementType, length), Arrays::copyRows);
         }
 
         /**
-         * Flattens a three-dimensional array, applies an operation to the flattened result,
-         * then copies the modified elements back into the original three-dimensional structure. This method
-         * is particularly useful for operations that are easier to perform on a linear array,
-         * such as sorting all elements regardless of their position in the three-dimensional structure.
-         *
-         * <p>The method itself preserves the original shape; an action that replaces nested arrays can change it.</p>
+         * Applies an operation to a temporary flat copy of a three-dimensional array, then copies the
+         * elements back into the current planes and rows in index order.
          *
          * <p>The action receives a temporary flat copy. No elements are copied back unless the action returns normally.
          * Changes made directly to {@code a} by the action are not rolled back if it throws.
@@ -26062,11 +24101,11 @@ public sealed class Arrays permits Arrays.f {
          * Rows are copied back in index order; if multiple positions reference the same row, the last copy wins.
          * The copy is shallow: mutations to referenced element objects are visible immediately.</p>
          *
-         * <p>Copy-back uses the nested arrays present after the action returns. If the action replaces nested arrays
-         * through another reference to {@code a}, their new structure determines where the flat elements are copied.
-         * If the updated rows need fewer elements, the unused suffix of the flat array is discarded. Copying a row
-         * that needs more than the remaining flat elements throws {@link IndexOutOfBoundsException}; copies into
-         * preceding rows remain applied.</p>
+         * <p>Copy-back reads each plane and row reference when it reaches that position. The action can replace
+         * nested arrays through another reference to {@code a}. If a plane or the outer array also serves as
+         * a row, copying into that row can itself replace later rows or planes. Unused elements at the end of
+         * the flat array are discarded. If a row needs more elements than remain, copying stops before that row
+         * and earlier writes remain in effect.</p>
          *
          * <p><b>&#9888;&#65039; Size limit:</b> If the logical element count exceeds {@code Integer.MAX_VALUE},
          * this method throws {@link ArithmeticException} before invoking the action or copying elements back.</p>
@@ -26098,8 +24137,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws IllegalArgumentException if {@code action} is {@code null}.
          * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
          * @throws E if the {@code action} throws an exception.
-         * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
-         *         its current rows requires more elements than the temporary array contains.
+         * @throws IndexOutOfBoundsException if the rows encountered during copy-back require more elements than the temporary array contains.
          * @throws ArrayStoreException if the action stores an incompatible value in the temporary array, or a value
          *         cannot be stored when copied back to a destination row. The temporary array's component type is
          *         obtained by removing three dimensions from the runtime type of {@code a}; it may be wider than
@@ -26119,24 +24157,12 @@ public sealed class Arrays permits Arrays.f {
 
             action.accept(tmp);
 
-            int idx = 0;
-
-            for (final T[][] e : a) {
-                if (N.notEmpty(e)) {
-                    for (final T[] ee : e) {
-                        if (N.notEmpty(ee)) {
-                            System.arraycopy(tmp, idx, ee, 0, ee.length);
-                            idx += ee.length;
-                        }
-                    }
-                }
-            }
+            copyBackPlanes(a, tmp, Arrays::copyBackRows);
         }
 
         /**
-         * Maps each element in a three-dimensional array to a new value using the provided
-         * unary operator, creating a new array with the same structure but transformed elements.
-         * The method stores mapped values in newly allocated rows without assigning to the input array's slots.
+         * Maps the elements of a three-dimensional array in plane and row order without assigning to the input array's slots.
+         * Nonempty results, planes, and rows have independent storage. Empty arrays may be shared.
          *
          * <p>The result stores the references returned by {@code mapper} without cloning them. The mapper receives
          * the original element objects, so any mutations it makes to those objects are visible through the input.</p>
@@ -26170,7 +24196,7 @@ public sealed class Arrays permits Arrays.f {
          * @param <E> the type of exception that may be thrown by the function.
          * @param a the source three-dimensional array (must not be {@code null}).
          * @param mapper the unary operator to apply to each element (must not be {@code null}).
-         * @return a new three-dimensional array with mapped elements; the element type is the runtime type of {@code a} with three array dimensions removed.
+         * @return the mapped elements in an array with the same runtime type as {@code a}
          * @throws IllegalArgumentException if {@code a} or {@code mapper} is {@code null}, or if a mapped value is not assignable to the
          *         inferred runtime element type.
          * @throws E if the function throws an exception during mapping.
@@ -26183,11 +24209,9 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(mapper, cs.mapper);
 
-            final Class<T[][]> planeArrayClass = runtimePlaneArrayClass3D(a);
-            @SuppressWarnings("unchecked")
-            final Class<T[]> rowArrayClass = (Class<T[]>) planeArrayClass.getComponentType();
-            @SuppressWarnings("unchecked")
-            final Class<T> targetElementType = (Class<T>) rowArrayClass.getComponentType();
+            final Class<T[][]> planeArrayClass = componentType(runtimeClass(a));
+            final Class<T[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<T> targetElementType = componentType(rowArrayClass);
             return mapUnchecked(a, mapper, targetElementType, rowArrayClass, planeArrayClass, null, true);
         }
 
@@ -26232,7 +24256,7 @@ public sealed class Arrays permits Arrays.f {
          * @param a the source three-dimensional array (can be {@code null}).
          * @param mapper the function to transform each element (must not be {@code null}).
          * @param targetElementType the class of the result array's element type (must not be {@code null}).
-         * @return a new three-dimensional array with transformed elements, or an empty array if input is {@code null} or empty.
+         * @return the mapped planes, or an empty array for null or empty input. Empty arrays may be shared.
          * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the function throws an exception during mapping.
@@ -26246,20 +24270,16 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-            final R[] emptyRow = emptyArray1D(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
+            final R[] emptyRow = emptyArray(targetElementType);
+            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
             return mapUnchecked(a, mapper, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
         }
 
         private static <T, R, E extends Exception> R[][][] mapUnchecked(final T[][][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R> targetElementType, final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow,
                 final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
-            if (N.isEmpty(a)) {
-                return N.newArray(planeArrayClass, 0);
-            }
-
-            final int len = a.length;
-            final R[][][] c = N.newArray(planeArrayClass, len);
+            final int len = N.len(a);
+            final R[][][] c = newArrayOrSharedEmpty(planeArrayClass, len);
             R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
@@ -26267,7 +24287,7 @@ public sealed class Arrays permits Arrays.f {
 
                 if (N.isEmpty(plane)) {
                     if (emptyPlane == null) {
-                        emptyPlane = emptyArray2D(rowArrayClass);
+                        emptyPlane = emptyArray(rowArrayClass);
                     }
 
                     c[i] = emptyPlane;
@@ -26776,7 +24796,7 @@ public sealed class Arrays permits Arrays.f {
          * Integer[][][] x = {{{1, 2}}, {{3, 4}}};
          * Integer[][][] y = {{{10, 20}}};
          * Integer[][][] truncated = Arrays.fff.zip(x, y, (u, v) -> u + v);
-         * // truncated.length == 1 (only first slice combined)
+         * // truncated is {{{11, 22}}}
          *
          * // edge: null b treated as empty - result has length 0
          * Integer[][][] empty = Arrays.fff.zip(a, (Integer[][][]) null, (u, v) -> u + v);
@@ -26789,9 +24809,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the first three-dimensional array (must not be {@code null}; used to infer the result element type).
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the binary function to combine corresponding elements (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements; the element type is the runtime type of {@code a} with three
-         *         array dimensions removed, which can be narrower than {@code A} (use the overload with {@code targetElementType} if
-         *         {@code zipFunction} can return other {@code A} values).
+         * @return the combined planes and rows in an array with the same runtime type as {@code a}. Zero-length arrays may be shared.
+         *         The component type of each row can be narrower than {@code A}. Use the overload with
+         *         {@code targetElementType} if {@code zipFunction} can return other {@code A} values.
          * @throws IllegalArgumentException if {@code a} or {@code zipFunction} is {@code null}, or if a combined value is not assignable
          *         to the inferred runtime element type.
          * @throws E if the zip function throws an exception.
@@ -26804,11 +24824,9 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[][]> planeArrayClass = runtimePlaneArrayClass3D(a);
-            @SuppressWarnings("unchecked")
-            final Class<A[]> rowArrayClass = (Class<A[]>) planeArrayClass.getComponentType();
-            @SuppressWarnings("unchecked")
-            final Class<A> targetElementType = (Class<A>) rowArrayClass.getComponentType();
+            final Class<A[][]> planeArrayClass = componentType(runtimeClass(a));
+            final Class<A[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<A> targetElementType = componentType(rowArrayClass);
             return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, planeArrayClass, null, true);
         }
 
@@ -26844,7 +24862,7 @@ public sealed class Arrays permits Arrays.f {
          * Integer[][][] a2 = {{{1}}, {{2}}};
          * String[][][] b2 = {{{"x"}}};
          * String[][][] trunc = Arrays.fff.zip(a2, b2, (n, s) -> n + s, String.class);
-         * // trunc.length == 1
+         * // trunc is {{{"1x"}}}
          * }</pre>
          *
          * @param <A> the element type of the first array.
@@ -26855,7 +24873,8 @@ public sealed class Arrays permits Arrays.f {
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the function to combine corresponding elements (must not be {@code null}).
          * @param targetElementType the class of the result array's element type (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements of type R.
+         * @return the combined planes and rows with {@code targetElementType} as the component type of each row.
+         *         Zero-length arrays may be shared.
          * @throws IllegalArgumentException if {@code zipFunction} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the zip function throws an exception.
@@ -26870,8 +24889,8 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-            final R[] emptyRow = emptyArray1D(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
+            final R[] emptyRow = emptyArray(targetElementType);
+            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
             return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
         }
 
@@ -26882,7 +24901,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenA = N.len(a);
             final int lenB = N.len(b);
 
-            final R[][][] result = N.newArray(planeArrayClass, N.min(lenA, lenB));
+            final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, N.min(lenA, lenB));
             R[][] emptyPlane = null;
 
             for (int i = 0, len = result.length; i < len; i++) {
@@ -26891,7 +24910,7 @@ public sealed class Arrays permits Arrays.f {
 
                 if (N.isEmpty(aa) || N.isEmpty(bb)) {
                     if (emptyPlane == null) {
-                        emptyPlane = emptyArray2D(rowArrayClass);
+                        emptyPlane = emptyArray(rowArrayClass);
                     }
 
                     result[i] = emptyPlane;
@@ -26946,10 +24965,10 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueA default value when first array element is missing.
          * @param defaultValueB default value when second array element is missing.
          * @param zipFunction the function to combine elements (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements; the element type is the runtime type of {@code a} with three
-         *         array dimensions removed or, if {@code a} is {@code null}, the runtime class of {@code defaultValueA}. That class can be
-         *         narrower than {@code A} (for example, the class of an enum constant that has a body); use the overload with
-         *         {@code targetElementType} if {@code zipFunction} can return other {@code A} values.
+         * @return the combined planes and rows. The component type of each row is the runtime type of {@code a} with three array
+         *         dimensions removed, or the runtime class of {@code defaultValueA} if {@code a} is null. This type can be narrower
+         *         than {@code A}, for example when an enum constant declares a class body. Use the overload with
+         *         {@code targetElementType} to allow other {@code A} values. Zero-length arrays may be shared.
          * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}, if {@code zipFunction} is
          *         {@code null}, if the type inferred from {@code defaultValueA} would make the result exceed 255 array dimensions, or if
          *         a combined value is not assignable to the inferred runtime element type.
@@ -26963,29 +24982,11 @@ public sealed class Arrays permits Arrays.f {
             checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[][]> planeArrayClass;
-            final Class<A[]> rowArrayClass;
-            final Class<A> targetElementType;
-            final A[] emptyRow;
-
-            if (a != null) {
-                planeArrayClass = runtimePlaneArrayClass3D(a);
-                @SuppressWarnings("unchecked")
-                final Class<A[]> rowType = (Class<A[]>) planeArrayClass.getComponentType();
-                rowArrayClass = rowType;
-                @SuppressWarnings("unchecked")
-                final Class<A> elementType = (Class<A>) rowArrayClass.getComponentType();
-                targetElementType = elementType;
-                emptyRow = null; // looked up lazily by the helper, only if an empty row occurs
-            } else {
-                @SuppressWarnings("unchecked")
-                final Class<A> elementType = (Class<A>) defaultValueA.getClass();
-                targetElementType = elementType;
-                // arrayClass would look up this same cached empty row; keep it so empty rows reuse it without another lookup.
-                emptyRow = emptyArray1D(targetElementType);
-                rowArrayClass = runtimeArrayClass(emptyRow);
-                planeArrayClass = arrayClass(rowArrayClass);
-            }
+            // Only a missing first input needs a cached row to infer the result type from its default.
+            final A[] emptyRow = a == null ? emptyArray(runtimeClass(defaultValueA)) : null;
+            final Class<A[][]> planeArrayClass = a == null ? arrayClass(runtimeClass(emptyRow)) : componentType(runtimeClass(a));
+            final Class<A[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<A> targetElementType = componentType(rowArrayClass);
 
             return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, planeArrayClass, emptyRow, true);
         }
@@ -27022,7 +25023,7 @@ public sealed class Arrays permits Arrays.f {
          * // edge: only b has elements - a's missing positions use defaultValueA
          * String[][][] onlyB = Arrays.fff.zip((Integer[][][]) null, strs, 0, "x",
          *         (n, s) -> n + s, String.class);
-         * // onlyB uses 0 for every A element
+         * // onlyB is {{{"0a", "0b"}}, {{"0c"}}}
          * }</pre>
          *
          * @param <A> the element type of the first array.
@@ -27035,7 +25036,8 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueB default value when second array element is missing.
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @param targetElementType the class of the result array's element type (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements of type R.
+         * @return the combined planes and rows with {@code targetElementType} as the component type of each row.
+         *         Zero-length arrays may be shared.
          * @throws IllegalArgumentException if {@code zipFunction} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the zip function throws an exception.
@@ -27050,8 +25052,8 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-            final R[] emptyRow = emptyArray1D(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
+            final R[] emptyRow = emptyArray(targetElementType);
+            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
             return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
         }
 
@@ -27063,7 +25065,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenB = N.len(b);
             final int len = N.max(lenA, lenB);
 
-            final R[][][] result = N.newArray(planeArrayClass, len);
+            final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, len);
             R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
@@ -27072,7 +25074,7 @@ public sealed class Arrays permits Arrays.f {
 
                 if (N.isEmpty(pa) && N.isEmpty(pb)) {
                     if (emptyPlane == null) {
-                        emptyPlane = emptyArray2D(rowArrayClass);
+                        emptyPlane = emptyArray(rowArrayClass);
                     }
 
                     result[i] = emptyPlane;
@@ -27118,7 +25120,7 @@ public sealed class Arrays permits Arrays.f {
          * Integer[][][] t2 = {{{10}}};
          * Integer[][][] t3 = {{{100, 200}}};
          * Integer[][][] trunc = Arrays.fff.zip(t1, t2, t3, (x, y, z) -> x + y + z);
-         * // trunc.length == 1 (min outer = 1)
+         * // trunc is {{{111}}}
          * }</pre>
          *
          * @param <A> the element type of the first array and the result.
@@ -27129,9 +25131,9 @@ public sealed class Arrays permits Arrays.f {
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param c the third three-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the tri-function to combine corresponding elements (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements; the element type is the runtime type of {@code a} with three
-         *         array dimensions removed, which can be narrower than {@code A} (use the overload with {@code targetElementType} if
-         *         {@code zipFunction} can return other {@code A} values).
+         * @return the combined planes and rows in an array with the same runtime type as {@code a}. Zero-length arrays may be shared.
+         *         The component type of each row can be narrower than {@code A}. Use the overload with
+         *         {@code targetElementType} if {@code zipFunction} can return other {@code A} values.
          * @throws IllegalArgumentException if {@code a} or {@code zipFunction} is {@code null}, or if a combined value is not assignable
          *         to the inferred runtime element type.
          * @throws E if the zip function throws an exception.
@@ -27145,11 +25147,9 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[][]> planeArrayClass = runtimePlaneArrayClass3D(a);
-            @SuppressWarnings("unchecked")
-            final Class<A[]> rowArrayClass = (Class<A[]>) planeArrayClass.getComponentType();
-            @SuppressWarnings("unchecked")
-            final Class<A> targetElementType = (Class<A>) rowArrayClass.getComponentType();
+            final Class<A[][]> planeArrayClass = componentType(runtimeClass(a));
+            final Class<A[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<A> targetElementType = componentType(rowArrayClass);
             return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, planeArrayClass, null, true);
         }
 
@@ -27188,7 +25188,7 @@ public sealed class Arrays permits Arrays.f {
          * String[][][] t2 = {{{"a"}}};
          * Double[][][] t3 = {{{1.0}}};
          * String[][][] trunc = Arrays.fff.zip(t1, t2, t3, (n, s, d) -> n + s + d, String.class);
-         * // trunc.length == 1
+         * // trunc is {{{"1a1.0"}}}
          * }</pre>
          *
          * @param <A> the element type of the first array.
@@ -27201,7 +25201,8 @@ public sealed class Arrays permits Arrays.f {
          * @param c the third three-dimensional array (can be {@code null}, treated as empty).
          * @param zipFunction the function to combine corresponding elements (must not be {@code null}).
          * @param targetElementType the class of the result array's element type (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements of type R.
+         * @return the combined planes and rows with {@code targetElementType} as the component type of each row.
+         *         Zero-length arrays may be shared.
          * @throws IllegalArgumentException if {@code zipFunction} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the zip function throws an exception.
@@ -27216,8 +25217,8 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-            final R[] emptyRow = emptyArray1D(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
+            final R[] emptyRow = emptyArray(targetElementType);
+            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
             return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
         }
 
@@ -27229,7 +25230,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenB = N.len(b);
             final int lenC = N.len(c);
 
-            final R[][][] result = N.newArray(planeArrayClass, N.min(lenA, lenB, lenC));
+            final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, N.min(lenA, lenB, lenC));
             R[][] emptyPlane = null;
 
             for (int i = 0, len = result.length; i < len; i++) {
@@ -27239,7 +25240,7 @@ public sealed class Arrays permits Arrays.f {
 
                 if (N.isEmpty(aa) || N.isEmpty(bb) || N.isEmpty(cc)) {
                     if (emptyPlane == null) {
-                        emptyPlane = emptyArray2D(rowArrayClass);
+                        emptyPlane = emptyArray(rowArrayClass);
                     }
 
                     result[i] = emptyPlane;
@@ -27298,10 +25299,10 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueB default value when second array element is missing.
          * @param defaultValueC default value when third array element is missing.
          * @param zipFunction the function to combine elements (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements; the element type is the runtime type of {@code a} with three
-         *         array dimensions removed or, if {@code a} is {@code null}, the runtime class of {@code defaultValueA}. That class can be
-         *         narrower than {@code A} (for example, the class of an enum constant that has a body); use the overload with
-         *         {@code targetElementType} if {@code zipFunction} can return other {@code A} values.
+         * @return the combined planes and rows. The component type of each row is the runtime type of {@code a} with three array
+         *         dimensions removed, or the runtime class of {@code defaultValueA} if {@code a} is null. This type can be narrower
+         *         than {@code A}, for example when an enum constant declares a class body. Use the overload with
+         *         {@code targetElementType} to allow other {@code A} values. Zero-length arrays may be shared.
          * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}, if {@code zipFunction} is
          *         {@code null}, if the type inferred from {@code defaultValueA} would make the result exceed 255 array dimensions, or if
          *         a combined value is not assignable to the inferred runtime element type.
@@ -27316,29 +25317,11 @@ public sealed class Arrays permits Arrays.f {
             checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[][]> planeArrayClass;
-            final Class<A[]> rowArrayClass;
-            final Class<A> targetElementType;
-            final A[] emptyRow;
-
-            if (a != null) {
-                planeArrayClass = runtimePlaneArrayClass3D(a);
-                @SuppressWarnings("unchecked")
-                final Class<A[]> rowType = (Class<A[]>) planeArrayClass.getComponentType();
-                rowArrayClass = rowType;
-                @SuppressWarnings("unchecked")
-                final Class<A> elementType = (Class<A>) rowArrayClass.getComponentType();
-                targetElementType = elementType;
-                emptyRow = null; // looked up lazily by the helper, only if an empty row occurs
-            } else {
-                @SuppressWarnings("unchecked")
-                final Class<A> elementType = (Class<A>) defaultValueA.getClass();
-                targetElementType = elementType;
-                // arrayClass would look up this same cached empty row; keep it so empty rows reuse it without another lookup.
-                emptyRow = emptyArray1D(targetElementType);
-                rowArrayClass = runtimeArrayClass(emptyRow);
-                planeArrayClass = arrayClass(rowArrayClass);
-            }
+            // Only a missing first input needs a cached row to infer the result type from its default.
+            final A[] emptyRow = a == null ? emptyArray(runtimeClass(defaultValueA)) : null;
+            final Class<A[][]> planeArrayClass = a == null ? arrayClass(runtimeClass(emptyRow)) : componentType(runtimeClass(a));
+            final Class<A[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<A> targetElementType = componentType(rowArrayClass);
 
             return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass, planeArrayClass, emptyRow,
                     true);
@@ -27396,7 +25379,8 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueC default value when third array element is missing.
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @param targetElementType the class of the result array's element type (must not be {@code null}).
-         * @return a new three-dimensional array with combined elements of type R.
+         * @return the combined planes and rows with {@code targetElementType} as the component type of each row.
+         *         Zero-length arrays may be shared.
          * @throws IllegalArgumentException if {@code zipFunction} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the zip function throws an exception.
@@ -27411,8 +25395,8 @@ public sealed class Arrays permits Arrays.f {
             checkTargetElementType(targetElementType);
 
             // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
-            final R[] emptyRow = emptyArray1D(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeArrayClass(emptyRow);
+            final R[] emptyRow = emptyArray(targetElementType);
+            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
             return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass),
                     emptyRow, false);
         }
@@ -27426,7 +25410,7 @@ public sealed class Arrays permits Arrays.f {
             final int lenC = N.len(c);
             final int len = N.max(lenA, lenB, lenC);
 
-            final R[][][] result = N.newArray(planeArrayClass, len);
+            final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, len);
             R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
@@ -27436,7 +25420,7 @@ public sealed class Arrays permits Arrays.f {
 
                 if (N.isEmpty(pa) && N.isEmpty(pb) && N.isEmpty(pc)) {
                     if (emptyPlane == null) {
-                        emptyPlane = emptyArray2D(rowArrayClass);
+                        emptyPlane = emptyArray(rowArrayClass);
                     }
 
                     result[i] = emptyPlane;
@@ -27485,31 +25469,7 @@ public sealed class Arrays permits Arrays.f {
          * @see Arrays.ff#totalElementCount(Object[][]) for two-dimensional arrays
          */
         public static long totalElementCount(final Object[][][] a) throws ArithmeticException {
-            if (N.isEmpty(a)) {
-                return 0;
-            }
-
-            long count = 0;
-
-            for (final Object[][] plane : a) {
-                if (N.isEmpty(plane)) {
-                    continue;
-                }
-
-                // A single 2D plane has at most (2^31 - 1)^2 < 2^62 < Long.MAX_VALUE elements,
-                // so accumulating planeCount in plain long arithmetic cannot overflow.
-                long planeCount = 0;
-
-                for (final Object[] row : plane) {
-                    if (row != null) {
-                        planeCount += row.length;
-                    }
-                }
-
-                count = addElementCountExact(count, planeCount);
-            }
-
-            return count;
+            return countPlanes(a, ff::totalElementCount);
         }
 
         /**
@@ -27539,67 +25499,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
          */
         static String println(final Object[][][] a) throws RuntimeException {
-            if (a == null) {
-                return N.println("null");
-            } else if (a.length == 0) {
-                return N.println("[]");
-            } else {
-                final StringBuilder sb = Objectory.createStringBuilder();
-                final int len = a.length;
-                String str = null;
-
-                try {
-                    sb.append('[');
-
-                    for (int i = 0; i < len; i++) {
-                        if (i > 0) {
-                            sb.append(ARRAY_PRINT_ROW_SEPARATOR);
-                        }
-
-                        final Object[][] row = a[i];
-
-                        if (row == null) {
-                            sb.append("null");
-                        } else if (row.length == 0) {
-                            sb.append("[]");
-                        } else {
-                            sb.append('[');
-
-                            for (int j = 0, rowLen = row.length; j < rowLen; j++) {
-                                if (j > 0) {
-                                    sb.append(ARRAY_PRINT_SUB_ROW_SEPARATOR);
-                                }
-
-                                final Object[] subRow = row[j];
-
-                                if (subRow == null) {
-                                    sb.append("null");
-                                } else if (subRow.length == 0) {
-                                    sb.append("[]");
-                                } else {
-                                    // Expand array-valued elements without recursing indefinitely through array cycles.
-                                    sb.append('[').append(N.deepToString(subRow[0]));
-
-                                    for (int k = 1, subRowLen = subRow.length; k < subRowLen; k++) {
-                                        sb.append(", ").append(N.deepToString(subRow[k]));
-                                    }
-
-                                    sb.append(']');
-                                }
-                            }
-
-                            sb.append(']');
-                        }
-                    }
-
-                    sb.append(']');
-                    str = sb.toString();
-                } finally {
-                    Objectory.recycle(sb);
-                }
-
-                return N.println(str);
-            }
+            return N.println(ArrayPrinter.format(a, 3));
         }
     }
 }

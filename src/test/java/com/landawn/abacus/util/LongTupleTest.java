@@ -3,10 +3,10 @@ package com.landawn.abacus.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,6 +37,16 @@ import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.stream.LongStream;
 
 class LongTupleTest {
+
+    /** High-precision reference independent of the order of addition and the production rounding code. */
+    private static double exactMean(final long... values) {
+        java.math.BigInteger sum = java.math.BigInteger.ZERO;
+        for (final long value : values) {
+            sum = sum.add(java.math.BigInteger.valueOf(value));
+        }
+
+        return new java.math.BigDecimal(sum).divide(java.math.BigDecimal.valueOf(values.length), java.math.MathContext.DECIMAL128).doubleValue();
+    }
 
     @Nested
     class OfTests {
@@ -205,35 +215,12 @@ class LongTupleTest {
     class FromTests {
 
         @Test
-        void create_emptyArray() {
-            LongTuple0 tuple = LongTuple.from(new long[0]);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
         void create_multipleElementsArray() {
-            LongTuple3 tuple = LongTuple.from(new long[] { 1L, 2L, 3L });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(new long[] { 1L, 2L, 3L }));
             assertEquals(3, tuple.arity());
             assertEquals(1L, tuple._1);
             assertEquals(2L, tuple._2);
             assertEquals(3L, tuple._3);
-        }
-
-        @Test
-        void create_nullArray() {
-            LongTuple0 tuple = LongTuple.from(null);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void create_singleElementArray() {
-            LongTuple1 tuple = LongTuple.from(new long[] { 42L });
-            assertNotNull(tuple);
-            assertEquals(1, tuple.arity());
-            assertEquals(42L, tuple._1);
         }
 
         @Test
@@ -264,17 +251,17 @@ class LongTupleTest {
             assertEquals(0, empty.arity());
 
             // Test array with 1 element
-            LongTuple.LongTuple1 tuple1 = LongTuple.from(new long[] { 100L });
+            var tuple1 = assertInstanceOf(LongTuple.LongTuple1.class, LongTuple.from(new long[] { 100L }));
             assertEquals(1, tuple1.arity());
             assertEquals(100L, tuple1._1);
 
             // Test array with 5 elements
-            LongTuple.LongTuple5 tuple5 = LongTuple.from(new long[] { 100L, 200L, 300L, 400L, 500L });
+            var tuple5 = assertInstanceOf(LongTuple.LongTuple5.class, LongTuple.from(new long[] { 100L, 200L, 300L, 400L, 500L }));
             assertEquals(5, tuple5.arity());
             assertEquals(500L, tuple5._5);
 
             // Test array with 9 elements
-            LongTuple.LongTuple9 tuple9 = LongTuple.from(new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L, 900L });
+            var tuple9 = assertInstanceOf(LongTuple.LongTuple9.class, LongTuple.from(new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L, 900L }));
             assertEquals(9, tuple9.arity());
             assertEquals(900L, tuple9._9);
 
@@ -284,21 +271,21 @@ class LongTupleTest {
 
         @Test
         void from_sizeEight() {
-            LongTuple8 tuple = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L });
+            var tuple = assertInstanceOf(LongTuple8.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L }));
             assertEquals(8, tuple.arity());
             assertEquals(8L, tuple._8);
         }
 
         @Test
         void from_sizeFive() {
-            LongTuple5 tuple = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L });
+            var tuple = assertInstanceOf(LongTuple5.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L }));
             assertEquals(5, tuple.arity());
             assertEquals(5L, tuple._5);
         }
 
         @Test
         void from_sizeFour() {
-            LongTuple4 tuple = LongTuple.from(new long[] { 1L, 2L, 3L, 4L });
+            var tuple = assertInstanceOf(LongTuple4.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L }));
             assertEquals(4, tuple.arity());
             assertEquals(1L, tuple._1);
             assertEquals(4L, tuple._4);
@@ -306,35 +293,35 @@ class LongTupleTest {
 
         @Test
         void from_sizeNine() {
-            LongTuple9 tuple = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L });
+            var tuple = assertInstanceOf(LongTuple9.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L }));
             assertEquals(9, tuple.arity());
             assertEquals(9L, tuple._9);
         }
 
         @Test
         void from_sizeOne() {
-            LongTuple1 tuple = LongTuple.from(new long[] { 42L });
+            var tuple = assertInstanceOf(LongTuple1.class, LongTuple.from(new long[] { 42L }));
             assertEquals(1, tuple.arity());
             assertEquals(42L, tuple._1);
         }
 
         @Test
         void from_sizeSeven() {
-            LongTuple7 tuple = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L });
+            var tuple = assertInstanceOf(LongTuple7.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L }));
             assertEquals(7, tuple.arity());
             assertEquals(7L, tuple._7);
         }
 
         @Test
         void from_sizeSix() {
-            LongTuple6 tuple = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L });
+            var tuple = assertInstanceOf(LongTuple6.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L }));
             assertEquals(6, tuple.arity());
             assertEquals(6L, tuple._6);
         }
 
         @Test
         void from_sizeThree() {
-            LongTuple3 tuple = LongTuple.from(new long[] { 1L, 2L, 3L });
+            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(new long[] { 1L, 2L, 3L }));
             assertEquals(3, tuple.arity());
             assertEquals(1L, tuple._1);
             assertEquals(3L, tuple._3);
@@ -342,7 +329,7 @@ class LongTupleTest {
 
         @Test
         void from_sizeTwo() {
-            LongTuple2 tuple = LongTuple.from(new long[] { 10L, 20L });
+            var tuple = assertInstanceOf(LongTuple2.class, LongTuple.from(new long[] { 10L, 20L }));
             assertEquals(2, tuple.arity());
             assertEquals(10L, tuple._1);
             assertEquals(20L, tuple._2);
@@ -355,41 +342,41 @@ class LongTupleTest {
 
         @Test
         void from1() {
-            LongTuple1 tuple = LongTuple.from(new long[] { 1L });
+            var tuple = assertInstanceOf(LongTuple1.class, LongTuple.from(new long[] { 1L }));
             assertEquals(1L, tuple._1);
             assertEquals(1, tuple.arity());
         }
 
         @Test
         void from2Through8() {
-            LongTuple2 tuple2 = LongTuple.from(new long[] { 1L, 2L });
+            var tuple2 = assertInstanceOf(LongTuple2.class, LongTuple.from(new long[] { 1L, 2L }));
             assertEquals(1L, tuple2._1);
             assertEquals(2L, tuple2._2);
 
-            LongTuple4 tuple4 = LongTuple.from(new long[] { 1L, 2L, 3L, 4L });
+            var tuple4 = assertInstanceOf(LongTuple4.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L }));
             assertEquals(1L, tuple4._1);
             assertEquals(4L, tuple4._4);
 
-            LongTuple5 tuple5 = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L });
+            var tuple5 = assertInstanceOf(LongTuple5.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L }));
             assertEquals(1L, tuple5._1);
             assertEquals(5L, tuple5._5);
 
-            LongTuple6 tuple6 = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L });
+            var tuple6 = assertInstanceOf(LongTuple6.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L }));
             assertEquals(1L, tuple6._1);
             assertEquals(6L, tuple6._6);
 
-            LongTuple7 tuple7 = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L });
+            var tuple7 = assertInstanceOf(LongTuple7.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L }));
             assertEquals(1L, tuple7._1);
             assertEquals(7L, tuple7._7);
 
-            LongTuple8 tuple8 = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L });
+            var tuple8 = assertInstanceOf(LongTuple8.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L }));
             assertEquals(1L, tuple8._1);
             assertEquals(8L, tuple8._8);
         }
 
         @Test
         void from3() {
-            LongTuple3 tuple = LongTuple.from(new long[] { 1L, 2L, 3L });
+            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(new long[] { 1L, 2L, 3L }));
             assertEquals(1L, tuple._1);
             assertEquals(2L, tuple._2);
             assertEquals(3L, tuple._3);
@@ -397,15 +384,14 @@ class LongTupleTest {
 
         @Test
         void from9() {
-            LongTuple9 tuple = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L });
+            var tuple = assertInstanceOf(LongTuple9.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L }));
             assertEquals(1L, tuple._1);
             assertEquals(9L, tuple._9);
         }
 
         @Test
         void fromEmpty() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertEquals(0, tuple.arity());
         }
 
@@ -436,8 +422,7 @@ class LongTupleTest {
 
         @Test
         void fromNull() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(null);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(null));
             assertEquals(0, tuple.arity());
         }
 
@@ -473,31 +458,12 @@ class LongTupleTest {
     }
 
     @Nested
-    class ElementsTests {
-
-        @Test
-        void elementsMethod() {
-            // Just test that elements are cached properly
-            LongTuple.LongTuple3 tuple = LongTuple.of(100L, 200L, 300L);
-            long[] elements1 = tuple.elements();
-            long[] elements2 = tuple.elements();
-            assertSame(elements1, elements2); // Should return same cached array
-        }
-    }
-
-    @Nested
     class MinTests {
-
-        @Test
-        void arity0_min_throwsException() {
-            LongTuple0 tuple = LongTuple.from(new long[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.min());
-        }
 
         @Test
         void arity1_min() {
             LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertNotNull(tuple.min());
+            assertEquals(1L, tuple.min());
         }
 
         @Test
@@ -509,7 +475,7 @@ class LongTupleTest {
         @Test
         void arity2_min() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertNotNull(tuple.min());
+            assertEquals(1L, tuple.min());
         }
 
         @Test
@@ -521,7 +487,7 @@ class LongTupleTest {
         @Test
         void arity3_min() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertNotNull(tuple.min());
+            assertEquals(1L, tuple.min());
         }
 
         @Test
@@ -540,7 +506,7 @@ class LongTupleTest {
             LongTuple.LongTuple3 tuple = LongTuple.of(300L, 100L, 200L);
             assertEquals(100L, tuple.min());
 
-            LongTuple.LongTuple0 empty = LongTuple.from(new long[0]);
+            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
             assertThrows(NoSuchElementException.class, () -> empty.min());
         }
 
@@ -577,7 +543,7 @@ class LongTupleTest {
 
         @Test
         void minTuple0ThrowsException() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
@@ -606,15 +572,9 @@ class LongTupleTest {
     class MaxTests {
 
         @Test
-        void arity0_max_throwsException() {
-            LongTuple0 tuple = LongTuple.from(new long[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.max());
-        }
-
-        @Test
         void arity1_max() {
             LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertNotNull(tuple.max());
+            assertEquals(1L, tuple.max());
         }
 
         @Test
@@ -626,7 +586,7 @@ class LongTupleTest {
         @Test
         void arity2_max() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertNotNull(tuple.max());
+            assertEquals(2L, tuple.max());
         }
 
         @Test
@@ -638,7 +598,7 @@ class LongTupleTest {
         @Test
         void arity3_max() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertNotNull(tuple.max());
+            assertEquals(3L, tuple.max());
         }
 
         @Test
@@ -657,7 +617,7 @@ class LongTupleTest {
             LongTuple.LongTuple3 tuple = LongTuple.of(300L, 100L, 200L);
             assertEquals(300L, tuple.max());
 
-            LongTuple.LongTuple0 empty = LongTuple.from(new long[0]);
+            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
             assertThrows(NoSuchElementException.class, () -> empty.max());
         }
 
@@ -688,7 +648,7 @@ class LongTupleTest {
 
         @Test
         void maxTuple0ThrowsException() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
@@ -709,15 +669,9 @@ class LongTupleTest {
     class SumTests {
 
         @Test
-        void arity0_sum() {
-            LongTuple0 tuple = LongTuple.from(new long[0]);
-            assertEquals(0L, tuple.sum());
-        }
-
-        @Test
         void arity1_sum() {
             LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertNotNull(tuple.sum());
+            assertEquals(1L, tuple.sum());
         }
 
         @Test
@@ -729,7 +683,7 @@ class LongTupleTest {
         @Test
         void arity2_sum() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertNotNull(tuple.sum());
+            assertEquals(3L, tuple.sum());
         }
 
         @Test
@@ -741,7 +695,7 @@ class LongTupleTest {
         @Test
         void arity3_sum() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertNotNull(tuple.sum());
+            assertEquals(6L, tuple.sum());
         }
 
         @Test
@@ -763,7 +717,7 @@ class LongTupleTest {
             LongTuple.LongTuple3 tuple = LongTuple.of(100L, 200L, 300L);
             assertEquals(600L, tuple.sum());
 
-            LongTuple.LongTuple0 empty = LongTuple.from(new long[0]);
+            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
             assertEquals(0L, empty.sum());
         }
 
@@ -794,7 +748,7 @@ class LongTupleTest {
 
         @Test
         void sumTuple0() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertEquals(0L, tuple.sum());
         }
 
@@ -821,15 +775,9 @@ class LongTupleTest {
     class AverageTests {
 
         @Test
-        void arity0_average_returnsEmpty() {
-            LongTuple0 tuple = LongTuple.from(new long[0]);
-            assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
         void arity1_average() {
             LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(1d, tuple.average().getAsDouble());
         }
 
         @Test
@@ -841,7 +789,7 @@ class LongTupleTest {
         @Test
         void arity2_average() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(1.5d, tuple.average().getAsDouble());
         }
 
         @Test
@@ -853,7 +801,7 @@ class LongTupleTest {
         @Test
         void arity3_average() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(2d, tuple.average().getAsDouble());
         }
 
         @Test
@@ -872,7 +820,7 @@ class LongTupleTest {
             LongTuple.LongTuple3 tuple = LongTuple.of(100L, 200L, 300L);
             assertEquals(200.0, tuple.average().getAsDouble());
 
-            LongTuple.LongTuple0 empty = LongTuple.from(new long[0]);
+            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
             assertTrue(empty.average().isEmpty());
         }
 
@@ -916,7 +864,7 @@ class LongTupleTest {
 
         @Test
         void averageTuple0ReturnsEmpty() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertTrue(tuple.average().isEmpty());
         }
 
@@ -945,68 +893,67 @@ class LongTupleTest {
         }
 
         @Nested
-
         class RoundingTests {
 
             @Test
-            void average_nonOverflowBranchStaysAdjacentToNearestButCanExceedOneUlpOfTheTrueMean() {
-                final long[] v = { 9007199254741009L, 0L, 0L, 0L, 0L };
-                assertFalse(prefixOverflows(v));
-                final double got = LongTuple.from(v).average().getAsDouble();
-                assertEquals(1.8014398509482015E15, got);
-                // nearest double to the true mean 1801439850948201.8 is ...201.75, exactly one double above
-                assertEquals(1.8014398509482018E15, exactOnce(v));
-                assertEquals(exactOnce(v), Math.nextUp(got));
-                final java.math.BigDecimal trueMean = new java.math.BigDecimal("1801439850948201.8");
-                assertTrue(new java.math.BigDecimal(got).subtract(trueMean).abs().compareTo(new java.math.BigDecimal(Math.ulp(got))) > 0,
-                        "absolute error exceeds one ulp of the result");
+            void average_roundsOnlyOnceWhenTotalIsNotRepresentable() {
+                final long[] values = { 9007199254741009L, 0L, 0L, 0L, 0L };
+                assertEquals(1.8014398509482018E15, exactMean(values));
+                assertEquals(exactMean(values), LongTuple.from(values).average().getAsDouble());
             }
 
-            /** Exact mean rounded exactly once, for use as an oracle. */
-            private double exactOnce(final long... xs) {
-                java.math.BigInteger s = java.math.BigInteger.ZERO;
-                for (final long x : xs) {
-                    s = s.add(java.math.BigInteger.valueOf(x));
+            @Test
+            void average_isIndependentOfPrefixOverflowAndOrder() {
+                for (int arity = 3; arity <= 9; arity++) {
+                    for (final int sign : new int[] { -1, 1 }) {
+                        // The first two values cancel. In reverse order they force a wider sum.
+                        // Pick totals for which converting to double before division loses precision.
+                        final long total = sign * ((1L << 53) + (arity == 5 ? 3 : 1));
+                        final long[] values = new long[arity];
+                        values[0] = -sign * Long.MAX_VALUE;
+                        values[1] = sign * Long.MAX_VALUE;
+                        values[2] = total;
+                        final LongTuple<?> tuple = LongTuple.from(values);
+                        final LongTuple<?> reversed = tuple.reversed();
+                        assertFalse(prefixOverflows(values));
+                        assertTrue(prefixOverflows(reversed.toArray()));
+
+                        final double expected = exactMean(values);
+                        if (arity != 4 && arity != 8) {
+                            assertNotEquals(expected, (double) total / arity);
+                        }
+                        assertEquals(expected, tuple.average().getAsDouble());
+                        assertEquals(expected, reversed.average().getAsDouble());
+                    }
                 }
-                return new java.math.BigDecimal(s)
-                        .divide(java.math.BigDecimal.valueOf(xs.length), new java.math.MathContext(60, java.math.RoundingMode.HALF_EVEN))
-                        .doubleValue();
             }
 
             @Test
             void average_documentedExample() {
-                // the exact example the javadoc states
-                assertFalse(prefixOverflows(9007199254740991L, 1L, 1L));
-                assertEquals(3.0023997515803305E15, LongTuple.of(9007199254740991L, 1L, 1L).average().getAsDouble());
-                // ... and the true mean it is one ulp away from is itself exactly representable.
-                // Round-tripping through double is the non-vacuous form: comparing the two literals
-                // directly folds to the same constant and would pass for any long at all.
-                assertEquals(3002399751580331L, (long) (double) 3002399751580331L);
-                assertNotEquals(9007199254740993L, (long) (double) 9007199254740993L, "control: this one is NOT representable");
+                assertEquals(3002399751580331.0, LongTuple.of(9007199254740991L, 1L, 1L).average().getAsDouble());
+                assertEquals(-3002399751580331.0, LongTuple.of(-9007199254740991L, -1L, -1L).average().getAsDouble());
             }
 
             @Test
             void average_isCorrectlyRoundedWhenTotalFitsIn2Pow53() {
-                assertEquals(exactOnce(1L, 2L, 3L), LongTuple.of(1L, 2L, 3L).average().getAsDouble());
-                assertEquals(exactOnce(-3L, -1L), LongTuple.of(-3L, -1L).average().getAsDouble());
+                assertEquals(exactMean(1L, 2L, 3L), LongTuple.of(1L, 2L, 3L).average().getAsDouble());
+                assertEquals(exactMean(-3L, -1L), LongTuple.of(-3L, -1L).average().getAsDouble());
                 final long big = (1L << 53) / 3;
-                assertEquals(exactOnce(big, big, big), LongTuple.of(big, big, big).average().getAsDouble());
+                assertEquals(exactMean(big, big, big), LongTuple.of(big, big, big).average().getAsDouble());
             }
 
             @Test
             void average_isCorrectlyRoundedForPowerOfTwoAritiesWhenTheTotalDoesNotOverflow() {
-                // dividing by a power of two is exact, so only one rounding is observable -- but this holds
-                // ONLY while the long accumulation itself does not overflow (see the next test)
-                // must stay below the prefix-overflow threshold at the LARGEST arity tested, so /8 not /2
+                // Keep every partial sum within range for arities 2, 4 and 8.
                 final long v = Long.MAX_VALUE / 8;
-                assertEquals(exactOnce(v, v), LongTuple.of(v, v).average().getAsDouble());
-                assertEquals(exactOnce(v, v, v, v), LongTuple.of(v, v, v, v).average().getAsDouble());
-                assertEquals(exactOnce(v, v, v, v, v, v, v, v), LongTuple.of(v, v, v, v, v, v, v, v).average().getAsDouble());
+                assertEquals(exactMean(v, v), LongTuple.of(v, v).average().getAsDouble());
+                assertEquals(exactMean(v, v, v, v), LongTuple.of(v, v, v, v).average().getAsDouble());
+                assertEquals(exactMean(v, v, v, v, v, v, v, v), LongTuple.of(v, v, v, v, v, v, v, v).average().getAsDouble());
             }
 
             @Test
             void average_powerOfTwoAritiesAreCorrectlyRoundedForTotalsBeyond2Pow53() {
-                // as LongTuple4/LongTuple8 document: narrowing the total rounds once and the power-of-two division is exact
+                // Converting the total to double rounds once. Dividing by four or eight only changes the exponent.
                 final java.util.Random r = new java.util.Random(20261103L);
                 int beyond = 0;
                 for (int i = 0; i < 20000; i++) {
@@ -1020,27 +967,47 @@ class LongTupleTest {
                     if (Math.abs(total) > 1L << 53 && (long) (double) total != total) {
                         beyond++;
                     }
-                    assertEquals(exactOnce(v), LongTuple.from(v).average().getAsDouble(), () -> java.util.Arrays.toString(v));
+                    assertEquals(exactMean(v), LongTuple.from(v).average().getAsDouble(), () -> java.util.Arrays.toString(v));
                 }
                 assertTrue(beyond > 10000, "the sample must exercise totals that do not fit a double exactly, got " + beyond);
             }
 
             @Test
             void average_isCorrectlyRoundedOnTheOverflowBranch() {
-                // Since abacus-common 8.3.5, N.average keeps an overflowing total in 128 bits and rounds the mean once. The
-                // LongTuple3..9 overrides delegate to it on that branch and LongTuple2 rounds the exact pair total once via
-                // medianOf, so the documented example is the nearest double
-                // (the old per-element quotient/remainder fallback returned 4.611686018427388E18 here, one ulp off).
+                // The unit above the midpoint must survive even when the total overflows.
                 assertTrue(prefixOverflows(Long.MAX_VALUE, 1026L));
                 final double got = LongTuple.of(Long.MAX_VALUE, 1026L).average().getAsDouble();
-                assertEquals(4.611686018427389E18, exactOnce(Long.MAX_VALUE, 1026L));
-                assertEquals(exactOnce(Long.MAX_VALUE, 1026L), got);
+                assertEquals(4.611686018427389E18, exactMean(Long.MAX_VALUE, 1026L));
+                assertEquals(exactMean(Long.MAX_VALUE, 1026L), got);
             }
 
             @Test
-            void average_overflowBranchMatchesExactMeanAndNAverageForEveryArity() {
+            void average_preservesBothSidesOfHalfwayCasesOutsideTheLongRange() {
+                for (int n = 2; n <= 9; n++) {
+                    // Choose a power of two whose n-fold sum is at least 2^63.
+                    final long base = Long.highestOneBit(Long.MAX_VALUE / n) * 2;
+                    final long halfUlp = (long) Math.ulp((double) base) / 2;
+                    for (final int sign : new int[] { -1, 1 }) {
+                        for (final long midpoint : new long[] { base + halfUlp, base + 3 * halfUlp }) {
+                            final long[] values = new long[n];
+                            java.util.Arrays.fill(values, sign * midpoint);
+                            for (int delta = -1; delta <= 1; delta++) {
+                                values[0] = sign * (midpoint + delta);
+                                final LongTuple<?> tuple = LongTuple.from(values);
+                                assertEquals(exactMean(values), tuple.average().getAsDouble(), () -> java.util.Arrays.toString(values));
+                                if (n == 2) {
+                                    assertEquals(exactMean(values), tuple.median());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            @Test
+            void average_matchesExactMeanAndNAverageForEveryArityWithPrefixOverflow() {
                 // Regression guard: every LongTuple2..9 override must return the correctly rounded mean (bit-identical to
-                // N.average) whenever a running prefix overflows, without populating the elements cache.
+                // N.average) whenever a running prefix overflows.
                 final java.util.Random r = new java.util.Random(20261206L);
                 for (int n = 2; n <= 9; n++) {
                     int overflowing = 0;
@@ -1055,15 +1022,14 @@ class LongTupleTest {
                         overflowing++;
                         final LongTuple<?> t = LongTuple.from(v);
                         final double got = t.average().getAsDouble();
-                        assertEquals(Double.doubleToLongBits(exactOnce(v)), Double.doubleToLongBits(got), () -> java.util.Arrays.toString(v));
+                        assertEquals(Double.doubleToLongBits(exactMean(v)), Double.doubleToLongBits(got), () -> java.util.Arrays.toString(v));
                         assertEquals(Double.doubleToLongBits(N.average(v)), Double.doubleToLongBits(got), () -> java.util.Arrays.toString(v));
-                        assertNull(t.elements);
                     }
-                    assertTrue(overflowing > 1000, "arity " + n + " must reach the overflow branch, got " + overflowing);
+                    assertTrue(overflowing > 1000, "arity " + n + " must include enough overflowing prefixes, got " + overflowing);
                 }
             }
 
-            /** True when a running left-to-right prefix sum overflows, which is what selects the fallback. */
+            /** Detects inputs for which a left-to-right long sum would overflow. */
             private boolean prefixOverflows(final long... xs) {
                 long acc = 0;
                 for (final long x : xs) {
@@ -1077,8 +1043,7 @@ class LongTupleTest {
             }
 
             @Test
-            void average_staysWithinOneUlpOnTheNonOverflowBranch() {
-                // the one-ulp bound holds only while no prefix sum overflows; arities 2..9, not just 3
+            void average_isCorrectlyRoundedOnTheNonOverflowBranch() {
                 final java.util.Random r = new java.util.Random(20260916L);
                 int checked = 0;
                 for (int i = 0; i < 40000; i++) {
@@ -1092,23 +1057,23 @@ class LongTupleTest {
                     }
                     checked++;
                     final double got = LongTuple.from(v).average().getAsDouble();
-                    final double want = exactOnce(v);
-                    assertTrue(got == want || Math.abs(got - want) <= Math.ulp(want), "average() drifted more than 1 ulp for " + java.util.Arrays.toString(v));
+                    final double want = exactMean(v);
+                    assertEquals(want, got, () -> java.util.Arrays.toString(v));
                 }
                 assertTrue(checked > 1000, "the sample must actually reach the non-overflow branch, got " + checked);
             }
 
             @Test
-            void average_isExactOnTheOverflowBranchEvenWhenElementsNearlyCancel() {
-                // Near-total cancellation of large elements: the exact 128-bit total is -1, so the mean must be the
+            void average_isExactWhenAnOverflowingPrefixNearlyCancels() {
+                // Near-total cancellation of large elements leaves an exact total of -1, so the mean must be the
                 // nearest double to -1/9 (the old quotient/remainder fallback returned -0.11111111111111072, 28 ulps off).
                 final long[] v = { 6748534329674943672L, 7183318492732822330L, -6748534329674943653L, -7183318492732822325L, -17L, 18L, -5L, -6L, -15L };
                 assertTrue(prefixOverflows(v));
                 assertEquals(-1L, java.util.Arrays.stream(v).reduce(0L, Long::sum), "the exact total is -1");
 
                 final double got = LongTuple.from(v).average().getAsDouble();
-                assertEquals(-0.1111111111111111, exactOnce(v));
-                assertEquals(exactOnce(v), got);
+                assertEquals(-0.1111111111111111, exactMean(v));
+                assertEquals(exactMean(v), got);
             }
 
             @Test
@@ -1138,15 +1103,9 @@ class LongTupleTest {
     class MedianTests {
 
         @Test
-        void arity0_median_throwsException() {
-            LongTuple0 tuple = LongTuple.from(new long[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
         void arity1_median() {
             LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(1L, tuple.lowerMedian());
         }
 
         @Test
@@ -1158,7 +1117,7 @@ class LongTupleTest {
         @Test
         void arity2_median() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(1L, tuple.lowerMedian());
         }
 
         @Test
@@ -1171,7 +1130,7 @@ class LongTupleTest {
         @Test
         void arity3_median() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(2L, tuple.lowerMedian());
         }
 
         @Test
@@ -1207,7 +1166,7 @@ class LongTupleTest {
             LongTuple.LongTuple4 evenTuple = LongTuple.of(100L, 200L, 300L, 400L);
             assertEquals(200L, evenTuple.lowerMedian()); // even arity returns the lower of the two middle values: 200L
 
-            LongTuple.LongTuple0 empty = LongTuple.from(new long[0]);
+            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
             assertThrows(NoSuchElementException.class, () -> empty.lowerMedian());
         }
 
@@ -1247,7 +1206,7 @@ class LongTupleTest {
 
         @Test
         void medianTuple0ThrowsException() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
         }
 
@@ -1270,15 +1229,7 @@ class LongTupleTest {
         }
 
         @Nested
-
         class PairRoundingTests {
-
-            /** Exact (a+b)/2 rounded exactly once. */
-            private double exactOnce(final long a, final long b) {
-                return new java.math.BigDecimal(java.math.BigInteger.valueOf(a).add(java.math.BigInteger.valueOf(b)))
-                        .divide(java.math.BigDecimal.valueOf(2), new java.math.MathContext(60, java.math.RoundingMode.HALF_EVEN))
-                        .doubleValue();
-            }
 
             @Test
             void pairMedian_isCorrectlyRoundedAbove2Pow53() {
@@ -1330,7 +1281,7 @@ class LongTupleTest {
                 final java.util.Random r = new java.util.Random(20260916L);
                 for (int i = 0; i < 50000; i++) {
                     final long a = r.nextLong(), b = r.nextLong();
-                    assertEquals(exactOnce(a, b), LongTuple.of(a, b).median(), "median() not correctly rounded for " + a + "," + b);
+                    assertEquals(exactMean(a, b), LongTuple.of(a, b).median(), "median() not correctly rounded for " + a + "," + b);
                 }
             }
         }
@@ -1341,7 +1292,7 @@ class LongTupleTest {
 
         @Test
         void arity0_reversed() {
-            LongTuple0 tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             LongTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
         }
@@ -1350,7 +1301,7 @@ class LongTupleTest {
         void arity1_reversed() {
             LongTuple.LongTuple1 tuple = LongTuple.of(1L);
             LongTuple.LongTuple1 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._1);
+            assertSame(tuple, reversed);
             assertEquals(tuple._1, reversed._1);
         }
 
@@ -1452,7 +1403,7 @@ class LongTupleTest {
         @Test
         void reversed_reversesElementOrder() {
             // Test Tuple0
-            LongTuple.LongTuple0 empty = LongTuple.from(new long[0]);
+            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
             LongTuple.LongTuple0 reversedEmpty = empty.reversed();
             assertEquals(0, reversedEmpty.arity());
 
@@ -1528,7 +1479,7 @@ class LongTupleTest {
 
         @Test
         void reversedTuple0() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             LongTuple<LongTuple0> reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(0, reversed.arity());
@@ -1727,7 +1678,7 @@ class LongTupleTest {
 
         @Test
         void toArrayTuple0() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             long[] array = tuple.toArray();
             assertEquals(0, array.length);
         }
@@ -1804,7 +1755,7 @@ class LongTupleTest {
 
         @Test
         void toListTuple0() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             LongList list = tuple.toList();
             assertEquals(0, list.size());
         }
@@ -1997,7 +1948,7 @@ class LongTupleTest {
 
         @Test
         void forEachTuple0() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             List<Long> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
             assertEquals(0, result.size());
@@ -2103,7 +2054,7 @@ class LongTupleTest {
 
         @Test
         void streamTuple0() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             LongStream stream = tuple.stream();
             assertEquals(0, stream.count());
         }
@@ -2592,6 +2543,19 @@ class LongTupleTest {
     @Nested
     class HashCodeTests {
 
+        @ParameterizedTest(name = "ordered element hashes at arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void hashCode_allNonemptyArities_combinesEachElementOnce(int arity) {
+            long[] values = { Long.MIN_VALUE, 7L, Long.MAX_VALUE, -23L, 0L, 42L, 419L, -101L, 0x76543210fedcba98L };
+            int expected = 0;
+
+            for (int i = 0; i < arity; i++) {
+                expected = 31 * expected + Long.hashCode(values[i]);
+            }
+
+            assertEquals(expected, LongTuple.from(java.util.Arrays.copyOf(values, arity)).hashCode());
+        }
+
         @Test
         void arity1_hashCode() {
             LongTuple.LongTuple1 tuple1 = LongTuple.of(1L);
@@ -2869,15 +2833,9 @@ class LongTupleTest {
     class ToStringTests {
 
         @Test
-        void arity0_toString() {
-            LongTuple0 tuple = LongTuple.from(new long[0]);
-            assertEquals("()", tuple.toString());
-        }
-
-        @Test
         void arity1_toString() {
             LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1)", tuple.toString());
         }
 
         @Test
@@ -2889,7 +2847,7 @@ class LongTupleTest {
         @Test
         void arity2_toString() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2)", tuple.toString());
         }
 
         @Test
@@ -2901,48 +2859,48 @@ class LongTupleTest {
         @Test
         void arity3_toString() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3)", tuple.toString());
         }
 
         @Test
         void arity4_toString() {
             LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4)", tuple.toString());
         }
 
         @Test
         void arity5_toString() {
             LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5)", tuple.toString());
         }
 
         @Test
         void arity6_toString() {
             LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5, 6)", tuple.toString());
         }
 
         @Test
         void arity7_toString() {
             LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5, 6, 7)", tuple.toString());
         }
 
         @Test
         void arity8_toString() {
             LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5, 6, 7, 8)", tuple.toString());
         }
 
         @Test
         void arity9_toString() {
             LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5, 6, 7, 8, 9)", tuple.toString());
         }
 
         @Test
         void toString_formatsValue() {
-            LongTuple.LongTuple0 empty = LongTuple.from(new long[0]);
+            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
             assertEquals("()", empty.toString());
 
             LongTuple.LongTuple1 single = LongTuple.of(100L);
@@ -2995,7 +2953,7 @@ class LongTupleTest {
 
         @Test
         void toStringTuple0() {
-            LongTuple<LongTuple0> tuple = LongTuple.from(new long[0]);
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertEquals("()", tuple.toString());
         }
 
@@ -3027,7 +2985,7 @@ class LongTupleTest {
 
         @Test
         void allTupleSizes() {
-            LongTuple0 t0 = LongTuple.from(null);
+            var t0 = assertInstanceOf(LongTuple0.class, LongTuple.from(null));
             LongTuple1 t1 = LongTuple.of(1L);
             LongTuple2 t2 = LongTuple.of(1L, 2L);
             LongTuple3 t3 = LongTuple.of(1L, 2L, 3L);
@@ -3183,14 +3141,14 @@ class LongTupleTest {
         @Test
         void immutability() {
             long[] arr = new long[] { 1L, 2L, 3L };
-            LongTuple3 tuple = LongTuple.from(arr);
+            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(arr));
             arr[0] = 999L;
             assertEquals(1L, tuple._1);
         }
 
         @Test
         void inheritedAggregateEmptyBehavior() {
-            final LongTuple.LongTuple0 tuple = LongTuple.from(new long[0]);
+            final var tuple = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
 
             assertThrows(NoSuchElementException.class, tuple::min);
             assertThrows(NoSuchElementException.class, tuple::max);
@@ -3583,14 +3541,10 @@ class LongTupleTest {
             assertEquals(9L, tuple9.lowerMedian());
             assertTrue(tuple9.contains(17L));
         }
-    }
-
-    @Nested
-    class OptimizationVerificationTests {
 
         @Test
         void tuple0_fastPaths_preserveContract() {
-            LongTuple0 empty = LongTuple.from(new long[0]);
+            var empty = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
 
             long[] a1 = empty.toArray();
             long[] a2 = empty.toArray();
@@ -3619,7 +3573,7 @@ class LongTupleTest {
         }
 
         @Test
-        void elements_caching_returnsSameReferenceForArities1To9() {
+        void streamExportsAreIndependentForArities1To9() {
             for (int arity = 1; arity <= 9; arity++) {
                 long[] input = new long[arity];
                 for (int i = 0; i < arity; i++) {
@@ -3627,10 +3581,13 @@ class LongTupleTest {
                 }
 
                 LongTuple<?> tuple = LongTuple.from(input);
-                long[] first = tuple.elements();
-                long[] second = tuple.elements();
-                assertSame(first, second, "arity=" + arity);
+                long[] first = tuple.stream().toArray();
+                long[] second = tuple.stream().toArray();
+                assertNotSame(first, second, "arity=" + arity);
                 assertArrayEquals(input, first, "arity=" + arity);
+                first[0]++;
+                assertArrayEquals(input, second);
+                assertArrayEquals(input, tuple.toArray());
             }
         }
 
@@ -3677,7 +3634,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple2To9_minMaxSumAverage_matchesNBitForBitBeforeAndAfterElementsCache() {
+        void tuple2To9_extremaWrappingSumAndCorrectlyRoundedAverage() {
             for (int arity = 2; arity <= 9; arity++) {
                 // min/max extremes at every index
                 for (int pos = 0; pos < arity; pos++) {
@@ -3701,59 +3658,51 @@ class LongTupleTest {
                 for (int i = 0; i < arity; i++) {
                     normal[i] = (i + 1) * 1000000007L;
                 }
-                assertSumAndAverageMatchN(normal);
+                assertSumAndAverage(normal);
 
-                // Full positive overflow fallback
+                // Largest possible exact total
                 long[] allMax = new long[arity];
                 java.util.Arrays.fill(allMax, Long.MAX_VALUE);
-                assertSumAndAverageMatchN(allMax);
+                assertSumAndAverage(allMax);
 
-                // Full negative overflow fallback
+                // Smallest possible exact total
                 long[] allMin = new long[arity];
                 java.util.Arrays.fill(allMin, Long.MIN_VALUE);
-                assertSumAndAverageMatchN(allMin);
+                assertSumAndAverage(allMin);
 
                 // First-time overflow at every position 1..arity-1 (and later cancellation when pos < arity - 1)
                 for (int pos = 1; pos < arity; pos++) {
                     long[] posAtK = new long[arity];
                     posAtK[0] = Long.MAX_VALUE;
                     posAtK[pos] = 1L;
-                    assertSumAndAverageMatchN(posAtK);
+                    assertSumAndAverage(posAtK);
 
                     long[] negAtK = new long[arity];
                     negAtK[0] = Long.MIN_VALUE;
                     negAtK[pos] = -1L;
-                    assertSumAndAverageMatchN(negAtK);
+                    assertSumAndAverage(negAtK);
 
                     if (pos < arity - 1) {
                         long[] cancelAfterPos = new long[arity];
                         cancelAfterPos[0] = Long.MAX_VALUE;
                         cancelAfterPos[pos] = Long.MAX_VALUE;
                         cancelAfterPos[pos + 1] = Long.MIN_VALUE;
-                        assertSumAndAverageMatchN(cancelAfterPos);
+                        assertSumAndAverage(cancelAfterPos);
 
                         long[] negCancelAfterPos = new long[arity];
                         negCancelAfterPos[0] = Long.MIN_VALUE;
                         negCancelAfterPos[pos] = Long.MIN_VALUE;
                         negCancelAfterPos[pos + 1] = Long.MAX_VALUE;
-                        assertSumAndAverageMatchN(negCancelAfterPos);
+                        assertSumAndAverage(negCancelAfterPos);
                     }
                 }
             }
         }
 
-        private static void assertSumAndAverageMatchN(long[] values) {
-            long expectedSum = N.sum(values);
-            double expectedAvg = N.average(values);
-
-            LongTuple<?> fresh = LongTuple.from(values);
-            assertEquals(expectedSum, fresh.sum());
-            assertEquals(Double.doubleToLongBits(expectedAvg), Double.doubleToLongBits(fresh.average().getAsDouble()));
-
-            // Populate cached elements[] and re-verify fallback/cached path
-            assertNotNull(fresh.elements());
-            assertEquals(expectedSum, fresh.sum());
-            assertEquals(Double.doubleToLongBits(expectedAvg), Double.doubleToLongBits(fresh.average().getAsDouble()));
+        private static void assertSumAndAverage(long[] values) {
+            final LongTuple<?> tuple = LongTuple.from(values);
+            assertEquals(java.util.Arrays.stream(values).sum(), tuple.sum());
+            assertEquals(exactMean(values), tuple.average().getAsDouble());
         }
 
         private static void forEachPermutation(long[] arr, int start, java.util.function.Consumer<long[]> action) {

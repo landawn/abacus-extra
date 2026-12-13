@@ -34,9 +34,11 @@ import com.landawn.abacus.util.stream.CharStream;
 /**
  * Base class for immutable tuples of primitive {@code char} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
- * overloads to create a specific arity; {@link #from(char[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the shared empty tuple
+ * or pass individual values to the corresponding {@code of(...)} overload. The deprecated
+ * {@link #from(char[])} factory remains available for compatibility.</p>
+ *
+ * <p>This class defines aggregate, reversal, containment, conversion, streaming, and
  * {@link #forEach(Throwables.CharConsumer) forEach} iteration helpers (with element-unpacking
  * {@code accept}/{@code map}/{@code filter} overloads on {@link CharTuple2} and {@link CharTuple3}),
  * along with inherited whole-tuple helpers
@@ -47,16 +49,17 @@ import com.landawn.abacus.util.stream.CharStream;
  *
  * <p>Arity-specific nested types ({@code CharTuple1} through {@code CharTuple9}) expose their components as
  * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types; all instances are immutable.</p>
+ * the built-in nested types. Each tuple stores its values directly in those fields. Arrays and lists returned by
+ * {@link #toArray()} and {@link #toList()} are independent copies.</p>
  *
- * <p><b>Numeric semantics:</b> Values are unsigned UTF-16 code units (range {@code 0..65535}).
- * Ordering and arithmetic ({@link #min()}, {@link #max()}, {@link #lowerMedian()}, {@link #sum()},
- * and {@link #average()}) treat each {@code char} as its code-unit value; surrogate
- * code units are not paired or interpreted as code points. {@link #min()}, {@link #max()}, and
- * {@link #lowerMedian()} return {@code char}; {@link #sum()} returns {@code int}; {@link #average()}
- * uses {@code double} precision via {@link OptionalDouble}.
- * Empty-tuple contracts: {@code sum()} is {@code 0}, {@code average()} is empty, and
- * {@code min}/{@code max}/{@code lowerMedian} throw {@link NoSuchElementException}.</p>
+ * <p>All aggregates operate on unsigned UTF-16 code units ({@code 0..65535}), counting each
+ * half of a surrogate pair separately. {@link #min()}, {@link #max()}, and {@link #lowerMedian()}
+ * return an element of the tuple. {@link #sum()} returns an {@code int}, {@link #average()}
+ * returns an {@link OptionalDouble}, and {@link #median()} returns a {@code double} so it
+ * can represent a value halfway between two code units.</p>
+ *
+ * <p>For an empty tuple, {@code sum()} is zero and {@code average()} is empty.
+ * Both extrema and both medians throw {@link NoSuchElementException}.</p>
  *
  * @param <TP> the concrete {@code CharTuple} subtype that fluent operations such as {@link #reversed()} return
  * @see BooleanTuple
@@ -72,15 +75,27 @@ import com.landawn.abacus.util.stream.CharStream;
 public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends PrimitiveTuple<TP>
         permits CharTuple0, CharTuple1, CharTuple2, CharTuple3, CharTuple4, CharTuple5, CharTuple6, CharTuple7, CharTuple8, CharTuple9 {
 
-    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
-    volatile char[] elements;
-
     /**
      * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(char)}, {@link #of(char, char)}, etc., to create tuple instances.
      */
     CharTuple() {
+    }
+
+    /**
+     * Returns the shared empty {@code char} tuple.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * CharTuple.CharTuple0 empty = CharTuple.of();
+     * empty.arity();   // returns 0
+     * }</pre>
+     *
+     * @return the immutable tuple of arity zero
+     */
+    public static CharTuple0 of() {
+        return CharTuple0.EMPTY;
     }
 
     /**
@@ -325,88 +340,46 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * Creates a CharTuple from an array of char values.
-     * <p>
-     * The size of the returned tuple depends on the length of the input array.
-     * This factory method supports arrays with 0 to 9 elements. For {@code null} or empty
-     * arrays, returns the shared empty tuple. For arrays with 1-9 elements, returns the
-     * corresponding {@code CharTuple1}..{@code CharTuple9} instance. The values are copied
-     * into the new tuple; subsequent modifications to the input array do not affect it.
-     * </p>
+     * Copies up to nine values into a tuple whose arity is determined by the array length.
+     * A null or empty array yields the shared empty tuple. Later writes to the array do
+     * not change the tuple.
+     *
+     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code CharTuple<?>}
+     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: 3-element array creates a CharTuple3
-     * CharTuple.CharTuple3 t3 = CharTuple.from(new char[]{'A', 'B', 'C'});
-     * int arity = t3.arity();              // 3
-     * char min = t3.min();                 // 'A'
-     *
-     * // Basic: 1-element array creates a CharTuple1
-     * CharTuple.CharTuple1 t1 = CharTuple.from(new char[]{'X'});
-     * char v = t1._1;                      // 'X'
-     *
-     * // Edge: null returns empty tuple (arity 0)
-     * CharTuple<?> fromNull = CharTuple.from(null);
-     * int n1 = fromNull.arity();           // 0
-     *
-     * // Edge: empty array returns empty tuple
-     * CharTuple<?> fromEmpty = CharTuple.from(new char[0]);
-     * int n2 = fromEmpty.arity();          // 0
-     *
-     * // Edge: array length 10 throws IllegalArgumentException
-     * CharTuple.from(new char[10]);      // throws IllegalArgumentException
+     * char[] values = {'A', 'B'};
+     * CharTuple<?> tuple = CharTuple.from(values);
+     * if (tuple instanceof CharTuple.CharTuple2 pair) {
+     *     assert pair._1 == values[0] && pair._2 == values[1];
+     * }
+     * CharTuple.from(null).arity();   // returns 0
+     * CharTuple.from(new char[10]);   // throws IllegalArgumentException
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Warning:</b> The runtime tuple implementation is chosen solely by {@code values} being {@code null} or by {@code values.length}.
-     * The generic return type is only type-safe when assigned to the matching arity-specific subtype,
-     * or to the base tuple type. Assigning to the wrong arity-specific subtype will result in a
-     * {@link ClassCastException} at the assignment site.</p>
-     *
-     * @param <TP> the base tuple type or matching arity-specific subtype expected by the caller
-     * @param values the array of char values; may be {@code null} or empty, in which case the shared empty tuple is returned
-     * @return a {@code CharTuple} of the appropriate arity containing the array values, or the shared empty tuple if the array is {@code null} or empty
-     * @throws IllegalArgumentException if {@code values} has more than 9 elements
-     * @deprecated Use the {@code of(...)} factory methods instead; this method may be removed in a future release.
+     * @param values the values in encounter order, or {@code null} for an empty tuple
+     * @return the tuple of the corresponding arity
+     * @throws IllegalArgumentException if the array has more than nine elements
+     * @deprecated Prefer the {@code of(...)} overloads when the arity is known.
+     * @see #of()
      * @see #of(char)
      */
     @Deprecated
-    @SuppressWarnings({ "unchecked" })
-    public static <TP extends CharTuple<TP>> TP from(final char[] values) throws IllegalArgumentException {
-        if (values == null || values.length == 0) {
-            return (TP) CharTuple0.EMPTY;
-        }
-
-        switch (values.length) {
-            case 1:
-                return (TP) CharTuple.of(values[0]);
-
-            case 2:
-                return (TP) CharTuple.of(values[0], values[1]);
-
-            case 3:
-                return (TP) CharTuple.of(values[0], values[1], values[2]);
-
-            case 4:
-                return (TP) CharTuple.of(values[0], values[1], values[2], values[3]);
-
-            case 5:
-                return (TP) CharTuple.of(values[0], values[1], values[2], values[3], values[4]);
-
-            case 6:
-                return (TP) CharTuple.of(values[0], values[1], values[2], values[3], values[4], values[5]);
-
-            case 7:
-                return (TP) CharTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
-
-            case 8:
-                return (TP) CharTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
-
-            case 9:
-                return (TP) CharTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-
-            default:
-                throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
-        }
+    public static CharTuple<?> from(final char[] values) throws IllegalArgumentException {
+        return switch (values == null ? 0 : values.length) {
+            case 0 -> of();
+            case 1 -> of(values[0]);
+            case 2 -> of(values[0], values[1]);
+            case 3 -> of(values[0], values[1], values[2]);
+            case 4 -> of(values[0], values[1], values[2], values[3]);
+            case 5 -> of(values[0], values[1], values[2], values[3], values[4]);
+            case 6 -> of(values[0], values[1], values[2], values[3], values[4], values[5]);
+            case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+            case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
+            case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
+            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+        };
     }
 
     /**
@@ -431,7 +404,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * char min3 = t3.min();               // '\0'
      *
      * // Edge: empty tuple throws NoSuchElementException
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * empty.min();                         // throws NoSuchElementException
      * }</pre>
      *
@@ -440,15 +413,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @see #max()
      * @see #lowerMedian()
      */
-    public char min() throws NoSuchElementException {
-        final char[] a = elements();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute min() for an empty tuple");
-        }
-
-        return N.min(a);
-    }
+    public abstract char min() throws NoSuchElementException;
 
     /**
      * Returns the maximum char value in this tuple, compared as unsigned 16-bit code units.
@@ -472,7 +437,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * char max3 = t3.max();               // 'z'
      *
      * // Edge: empty tuple throws NoSuchElementException
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * empty.max();                         // throws NoSuchElementException
      * }</pre>
      *
@@ -481,21 +446,13 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @see #min()
      * @see #lowerMedian()
      */
-    public char max() throws NoSuchElementException {
-        final char[] a = elements();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute max() for an empty tuple");
-        }
-
-        return N.max(a);
-    }
+    public abstract char max() throws NoSuchElementException;
 
     /**
      * Returns the sum of all char values in this tuple as an {@code int}.
      * <p>
-     * Elements are summed as unsigned 16-bit code-unit values. For an empty tuple, the sum is
-     * {@code 0}.
+     * Each element contributes its unsigned UTF-16 code-unit value. The largest possible sum,
+     * {@code 9 * Character.MAX_VALUE} (589815), fits in an {@code int}. An empty tuple sums to zero.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -509,7 +466,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * int sum2 = t2.sum();                  // 195
      *
      * // Edge: empty tuple - sum returns 0 (no exception)
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * int emptySum = empty.sum();           // 0
      *
      * // Edge: single NUL / zero code unit '\0'
@@ -520,9 +477,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @return the sum of all unsigned code-unit values as an {@code int}; {@code 0} for an empty tuple
      * @see #average()
      */
-    public int sum() {
-        return N.sum(elements());
-    }
+    public abstract int sum();
 
     /**
      * Returns the arithmetic mean of all char values in this tuple as an {@code OptionalDouble}.
@@ -546,18 +501,36 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * t3.average();                                     // returns OptionalDouble.of(66.5)
      *
      * // Edge: empty tuple returns an empty OptionalDouble
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * empty.average();                                  // returns OptionalDouble.empty()
      * }</pre>
      *
      * @return the average of all unsigned code-unit values as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if this tuple is empty
      * @see #sum()
      */
-    public OptionalDouble average() {
-        final char[] a = elements();
+    public abstract OptionalDouble average();
 
-        return a.length == 0 ? OptionalDouble.empty() : OptionalDouble.of(N.average(a));
-    }
+    /**
+     * Returns the median of the unsigned UTF-16 code-unit values in this tuple.
+     * For odd arities, the result is the middle value in sorted order. For even arities,
+     * it is the arithmetic mean of the two middle values. Both results are exact.
+     * The tuple retains its original order.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * CharTuple.of('Z', 'A', 'M').median();                 // returns 77.0
+     * CharTuple.of('D', 'A', 'C', 'B').median();            // returns 66.5
+     * CharTuple.of('D', 'A', 'C', 'B').lowerMedian();       // returns 'B'
+     * CharTuple.of('\0', Character.MAX_VALUE).median();     // returns 32767.5
+     * CharTuple.of().median();                              // throws NoSuchElementException
+     * }</pre>
+     *
+     * @return the numeric median of the code-unit values
+     * @throws NoSuchElementException if the tuple is empty
+     * @see #lowerMedian()
+     * @see #average()
+     */
+    public abstract double median() throws NoSuchElementException;
 
     /**
      * Returns the lower median of this tuple as an unsigned UTF-16 code unit ({@code char}).
@@ -582,35 +555,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * char singleMedian = single.lowerMedian();   // 'K'
      *
      * // empty tuple -> throws NoSuchElementException
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * empty.lowerMedian();   // throws NoSuchElementException
      * }</pre>
      *
-     * @return the lower-median char (middle when sorted for odd arity; lower-middle when sorted for even arity; unsigned code-unit order)
+     * @return the lower middle element in unsigned code-unit order
      * @throws NoSuchElementException if the tuple is empty
+     * @see #median()
      * @see #min()
      * @see #max()
      * @see N#lowerMedian(char...)
      */
-    public char lowerMedian() throws NoSuchElementException {
-        final char[] a = toArray();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute lowerMedian() for an empty tuple");
-        }
-
-        java.util.Arrays.sort(a);
-
-        return a[(a.length - 1) / 2];
-    }
+    public abstract char lowerMedian() throws NoSuchElementException;
 
     /**
-     * Returns a tuple with the elements in reverse order.
-     * <p>
-     * Non-empty built-in tuples return a new tuple instance of the same arity-specific
-     * subtype with all elements in reversed order; the empty tuple returns itself. The
-     * original tuple remains unchanged as tuples are immutable.
-     * </p>
+     * Returns a tuple of the same type with the elements in reverse order.
+     * Empty and single-element tuples return themselves. Larger tuples return a new instance.
      *
      * <p>Reversal operates on individual UTF-16 code units. It reverses the two halves of a
      * surrogate pair as well, so it does not preserve supplementary Unicode characters.</p>
@@ -627,13 +587,11 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * CharTuple.CharTuple2 rev2 = t2.reversed();
      * char r2 = rev2._1;                   // 'Y'
      *
-     * // Edge: single-element - reverse returns a new equal instance
      * CharTuple.CharTuple1 t3 = CharTuple.of('Z');
-     * CharTuple.CharTuple1 rev3 = t3.reversed();
-     * char r3 = rev3._1;                   // 'Z'
+     * assert t3.reversed() == t3;
      *
      * // Edge: empty tuple returns itself
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * int emptyArity = empty.reversed().arity(); // 0
      *
      * // Edge: original tuple is not modified by reverse
@@ -642,6 +600,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      *
      * @return a tuple of the same arity with the elements in reverse order
      */
+    @Override
     public abstract TP reversed();
 
     /**
@@ -662,7 +621,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * boolean hasZ = t.contains('Z');      // false
      *
      * // Edge: empty tuple never contains any value
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * boolean inEmpty = empty.contains('A'); // false
      *
      * // Edge: searching for first and last elements
@@ -696,7 +655,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * char first = t.toArray()[0];         // still 'A'
      *
      * // Edge: empty tuple returns empty array
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * char[] emptyArr = empty.toArray();
      * int emptyLen = emptyArr.length;      // 0
      *
@@ -709,9 +668,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @see #toList()
      * @see #stream()
      */
-    public char[] toArray() {
-        return elements().clone();
-    }
+    public abstract char[] toArray();
 
     /**
      * Returns a new CharList containing all elements of this tuple.
@@ -734,7 +691,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * int tupleArity = t.arity();          // still 3
      *
      * // Edge: empty tuple returns empty list
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * CharList emptyList = empty.toList();
      * int emptySize = emptyList.size();    // 0
      *
@@ -777,7 +734,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * int visited = count[0];              // 3
      *
      * // Edge: empty tuple - action is never invoked
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * int[] cnt = {0};
      * empty.forEach(ch -> cnt[0]++);       // action not invoked (empty)
      * int notCalled = cnt[0];              // 0
@@ -792,13 +749,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @throws E if {@code action} throws while processing a tuple element
      * @see #stream()
      */
-    public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-        N.checkArgNotNull(action, cs.action);
-
-        for (final char element : elements()) {
-            action.accept(element);
-        }
-    }
+    public abstract <E extends Exception> void forEach(Throwables.CharConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
      * Returns a CharStream of all elements in this tuple.
@@ -819,7 +770,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * long count = t2.stream().filter(c -> c > 'a').count();  // 1 (only 'b')
      *
      * // Edge: empty tuple produces an empty stream
-     * CharTuple<?> empty = CharTuple.from(new char[0]);
+     * CharTuple<?> empty = CharTuple.of();
      * long emptyCount = empty.stream().count();  // 0
      *
      * // Edge: stream count equals arity
@@ -832,18 +783,13 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @see #toList()
      */
     public CharStream stream() {
-        final char[] a = elements;
-
-        return CharStream.of(a != null ? a : toArray());
+        return CharStream.of(toArray());
     }
 
     /**
-     * Returns a hash code value for this tuple.
-     * <p>
-     * The hash code is computed based on the contents of the tuple's elements.
-     * Tuples with identical elements in the same order will have the same hash code.
-     * This implementation ensures consistency with the {@link #equals(Object)} method.
-     * </p>
+     * Returns an order-sensitive hash code. For a non-empty tuple, start with zero and
+     * apply {@code hash = 31 * hash + value} to each unsigned code unit in order using
+     * {@code int} arithmetic. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -852,13 +798,14 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * CharTuple.CharTuple2 t2 = CharTuple.of('A', 'B');
      * boolean sameHash = (t1.hashCode() == t2.hashCode()); // true
      *
-     * // Basic: different element order produces different hash code
-     * CharTuple.CharTuple2 t3 = CharTuple.of('B', 'A');
-     * boolean diffHash = (t1.hashCode() == t3.hashCode()); // typically false
+     * // Different tuples can have the same hash.
+     * CharTuple.CharTuple3 a = CharTuple.of('B', 'A', 'a');
+     * CharTuple.CharTuple3 b = CharTuple.of('A', 'a', 'B');
+     * assert a.hashCode() == b.hashCode() && !a.equals(b);
      *
      * // Edge: empty tuple has a consistent hash code
-     * CharTuple<?> empty1 = CharTuple.from(new char[0]);
-     * CharTuple<?> empty2 = CharTuple.from(new char[0]);
+     * CharTuple<?> empty1 = CharTuple.of();
+     * CharTuple<?> empty2 = CharTuple.of();
      * boolean emptyHash = (empty1.hashCode() == empty2.hashCode()); // true
      *
      * // Edge: single-element tuple
@@ -871,21 +818,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @see #equals(Object)
      */
     @Override
-    public int hashCode() {
-        final char[] a = elements();
-
-        if (a.length == 0) {
-            return 1;
-        }
-
-        int result = a[0];
-
-        for (int i = 1; i < a.length; i++) {
-            result = 31 * result + a[i];
-        }
-
-        return result;
-    }
+    public abstract int hashCode();
 
     /**
      * Compares this tuple to the specified object for equality.
@@ -927,62 +860,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @see #hashCode()
      */
     @Override
-    public boolean equals(final Object obj) {
-        if (this == obj) {
-            return true;
-        } else if (obj == null || !(this.getClass().equals(obj.getClass()))) {
-            return false;
-        } else {
-            return N.equals(elements(), ((CharTuple<?>) obj).elements());
-        }
-    }
+    public abstract boolean equals(Object obj);
 
     /**
      * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
      * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}. Each {@code char} element is appended directly as its raw, unquoted, unescaped UTF-16 code unit.
-     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * CharTuple.of('A', 'B', 'C').toString();   // returns "(A, B, C)"
-     * CharTuple.from(new char[0]).toString();   // returns "()"
+     * CharTuple.of().toString();   // returns "()"
      * }</pre>
      *
      * @return a string representation of this tuple
      */
     @Override
-    public String toString() {
-        final char[] a = elements();
-
-        if (a.length == 0) {
-            return "()";
-        }
-
-        final StringBuilder sb = Objectory.createStringBuilder();
-
-        try {
-            sb.append('(').append(a[0]);
-
-            for (int i = 1; i < a.length; i++) {
-                sb.append(", ").append(a[i]);
-            }
-
-            return sb.append(')').toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    /**
-     * Returns the internal array containing all char elements in this tuple.
-     * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-     * Modifying the returned array will compromise the immutability of this tuple.
-     * Use {@link #toArray()} instead if you need an array that can be safely modified.
-     * </p>
-     *
-     * @return the internal array of char elements
-     */
-    abstract char[] elements();
+    public abstract String toString();
 
     private static char minOf(final char a, final char b) {
         return a <= b ? a : b;
@@ -997,10 +890,9 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * <p>
      * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
      * {@link CharTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private; callers obtain the shared instance via {@link #from(char[])} with a
-     * {@code null} or zero-length array (deprecated). Aggregate contracts for the empty instance:
+     * remains package-private. Use {@link CharTuple#of()} to obtain the shared instance.
      * {@link #sum()} is {@code 0}, {@link #average()} is empty, and
-     * {@link #min()}, {@link #max()}, and {@link #lowerMedian()} throw
+     * {@link #min()}, {@link #max()}, {@link #median()}, and {@link #lowerMedian()} throw
      * {@link NoSuchElementException}. {@link #reversed()} returns this same instance.
      * </p>
      */
@@ -1011,7 +903,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
 
         /**
          * Package-private constructor for internal use; creates an empty tuple.
-         * The shared empty tuple is normally obtained via {@link CharTuple#from(char[])}.
+         * The shared empty tuple is normally obtained via {@link CharTuple#of()}.
          */
         CharTuple0() {
         }
@@ -1051,18 +943,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median char value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
-         *
-         * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
-         */
-        @Override
-        public char lowerMedian() throws NoSuchElementException {
-            throw new NoSuchElementException("Cannot compute lowerMedian() for an empty tuple");
-        }
-
-        /**
          * Returns the sum of all char values in this tuple.
          * For an empty tuple, the sum is {@code 0}.
          *
@@ -1082,6 +962,28 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             return OptionalDouble.empty();
+        }
+
+        /**
+         * An empty tuple has no median.
+         *
+         * @return never returns normally
+         * @throws NoSuchElementException always, because the tuple is empty
+         */
+        @Override
+        public double median() throws NoSuchElementException {
+            throw new NoSuchElementException("Cannot compute median() for an empty tuple");
+        }
+
+        /**
+         * An empty tuple has no lower median.
+         *
+         * @return never returns normally
+         * @throws NoSuchElementException always, because the tuple is empty
+         */
+        @Override
+        public char lowerMedian() throws NoSuchElementException {
+            throw new NoSuchElementException("Cannot compute lowerMedian() for an empty tuple");
         }
 
         /**
@@ -1164,23 +1066,13 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         public boolean equals(final Object obj) {
             return obj instanceof CharTuple0;
         }
-
-        /**
-         * Returns the shared empty char array.
-         *
-         * @return an empty char array
-         */
-        @Override
-        char[] elements() {
-            return N.EMPTY_CHAR_ARRAY;
-        }
     }
 
     /**
      * A {@code CharTuple} containing exactly one {@code char} element.
      * <p>
      * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
+     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
      * that single element.
      * </p>
      *
@@ -1340,6 +1232,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
+         * Returns the unsigned code-unit value of the single element.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('A').median();   // returns 65.0
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return _1;
+        }
+
+        /**
          * Returns the lower median of this one-element tuple, which is the element itself.
          *
          * <p><b>Usage Examples:</b></p>
@@ -1360,35 +1268,13 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a new CharTuple.CharTuple1 with the same element.
-         * Since this tuple has only one element, reversing has no effect on the value.
+         * Returns this tuple because its only element stays in place.
          *
-         * <p><b>Usage Examples:</b></p>
-         * <pre>{@code
-         * CharTuple.CharTuple1 tuple = CharTuple.of('A');
-         * CharTuple.CharTuple1 reversed = tuple.reversed();
-         * char val = reversed._1;   // 'A'
-         *
-         * // reversed() returns a NEW instance
-         * CharTuple.CharTuple1 original = CharTuple.of('Z');
-         * CharTuple.CharTuple1 rev = original.reversed();
-         * boolean sameInstance = (original == rev);   // false
-         * boolean equalValue = original.equals(rev);  // true
-         *
-         * // Boundary: max char is preserved
-         * CharTuple.CharTuple1 tupleMax = CharTuple.of('\u005CuFFFF');
-         * char valMax = tupleMax.reversed()._1;     // '\u005CuFFFF'
-         *
-         * // Lower-case char
-         * CharTuple.CharTuple1 tupleLower = CharTuple.of('a');
-         * char valLower = tupleLower.reversed()._1; // 'a'
-         * }</pre>
-         *
-         * @return a new CharTuple.CharTuple1 with the same element
+         * @return {@code this}
          */
         @Override
         public CharTuple1 reversed() {
-            return new CharTuple1(_1);
+            return this;
         }
 
         /**
@@ -1520,27 +1406,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
             N.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
-        }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing the single element
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1 };
-            }
-
-            return a;
         }
     }
 
@@ -1731,7 +1596,23 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2) / 2d);
+            return OptionalDouble.of(sum() / 2d);
+        }
+
+        /**
+         * Returns the arithmetic mean of the two unsigned code-unit values.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('B', 'A').median();   // returns 65.5
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return sum() / 2d;
         }
 
         /**
@@ -2070,27 +1951,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         public char[] toArray() {
             return new char[] { _1, _2 };
         }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing all elements in order
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1, _2 };
-            }
-
-            return a;
-        }
     }
 
     /**
@@ -2282,7 +2142,23 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3) / 3d);
+            return OptionalDouble.of(sum() / 3d);
+        }
+
+        /**
+         * Returns the middle unsigned code-unit value in sorted order.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('C', 'B', 'A').median();   // returns 66.0
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
         }
 
         /**
@@ -2311,7 +2187,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            return maxOf(minOf(_1, _2), minOf(maxOf(_1, _2), _3));
+            return (char) IntegralMedian.of(_1, _2, _3);
         }
 
         /**
@@ -2550,7 +2426,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * _1 + _2)) + _3;
+            int result = 31 * _1 + _2;
+            return 31 * result + _3;
         }
 
         /**
@@ -2622,27 +2499,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3 };
-        }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing all elements in order
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1, _2, _3 };
-            }
-
-            return a;
         }
     }
 
@@ -2831,7 +2687,23 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4) / 4d);
+            return OptionalDouble.of(sum() / 4d);
+        }
+
+        /**
+         * Returns the mean of the two middle unsigned code-unit values in sorted order.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('D', 'C', 'B', 'A').median();   // returns 66.5
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return IntegralMedian.of(_1, _2, _3, _4);
         }
 
         /**
@@ -2850,14 +2722,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            // 4-element sorting-network selection: pairwise order (_1, _2) and (_3, _4);
-            // the lower middle value is min(max(lo1, lo2), min(hi1, hi2)).
-            final char lo1 = minOf(_1, _2);
-            final char hi1 = maxOf(_1, _2);
-            final char lo2 = minOf(_3, _4);
-            final char hi2 = maxOf(_3, _4);
-
-            return minOf(maxOf(lo1, lo2), minOf(hi1, hi2));
+            return (char) IntegralMedian.lower(_1, _2, _3, _4);
         }
 
         /**
@@ -2983,7 +2848,9 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * _1 + _2) + _3)) + _4;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            return 31 * result + _4;
         }
 
         /**
@@ -3056,27 +2923,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4 };
-        }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing all elements in order
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1, _2, _3, _4 };
-            }
-
-            return a;
         }
     }
 
@@ -3267,7 +3113,23 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5) / 5d);
+            return OptionalDouble.of(sum() / 5d);
+        }
+
+        /**
+         * Returns the middle unsigned code-unit value in sorted order.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('E', 'D', 'C', 'B', 'A').median();   // returns 67.0
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
         }
 
         /**
@@ -3286,34 +3148,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            // Optimal 6-comparison register selection network for median of 5:
-            // order (_1, _2) -> (a, b) and (_3, _4) -> (c, d), drop min(a, c) (which is <= at least 3 elements),
-            // pair its partner with _5 -> (e, f), then select the 2nd smallest of the remaining two ordered pairs.
-            final char a, b, c, d;
-            if (_1 <= _2) {
-                a = _1;
-                b = _2;
-            } else {
-                a = _2;
-                b = _1;
-            }
-            if (_3 <= _4) {
-                c = _3;
-                d = _4;
-            } else {
-                c = _4;
-                d = _3;
-            }
-
-            if (a < c) {
-                final char e = b <= _5 ? b : _5;
-                final char f = b <= _5 ? _5 : b;
-                return e < c ? (c < f ? c : f) : (e < d ? e : d);
-            } else {
-                final char e = d <= _5 ? d : _5;
-                final char f = d <= _5 ? _5 : d;
-                return e < a ? (a < f ? a : f) : (e < b ? e : b);
-            }
+            return (char) IntegralMedian.of(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -3439,7 +3274,10 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4)) + _5;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            return 31 * result + _5;
         }
 
         /**
@@ -3512,27 +3350,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5 };
-        }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing all elements in order
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1, _2, _3, _4, _5 };
-            }
-
-            return a;
         }
     }
 
@@ -3727,7 +3544,23 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6) / 6d);
+            return OptionalDouble.of(sum() / 6d);
+        }
+
+        /**
+         * Returns the mean of the two middle unsigned code-unit values in sorted order.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('F', 'E', 'D', 'C', 'B', 'A').median();   // returns 67.5
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3746,50 +3579,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            // Register selection network for rank 2 without array allocation.
-            char v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
-            char t;
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            if (v0 > v2) {
-                t = v0;
-                v0 = v2;
-                v2 = t;
-            }
-            if (v1 > v4) {
-                t = v1;
-                v1 = v4;
-                v4 = t;
-            }
-            if (v3 > v5) {
-                t = v3;
-                v3 = v5;
-                v5 = t;
-            }
-            v1 = maxOf(v0, v1);
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            v4 = minOf(v4, v5);
-            v2 = maxOf(v1, v2);
-            v3 = minOf(v3, v4);
-            v2 = minOf(v2, v3);
-            return v2;
+            return (char) IntegralMedian.lower(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3916,7 +3706,11 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5)) + _6;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            return 31 * result + _6;
         }
 
         /**
@@ -3989,27 +3783,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6 };
-        }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing all elements in order
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1, _2, _3, _4, _5, _6 };
-            }
-
-            return a;
         }
     }
 
@@ -4199,16 +3972,32 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * CharTuple.CharTuple7 spaces = CharTuple.of(' ', ' ', ' ', ' ', ' ', ' ', ' ');
          * spaces.average();   // returns OptionalDouble.of(32.0)
          *
-         * // non-integer result: five 'A' (65) + two 'B' (66) = 457/7 ~ 65.285...
+         * // Five 'A' values (65 each) and two 'B' values (66 each) sum to 457.
          * CharTuple.CharTuple7 nonInt = CharTuple.of('A', 'A', 'A', 'A', 'A', 'B', 'B');
-         * nonInt.average();   // returns OptionalDouble.of(65.285714...)
+         * nonInt.average();   // returns OptionalDouble.of(457.0 / 7.0)
          * }</pre>
          *
          * @return the average of all seven unsigned code-unit values as an {@code OptionalDouble}
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7) / 7d);
+            return OptionalDouble.of(sum() / 7d);
+        }
+
+        /**
+         * Returns the middle unsigned code-unit value in sorted order.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('G', 'F', 'E', 'D', 'C', 'B', 'A').median();   // returns 68.0
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
         }
 
         /**
@@ -4227,66 +4016,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            // Register selection network for rank 3 without array allocation.
-            char v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
-            char t;
-            if (v1 > v2) {
-                t = v1;
-                v1 = v2;
-                v2 = t;
-            }
-            if (v3 > v4) {
-                t = v3;
-                v3 = v4;
-                v4 = t;
-            }
-            if (v5 > v6) {
-                t = v5;
-                v5 = v6;
-                v6 = t;
-            }
-            if (v0 > v2) {
-                t = v0;
-                v0 = v2;
-                v2 = t;
-            }
-            if (v3 > v5) {
-                t = v3;
-                v3 = v5;
-                v5 = t;
-            }
-            if (v4 > v6) {
-                t = v4;
-                v4 = v6;
-                v6 = t;
-            }
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            v2 = minOf(v2, v6);
-            if (v0 > v4) {
-                t = v0;
-                v0 = v4;
-                v4 = t;
-            }
-            if (v1 > v5) {
-                t = v1;
-                v1 = v5;
-                v5 = t;
-            }
-            v3 = maxOf(v0, v3);
-            v2 = minOf(v2, v5);
-            v3 = maxOf(v1, v3);
-            v2 = minOf(v2, v4);
-            v3 = maxOf(v2, v3);
-            return v3;
+            return (char) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -4415,7 +4145,12 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6)) + _7;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            return 31 * result + _7;
         }
 
         /**
@@ -4488,27 +4223,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7 };
-        }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing all elements in order
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1, _2, _3, _4, _5, _6, _7 };
-            }
-
-            return a;
         }
     }
 
@@ -4714,7 +4428,23 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7 + _8) / 8d);
+            return OptionalDouble.of(sum() / 8d);
+        }
+
+        /**
+         * Returns the mean of the two middle unsigned code-unit values in sorted order.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('H', 'G', 'F', 'E', 'D', 'C', 'B', 'A').median();   // returns 68.5
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -4733,77 +4463,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            // Register selection network for rank 3 without array allocation.
-            char v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
-            char t;
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            if (v6 > v7) {
-                t = v6;
-                v6 = v7;
-                v7 = t;
-            }
-            if (v0 > v2) {
-                t = v0;
-                v0 = v2;
-                v2 = t;
-            }
-            if (v1 > v3) {
-                t = v1;
-                v1 = v3;
-                v3 = t;
-            }
-            if (v4 > v6) {
-                t = v4;
-                v4 = v6;
-                v6 = t;
-            }
-            if (v5 > v7) {
-                t = v5;
-                v5 = v7;
-                v7 = t;
-            }
-            if (v1 > v2) {
-                t = v1;
-                v1 = v2;
-                v2 = t;
-            }
-            if (v5 > v6) {
-                t = v5;
-                v5 = v6;
-                v6 = t;
-            }
-            v4 = maxOf(v0, v4);
-            v3 = minOf(v3, v7);
-            if (v1 > v5) {
-                t = v1;
-                v1 = v5;
-                v5 = t;
-            }
-            if (v2 > v6) {
-                t = v2;
-                v2 = v6;
-                v6 = t;
-            }
-            v4 = maxOf(v1, v4);
-            v3 = minOf(v3, v6);
-            v4 = maxOf(v2, v4);
-            v3 = minOf(v3, v5);
-            v3 = minOf(v3, v4);
-            return v3;
+            return (char) IntegralMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -4933,7 +4593,13 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6) + _7)) + _8;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            result = 31 * result + _7;
+            return 31 * result + _8;
         }
 
         /**
@@ -5007,27 +4673,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7, _8 };
-        }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing all elements in order
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1, _2, _3, _4, _5, _6, _7, _8 };
-            }
-
-            return a;
         }
     }
 
@@ -5228,16 +4873,32 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * CharTuple.CharTuple9 spaces = CharTuple.of(' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ');
          * spaces.average();   // returns OptionalDouble.of(32.0)
          *
-         * // boundary: (65535 + 65 * 8) / 9 = 66055 / 9 ~ 7339.444...
+         * // The largest code unit and eight 'A' values sum to 66055.
          * CharTuple.CharTuple9 mixed = CharTuple.of('\u005CuFFFF', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A');
-         * mixed.average();   // returns OptionalDouble.of(7339.444...)
+         * mixed.average();   // returns OptionalDouble.of(66055.0 / 9.0)
          * }</pre>
          *
          * @return the average of all nine unsigned code-unit values as an {@code OptionalDouble}
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9) / 9d);
+            return OptionalDouble.of(sum() / 9d);
+        }
+
+        /**
+         * Returns the middle unsigned code-unit value in sorted order.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.of('I', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A').median();   // returns 69.0
+         * }</pre>
+         *
+         * @return the numeric median
+         * @see #lowerMedian()
+         */
+        @Override
+        public double median() {
+            return lowerMedian();
         }
 
         /**
@@ -5256,78 +4917,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            // Register selection network for rank 4 without array allocation.
-            char v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
-            char t;
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v3 > v4) {
-                t = v3;
-                v3 = v4;
-                v4 = t;
-            }
-            if (v6 > v7) {
-                t = v6;
-                v6 = v7;
-                v7 = t;
-            }
-            if (v1 > v2) {
-                t = v1;
-                v1 = v2;
-                v2 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            if (v7 > v8) {
-                t = v7;
-                v7 = v8;
-                v8 = t;
-            }
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v3 > v4) {
-                t = v3;
-                v3 = v4;
-                v4 = t;
-            }
-            if (v6 > v7) {
-                t = v6;
-                v6 = v7;
-                v7 = t;
-            }
-            v3 = maxOf(v0, v3);
-            v6 = maxOf(v3, v6);
-            if (v1 > v4) {
-                t = v1;
-                v1 = v4;
-                v4 = t;
-            }
-            v4 = minOf(v4, v7);
-            v4 = maxOf(v1, v4);
-            if (v2 > v5) {
-                t = v2;
-                v2 = v5;
-                v5 = t;
-            }
-            v5 = minOf(v5, v8);
-            v2 = minOf(v2, v5);
-            if (v2 > v6) {
-                t = v2;
-                v2 = v6;
-                v6 = t;
-            }
-            v4 = minOf(v4, v6);
-            v4 = maxOf(v2, v4);
-            return v4;
+            return (char) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -5458,7 +5048,14 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6) + _7) + _8)) + _9;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            result = 31 * result + _7;
+            result = 31 * result + _8;
+            return 31 * result + _9;
         }
 
         /**
@@ -5532,27 +5129,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-        }
-
-        /**
-         * Returns the internal array of char elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return a char array containing all elements in order
-         */
-        @Override
-        char[] elements() {
-            char[] a = elements;
-
-            if (a == null) {
-                elements = a = new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-            }
-
-            return a;
         }
     }
 

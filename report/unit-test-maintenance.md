@@ -66,3 +66,52 @@ All seven audit-tool tests passed. The layout audit reports 22 classes, 5,089 te
 Fresh baseline and final JaCoCo reports have identical instruction, line, branch, and method coverage. No coverage regressed in any of the 135 production classes; every instrumented source-line counter is unchanged. Open `target/site/jacoco/index.html` for the generated report.
 
 Coverage remains below 100% because of the previously documented unreachable paths in the sealed tuple base implementations: 110 lines and 71 branches. Their classification is retained in the [coverage analysis](unit-test-coverage.md). This cleanup preserves those measurements without coverage exclusions or artificial access to unreachable implementations.
+
+## Tuple test consolidation on 2026-12-11
+
+After the production review and regression additions, 59 pairs of tests had identical annotations, bodies and enclosing fixtures. Each pair was in the same test group. The retained methods exercise the same input and assertions.
+
+| Removed method names or prefixes | Retained method | Count |
+| --- | --- | ---: |
+| `create_nullArray` | `fromNull` | 8 |
+| `create_emptyArray`, `from_empty` | `fromEmpty` | 8 |
+| `create_singleElementArray` | `from_sizeOne` | 2 |
+| `arity0_min_`, `tuple0_min_` | `minTuple0ThrowsException` | 7 |
+| `arity0_max_`, `tuple0_max_` | `maxTuple0ThrowsException` | 7 |
+| `arity0_sum`, `tuple0_sum_values_` | `sumTuple0` | 5 |
+| `arity0_average_`, `tuple0_average_` | `averageTuple0ReturnsEmpty` | 7 |
+| `arity0_median_`, `tuple0_median_` | `medianTuple0ThrowsException` | 7 |
+| `arity0_toString`, `tuple0_toString` and matching duplicates with a factory suffix | `toStringTuple0` | 8 |
+
+The int, long, float and double tuple tests now keep their optimization regressions in `ContractTests`. The layout audit passed for all 26 test classes.
+
+Fresh Maven builds of the same production sources passed 6,723 invocations before consolidation and 6,664 afterward. JaCoCo reported identical counters for every class and source line across both runs. The tests covered all 2,177 methods, 7,758 of 7,759 lines and 4,946 of 4,947 branches. The only uncovered path was the defensive assertion in `ArrayPrinter` for an unexpected primitive array type.
+
+## Array printing and median checks on 2026-12-11
+
+Three additional tests cover indentation selected by the `println` overload, cycles across siblings and rows when traversal storage is reused, and even-arity medians near overflow and underflow. The median tests now compare the tuple results with independently sorted inputs as well as the corresponding `N` methods.
+
+All 6,667 invocations passed in both the standard run and a second run with randomized class and method order, seed `20261211` and locale `de_DE`. JaCoCo recorded 2,179 of 2,179 methods, 7,772 of 7,773 lines and 4,950 of 4,951 branches. The defensive assertion in `ArrayPrinter` remains the sole uncovered path.
+
+## Working-tree verification on 2026-12-11
+
+The review compared all 17 production source files with commit `2616f23`, including the new package-private helpers. The committed suite passed 6,664 invocations on the committed sources. The updated suite covers the public tuple API from a separate package, exact integral means, medians across all arities, array printing, range copying and array operations with shared storage.
+
+The sparse-array regressions exercise more distinct planes than the cache retains. They check that a recycled entry cannot supply a previous plane's length or offset and that each occurrence receives its own flat range. The write-back tests also cover row replacement, an empty plane rewritten as a row and partial writes before a failed array store. The rounding tests use exact binary halfway cases of both signs, including inputs where a 34-digit decimal approximation would give the wrong expected result.
+
+| Clean build | Class and method order seed | Locale | Passed | Failed, errored or skipped |
+| --- | ---: | --- | ---: | ---: |
+| Java 21.0.11 | 243971 | `tr_TR` | 6,765 | 0 |
+| Java 25 | 905112 | `de_DE` | 6,765 | 0 |
+
+Both builds passed Javadoc validation. JaCoCo measured the same coverage in each, with all 144 classes, all 2,220 methods, 7,960 of 7,961 lines and 5,049 of 5,050 branches covered. The only unexecuted path is the defensive assertion after the eight primitive array types in `ArrayPrinter`.
+
+The layout audit passed for 26 test classes and 5,227 annotated methods or templates. The audit tools found no exact duplicates, methods without assertions or public methods without matching test calls. All seven tests of the audit tools passed.
+
+## Shared planes and overflow on 2026-12-12
+
+Three-dimensional counting now saves the first large plane's count when the next plane differs. The regression tests check that the full count survives a short intervening plane, that repeated visits still detect overflow, and that flat operations reject oversized inputs before running the callback. A separate test verifies that copying into the outer array as a row can redirect later writes.
+
+All 6,768 invocations passed with no failures, errors or skips on Java 21.0.11 (`de_DE`, seed `120621`) and Java 25 (`tr_TR`, seed `20261212`). Both JDKs passed Javadoc validation. The clean Java 25 build covered all 2,221 methods, 7,965 of 7,966 lines and 5,051 of 5,052 branches. The only missed path was the defensive assertion in `ArrayPrinter`.
+
+The layout and assertion audits passed for 5,230 methods or templates in 26 test classes. The duplicate and public method audits found no exact duplicates or unmatched public methods.

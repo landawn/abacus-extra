@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1975,6 +1976,146 @@ class ArraysShapeTest {
             assertArrayEquals(new char[] { 'x', 'y', 'z' }, Arrays.flatten(nested));
         }
 
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void flattenRepeatsSparsePlanesAcrossGapsAndResetsTheCopyRange(final Class<?> type) throws Throwable {
+            final Object first = nestedArray(type, 2, primitiveArray(type, 1, 2), null, primitiveArray(type), primitiveArray(type, 3));
+            final Object second = nestedArray(type, 2, primitiveArray(type, 4));
+            final Object empty = nestedArray(type, 2, null, primitiveArray(type));
+            final Object cube = nestedArray(type, 3, first, null, nestedArray(type, 2), first, first, empty, empty, second, second, first);
+            final Object result = invokeArrayMethod(arrayMethod("flatten", type, 3, 1), cube);
+            final Object expected = primitiveArray(type, 1, 2, 3, 1, 2, 3, 1, 2, 3, 4, 4, 1, 2, 3);
+
+            assertTrue(java.util.Objects.deepEquals(expected, result));
+        }
+
+        @Test
+        void flattenRepeatsObjectReferencesWithoutLosingRuntimeType() {
+            final int[] element = { 42 };
+            final int[][][] plane = { null, { element, null } };
+            final int[][][][] cube = { plane, {}, null, plane, plane };
+            final Object[][][] widened = cube;
+            final Object[] flat = fff.flatten(widened);
+
+            assertEquals(int[][].class, flat.getClass());
+            assertEquals(6, flat.length);
+            for (int i = 0; i < flat.length; i += 2) {
+                assertSame(element, flat[i]);
+                assertNull(flat[i + 1]);
+            }
+        }
+
+        @Test
+        void flattenTwoLargeSparsePlanesPreservesBoundaryRowsAndNulls() {
+            final Integer[][] first = new Integer[4096][];
+            final Integer[][] second = new Integer[8192][];
+            first[first.length - 1] = new Integer[] { 1, null };
+            second[0] = new Integer[] { 2 };
+            second[second.length - 1] = new Integer[] { 3, 4 };
+            final Integer[][][] cube = { first, second };
+            assertEquals(5L, fff.totalElementCount(cube));
+            assertArrayEquals(new Integer[] { 1, null, 2, 3, 4 }, fff.flatten(cube));
+        }
+
+        @Test
+        void flattenReusesOnlyCompletedRangesOfLargeInterleavedPlanes() {
+            final int[][] first = new int[4096][];
+            final int[][] empty = new int[first.length][];
+            final int[][] second = new int[first.length][];
+            first[0] = new int[] { 1, 2 };
+            first[first.length - 1] = new int[] { 3 };
+            second[7] = new int[] { 4 };
+            // An empty plane and the plane after it can have the same starting offset.
+            // A nonconsecutive repeat can also be followed immediately by a consecutive one.
+            final int[][][] cube = { first, empty, second, first, second, null, second, empty, first, first };
+            final int[] flat = Arrays.flatten(cube);
+            assertArrayEquals(new int[] { 1, 2, 3, 4, 1, 2, 3, 4, 4, 1, 2, 3, 1, 2, 3 }, flat);
+
+            flat[0] = -1;
+            assertEquals(1, flat[4]);
+            assertEquals(1, first[0][0]);
+            first[0][0] = 5;
+            assertArrayEquals(new int[] { 5, 2, 3, 4, 5, 2, 3, 4, 4, 5, 2, 3, 5, 2, 3 }, Arrays.flatten(cube));
+        }
+
+        @Test
+        void flattenCopiesTheInitialRunBeforeReusingItsValues() {
+            // The sizing pass sees the whole run before the first copy. Reuse must start
+            // with the first completed range, even when another plane separates later visits.
+            final int[][] plane = new int[4096][];
+            plane[0] = new int[] { 1, 2 };
+            plane[plane.length - 1] = new int[] { 3 };
+            final int[][][] cube = { plane, plane, null, plane, { { 4 } }, plane };
+            assertArrayEquals(new int[] { 1, 2, 3, 1, 2, 3, 1, 2, 3, 4, 1, 2, 3 }, Arrays.flatten(cube));
+        }
+
+        @Test
+        void flattenSkipsInterleavedEmptyPlanesAtTheSameOffset() {
+            // Over four billion logical row positions precede the only value. Revisiting an
+            // empty range at its original offset must not trigger another scan of the plane.
+            final int[][] left = new int[1 << 16][];
+            final int[][] right = new int[left.length][];
+            right[0] = new int[0];
+            final int[][][] cube = new int[left.length + 1][][];
+            java.util.Arrays.setAll(cube, i -> (i & 1) == 0 ? left : right);
+            cube[cube.length - 1] = new int[][] { { 42 } };
+            assertArrayEquals(new int[] { 42 }, Arrays.flatten(cube));
+        }
+
+        @Test
+        void flattenInterleavedArrayElementsPreservesTheirIdentityAndRuntimeType() {
+            final int[] element = { 7 };
+            final int[][][] plane = new int[4096][][];
+            plane[plane.length - 1] = new int[][] { element, null };
+            final int[][][] other = { { { 9 } } };
+            final Object[][][] cube = new int[][][][] { other, plane, other, plane, plane };
+
+            final Object[] flat = fff.flatten(cube);
+            assertEquals(int[][].class, flat.getClass());
+            assertEquals(8, flat.length);
+            assertSame(other[0][0], flat[0]);
+            assertSame(other[0][0], flat[3]);
+            for (final int index : new int[] { 1, 4, 6 }) {
+                assertSame(element, flat[index]);
+                assertNull(flat[index + 1]);
+            }
+        }
+
+        @Test
+        void flattenRevisitsManyDistinctSparsePlanesInInputOrder() {
+            // Recycle entries during both sizing and copying. A stale offset would duplicate
+            // a different plane's element even though the total length would still be correct.
+            final int distinct = 80;
+            final Integer[][][] cube = new Integer[distinct * 2][][];
+            for (int i = 0; i < distinct; i++) {
+                final Integer[][] plane = new Integer[4096][];
+                plane[plane.length - i - 1] = new Integer[] { i };
+                cube[i] = plane;
+                cube[i + distinct] = plane;
+            }
+
+            final Integer[] expected = new Integer[cube.length];
+            java.util.Arrays.setAll(expected, i -> i % distinct);
+            assertArrayEquals(expected, fff.flatten(cube));
+        }
+
+        @Test
+        void flattenHandlesLargeLogicalShapesWithFewPhysicalRows() {
+            // An aliased sparse plane represents over four billion row positions with just two small reference arrays.
+            final int[][] plane = new int[1 << 16][];
+            final int[][][] cube = new int[1 << 16][][];
+            java.util.Arrays.fill(cube, plane);
+            assertEquals(0, Arrays.flatten(cube).length);
+
+            plane[plane.length - 1] = new int[] { 7 };
+            final int[] flat = Arrays.flatten(cube);
+            assertEquals(cube.length, flat.length);
+            assertTrue(java.util.Arrays.stream(flat).allMatch(value -> value == 7));
+
+            plane[0] = new int[1 << 15];
+            assertThrows(ArithmeticException.class, () -> Arrays.flatten(cube));
+        }
+
         @Test
         void floatFlatten_preservesNaN() {
             float[][] grid = { { 1.0f, Float.NaN }, { 3.0f, 4.0f } };
@@ -2248,10 +2389,10 @@ class ArraysShapeTest {
             assertEquals(3_000_000_000L, fff.totalElementCount(objCube));
             assertThrows(ArithmeticException.class, () -> fff.flatten(objCube));
 
-            // Per-plane long accumulation boundary in addElementCountExact
-            final long hugePlane = 1L << 61;
-            assertEquals(hugePlane * 2L, Arrays.addElementCountExact(hugePlane, hugePlane));
-            assertThrows(ArithmeticException.class, () -> Arrays.addElementCountExact(hugePlane * 3L, hugePlane * 2L));
+            // Each individual plane can also exceed the range of an int.
+            final int[][] largePlane = new int[300_000][];
+            java.util.Arrays.fill(largePlane, intRow);
+            assertEquals(6_000_000_000L, Arrays.totalElementCount(new int[][][] { largePlane, largePlane }));
         }
     }
 }

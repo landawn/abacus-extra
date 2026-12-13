@@ -20,10 +20,13 @@ All utility tests live in `java/com/landawn/abacus/util` relative to this direct
 | Array printing and formatting | `ArraysPrintlnTest` |
 | Contracts spanning array operations | `ArraysContractTest` |
 | Immutable int arrays, including regressions | `ImmutableIntArrayTest` |
+| Exact mean rounding at integer and floating-point boundaries | `IntegralMeanTest` |
+| Integral median selection across input permutations and long rounding boundaries | `IntegralMedianTest` |
 | Each primitive tuple implementation | `BooleanTupleTest` through `DoubleTupleTest` |
 | Shared primitive tuple behavior | `PrimitiveTupleTest` |
+| Tuple access from a separate package and array factory return types | `api/PrimitiveTupleApiTest` |
 | Contracts spanning numeric or small tuple families | `NumericTupleContractTest`, `SmallTupleContractTest` |
-| Tuple base aggregates shadowed by arity overrides | `TupleBaseAggregateTest` |
+| Aggregates and traversal through tuple base types | `TupleBaseAggregateTest` |
 | Points | `PointsTest`, grouped by dimension and point type |
 | Public functional-interface null validation | `FunctionalInterfaceNullValidationTest` |
 
@@ -68,4 +71,4 @@ Group by the operation actually asserted. For example, sorting through `mutateVi
 
 Run `node tools/check-test-layout.js` and `node --test tools/java-test-tools.test.js` from the repository root. The layout check enforces discovery names, tuple and array group order, package-private methods, assertion style, and duplicate review. See [the audit tools](../../tools/README.md) for deeper review commands and their limitations. The [maintenance plan and results](../../report/unit-test-maintenance.md) record the latest consolidation and validation.
 
-The [coverage report](../../report/unit-test-coverage.md) records the current measurements and explains the remaining unreachable paths in sealed tuple base implementations. Always clean production classes as well as execution data before comparing coverage: unrelated stale classes under `target/classes` also enter a JaCoCo report.
+The [maintenance results](../../report/unit-test-maintenance.md) include the latest coverage measurements. The [earlier coverage report](../../report/unit-test-coverage.md) documents the former tuple base implementations. Use fresh production classes and execution data for each comparison. JaCoCo also counts stale classes left under `target/classes`.

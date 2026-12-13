@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
+
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,6 +40,14 @@ import com.landawn.abacus.util.Points.D2.LongObjPoint;
 import com.landawn.abacus.util.Points.D3;
 
 class PointsTest {
+
+    // Unequal records may share a hash code. A hash-based collection must still distinguish them.
+    private static void assertDistinctKeys(final Record... points) {
+        final HashSet<Record> keys = new HashSet<>();
+        for (final Record point : points) {
+            assertTrue(keys.add(point), () -> "Duplicate key " + point);
+        }
+    }
 
     @Nested
     class D2ByteBytePointTests {
@@ -133,10 +143,10 @@ class PointsTest {
         }
 
         @Test
-        void byteBytePoint_hashCode_different() {
+        void byteBytePointDifferentValuesRemainDistinctKeys() {
             Points.D2.ByteBytePoint p1 = Points.D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 30);
             Points.D2.ByteBytePoint p2 = Points.D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 31);
-            assertFalse(p1.hashCode() == p2.hashCode());
+            assertDistinctKeys(p1, p2);
         }
 
         @Test
@@ -203,7 +213,7 @@ class PointsTest {
             assertTrue(point1.equals(point1));
 
             assertEquals(point1.hashCode(), point2.hashCode());
-            assertNotEquals(point1.hashCode(), point3.hashCode());
+            assertDistinctKeys(point1, point3);
         }
 
         @Test
@@ -299,11 +309,11 @@ class PointsTest {
         }
 
         @Test
-        void byteIntPoint_hashCode_differentValues() {
+        void byteIntPointDifferentValuesRemainDistinctKeys() {
             D2.ByteIntPoint point1 = D2.ByteIntPoint.of((byte) 1, (byte) 2, 100);
             D2.ByteIntPoint point2 = D2.ByteIntPoint.of((byte) 1, (byte) 2, 200);
 
-            assertNotEquals(point1.hashCode(), point2.hashCode());
+            assertDistinctKeys(point1, point2);
         }
 
         @Test
@@ -357,7 +367,7 @@ class PointsTest {
             assertTrue(point1.equals(point1));
 
             assertEquals(point1.hashCode(), point2.hashCode());
-            assertNotEquals(point1.hashCode(), point3.hashCode());
+            assertDistinctKeys(point1, point3);
         }
 
         @ParameterizedTest
@@ -395,7 +405,7 @@ class PointsTest {
             assertTrue(point.equals(point2));
             assertFalse(point.equals(point3));
             assertEquals(point.hashCode(), point2.hashCode());
-            assertNotEquals(point.hashCode(), point3.hashCode());
+            assertDistinctKeys(point, point3);
 
             // Test toString
             assertEquals("ByteLongPoint[x=10, y=20, value=1000]", point.toString());
@@ -647,7 +657,7 @@ class PointsTest {
             assertTrue(point4.equals(point5));
 
             assertEquals(point1.hashCode(), point2.hashCode());
-            assertNotEquals(point1.hashCode(), point3.hashCode());
+            assertDistinctKeys(point1, point3);
             assertEquals(point4.hashCode(), point5.hashCode());
 
             // Test toString
@@ -807,7 +817,7 @@ class PointsTest {
             assertTrue(point.equals(point2));
             assertFalse(point.equals(point3));
             assertEquals(point.hashCode(), point2.hashCode());
-            assertNotEquals(point.hashCode(), point3.hashCode());
+            assertDistinctKeys(point, point3);
 
             // Test toString
             assertEquals("IntBytePoint[x=100, y=200, value=50]", point.toString());
@@ -938,17 +948,12 @@ class PointsTest {
         }
 
         @Test
-        void hashCode_intIntPoint_distribution() {
+        void permutingCoordinatesAndValueProducesDistinctKeys() {
             D2.IntIntPoint point1 = D2.IntIntPoint.of(1, 2, 3);
             D2.IntIntPoint point2 = D2.IntIntPoint.of(2, 1, 3);
             D2.IntIntPoint point3 = D2.IntIntPoint.of(3, 2, 1);
 
-            // All should have different hash codes due to different coordinates
-            int hash1 = point1.hashCode();
-            int hash2 = point2.hashCode();
-            int hash3 = point3.hashCode();
-
-            assertTrue(hash1 != hash2 || hash1 != hash3 || hash2 != hash3);
+            assertDistinctKeys(point1, point2, point3);
         }
 
         @Test
@@ -991,14 +996,6 @@ class PointsTest {
             D2.IntIntPoint point2 = D2.IntIntPoint.of(5, 10, 15);
 
             assertEquals(point1.hashCode(), point2.hashCode());
-        }
-
-        @Test
-        void intIntPoint_hashCode_different() {
-            D2.IntIntPoint point1 = D2.IntIntPoint.of(1, 2, 3);
-            D2.IntIntPoint point2 = D2.IntIntPoint.of(3, 2, 1);
-
-            assertNotEquals(point1.hashCode(), point2.hashCode());
         }
 
         @Test
@@ -1064,8 +1061,7 @@ class PointsTest {
             assertTrue(point1.equals(point1));
 
             assertEquals(point1.hashCode(), point2.hashCode());
-            assertNotEquals(point1.hashCode(), point3.hashCode());
-            assertNotEquals(point1.hashCode(), point4.hashCode());
+            assertDistinctKeys(point1, point3, point4);
         }
 
         @ParameterizedTest
@@ -1126,7 +1122,7 @@ class PointsTest {
             assertTrue(point.equals(point2));
             assertFalse(point.equals(point3));
             assertEquals(point.hashCode(), point2.hashCode());
-            assertNotEquals(point.hashCode(), point3.hashCode());
+            assertDistinctKeys(point, point3);
 
             // Test toString
             assertEquals("IntLongPoint[x=10, y=20, value=5000]", point.toString());
@@ -1315,6 +1311,18 @@ class PointsTest {
     class D2IntObjPointTests {
 
         @Test
+        void distinctValuesWithEqualHashesRemainIndependentKeys() {
+            // These two strings have the same specified String.hashCode().
+            assertEquals("Aa".hashCode(), "BB".hashCode());
+            final var map = new java.util.HashMap<IntObjPoint<String>, Integer>();
+            map.put(IntObjPoint.of(1, 2, "Aa"), 10);
+            map.put(IntObjPoint.of(1, 2, "BB"), 20);
+            assertEquals(2, map.size());
+            assertEquals(10, map.get(IntObjPoint.of(1, 2, "Aa")));
+            assertEquals(20, map.get(IntObjPoint.of(1, 2, "BB")));
+        }
+
+        @Test
         void intObjPoint() {
             String value = "test value";
             Points.D2.IntObjPoint<String> point = Points.D2.IntObjPoint.of(10, 20, value);
@@ -1423,7 +1431,7 @@ class PointsTest {
             assertTrue(point4.equals(point5));
 
             assertEquals(point1.hashCode(), point2.hashCode());
-            assertNotEquals(point1.hashCode(), point3.hashCode());
+            assertDistinctKeys(point1, point3);
             assertEquals(point4.hashCode(), point5.hashCode());
         }
 
@@ -1462,7 +1470,7 @@ class PointsTest {
             assertTrue(point.equals(point2));
             assertFalse(point.equals(point3));
             assertEquals(point.hashCode(), point2.hashCode());
-            assertNotEquals(point.hashCode(), point3.hashCode());
+            assertDistinctKeys(point, point3);
 
             // Test toString
             assertEquals("LongBytePoint[x=1000, y=2000, value=100]", point.toString());
@@ -1569,7 +1577,7 @@ class PointsTest {
             assertTrue(point.equals(point2));
             assertFalse(point.equals(point3));
             assertEquals(point.hashCode(), point2.hashCode());
-            assertNotEquals(point.hashCode(), point3.hashCode());
+            assertDistinctKeys(point, point3);
 
             // Test toString
             assertEquals("LongIntPoint[x=500, y=1000, value=250]", point.toString());
@@ -1786,7 +1794,7 @@ class PointsTest {
             assertFalse(point1.equals(point3));
 
             assertEquals(point1.hashCode(), point2.hashCode());
-            assertNotEquals(point1.hashCode(), point3.hashCode());
+            assertDistinctKeys(point1, point3);
         }
 
         @ParameterizedTest
@@ -2520,8 +2528,9 @@ class PointsTest {
         void doubleDoublePoint_toString_values_Points_D2_DoubleDoublePoint_of() {
             Points.D2.DoubleDoublePoint point = Points.D2.DoubleDoublePoint.of(10.5, 20.7, 99.99);
             String str = point.toString();
-            assertTrue(str.contains("10.5") || str.contains("10."));
-            assertTrue(str.contains("20.7") || str.contains("20."));
+            assertTrue(str.contains("10.5"));
+            assertTrue(str.contains("20.7"));
+            assertTrue(str.contains("99.99"));
         }
 
         @Test
@@ -2534,8 +2543,7 @@ class PointsTest {
             assertFalse(point1.equals(point3));
 
             assertEquals(point1.hashCode(), point2.hashCode());
-            // Record uses default hashCode which includes all fields
-            assertNotEquals(point1.hashCode(), point3.hashCode());
+            assertDistinctKeys(point1, point3);
         }
 
         @Test
@@ -2702,8 +2710,9 @@ class PointsTest {
         void doubleObjPoint_toString_values_Points_D2_DoubleObjPoint_of() {
             Points.D2.DoubleObjPoint<String> point = Points.D2.DoubleObjPoint.of(10.5, 20.7, "test");
             String str = point.toString();
-            assertTrue(str.contains("10.5") || str.contains("10."));
-            assertTrue(str.contains("20.7") || str.contains("20."));
+            assertTrue(str.contains("10.5"));
+            assertTrue(str.contains("20.7"));
+            assertTrue(str.contains("test"));
         }
 
         @Test
@@ -2989,11 +2998,11 @@ class PointsTest {
         }
 
         @Test
-        void hashCode_differentPoints() {
+        void differentPointsRemainDistinctKeys() {
             D2.IntIntPoint point1 = D2.IntIntPoint.of(1, 2, 3);
             D2.IntIntPoint point2 = D2.IntIntPoint.of(4, 5, 6);
 
-            assertNotEquals(point1.hashCode(), point2.hashCode());
+            assertDistinctKeys(point1, point2);
         }
 
         @Test
@@ -3052,15 +3061,13 @@ class PointsTest {
         }
 
         @Test
-        void integration_hashCodeDifferentForDifferentPoints() {
+        void changingAnyComponentProducesADistinctKey() {
             IntIntPoint point1 = IntIntPoint.of(10, 20, 30);
             IntIntPoint point2 = IntIntPoint.of(11, 20, 30);
             IntIntPoint point3 = IntIntPoint.of(10, 21, 30);
             IntIntPoint point4 = IntIntPoint.of(10, 20, 31);
 
-            assertNotEquals(point1.hashCode(), point2.hashCode());
-            assertNotEquals(point1.hashCode(), point3.hashCode());
-            assertNotEquals(point1.hashCode(), point4.hashCode());
+            assertDistinctKeys(point1, point2, point3, point4);
         }
 
         @Test
@@ -4158,6 +4165,17 @@ class PointsTest {
     class ObjectPayloadTests {
 
         @Test
+        void equalityUsesRecordClassAndPayloadRegardlessOfGenericArgument() {
+            final D2.IntObjPoint<Number> number = D2.IntObjPoint.of(3, 4, 7);
+            final D2.IntObjPoint<Integer> integer = D2.IntObjPoint.of(3, 4, 7);
+
+            assertEquals(number, integer);
+            assertEquals(number.hashCode(), integer.hashCode());
+            assertNotEquals(number, D2.IntIntPoint.of(3, 4, 7));
+            assertNotEquals(number, D2.IntObjPoint.<Number> of(3, 4, 7L));
+        }
+
+        @Test
         void arrayPayloadsUseReferenceEquality() {
             final int[] payload = { 1, 2 };
             final D2.IntObjPoint<int[]> point2d = D2.IntObjPoint.of(3, 4, payload);
@@ -4283,6 +4301,30 @@ class PointsTest {
     class FloatingPointEqualityTests {
 
         @Test
+        void longCoordinatesPreserveAdjacentIdentifiersBeyondDoublePrecision() {
+            final long x = 1L << 53;
+
+            assertEquals(D2.DoubleIntPoint.of(x, 0, 7), D2.DoubleIntPoint.of(x + 1, 0, 7));
+            assertNotEquals(D2.LongIntPoint.of(x, 0, 7), D2.LongIntPoint.of(x + 1, 0, 7));
+            assertEquals(D3.DoubleIntPoint.of(0, 0, -x, 7), D3.DoubleIntPoint.of(0, 0, -x - 1, 7));
+            assertNotEquals(D3.LongIntPoint.of(0, 0, -x, 7), D3.LongIntPoint.of(0, 0, -x - 1, 7));
+        }
+
+        @Test
+        void distinctNaNEncodingsCompareEqualWithoutChangingTheStoredComponents() {
+            final long bits = 0xfff8_0000_0000_0042L;
+            final double nan = Double.longBitsToDouble(bits);
+            final D3.DoubleDoublePoint point = D3.DoubleDoublePoint.of(nan, -0.0, Double.POSITIVE_INFINITY, nan);
+            final D3.DoubleDoublePoint equivalent = new D3.DoubleDoublePoint(Double.NaN, -0.0, Double.POSITIVE_INFINITY, Double.NaN);
+
+            assertEquals(bits, Double.doubleToRawLongBits(point.x()));
+            assertEquals(bits, Double.doubleToRawLongBits(point.value()));
+            assertEquals(equivalent, point);
+            assertEquals(equivalent.hashCode(), point.hashCode());
+            assertNotEquals(D3.DoubleDoublePoint.of(nan, 0.0, Double.POSITIVE_INFINITY, nan), point);
+        }
+
+        @Test
         void infinitiesCompareByValue() {
             assertEquals(DoubleDoublePoint.of(Double.POSITIVE_INFINITY, 0.0, 1.0), DoubleDoublePoint.of(Double.POSITIVE_INFINITY, 0.0, 1.0));
             assertNotEquals(DoubleDoublePoint.of(Double.POSITIVE_INFINITY, 0.0, 1.0), DoubleDoublePoint.of(Double.NEGATIVE_INFINITY, 0.0, 1.0));
@@ -4319,7 +4361,7 @@ class PointsTest {
             final DoubleDoublePoint q = DoubleDoublePoint.of(-0.0, 0.0, 1.0);
 
             assertNotEquals(p, q);
-            assertNotEquals(p.hashCode(), q.hashCode());
+            assertDistinctKeys(p, q);
         }
 
         @Test

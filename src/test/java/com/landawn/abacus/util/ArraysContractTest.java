@@ -351,12 +351,17 @@ class ArraysContractTest {
         }
 
         @Test
-        void addElementCountExactHandlesPerPlaneLongValuesAndOverflow() {
-            final long maxPlaneCount = (long) Integer.MAX_VALUE * Integer.MAX_VALUE;
-            assertEquals(maxPlaneCount, Arrays.addElementCountExact(0L, maxPlaneCount));
-            assertEquals(maxPlaneCount * 2L, Arrays.addElementCountExact(maxPlaneCount, maxPlaneCount));
-            assertThrows(ArithmeticException.class, () -> Arrays.addElementCountExact(maxPlaneCount * 2L, maxPlaneCount));
-            assertThrows(ArithmeticException.class, () -> Arrays.addElementCountExact(Long.MAX_VALUE - 5L, 6L));
+        void totalElementCountCountsRepeatedPlanesAcrossGapsAndRecountsAfterMutation() {
+            final int[][] first = { { 1, 2 }, null };
+            final int[][] second = { {}, { 3, 4, 5 } };
+            final int[][][] cube = { null, first, first, null, null, second, second, {}, first };
+            assertEquals(12L, Arrays.totalElementCount(cube));
+
+            first[1] = new int[2];
+            assertEquals(18L, Arrays.totalElementCount(cube));
+
+            final String[][] names = { { null, "A" }, null };
+            assertEquals(6L, Arrays.fff.totalElementCount(new String[][][] { names, names, null, {}, names }));
         }
 
         @Test
@@ -374,6 +379,31 @@ class ArraysContractTest {
             final IllegalArgumentException zip2dError = assertThrows(IllegalArgumentException.class,
                     () -> Arrays.ff.zip(grid, grid, (left, right) -> new Integer[] { 1 }));
             assertTrue(zip2dError.getMessage().contains("java.lang.String[]"), zip2dError.getMessage());
+        }
+
+        @Test
+        void emptyReferenceResultsReuseStorageByRuntimeArrayClass() {
+            final class Cell {
+            }
+
+            final Cell[][] matrix = Arrays.ff.reshape(new Cell[0], 3);
+            final Cell[][][] cube = Arrays.fff.reshape(new Cell[0], 2, 3);
+            assertEquals(Cell[][].class, matrix.getClass());
+            assertEquals(Cell[][][].class, cube.getClass());
+            assertEquals(0, matrix.length);
+            assertEquals(0, cube.length);
+
+            assertSame(matrix, Arrays.mapToObj((int[][]) null, i -> new Cell(), Cell.class));
+            assertSame(cube, Arrays.mapToObj(new double[0][][], i -> new Cell(), Cell.class));
+            assertSame(matrix, Arrays.ff.map(matrix, value -> value));
+            assertSame(cube, Arrays.fff.map((String[][][]) null, value -> new Cell(), Cell.class));
+            assertSame(matrix, Arrays.ff.zip(matrix, matrix, (a, b) -> a));
+            assertSame(cube, Arrays.fff.zip(cube, cube, cube, null, null, null, (a, b, c) -> c, Cell.class));
+
+            final Cell[][][] sparse = Arrays.mapToObj(new int[][][] { null, {}, { null } }, i -> new Cell(), Cell.class);
+            assertSame(matrix, sparse[0]);
+            assertSame(matrix, sparse[1]);
+            assertSame(Arrays.mapToObj((int[]) null, i -> new Cell(), Cell.class), sparse[2][0]);
         }
 
         @Test
@@ -454,9 +484,23 @@ class ArraysContractTest {
         }
 
         @Test
+        void cachedPlaneCrossingTheFlatArrayLimitFailsBeforeMutation() {
+            // The short middle plane separates two visits of exactly 2^30 elements.
+            // Counting can represent their total, but neither flat operation can.
+            final int[][] plane = new int[1 << 14][];
+            java.util.Arrays.fill(plane, new int[1 << 16]);
+            final int[][][] cube = { plane, { null }, plane };
+            assertEquals(1L << 31, Arrays.totalElementCount(cube));
+            assertThrows(ArithmeticException.class, () -> Arrays.flatten(cube));
+            assertThrows(ArithmeticException.class, () -> Arrays.mutateViaFlatArray(cube, flat -> {
+                throw new AssertionError("An oversized input must be rejected before invoking the action");
+            }));
+        }
+
+        @Test
         void flattenFailsFastForEveryPrimitiveTypeIn2DAnd3D() throws Exception {
-            // Each primitive family has its own 2D and 3D element-count code. Rows alias one 2^16-element array, so the logical
-            // element count exceeds Integer.MAX_VALUE while the physical allocation stays small.
+            // Each primitive family counts its own rows. The 3D overloads also check
+            // the combined length as they add each plane.
             final Class<?>[] componentTypes = { boolean.class, char.class, byte.class, short.class, int.class, long.class, float.class, double.class };
 
             for (final Class<?> componentType : componentTypes) {

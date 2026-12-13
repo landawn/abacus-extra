@@ -2187,6 +2187,22 @@ class ArraysMutationTest {
         }
 
         @Test
+        void selfReferentialRowCanIntroduceAnExtraDestinationDuringCopyBack() {
+            final Object[][] grid = new Object[2][];
+            grid[0] = grid;
+            final Object[] tail = { "unchanged" };
+
+            assertThrows(IndexOutOfBoundsException.class, () -> ff.mutateViaFlatArray(grid, flat -> {
+                // The first copy consumes both elements and makes the second row nonempty.
+                flat[0] = null;
+                flat[1] = tail;
+            }));
+            assertNull(grid[0]);
+            assertSame(tail, grid[1]);
+            assertArrayEquals(new Object[] { "unchanged" }, tail);
+        }
+
+        @Test
         void ff_mutateViaFlatArray_storeFailure_leavesArrayPartiallyModified() {
             // row 0 is a plain Object[] and is copied back successfully; row 1 is a String[] and fails.
             final Object[][] a = { new Object[] { "a", "b" }, new String[] { "c", "d" } };
@@ -2989,6 +3005,309 @@ class ArraysMutationTest {
             }));
             assertArrayEquals(new int[] { 7 }, grid[0]);
             assertArrayEquals(new int[2], grid[1]);
+        }
+
+        @Test
+        void repeatedPlanesGetSeparateFlatRangesAndTheLastWriteWins() {
+            final int[][] plane = { { 1, 2 }, null, { 3 } };
+            final int[][][] cube = { plane, null, {}, plane };
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertArrayEquals(new int[] { 1, 2, 3, 1, 2, 3 }, flat);
+                flat[0] = 4;
+                flat[4] = 5;
+                flat[5] = 6;
+            });
+            assertArrayEquals(new int[][] { { 1, 5 }, null, { 6 } }, plane);
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void repeatedSparsePlanesPreserveDuplicateRowsAndOffsets(final Class<?> type) throws Throwable {
+            final Object shared = primitiveArray(type, 0);
+            final Object tail = primitiveArray(type, 1, 2);
+            final Object sparse = nestedArray(type, 2, null, shared, primitiveArray(type), shared, null);
+            final Object dense = nestedArray(type, 2, tail);
+            final Object cube = nestedArray(type, 3, sparse, null, sparse, nestedArray(type, 2), sparse, dense, dense);
+            final var method = arrayMethod("mutateViaFlatArray", type, 3, 2);
+            final Object action = callback(method.getParameterTypes()[1], args -> {
+                final Object replacement = primitiveArray(type, 1, 2, 3, 4, 6, 5, 7, 8, 10, 9);
+                System.arraycopy(replacement, 0, args[0], 0, 10);
+                return null;
+            });
+
+            invokeArrayMethod(method, cube, action);
+
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 5), shared));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 10, 9), tail));
+        }
+
+        @Test
+        void repeatedSparsePlanesCanHaveBillionsOfLogicalRows() {
+            final int[][] plane = new int[1 << 16][];
+            final int[][][] cube = new int[1 << 16][][];
+            java.util.Arrays.fill(cube, plane);
+            Arrays.mutateViaFlatArray(cube, flat -> assertEquals(0, flat.length));
+
+            plane[plane.length - 1] = new int[] { 1 };
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertEquals(cube.length, flat.length);
+                flat[flat.length - 1] = 42;
+            });
+            assertEquals(42, plane[plane.length - 1][0]);
+        }
+
+        @Test
+        void interleavedSparsePlanesKeepDistinctFlatRangesAndUseTheCurrentRows() {
+            final int[][] left = new int[1 << 16][];
+            final int[][] right = new int[left.length][];
+            final int[] shared = { 10 };
+            left[0] = shared;
+            left[left.length - 1] = new int[] { 11 };
+            right[1] = shared;
+            // A prefix of distinct empty planes fills the cache. The suffix evicts both
+            // repeated planes before flattening starts copying their four billion row slots.
+            final int distinct = 80;
+            final int visits = 1 << 16;
+            final int[][][] cube = new int[distinct + visits + distinct][][];
+            for (int i = 0; i < distinct; i++) {
+                cube[i] = new int[4096][];
+                cube[cube.length - 1 - i] = cube[i];
+            }
+            for (int i = 0; i < visits; i += 2) {
+                cube[distinct + i] = left;
+                cube[distinct + i + 1] = right;
+            }
+
+            final int end = 3 * visits / 2;
+            assertEquals(end, Arrays.totalElementCount(cube));
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertEquals(end, flat.length);
+                for (int i = 0; i < flat.length; i++) {
+                    assertEquals(i % 3 == 1 ? 11 : 10, flat[i]);
+                    flat[i] = i;
+                }
+                // The action redirects one of the two shared destinations before copy-back.
+                right[1] = new int[1];
+            });
+
+            assertEquals(end - 3, shared[0]);
+            assertEquals(end - 2, left[left.length - 1][0]);
+            assertEquals(end - 1, right[1][0]);
+        }
+
+        @Test
+        void sparsePlaneCanRepeatConsecutivelyAfterAnInterveningPlane() {
+            // A plane with more than 1,024 populated rows can now share the total row budget.
+            final int count = 1025;
+            final int[][] large = new int[8192][];
+            for (int i = 0; i < count; i++) {
+                large[i * 7] = new int[] { i };
+            }
+
+            final int[][] separator = { { -1 } };
+            final int[][][] cube = { separator, large, separator, large, large, large };
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertEquals(2 + 4 * count, flat.length);
+                assertEquals(-1, flat[0]);
+                assertEquals(-1, flat[count + 1]);
+                java.util.Arrays.setAll(flat, i -> i);
+            });
+
+            assertEquals(count + 1, separator[0][0]);
+            for (int i = 0; i < count; i++) {
+                assertEquals(2 + 3 * count + i, large[i * 7][0]);
+            }
+        }
+
+        @Test
+        void twoLargePlanesCopyBackToTheRowsPresentAfterTheAction() {
+            final int[][] first = new int[4096][];
+            final int[][] second = new int[4096][];
+            first[0] = new int[] { 1 };
+            second[second.length - 1] = new int[] { 2, 3 };
+            final int[][][] cube = { first, second };
+
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertArrayEquals(new int[] { 1, 2, 3 }, flat);
+                cube[0] = second;
+                cube[1] = first;
+            });
+
+            assertArrayEquals(new int[] { 1, 2 }, second[second.length - 1]);
+            assertArrayEquals(new int[] { 3 }, first[0]);
+        }
+
+        @Test
+        void writesReachBothRetainedAndEvictedPlanesOnEveryPass() {
+            // Revisit more planes than the cache holds in reverse order to ensure that
+            // evicting a plane cannot change the winner for a shared destination.
+            final int distinct = 80;
+            final Integer[][][] cube = new Integer[2 * distinct][][];
+            final Integer[] shared = { -1 };
+            for (int i = 0; i < distinct; i++) {
+                final Integer[][] plane = new Integer[4096][];
+                plane[i] = new Integer[] { i };
+                plane[plane.length - 1] = shared;
+                cube[i] = plane;
+                cube[cube.length - 1 - i] = plane;
+            }
+
+            fff.mutateViaFlatArray(cube, flat -> {
+                assertEquals(4 * distinct, flat.length);
+                for (int i = 0; i < cube.length; i++) {
+                    assertEquals(Math.min(i, cube.length - 1 - i), flat[2 * i]);
+                    assertEquals(-1, flat[2 * i + 1]);
+                }
+                java.util.Arrays.setAll(flat, i -> i);
+            });
+
+            for (int i = 0; i < distinct; i++) {
+                assertEquals(2 * (cube.length - 1 - i), cube[i][i][0]);
+            }
+            assertEquals(4 * distinct - 1, shared[0]);
+        }
+
+        @Test
+        void interleavedPlanesStillCopyBackInOrderWhenTheRowCacheFills() {
+            // Fill the entire sparse-row budget with aliases to one row. The next repeated
+            // plane must still receive each range, including a consecutive repeat.
+            final int count = 1 << 16;
+            final int[] shared = { 7 };
+            final int[][] large = new int[count * 2][];
+            java.util.Arrays.fill(large, count, large.length, shared);
+            final int[][] small = new int[4096][];
+            small[0] = new int[] { 8, 9 };
+            final int[][] gap = { { 10 } };
+            final int[][][] cube = { gap, large, small, large, small, small, large };
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertEquals(3 * count + 7, flat.length);
+                assertEquals(8, flat[count + 1]);
+                assertEquals(9, flat[2 * count + 6]);
+                java.util.Arrays.setAll(flat, i -> i);
+            });
+
+            assertEquals(0, gap[0][0]);
+            assertArrayEquals(new int[] { 2 * count + 5, 2 * count + 6 }, small[0]);
+            assertEquals(3 * count + 6, shared[0]);
+        }
+
+        @Test
+        void repeatedPlaneGrownDuringActionRetainsWritesBeforeRunningOutOfElements() {
+            final int[][] plane = { null, { 1, 2 }, null, null };
+            final int[][][] cube = { plane, plane };
+            assertThrows(IndexOutOfBoundsException.class, () -> Arrays.mutateViaFlatArray(cube, flat -> {
+                plane[0] = new int[1];
+                java.util.Arrays.setAll(flat, i -> i + 10);
+            }));
+            // The second occurrence has enough data for its first row only.
+            assertArrayEquals(new int[] { 13 }, plane[0]);
+            assertArrayEquals(new int[] { 11, 12 }, plane[1]);
+        }
+
+        @Test
+        void repeatedObjectPlaneStopsAtTheFirstIncompatibleStore() {
+            final String[] row = { "a", "b" };
+            final Object[][] plane = { null, row, {} };
+            final Object[][][] cube = { plane, plane, plane };
+            assertThrows(ArrayStoreException.class, () -> fff.mutateViaFlatArray(cube, flat -> {
+                flat[1] = "first";
+                flat[2] = "second";
+                flat[3] = 42;
+                flat[4] = "unreachable";
+            }));
+            assertArrayEquals(new String[] { "second", "first" }, row);
+        }
+
+        @Test
+        void selfReferentialPlaneReadsReplacementRowsDuringCopyBack() {
+            final Object[][] plane = new Object[4][];
+            plane[0] = plane;
+            final Object[][][] cube = { plane, plane, plane };
+            final Object[] replacement = { "before" };
+            fff.mutateViaFlatArray(cube, flat -> {
+                // Writing the second range into the plane itself changes the next destination.
+                flat[4] = null;
+                flat[5] = replacement;
+                flat[8] = "second";
+                flat[9] = "third";
+            });
+            assertNull(plane[0]);
+            assertSame(replacement, plane[1]);
+            assertEquals("third", replacement[0]);
+        }
+
+        @Test
+        void writingToTheOuterArrayAsARowRedirectsLaterPlanes() {
+            final Object[][][] cube = new Object[3][][];
+            final Object[][] original = { { "old" } };
+            final Object[][] replacement = { { "before", "before" } };
+            cube[0] = new Object[][] { cube };
+            cube[1] = original;
+            cube[2] = original;
+
+            fff.mutateViaFlatArray(cube, flat -> {
+                // The first row is the outer array. Its three stores redirect both
+                // remaining values to a new plane before the next plane is read.
+                assertEquals(5, flat.length);
+                assertSame(cube[0], flat[0]);
+                assertSame(original, flat[1]);
+                assertSame(original, flat[2]);
+                flat[1] = replacement;
+                flat[2] = null;
+                flat[3] = "first";
+                flat[4] = "second";
+            });
+
+            assertSame(cube, cube[0][0]);
+            assertSame(replacement, cube[1]);
+            assertNull(cube[2]);
+            assertArrayEquals(new Object[] { "first", "second" }, replacement[0]);
+            assertArrayEquals(new Object[] { "old" }, original[0]);
+        }
+
+        @Test
+        void interleavedObjectPlaneReadsRowsReplacedByAnEarlierCopy() {
+            final Object[] original = { "initial" };
+            final Object[] replacement = { "new" };
+            final Object[][] plane = new Object[8192][];
+            plane[0] = original;
+            final Object[][] gap = { { "gap" } };
+            // The fifth plane uses the whole shared plane as a row, so copying it can replace plane[0].
+            final Object[][][] cube = { gap, plane, gap, plane, { plane }, plane };
+            fff.mutateViaFlatArray(cube, flat -> {
+                flat[3] = "second";
+                flat[4] = replacement;
+                flat[flat.length - 1] = "third";
+            });
+
+            assertSame(replacement, plane[0]);
+            assertArrayEquals(new Object[] { "second" }, original);
+            assertArrayEquals(new Object[] { "third" }, replacement);
+        }
+
+        @Test
+        void writingIntoAnEmptyPlaneAsARowCanIntroduceANarrowerDestination() {
+            final Object[][] empty = new Object[4096][];
+            final Object[][] gap = { { "gap" } };
+            final String[] inserted = { "old", "keep" };
+            final Object[][][] tail = { gap, empty, gap, empty, { empty }, empty, { { "new", 42 } } };
+            // Put the empty plane in a rotating slot. Invalidation must also reach entries
+            // admitted after the cache first filled.
+            final int prefix = 80;
+            final Object[][][] cube = new Object[prefix + tail.length][][];
+            for (int i = 0; i < prefix; i++) {
+                cube[i] = new Object[4096][];
+            }
+            System.arraycopy(tail, 0, cube, prefix, tail.length);
+
+            // The first two visits find no populated rows. Copying into the plane itself then
+            // inserts a String[] just before its next visit, which must fail at the integer.
+            assertThrows(ArrayStoreException.class, () -> fff.mutateViaFlatArray(cube, flat -> {
+                assertEquals(empty.length + 4, flat.length);
+                flat[2 + empty.length - 1] = inserted;
+            }));
+            assertSame(inserted, empty[empty.length - 1]);
+            assertArrayEquals(new String[] { "new", "keep" }, inserted);
         }
 
         @Test

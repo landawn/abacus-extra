@@ -17,35 +17,60 @@
 package com.landawn.abacus.util;
 
 /**
- * Namespace for small record-based point/value carriers for geometry and coordinate data.
+ * Two- and three-dimensional coordinates paired with a value.
  *
  * <p>{@link D2} groups two-dimensional variants (coordinates {@code x}, {@code y}) and {@link D3}
- * groups three-dimensional variants (coordinates {@code x}, {@code y}, {@code z}). Every record
- * also carries a {@code value} payload, whose type is reflected in the record name (e.g.,
- * {@code IntDoublePoint} has {@code int} coordinates and a {@code double} value, while
- * {@code DoubleObjPoint<T>} has {@code double} coordinates and a generic object value).</p>
+ * groups three-dimensional variants (coordinates {@code x}, {@code y}, {@code z}). The first
+ * type in a record name describes every coordinate. The second describes the value.</p>
  *
- * <p>Primitive-valued records are fully immutable and thread-safe.</p>
+ * <pre>{@code
+ * Points.D2.IntDoublePoint reading = Points.D2.IntDoublePoint.of(3, 4, 12.5);
+ * assert reading.x() == 3 && reading.y() == 4 && reading.value() == 12.5;
+ * Points.D3.DoubleObjPoint<String> marker = Points.D3.DoubleObjPoint.of(1.5, 2.5, 3.5, "station");
+ * assert marker.z() == 3.5 && marker.value().equals("station");
+ * }</pre>
  *
- * <p>Factories and canonical record constructors preserve the supplied coordinates and payloads
- * without validation or normalization. In particular, {@code double} components accept infinities,
- * {@code NaN}, and signed zero; object payloads may be {@code null}.</p>
+ * <p>Each {@code of} factory takes its arguments in the same order as the canonical record
+ * constructor, with the value last. Both store the arguments as received, without validation
+ * or normalization. The {@code double} components accept infinities, {@code NaN}, and signed zero.
+ * Object payloads may be {@code null}.</p>
  *
- * <p><b>&#9888;&#65039; Shallow immutability:</b> In object-valued variants ({@code *ObjPoint}), the coordinate fields are fixed but the referenced
- * value is stored as supplied without defensive copying, so thread-safety depends on the payload.</p>
+ * <p>Choose {@code long} coordinates for large integer identifiers. Java converts arguments
+ * to the declared parameter types before the call. Converting a {@code long} to a {@code double}
+ * can make distinct coordinates compare equal beyond 2<sup>53</sup>.</p>
  *
- * <p>Each nested record provides record-based equality and a static {@code of(...)} factory for
- * concise construction. Equality for {@code double} components uses {@link Double#compare(double, double)}
- * (so {@code NaN} equals {@code NaN}, while {@code 0.0} does <em>not</em> equal {@code -0.0}). A point holding
+ * <pre>{@code
+ * long x = 1L << 53;
+ * assert Points.D2.DoubleIntPoint.of(x, 0, 7).equals(Points.D2.DoubleIntPoint.of(x + 1, 0, 7));
+ * assert !Points.D2.LongIntPoint.of(x, 0, 7).equals(Points.D2.LongIntPoint.of(x + 1, 0, 7));
+ * }</pre>
+ *
+ * <p>Primitive-valued records are immutable and thread-safe. An object-valued record
+ * retains the original payload reference, so thread safety also depends on that object.</p>
+ *
+ * <h2>Equality and hashing</h2>
+ * <p>Equality for {@code double} components follows {@link Double#compare(double, double)}.
+ * All {@code NaN} bit patterns compare equal, while {@code 0.0} and {@code -0.0} are distinct. A point holding
  * {@code -0.0} therefore will not match an otherwise identical point holding {@code 0.0} as a
  * {@link java.util.HashMap} key or {@link java.util.HashSet} element.</p>
  *
- * <p>Equality compares every coordinate and the payload, and requires the same record type.
- * Object payloads use their own {@code equals} and {@code hashCode} methods; array payloads therefore
- * compare by reference, not by their contents. Mutating a payload can change a point's equality and
- * hash code when those methods depend on the payload's contents.</p>
+ * <p>Equality requires the same record class and compares every coordinate and the payload.
+ * Generic type arguments do not participate. For example, an {@code IntObjPoint<Number>} and an
+ * {@code IntObjPoint<Integer>} in {@link D2} are equal when they have the same coordinates and
+ * both hold the integer {@code 7}. The corresponding {@link D2.IntIntPoint} is a different class.</p>
  *
- * <p>This class cannot be instantiated.</p>
+ * <p>Object payloads use their own {@code equals} and {@code hashCode} methods. Arrays therefore
+ * compare by identity. If a payload uses its contents for equality, keep those contents stable
+ * while the point is a map key or set member. Use the point itself as the key. Two unequal
+ * points can have the same hash code.</p>
+ *
+ * <pre>{@code
+ * int[] samples = {1, 2};
+ * Points.D2.IntObjPoint<int[]> reading = Points.D2.IntObjPoint.of(3, 4, samples);
+ * assert reading.value() == samples;
+ * assert reading.equals(Points.D2.IntObjPoint.of(3, 4, samples));
+ * assert !reading.equals(Points.D2.IntObjPoint.of(3, 4, samples.clone()));
+ * }</pre>
  *
  * @see D2
  * @see D3
@@ -83,6 +108,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.ByteBytePoint
          */
         public record ByteBytePoint(byte x, byte y, byte value) {
 
@@ -137,6 +163,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.ByteIntPoint
          */
         public record ByteIntPoint(byte x, byte y, int value) {
 
@@ -192,6 +219,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.ByteLongPoint
          */
         public record ByteLongPoint(byte x, byte y, long value) {
 
@@ -244,9 +272,13 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.ByteDoublePoint
          */
         public record ByteDoublePoint(byte x, byte y, double value) {
 
@@ -294,23 +326,22 @@ public final class Points {
 
         /**
          * Represents a two-dimensional point with byte coordinates and an object payload.
-         * <p><b>&#9888;&#65039; Shallow immutability:</b> The coordinates are fixed, while the
-         * referenced value is stored as supplied and may itself be mutable.</p>
          *
-         * <p>Instances are thread-safe only when the referenced value is thread-safe or otherwise
-         * not mutated concurrently.</p>
+         * <p>The point retains the original payload reference. Arrays compare by identity.
+         * Mutating a payload can change the point's equality and hash code. Safe concurrent
+         * use depends on the payload's thread safety.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
-         * @param value the value associated with this point; may be {@code null}
+         * @param value the value associated with this point, possibly {@code null}
+         * @see Points.D3.ByteObjPoint
          */
         public record ByteObjPoint<T>(byte x, byte y, T value) {
 
             /**
              * Creates a new ByteObjPoint with the specified coordinates and value reference.
-             * <p><b>&#9888;&#65039; Warning:</b> The supplied value is stored as-is; this factory does not clone or otherwise protect
-             * mutable payloads.</p>
+             * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
@@ -360,6 +391,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.IntBytePoint
          */
         public record IntBytePoint(int x, int y, byte value) {
 
@@ -414,6 +446,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.IntIntPoint
          */
         public record IntIntPoint(int x, int y, int value) {
 
@@ -468,6 +501,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.IntLongPoint
          */
         public record IntLongPoint(int x, int y, long value) {
 
@@ -520,9 +554,13 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.IntDoublePoint
          */
         public record IntDoublePoint(int x, int y, double value) {
 
@@ -570,23 +608,22 @@ public final class Points {
 
         /**
          * Represents a two-dimensional point with integer coordinates and an object payload.
-         * <p><b>&#9888;&#65039; Shallow immutability:</b> The coordinates are fixed, while the
-         * referenced value is stored as supplied and may itself be mutable.</p>
          *
-         * <p>Instances are thread-safe only when the referenced value is thread-safe or otherwise
-         * not mutated concurrently.</p>
+         * <p>The point retains the original payload reference. Arrays compare by identity.
+         * Mutating a payload can change the point's equality and hash code. Safe concurrent
+         * use depends on the payload's thread safety.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
-         * @param value the value associated with this point; may be {@code null}
+         * @param value the value associated with this point, possibly {@code null}
+         * @see Points.D3.IntObjPoint
          */
         public record IntObjPoint<T>(int x, int y, T value) {
 
             /**
              * Creates a new IntObjPoint with the specified coordinates and value reference.
-             * <p><b>&#9888;&#65039; Warning:</b> The supplied value is stored as-is; this factory does not clone or otherwise protect
-             * mutable payloads.</p>
+             * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
@@ -636,6 +673,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.LongBytePoint
          */
         public record LongBytePoint(long x, long y, byte value) {
 
@@ -690,6 +728,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.LongIntPoint
          */
         public record LongIntPoint(long x, long y, int value) {
 
@@ -744,6 +783,7 @@ public final class Points {
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.LongLongPoint
          */
         public record LongLongPoint(long x, long y, long value) {
 
@@ -796,9 +836,13 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.LongDoublePoint
          */
         public record LongDoublePoint(long x, long y, double value) {
 
@@ -846,23 +890,22 @@ public final class Points {
 
         /**
          * Represents a two-dimensional point with long coordinates and an object payload.
-         * <p><b>&#9888;&#65039; Shallow immutability:</b> The coordinates are fixed, while the
-         * referenced value is stored as supplied and may itself be mutable.</p>
          *
-         * <p>Instances are thread-safe only when the referenced value is thread-safe or otherwise
-         * not mutated concurrently.</p>
+         * <p>The point retains the original payload reference. Arrays compare by identity.
+         * Mutating a payload can change the point's equality and hash code. Safe concurrent
+         * use depends on the payload's thread safety.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
-         * @param value the value associated with this point; may be {@code null}
+         * @param value the value associated with this point, possibly {@code null}
+         * @see Points.D3.LongObjPoint
          */
         public record LongObjPoint<T>(long x, long y, T value) {
 
             /**
              * Creates a new LongObjPoint with the specified coordinates and value reference.
-             * <p><b>&#9888;&#65039; Warning:</b> The supplied value is stored as-is; this factory does not clone or otherwise protect
-             * mutable payloads.</p>
+             * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
@@ -909,9 +952,13 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.DoubleBytePoint
          */
         public record DoubleBytePoint(double x, double y, byte value) {
 
@@ -963,9 +1010,13 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.DoubleIntPoint
          */
         public record DoubleIntPoint(double x, double y, int value) {
 
@@ -1018,9 +1069,13 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.DoubleLongPoint
          */
         public record DoubleLongPoint(double x, double y, long value) {
 
@@ -1072,9 +1127,13 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D3.DoubleDoublePoint
          */
         public record DoubleDoublePoint(double x, double y, double value) {
 
@@ -1122,23 +1181,25 @@ public final class Points {
 
         /**
          * Represents a two-dimensional point with double-precision floating-point coordinates and an object payload.
-         * <p><b>&#9888;&#65039; Shallow immutability:</b> The coordinates are fixed, while the
-         * referenced value is stored as supplied and may itself be mutable.</p>
          *
-         * <p>Instances are thread-safe only when the referenced value is thread-safe or otherwise
-         * not mutated concurrently.</p>
+         * <p>The point retains the original payload reference. Arrays compare by identity.
+         * Mutating a payload can change the point's equality and hash code. Safe concurrent
+         * use depends on the payload's thread safety.</p>
+         *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
-         * @param value the value associated with this point; may be {@code null}
+         * @param value the value associated with this point, possibly {@code null}
+         * @see Points.D3.DoubleObjPoint
          */
         public record DoubleObjPoint<T>(double x, double y, T value) {
 
             /**
              * Creates a new DoubleObjPoint with the specified coordinates and value reference.
-             * <p><b>&#9888;&#65039; Warning:</b> The supplied value is stored as-is; this factory does not clone or otherwise protect
-             * mutable payloads.</p>
+             * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
@@ -1206,6 +1267,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.ByteBytePoint
          */
         public record ByteBytePoint(byte x, byte y, byte z, byte value) {
 
@@ -1261,6 +1323,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.ByteIntPoint
          */
         public record ByteIntPoint(byte x, byte y, byte z, int value) {
 
@@ -1319,6 +1382,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.ByteLongPoint
          */
         public record ByteLongPoint(byte x, byte y, byte z, long value) {
 
@@ -1372,10 +1436,14 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.ByteDoublePoint
          */
         public record ByteDoublePoint(byte x, byte y, byte z, double value) {
 
@@ -1423,24 +1491,23 @@ public final class Points {
 
         /**
          * Represents a three-dimensional point with byte coordinates and an object payload.
-         * <p><b>&#9888;&#65039; Shallow immutability:</b> The coordinates are fixed, while the
-         * referenced value is stored as supplied and may itself be mutable.</p>
          *
-         * <p>Instances are thread-safe only when the referenced value is thread-safe or otherwise
-         * not mutated concurrently.</p>
+         * <p>The point retains the original payload reference. Arrays compare by identity.
+         * Mutating a payload can change the point's equality and hash code. Safe concurrent
+         * use depends on the payload's thread safety.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
-         * @param value the value associated with this point; may be {@code null}
+         * @param value the value associated with this point, possibly {@code null}
+         * @see Points.D2.ByteObjPoint
          */
         public record ByteObjPoint<T>(byte x, byte y, byte z, T value) {
 
             /**
              * Creates a new ByteObjPoint with the specified coordinates and value reference.
-             * <p><b>&#9888;&#65039; Warning:</b> The supplied value is stored as-is; this factory does not clone or otherwise protect
-             * mutable payloads.</p>
+             * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
@@ -1490,6 +1557,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.IntBytePoint
          */
         public record IntBytePoint(int x, int y, int z, byte value) {
 
@@ -1547,6 +1615,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.IntIntPoint
          */
         public record IntIntPoint(int x, int y, int z, int value) {
 
@@ -1605,6 +1674,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.IntLongPoint
          */
         public record IntLongPoint(int x, int y, int z, long value) {
 
@@ -1659,10 +1729,14 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.IntDoublePoint
          */
         public record IntDoublePoint(int x, int y, int z, double value) {
 
@@ -1710,24 +1784,23 @@ public final class Points {
 
         /**
          * Represents a three-dimensional point with integer coordinates and an object payload.
-         * <p><b>&#9888;&#65039; Shallow immutability:</b> The coordinates are fixed, while the
-         * referenced value is stored as supplied and may itself be mutable.</p>
          *
-         * <p>Instances are thread-safe only when the referenced value is thread-safe or otherwise
-         * not mutated concurrently.</p>
+         * <p>The point retains the original payload reference. Arrays compare by identity.
+         * Mutating a payload can change the point's equality and hash code. Safe concurrent
+         * use depends on the payload's thread safety.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
-         * @param value the value associated with this point; may be {@code null}
+         * @param value the value associated with this point, possibly {@code null}
+         * @see Points.D2.IntObjPoint
          */
         public record IntObjPoint<T>(int x, int y, int z, T value) {
 
             /**
              * Creates a new IntObjPoint with the specified coordinates and value reference.
-             * <p><b>&#9888;&#65039; Warning:</b> The supplied value is stored as-is; this factory does not clone or otherwise protect
-             * mutable payloads.</p>
+             * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
@@ -1777,6 +1850,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.LongBytePoint
          */
         public record LongBytePoint(long x, long y, long z, byte value) {
 
@@ -1834,6 +1908,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.LongIntPoint
          */
         public record LongIntPoint(long x, long y, long z, int value) {
 
@@ -1891,6 +1966,7 @@ public final class Points {
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.LongLongPoint
          */
         public record LongLongPoint(long x, long y, long z, long value) {
 
@@ -1945,10 +2021,14 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.LongDoublePoint
          */
         public record LongDoublePoint(long x, long y, long z, double value) {
 
@@ -1996,24 +2076,23 @@ public final class Points {
 
         /**
          * Represents a three-dimensional point with long coordinates and an object payload.
-         * <p><b>&#9888;&#65039; Shallow immutability:</b> The coordinates are fixed, while the
-         * referenced value is stored as supplied and may itself be mutable.</p>
          *
-         * <p>Instances are thread-safe only when the referenced value is thread-safe or otherwise
-         * not mutated concurrently.</p>
+         * <p>The point retains the original payload reference. Arrays compare by identity.
+         * Mutating a payload can change the point's equality and hash code. Safe concurrent
+         * use depends on the payload's thread safety.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
-         * @param value the value associated with this point; may be {@code null}
+         * @param value the value associated with this point, possibly {@code null}
+         * @see Points.D2.LongObjPoint
          */
         public record LongObjPoint<T>(long x, long y, long z, T value) {
 
             /**
              * Creates a new LongObjPoint with the specified coordinates and value reference.
-             * <p><b>&#9888;&#65039; Warning:</b> The supplied value is stored as-is; this factory does not clone or otherwise protect
-             * mutable payloads.</p>
+             * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
@@ -2059,10 +2138,14 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.DoubleBytePoint
          */
         public record DoubleBytePoint(double x, double y, double z, byte value) {
 
@@ -2115,10 +2198,14 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.DoubleIntPoint
          */
         public record DoubleIntPoint(double x, double y, double z, int value) {
 
@@ -2172,10 +2259,14 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.DoubleLongPoint
          */
         public record DoubleLongPoint(double x, double y, double z, long value) {
 
@@ -2228,10 +2319,14 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
          * @param value the value associated with this point
+         * @see Points.D2.DoubleDoublePoint
          */
         public record DoubleDoublePoint(double x, double y, double z, double value) {
 
@@ -2280,24 +2375,26 @@ public final class Points {
 
         /**
          * Represents a three-dimensional point with double-precision floating-point coordinates and an object payload.
-         * <p><b>&#9888;&#65039; Shallow immutability:</b> The coordinates are fixed, while the
-         * referenced value is stored as supplied and may itself be mutable.</p>
          *
-         * <p>Instances are thread-safe only when the referenced value is thread-safe or otherwise
-         * not mutated concurrently.</p>
+         * <p>The point retains the original payload reference. Arrays compare by identity.
+         * Mutating a payload can change the point's equality and hash code. Safe concurrent
+         * use depends on the payload's thread safety.</p>
+         *
+         * <p>Equality uses {@link Double#compare(double, double)} for double components.
+         * All NaN values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param z the z-coordinate of this point
-         * @param value the value associated with this point; may be {@code null}
+         * @param value the value associated with this point, possibly {@code null}
+         * @see Points.D2.DoubleObjPoint
          */
         public record DoubleObjPoint<T>(double x, double y, double z, T value) {
 
             /**
              * Creates a new DoubleObjPoint with the specified coordinates and value reference.
-             * <p><b>&#9888;&#65039; Warning:</b> The supplied value is stored as-is; this factory does not clone or otherwise protect
-             * mutable payloads.</p>
+             * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code

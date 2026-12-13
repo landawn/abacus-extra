@@ -34,9 +34,11 @@ import com.landawn.abacus.util.stream.IntStream;
 /**
  * Base class for immutable tuples of primitive {@code int} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
- * overloads to create a specific arity; {@link #from(int[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the shared empty tuple
+ * or pass individual values to the corresponding {@code of(...)} overload. The deprecated
+ * {@link #from(int[])} factory remains available for compatibility.</p>
+ *
+ * <p>This class defines aggregate, reversal, containment, conversion, streaming, and
  * {@link #forEach(Throwables.IntConsumer) forEach} iteration helpers (with element-unpacking
  * {@code accept}/{@code map}/{@code filter} overloads on {@link IntTuple2} and {@link IntTuple3}),
  * along with inherited whole-tuple helpers
@@ -47,11 +49,13 @@ import com.landawn.abacus.util.stream.IntStream;
  *
  * <p>Arity-specific nested types ({@code IntTuple1} through {@code IntTuple9}) expose their components as
  * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types; all instances are immutable.</p>
+ * the built-in nested types. Each tuple stores its values directly in those fields. Arrays and lists returned by
+ * {@link #toArray()} and {@link #toList()} are independent copies.</p>
  *
  * <p><b>Numeric semantics:</b> Values are signed {@code int}s (range {@code -2147483648} to {@code 2147483647}).
  * {@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code int}; {@link #sum()} returns an
- * {@code int} and throws {@link ArithmeticException} if the total overflows that range; {@link #average()} and
+ * {@code int} and throws {@link ArithmeticException} if the total overflows that range.
+ * {@link #sumToLong()} always returns the exact total. {@link #average()} and
  * {@link #median()} use {@code double} precision ({@code average} via {@link OptionalDouble}).
  * Empty-tuple contracts: {@code sum()} is {@code 0}, {@code average()} is empty, and
  * {@code min}/{@code max}/{@code lowerMedian}/{@code median} throw {@link NoSuchElementException}.</p>
@@ -70,15 +74,27 @@ import com.landawn.abacus.util.stream.IntStream;
 public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends PrimitiveTuple<TP>
         permits IntTuple0, IntTuple1, IntTuple2, IntTuple3, IntTuple4, IntTuple5, IntTuple6, IntTuple7, IntTuple8, IntTuple9 {
 
-    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
-    volatile int[] elements;
-
     /**
      * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(int)}, {@link #of(int, int)}, etc., to create tuple instances.
      */
     IntTuple() {
+    }
+
+    /**
+     * Returns the shared empty {@code int} tuple.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.IntTuple0 empty = IntTuple.of();
+     * empty.arity();   // returns 0
+     * }</pre>
+     *
+     * @return the immutable tuple of arity zero
+     */
+    public static IntTuple0 of() {
+        return IntTuple0.EMPTY;
     }
 
     /**
@@ -349,85 +365,46 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * Creates an IntTuple from an array of int values.
-     * <p>
-     * The size of the returned tuple depends on the length of the input array.
-     * This factory method supports arrays with 0 to 9 elements. For {@code null} or empty
-     * arrays, returns the shared empty tuple. For arrays with 1-9 elements, returns the
-     * corresponding {@code IntTuple1}..{@code IntTuple9} instance. The values are copied
-     * into the new tuple; subsequent modifications to the input array do not affect it.
-     * </p>
+     * Copies up to nine values into a tuple whose arity is determined by the array length.
+     * A null or empty array yields the shared empty tuple. Later writes to the array do
+     * not change the tuple.
+     *
+     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code IntTuple<?>}
+     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * int[] values = {1, 2, 3};
-     * IntTuple.IntTuple3 tuple = IntTuple.from(values);
-     * int first = tuple._1;  // returns 1
-     *
-     * IntTuple.IntTuple1 single = IntTuple.from(new int[]{42});
-     * int sv = single._1;  // returns 42
-     *
-     * // null or empty array returns the shared empty tuple (arity 0)
-     * IntTuple<?> empty = IntTuple.from(new int[0]);
-     * int arity = empty.arity();  // returns 0
-     *
-     * IntTuple<?> fromNull = IntTuple.from(null);
-     * int nullArity = fromNull.arity();  // returns 0
-     *
-     * // array length > 9 throws IllegalArgumentException
-     * IntTuple.from(new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});  // throws IllegalArgumentException
+     * int[] values = {1, 2};
+     * IntTuple<?> tuple = IntTuple.from(values);
+     * if (tuple instanceof IntTuple.IntTuple2 pair) {
+     *     assert pair._1 == values[0] && pair._2 == values[1];
+     * }
+     * IntTuple.from(null).arity();   // returns 0
+     * IntTuple.from(new int[10]);   // throws IllegalArgumentException
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Warning:</b> The runtime tuple implementation is chosen solely by {@code values} being {@code null} or by {@code values.length}.
-     * The generic return type is only type-safe when assigned to the matching arity-specific subtype,
-     * or to the base tuple type. Assigning to the wrong arity-specific subtype will result in a
-     * {@link ClassCastException} at the assignment site.</p>
-     *
-     * @param <TP> the base tuple type or matching arity-specific subtype expected by the caller
-     * @param values the array of int values; may be {@code null} or empty, in which case the shared empty tuple is returned
-     * @return an {@code IntTuple} of the appropriate arity containing the array values, or the shared empty tuple if the array is {@code null} or empty
-     * @throws IllegalArgumentException if {@code values} has more than 9 elements
-     * @deprecated Use the {@code of(...)} factory methods instead; this method may be removed in a future release.
+     * @param values the values in encounter order, or {@code null} for an empty tuple
+     * @return the tuple of the corresponding arity
+     * @throws IllegalArgumentException if the array has more than nine elements
+     * @deprecated Prefer the {@code of(...)} overloads when the arity is known.
+     * @see #of()
      * @see #of(int)
      */
     @Deprecated
-    @SuppressWarnings({ "unchecked" })
-    public static <TP extends IntTuple<TP>> TP from(final int[] values) throws IllegalArgumentException {
-        if (values == null || values.length == 0) {
-            return (TP) IntTuple0.EMPTY;
-        }
-
-        switch (values.length) {
-            case 1:
-                return (TP) IntTuple.of(values[0]);
-
-            case 2:
-                return (TP) IntTuple.of(values[0], values[1]);
-
-            case 3:
-                return (TP) IntTuple.of(values[0], values[1], values[2]);
-
-            case 4:
-                return (TP) IntTuple.of(values[0], values[1], values[2], values[3]);
-
-            case 5:
-                return (TP) IntTuple.of(values[0], values[1], values[2], values[3], values[4]);
-
-            case 6:
-                return (TP) IntTuple.of(values[0], values[1], values[2], values[3], values[4], values[5]);
-
-            case 7:
-                return (TP) IntTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
-
-            case 8:
-                return (TP) IntTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
-
-            case 9:
-                return (TP) IntTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-
-            default:
-                throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
-        }
+    public static IntTuple<?> from(final int[] values) throws IllegalArgumentException {
+        return switch (values == null ? 0 : values.length) {
+            case 0 -> of();
+            case 1 -> of(values[0]);
+            case 2 -> of(values[0], values[1]);
+            case 3 -> of(values[0], values[1], values[2]);
+            case 4 -> of(values[0], values[1], values[2], values[3]);
+            case 5 -> of(values[0], values[1], values[2], values[3], values[4]);
+            case 6 -> of(values[0], values[1], values[2], values[3], values[4], values[5]);
+            case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+            case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
+            case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
+            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+        };
     }
 
     /**
@@ -448,7 +425,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * int negMin = neg.min();  // returns -5
      *
      * // empty tuple throws NoSuchElementException
-     * IntTuple.from(new int[0]).min();  // throws NoSuchElementException
+     * IntTuple.of().min();  // throws NoSuchElementException
      * }</pre>
      *
      * @return the minimum int value in this tuple
@@ -457,15 +434,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @see #median()
      * @see #lowerMedian()
      */
-    public int min() throws NoSuchElementException {
-        final int[] a = elements();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute min() for an empty tuple");
-        }
-
-        return N.min(a);
-    }
+    public abstract int min() throws NoSuchElementException;
 
     /**
      * Returns the maximum (largest) int value in this tuple.
@@ -485,7 +454,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * int negMax = neg.max();  // returns 5
      *
      * // empty tuple throws NoSuchElementException
-     * IntTuple.from(new int[0]).max();  // throws NoSuchElementException
+     * IntTuple.of().max();  // throws NoSuchElementException
      * }</pre>
      *
      * @return the maximum int value in this tuple
@@ -494,23 +463,13 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @see #median()
      * @see #lowerMedian()
      */
-    public int max() throws NoSuchElementException {
-        final int[] a = elements();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute max() for an empty tuple");
-        }
-
-        return N.max(a);
-    }
+    public abstract int max() throws NoSuchElementException;
 
     /**
      * Returns the sum of all int values in this tuple as an {@code int}.
      * <p>
-     * The summation is performed in {@code long} precision and then narrowed back to {@code int};
-     * if the true total does not fit in an {@code int}, an {@link ArithmeticException} is thrown
-     * rather than the result silently wrapping around. Contrast with {@link LongTuple#sum()},
-     * which does not check for overflow and wraps silently.
+     * Only the final total must fit in an {@code int}. Intermediate sums may exceed that
+     * range when later values cancel them. An empty tuple has a sum of zero.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -522,7 +481,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * int total = pair.sum();  // returns 300
      *
      * // empty tuple sum is 0
-     * int emptySum = IntTuple.from(new int[0]).sum();  // returns 0
+     * int emptySum = IntTuple.of().sum();  // returns 0
+     *
+     * int cancelled = IntTuple.of(Integer.MAX_VALUE, 1, -1).sum();  // returns Integer.MAX_VALUE
      *
      * // overflow throws ArithmeticException
      * IntTuple.of(Integer.MAX_VALUE, 1).sum();  // throws ArithmeticException
@@ -530,12 +491,28 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      *
      * @return the sum of all int values in this tuple as an {@code int}; {@code 0} for an empty tuple
      * @throws ArithmeticException if the total does not fit in an {@code int}
+     * @see #sumToLong()
      * @see #average()
      * @see LongTuple#sum()
      */
-    public int sum() throws ArithmeticException {
-        return N.sum(elements());
-    }
+    public abstract int sum() throws ArithmeticException;
+
+    /**
+     * Returns the exact total as a {@code long}. The sum of at most nine {@code int}
+     * values always fits, even when {@link #sum()} would throw.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.of(Integer.MAX_VALUE, 1).sumToLong();   // returns 2147483648L
+     * IntTuple.of().sumToLong();                       // returns 0L
+     * }</pre>
+     *
+     * @return the exact total, or zero for an empty tuple
+     * @see #sum()
+     * @see #average()
+     * @see ImmutableIntArray#sumToLong()
+     */
+    public abstract long sumToLong();
 
     /**
      * Returns the arithmetic mean of all int values in this tuple as an {@code OptionalDouble}.
@@ -563,17 +540,13 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * single.average();  // returns OptionalDouble.of(42.0)
      *
      * // empty tuple returns an empty OptionalDouble
-     * IntTuple.from(new int[0]).average();  // returns OptionalDouble.empty()
+     * IntTuple.of().average();  // returns OptionalDouble.empty()
      * }</pre>
      *
      * @return the arithmetic mean of all int values in this tuple as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if this tuple is empty
      * @see #sum()
      */
-    public OptionalDouble average() {
-        final int[] a = elements();
-
-        return a.length == 0 ? OptionalDouble.empty() : OptionalDouble.of(N.average(a));
-    }
+    public abstract OptionalDouble average();
 
     /**
      * Returns the conventional statistical median of this tuple as a {@code double}.
@@ -602,7 +575,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * double singleMedian = single.median();   // 7.0
      *
      * // empty tuple -> throws NoSuchElementException
-     * IntTuple<?> empty = IntTuple.from(new int[0]);
+     * IntTuple<?> empty = IntTuple.of();
      * empty.median();   // throws NoSuchElementException
      * }</pre>
      *
@@ -610,19 +583,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @throws NoSuchElementException if the tuple is empty
      * @see #lowerMedian()
      */
-    public double median() throws NoSuchElementException {
-        final int[] a = toArray();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute median() for an empty tuple");
-        }
-
-        // Sort the detached copy directly instead of retaining a cache and copying it again for selection.
-        java.util.Arrays.sort(a);
-        final int middle = a.length / 2;
-
-        return a.length % 2 == 0 ? ((double) a[middle - 1] + a[middle]) / 2d : a[middle];
-    }
+    public abstract double median() throws NoSuchElementException;
 
     /**
      * Returns the lower median of this tuple as a signed {@code int}.
@@ -652,7 +613,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * int negMedian = neg.lowerMedian();   // -20 (sorted: -30, -20, -10)
      *
      * // empty tuple -> throws NoSuchElementException
-     * IntTuple<?> empty = IntTuple.from(new int[0]);
+     * IntTuple<?> empty = IntTuple.of();
      * empty.lowerMedian();   // throws NoSuchElementException
      * }</pre>
      *
@@ -663,24 +624,11 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @see #median()
      * @see N#lowerMedian(int...)
      */
-    public int lowerMedian() throws NoSuchElementException {
-        final int[] a = toArray();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute lowerMedian() for an empty tuple");
-        }
-
-        java.util.Arrays.sort(a);
-        return a[(a.length - 1) / 2];
-    }
+    public abstract int lowerMedian() throws NoSuchElementException;
 
     /**
-     * Returns a tuple with the elements in reverse order.
-     * <p>
-     * Non-empty built-in tuples return a new tuple instance of the same arity-specific
-     * subtype with all elements in reversed order; the empty tuple returns itself. The
-     * original tuple remains unchanged as tuples are immutable.
-     * </p>
+     * Returns a tuple of the same type with the elements in reverse order.
+     * Empty and single-element tuples return themselves. Larger tuples return a new instance.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -692,27 +640,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * IntTuple.IntTuple2 reversedPair = pair.reversed();
      * // reversedPair equals IntTuple.of(2, 1)
      *
-     * // single-element tuple reverses to an equal tuple (new instance)
      * IntTuple.IntTuple1 single = IntTuple.of(42);
-     * IntTuple.IntTuple1 revSingle = single.reversed();
-     * // revSingle equals IntTuple.of(42)
+     * assert single.reversed() == single;
      *
      * // edge: empty tuple reverses to itself
-     * IntTuple<?> empty = IntTuple.from(new int[0]);
+     * IntTuple<?> empty = IntTuple.of();
      * IntTuple<?> revEmpty = empty.reversed();
      * // revEmpty == empty (same object)
      * }</pre>
      *
      * @return a tuple of the same arity with the elements in reverse order
      */
+    @Override
     public abstract TP reversed();
 
     /**
-     * Checks if this tuple contains the specified int value.
-     * <p>
-     * Returns {@code true} if at least one element of this tuple equals the specified
-     * value, {@code false} otherwise. For an empty tuple, always returns {@code false}.
-     * </p>
+     * Tests whether any element equals {@code value}. An empty tuple returns {@code false}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -727,7 +670,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * boolean hasOne = pair.contains(1);  // returns false
      *
      * // empty tuple never contains any value
-     * boolean emptyHas = IntTuple.from(new int[0]).contains(0);  // returns false
+     * boolean emptyHas = IntTuple.of().contains(0);  // returns false
      * }</pre>
      *
      * @param value the int value to search for
@@ -736,12 +679,8 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     public abstract boolean contains(int value);
 
     /**
-     * Returns a new array containing all elements of this tuple.
-     * <p>
-     * Creates and returns a new array containing all elements of this tuple in order. Modifications
-     * to the returned array do not affect the tuple, maintaining immutability. The
-     * returned array has the same length as the tuple's arity.
-     * </p>
+     * Returns a new array of length {@link #arity()} in tuple order. Changes to the returned
+     * array do not affect this tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -756,24 +695,18 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * int[] single = IntTuple.of(42).toArray();  // returns [42]
      *
      * // empty tuple returns a zero-length array
-     * int[] emptyArr = IntTuple.from(new int[0]).toArray();  // returns []
+     * int[] emptyArr = IntTuple.of().toArray();  // returns []
      * }</pre>
      *
      * @return a new {@code int[]} array containing all tuple elements in order
      * @see #toList()
      * @see #stream()
      */
-    public int[] toArray() {
-        return elements().clone();
-    }
+    public abstract int[] toArray();
 
     /**
-     * Returns a new IntList containing all elements of this tuple.
-     * <p>
-     * Converts this tuple to a mutable {@link IntList} containing all elements
-     * in their original order. The returned list is a new instance and modifications
-     * to it do not affect the original tuple.
-     * </p>
+     * Returns a new mutable {@link IntList} in tuple order. Changing the list leaves
+     * this tuple and any previously returned lists unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -789,7 +722,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * list.add(4);  // tuple is still IntTuple.of(1, 2, 3)
      *
      * // empty tuple produces an empty list
-     * IntList emptyList = IntTuple.from(new int[0]).toList();
+     * IntList emptyList = IntTuple.of().toList();
      * int emptySize = emptyList.size();  // returns 0
      * }</pre>
      *
@@ -802,15 +735,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * Performs the given action for each element in this tuple.
-     * <p>
-     * Invokes the action once per element from left to right. Does not modify this
-     * tuple. Primarily used for side effects such as logging, printing, or updating
-     * external state. A {@code null} action results in {@link IllegalArgumentException}.
-     * </p>
-     *
-     * <p>If the action throws, the exception is propagated immediately and the remaining elements
-     * are not visited. An empty tuple invokes no action, but still rejects a {@code null} action.</p>
+     * Invokes {@code action} once per element in tuple order. If the action throws, the exception
+     * propagates immediately and no remaining elements are visited. An empty tuple still checks
+     * for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -824,7 +751,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * IntTuple.of(10, 20).forEach(v -> collected.add(v));  // collected contains [10, 20]
      *
      * // empty tuple: action is never called
-     * IntTuple.from(new int[0]).forEach(v -> { throw new RuntimeException("unreachable"); });
+     * IntTuple.of().forEach(v -> { throw new RuntimeException("unreachable"); });
      * // no exception thrown
      *
      * // null action throws IllegalArgumentException immediately
@@ -837,21 +764,11 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @throws E if {@code action} throws while processing an element of this tuple
      * @see #stream()
      */
-    public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-        N.checkArgNotNull(action, cs.action);
-
-        for (final int element : elements()) {
-            action.accept(element);
-        }
-    }
+    public abstract <E extends Exception> void forEach(Throwables.IntConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns an IntStream of all elements in this tuple.
-     * <p>
-     * Converts this tuple to a sequential {@link IntStream} containing all elements
-     * in their original order. This allows using standard stream operations like filter,
-     * map, and reduce on the tuple elements.
-     * </p>
+     * Returns a fresh sequential {@link IntStream} in tuple order. Each call creates an
+     * independent stream, including after a previous stream has been consumed.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -866,7 +783,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * // returns 2
      *
      * // empty tuple produces an empty stream
-     * long emptyCount = IntTuple.from(new int[0]).stream().count();  // returns 0
+     * long emptyCount = IntTuple.of().stream().count();  // returns 0
      * }</pre>
      *
      * @return a sequential {@code IntStream} containing all tuple elements in order
@@ -874,17 +791,11 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @see #toList()
      */
     public IntStream stream() {
-        final int[] a = elements;
-
-        return IntStream.of(a != null ? a : toArray());
+        return IntStream.of(toArray());
     }
 
     /**
-     * Returns a hash code value for this tuple.
-     * <p>
-     * The hash code is content-based and consistent with {@link #equals(Object)}:
-     * equal tuples produce equal hash codes.
-     * </p>
+     * Returns a content-based hash code consistent with {@link #equals(Object)}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -898,42 +809,19 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * map.put(IntTuple.of(1, 2), "pair");  // map.get(IntTuple.of(1, 2)) returns "pair"
      *
      * // empty tuple has a stable hash code
-     * int emptyHash = IntTuple.from(new int[0]).hashCode();
-     * // emptyHash == IntTuple.from(new int[0]).hashCode()  (same each call)
+     * int emptyHash = IntTuple.of().hashCode();
+     * // emptyHash == IntTuple.of().hashCode()  (same each call)
      * }</pre>
      *
      * @return a hash code value for this tuple
      * @see #equals(Object)
      */
     @Override
-    public int hashCode() {
-        final int[] a = elements();
-
-        if (a.length == 0) {
-            return 1;
-        }
-
-        int result = a[0];
-
-        for (int i = 1; i < a.length; i++) {
-            result = 31 * result + a[i];
-        }
-
-        return result;
-    }
+    public abstract int hashCode();
 
     /**
-     * Compares this tuple to the specified object for equality.
-     *
-     * <p>Two tuples are considered equal if and only if either:</p>
-     * <ul>
-     *   <li>They are the same object (reference equality), or</li>
-     *   <li>The other object is non-null, is an instance of the exact same runtime class
-     *       (so an {@code IntTuple2} never equals an {@code IntTuple3}), and contains
-     *       the same int values in the same order.</li>
-     * </ul>
-     *
-     * <p>This method is consistent with {@link #hashCode()}.</p>
+     * Returns whether {@code obj} is a {@code IntTuple} of the same arity with equal
+     * elements in the same order. Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -955,70 +843,30 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @see #hashCode()
      */
     @Override
-    public boolean equals(final Object obj) {
-        if (this == obj) {
-            return true;
-        } else if (obj == null || !(this.getClass().equals(obj.getClass()))) {
-            return false;
-        } else {
-            return N.equals(elements(), ((IntTuple<?>) obj).elements());
-        }
-    }
+    public abstract boolean equals(Object obj);
 
     /**
      * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
      * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
-     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * IntTuple.of(1, 2, 3).toString();   // returns "(1, 2, 3)"
-     * IntTuple.from(new int[0]).toString();   // returns "()"
+     * IntTuple.of().toString();   // returns "()"
      * }</pre>
      *
      * @return a string representation of this tuple
      */
     @Override
-    public String toString() {
-        final int[] a = elements();
-
-        if (a.length == 0) {
-            return "()";
-        }
-
-        final StringBuilder sb = Objectory.createStringBuilder();
-
-        try {
-            sb.append('(').append(a[0]);
-
-            for (int i = 1; i < a.length; i++) {
-                sb.append(", ").append(a[i]);
-            }
-
-            return sb.append(')').toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    /**
-     * Returns the internal array containing all int elements in this tuple.
-     * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-     * Modifying the returned array will compromise the immutability of this tuple.
-     * Use {@link #toArray()} instead if you need an array that can be safely modified.
-     * </p>
-     *
-     * @return the internal array of int elements
-     */
-    abstract int[] elements();
+    public abstract String toString();
 
     /**
      * An empty IntTuple containing no elements (arity 0).
      * <p>
      * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
      * {@link IntTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private; callers obtain the shared instance via {@link #from(int[])} with a
-     * {@code null} or zero-length array. {@link #sum()} returns 0 and {@link #average()} returns an empty {@code OptionalDouble}, while
+     * remains package-private. Use {@link IntTuple#of()} to obtain the shared instance.
+     * {@link #sum()} returns 0 and {@link #average()} returns an empty {@code OptionalDouble}, while
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw {@link java.util.NoSuchElementException}.
      * </p>
      */
@@ -1076,6 +924,11 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int sum() {
             return 0;
+        }
+
+        @Override
+        public long sumToLong() {
+            return 0L;
         }
 
         /**
@@ -1193,16 +1046,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         public String toString() {
             return "()";
         }
-
-        /**
-         * Returns the shared empty int array.
-         *
-         * @return an empty int array
-         */
-        @Override
-        int[] elements() {
-            return N.EMPTY_INT_ARRAY;
-        }
     }
 
     /**
@@ -1254,7 +1097,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * // contrasts with other arities
          * int a3 = IntTuple.of(1, 2).arity();  // returns 2
          *
-         * int a0 = IntTuple.from(new int[0]).arity();  // returns 0
+         * int a0 = IntTuple.of().arity();  // returns 0
          * }</pre>
          *
          * @return 1
@@ -1327,6 +1170,11 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return _1;
         }
 
+        @Override
+        public long sumToLong() {
+            return _1;
+        }
+
         /**
          * Returns the average of all values in this tuple.
          * For a single-element tuple, this is the element itself.
@@ -1386,23 +1234,13 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * Returns a new tuple with the elements in reverse order.
-         * For a single-element tuple, returns a new tuple with the same value.
+         * Returns this tuple because its only element stays in place.
          *
-         * <p><b>Usage Examples:</b></p>
-         * <pre>{@code
-         * IntTuple.IntTuple1 r = IntTuple.of(5).reversed();
-         * assert r._1 == 5; // (same value, new instance)
-         * assert IntTuple.of(-99).reversed()._1 == -99;
-         * assert IntTuple.of(0).reversed()._1 == 0;
-         * assert IntTuple.of(Integer.MIN_VALUE).reversed()._1 == Integer.MIN_VALUE;
-         * }</pre>
-         *
-         * @return a new IntTuple.IntTuple1 with the same value
+         * @return {@code this}
          */
         @Override
         public IntTuple1 reversed() {
-            return new IntTuple1(_1);
+            return this;
         }
 
         /**
@@ -1502,27 +1340,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1 };
-        }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1 };
-            }
-
-            return a;
         }
     }
 
@@ -1646,6 +1463,11 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.addExact(_1, _2);
         }
 
+        @Override
+        public long sumToLong() {
+            return (long) _1 + _2;
+        }
+
         /**
          * Returns the average of the two elements.
          *
@@ -1661,7 +1483,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(((long) _1 + _2) / 2d);
+            return OptionalDouble.of(median());
         }
 
         /**
@@ -1676,13 +1498,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * IntTuple.of(Integer.MIN_VALUE, Integer.MAX_VALUE).median();   // -0.5
          * }</pre>
          *
-         * @return {@code ((double) _1 + (double) _2) / 2d}; both operands are widened before addition
-         *         to avoid {@code int} overflow
+         * @return the exact mean of the two values, computed from {@link #sumToLong()} to avoid overflow
          * @see #lowerMedian()
          */
         @Override
         public double median() {
-            return ((double) _1 + (double) _2) / 2d;
+            return sumToLong() / 2d;
         }
 
         /**
@@ -1958,27 +1779,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         public int[] toArray() {
             return new int[] { _1, _2 };
         }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1, _2 };
-            }
-
-            return a;
-        }
     }
 
     /**
@@ -2096,7 +1896,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int sum() throws ArithmeticException {
-            return Math.toIntExact((long) _1 + _2 + _3);
+            return Math.toIntExact(sumToLong());
+        }
+
+        @Override
+        public long sumToLong() {
+            return (long) _1 + _2 + _3;
         }
 
         /**
@@ -2114,7 +1919,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(((long) _1 + _2 + _3) / 3d);
+            return OptionalDouble.of(sumToLong() / 3d);
         }
 
         /**
@@ -2157,7 +1962,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return Math.max(Math.min(_1, _2), Math.min(Math.max(_1, _2), _3));
+            return (int) IntegralMedian.of(_1, _2, _3);
         }
 
         /**
@@ -2361,7 +2166,8 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * _1 + _2)) + _3;
+            int result = 31 * _1 + _2;
+            return 31 * result + _3;
         }
 
         /**
@@ -2414,27 +2220,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3 };
-        }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1, _2, _3 };
-            }
-
-            return a;
         }
     }
 
@@ -2578,7 +2363,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int sum() throws ArithmeticException {
-            return Math.toIntExact((long) _1 + _2 + _3 + _4);
+            return Math.toIntExact(sumToLong());
+        }
+
+        @Override
+        public long sumToLong() {
+            return (long) _1 + _2 + _3 + _4;
         }
 
         /**
@@ -2603,7 +2393,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(((long) _1 + _2 + _3 + _4) / 4d);
+            return OptionalDouble.of(sumToLong() / 4d);
         }
 
         /**
@@ -2622,13 +2412,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public double median() {
-            // 4-element sorting network: drop min(lo1, lo2) and max(hi1, hi2) to isolate the two middle values.
-            final int lo1 = Math.min(_1, _2);
-            final int hi1 = Math.max(_1, _2);
-            final int lo2 = Math.min(_3, _4);
-            final int hi2 = Math.max(_3, _4);
-
-            return ((double) Math.max(lo1, lo2) + Math.min(hi1, hi2)) / 2d;
+            return IntegralMedian.of(_1, _2, _3, _4);
         }
 
         /**
@@ -2647,13 +2431,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            // 4-element sorting network: lower middle is min(max(lo1, lo2), min(hi1, hi2)).
-            final int lo1 = Math.min(_1, _2);
-            final int hi1 = Math.max(_1, _2);
-            final int lo2 = Math.min(_3, _4);
-            final int hi2 = Math.max(_3, _4);
-
-            return Math.min(Math.max(lo1, lo2), Math.min(hi1, hi2));
+            return (int) IntegralMedian.lower(_1, _2, _3, _4);
         }
 
         /**
@@ -2758,7 +2536,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * _1 + _2) + _3)) + _4;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            return 31 * result + _4;
         }
 
         /**
@@ -2827,27 +2607,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4 };
-        }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1, _2, _3, _4 };
-            }
-
-            return a;
         }
     }
 
@@ -2996,7 +2755,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int sum() throws ArithmeticException {
-            return Math.toIntExact((long) _1 + _2 + _3 + _4 + _5);
+            return Math.toIntExact(sumToLong());
+        }
+
+        @Override
+        public long sumToLong() {
+            return (long) _1 + _2 + _3 + _4 + _5;
         }
 
         /**
@@ -3021,7 +2785,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(((long) _1 + _2 + _3 + _4 + _5) / 5d);
+            return OptionalDouble.of(sumToLong() / 5d);
         }
 
         /**
@@ -3062,21 +2826,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            // 6-comparison selection network for the median of 5 elements.
-            final int a = Math.min(_1, _2);
-            final int b = Math.max(_1, _2);
-            final int c = Math.min(_3, _4);
-            final int d = Math.max(_3, _4);
-
-            if (a < c) {
-                final int e = Math.min(b, _5);
-                final int f = Math.max(b, _5);
-                return e < c ? Math.min(c, f) : Math.min(e, d);
-            } else {
-                final int e = Math.min(d, _5);
-                final int f = Math.max(d, _5);
-                return e < a ? Math.min(a, f) : Math.min(e, b);
-            }
+            return (int) IntegralMedian.of(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -3182,7 +2932,10 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4)) + _5;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            return 31 * result + _5;
         }
 
         /**
@@ -3251,27 +3004,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5 };
-        }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1, _2, _3, _4, _5 };
-            }
-
-            return a;
         }
     }
 
@@ -3424,7 +3156,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int sum() throws ArithmeticException {
-            return Math.toIntExact((long) _1 + _2 + _3 + _4 + _5 + _6);
+            return Math.toIntExact(sumToLong());
+        }
+
+        @Override
+        public long sumToLong() {
+            return (long) _1 + _2 + _3 + _4 + _5 + _6;
         }
 
         /**
@@ -3449,7 +3186,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(((long) _1 + _2 + _3 + _4 + _5 + _6) / 6d);
+            return OptionalDouble.of(sumToLong() / 6d);
         }
 
         /**
@@ -3467,35 +3204,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public double median() {
-            // Register selection network for the two middle ranks (2 and 3) without array allocation.
-            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
-            int t;
-            t = v0;
-            v0 = Math.min(t, v1);
-            v1 = Math.max(t, v1);
-            t = v2;
-            v2 = Math.min(t, v3);
-            v3 = Math.max(t, v3);
-            t = v4;
-            v4 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            t = v0;
-            v0 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v1;
-            v1 = Math.min(t, v4);
-            v4 = Math.max(t, v4);
-            t = v3;
-            v3 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            v1 = Math.max(v0, v1);
-            t = v2;
-            v2 = Math.min(t, v3);
-            v3 = Math.max(t, v3);
-            v4 = Math.min(v4, v5);
-            v2 = Math.max(v1, v2);
-            v3 = Math.min(v3, v4);
-            return ((double) v2 + v3) / 2d;
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3512,36 +3221,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            // Register selection network for rank 2 without array allocation.
-            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
-            int t;
-            t = v0;
-            v0 = Math.min(t, v1);
-            v1 = Math.max(t, v1);
-            t = v2;
-            v2 = Math.min(t, v3);
-            v3 = Math.max(t, v3);
-            t = v4;
-            v4 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            t = v0;
-            v0 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v1;
-            v1 = Math.min(t, v4);
-            v4 = Math.max(t, v4);
-            t = v3;
-            v3 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            v1 = Math.max(v0, v1);
-            t = v2;
-            v2 = Math.min(t, v3);
-            v3 = Math.max(t, v3);
-            v4 = Math.min(v4, v5);
-            v2 = Math.max(v1, v2);
-            v3 = Math.min(v3, v4);
-            v2 = Math.min(v2, v3);
-            return v2;
+            return (int) IntegralMedian.lower(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3648,7 +3328,11 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5)) + _6;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            return 31 * result + _6;
         }
 
         /**
@@ -3717,27 +3401,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6 };
-        }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1, _2, _3, _4, _5, _6 };
-            }
-
-            return a;
         }
     }
 
@@ -3895,7 +3558,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int sum() throws ArithmeticException {
-            return Math.toIntExact((long) _1 + _2 + _3 + _4 + _5 + _6 + _7);
+            return Math.toIntExact(sumToLong());
+        }
+
+        @Override
+        public long sumToLong() {
+            return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7;
         }
 
         /**
@@ -3920,7 +3588,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(((long) _1 + _2 + _3 + _4 + _5 + _6 + _7) / 7d);
+            return OptionalDouble.of(sumToLong() / 7d);
         }
 
         /**
@@ -3955,46 +3623,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            // Register selection network for rank 3 without array allocation.
-            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
-            int t;
-            t = v1;
-            v1 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v3;
-            v3 = Math.min(t, v4);
-            v4 = Math.max(t, v4);
-            t = v5;
-            v5 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            t = v0;
-            v0 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v3;
-            v3 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            t = v4;
-            v4 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            t = v0;
-            v0 = Math.min(t, v1);
-            v1 = Math.max(t, v1);
-            t = v4;
-            v4 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            v2 = Math.min(v2, v6);
-            t = v0;
-            v0 = Math.min(t, v4);
-            v4 = Math.max(t, v4);
-            t = v1;
-            v1 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            v3 = Math.max(v0, v3);
-            v2 = Math.min(v2, v5);
-            v3 = Math.max(v1, v3);
-            v2 = Math.min(v2, v4);
-            v3 = Math.max(v2, v3);
-            return v3;
+            return (int) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -4108,7 +3737,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6)) + _7;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            return 31 * result + _7;
         }
 
         /**
@@ -4173,27 +3807,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7 };
-        }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1, _2, _3, _4, _5, _6, _7 };
-            }
-
-            return a;
         }
     }
 
@@ -4357,7 +3970,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int sum() throws ArithmeticException {
-            return Math.toIntExact((long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8);
+            return Math.toIntExact(sumToLong());
+        }
+
+        @Override
+        public long sumToLong() {
+            return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8;
         }
 
         /**
@@ -4382,7 +4000,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(((long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8) / 8d);
+            return OptionalDouble.of(sumToLong() / 8d);
         }
 
         /**
@@ -4400,52 +4018,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public double median() {
-            // Register selection network for the two middle ranks (3 and 4) without array allocation.
-            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
-            int t;
-            t = v0;
-            v0 = Math.min(t, v1);
-            v1 = Math.max(t, v1);
-            t = v2;
-            v2 = Math.min(t, v3);
-            v3 = Math.max(t, v3);
-            t = v4;
-            v4 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            t = v6;
-            v6 = Math.min(t, v7);
-            v7 = Math.max(t, v7);
-            t = v0;
-            v0 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v1;
-            v1 = Math.min(t, v3);
-            v3 = Math.max(t, v3);
-            t = v4;
-            v4 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            t = v5;
-            v5 = Math.min(t, v7);
-            v7 = Math.max(t, v7);
-            t = v1;
-            v1 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v5;
-            v5 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            v4 = Math.max(v0, v4);
-            v3 = Math.min(v3, v7);
-            t = v1;
-            v1 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            t = v2;
-            v2 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            v4 = Math.max(v1, v4);
-            v3 = Math.min(v3, v6);
-            v4 = Math.max(v2, v4);
-            v3 = Math.min(v3, v5);
-            return ((double) v3 + v4) / 2d;
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -4462,53 +4035,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            // Register selection network for rank 3 without array allocation.
-            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
-            int t;
-            t = v0;
-            v0 = Math.min(t, v1);
-            v1 = Math.max(t, v1);
-            t = v2;
-            v2 = Math.min(t, v3);
-            v3 = Math.max(t, v3);
-            t = v4;
-            v4 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            t = v6;
-            v6 = Math.min(t, v7);
-            v7 = Math.max(t, v7);
-            t = v0;
-            v0 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v1;
-            v1 = Math.min(t, v3);
-            v3 = Math.max(t, v3);
-            t = v4;
-            v4 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            t = v5;
-            v5 = Math.min(t, v7);
-            v7 = Math.max(t, v7);
-            t = v1;
-            v1 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v5;
-            v5 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            v4 = Math.max(v0, v4);
-            v3 = Math.min(v3, v7);
-            t = v1;
-            v1 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            t = v2;
-            v2 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            v4 = Math.max(v1, v4);
-            v3 = Math.min(v3, v6);
-            v4 = Math.max(v2, v4);
-            v3 = Math.min(v3, v5);
-            v3 = Math.min(v3, v4);
-            return v3;
+            return (int) IntegralMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -4623,7 +4150,13 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6) + _7)) + _8;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            result = 31 * result + _7;
+            return 31 * result + _8;
         }
 
         /**
@@ -4689,27 +4222,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7, _8 };
-        }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1, _2, _3, _4, _5, _6, _7, _8 };
-            }
-
-            return a;
         }
     }
 
@@ -4877,7 +4389,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int sum() throws ArithmeticException {
-            return Math.toIntExact((long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9);
+            return Math.toIntExact(sumToLong());
+        }
+
+        @Override
+        public long sumToLong() {
+            return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9;
         }
 
         /**
@@ -4902,7 +4419,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(((long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9) / 9d);
+            return OptionalDouble.of(sumToLong() / 9d);
         }
 
         /**
@@ -4937,54 +4454,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            // Register selection network for rank 4 without array allocation.
-            int v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
-            int t;
-            t = v0;
-            v0 = Math.min(t, v1);
-            v1 = Math.max(t, v1);
-            t = v3;
-            v3 = Math.min(t, v4);
-            v4 = Math.max(t, v4);
-            t = v6;
-            v6 = Math.min(t, v7);
-            v7 = Math.max(t, v7);
-            t = v1;
-            v1 = Math.min(t, v2);
-            v2 = Math.max(t, v2);
-            t = v4;
-            v4 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            t = v7;
-            v7 = Math.min(t, v8);
-            v8 = Math.max(t, v8);
-            t = v0;
-            v0 = Math.min(t, v1);
-            v1 = Math.max(t, v1);
-            t = v3;
-            v3 = Math.min(t, v4);
-            v4 = Math.max(t, v4);
-            t = v6;
-            v6 = Math.min(t, v7);
-            v7 = Math.max(t, v7);
-            v3 = Math.max(v0, v3);
-            v6 = Math.max(v3, v6);
-            t = v1;
-            v1 = Math.min(t, v4);
-            v4 = Math.max(t, v4);
-            v4 = Math.min(v4, v7);
-            v4 = Math.max(v1, v4);
-            t = v2;
-            v2 = Math.min(t, v5);
-            v5 = Math.max(t, v5);
-            v5 = Math.min(v5, v8);
-            v2 = Math.min(v2, v5);
-            t = v2;
-            v2 = Math.min(t, v6);
-            v6 = Math.max(t, v6);
-            v4 = Math.min(v4, v6);
-            v4 = Math.max(v2, v4);
-            return v4;
+            return (int) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -5100,7 +4570,14 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6) + _7) + _8)) + _9;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            result = 31 * result + _7;
+            result = 31 * result + _8;
+            return 31 * result + _9;
         }
 
         /**
@@ -5166,27 +4643,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-        }
-
-        /**
-         * Returns the internal array of int elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of int elements
-         */
-        @Override
-        int[] elements() {
-            int[] a = elements;
-
-            if (a == null) {
-                elements = a = new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-            }
-
-            return a;
         }
     }
 

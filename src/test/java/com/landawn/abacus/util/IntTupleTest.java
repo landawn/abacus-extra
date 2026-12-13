@@ -3,6 +3,7 @@ package com.landawn.abacus.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -138,8 +139,7 @@ class IntTupleTest {
 
         @Test
         void create_multipleElementsArray() {
-            IntTuple3 tuple = IntTuple.from(new int[] { 1, 2, 3 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(IntTuple3.class, IntTuple.from(new int[] { 1, 2, 3 }));
             assertEquals(3, tuple.arity());
             assertEquals(1, tuple._1);
             assertEquals(2, tuple._2);
@@ -147,31 +147,9 @@ class IntTupleTest {
         }
 
         @Test
-        void create_nullArray() {
-            IntTuple0 tuple = IntTuple.from(null);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void create_singleElementArray() {
-            IntTuple1 tuple = IntTuple.from(new int[] { 42 });
-            assertNotNull(tuple);
-            assertEquals(1, tuple.arity());
-            assertEquals(42, tuple._1);
-        }
-
-        @Test
         void create_tooManyElements() {
             int[] array = new int[10];
             assertThrows(IllegalArgumentException.class, () -> IntTuple.from(array));
-        }
-
-        @Test
-        void from_empty() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
         }
 
         @Test
@@ -182,8 +160,7 @@ class IntTupleTest {
 
         @Test
         void from_nine() {
-            IntTuple9 tuple = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(IntTuple9.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
             assertEquals(1, tuple._1);
             assertEquals(9, tuple._9);
             assertEquals(9, tuple.arity());
@@ -205,17 +182,17 @@ class IntTupleTest {
             assertEquals(0, empty.arity());
 
             // Test array with 1 element
-            IntTuple.IntTuple1 tuple1 = IntTuple.from(new int[] { 10 });
+            var tuple1 = assertInstanceOf(IntTuple.IntTuple1.class, IntTuple.from(new int[] { 10 }));
             assertEquals(1, tuple1.arity());
             assertEquals(10, tuple1._1);
 
             // Test array with 5 elements
-            IntTuple.IntTuple5 tuple5 = IntTuple.from(new int[] { 10, 20, 30, 40, 50 });
+            var tuple5 = assertInstanceOf(IntTuple.IntTuple5.class, IntTuple.from(new int[] { 10, 20, 30, 40, 50 }));
             assertEquals(5, tuple5.arity());
             assertEquals(50, tuple5._5);
 
             // Test array with 9 elements
-            IntTuple.IntTuple9 tuple9 = IntTuple.from(new int[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 });
+            var tuple9 = assertInstanceOf(IntTuple.IntTuple9.class, IntTuple.from(new int[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 }));
             assertEquals(9, tuple9.arity());
             assertEquals(90, tuple9._9);
 
@@ -225,29 +202,28 @@ class IntTupleTest {
 
         @Test
         void from_single() {
-            IntTuple1 tuple = IntTuple.from(new int[] { 100 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(IntTuple1.class, IntTuple.from(new int[] { 100 }));
             assertEquals(100, tuple._1);
             assertEquals(1, tuple.arity());
         }
 
         @Test
         void from_sizeEight() {
-            IntTuple8 tuple = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+            var tuple = assertInstanceOf(IntTuple8.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
             assertEquals(8, tuple.arity());
             assertEquals(8, tuple._8);
         }
 
         @Test
         void from_sizeFive() {
-            IntTuple5 tuple = IntTuple.from(new int[] { 1, 2, 3, 4, 5 });
+            var tuple = assertInstanceOf(IntTuple5.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5 }));
             assertEquals(5, tuple.arity());
             assertEquals(5, tuple._5);
         }
 
         @Test
         void from_sizeFour() {
-            IntTuple4 tuple = IntTuple.from(new int[] { 1, 2, 3, 4 });
+            var tuple = assertInstanceOf(IntTuple4.class, IntTuple.from(new int[] { 1, 2, 3, 4 }));
             assertEquals(4, tuple.arity());
             assertEquals(1, tuple._1);
             assertEquals(4, tuple._4);
@@ -255,35 +231,35 @@ class IntTupleTest {
 
         @Test
         void from_sizeNine() {
-            IntTuple9 tuple = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+            var tuple = assertInstanceOf(IntTuple9.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
             assertEquals(9, tuple.arity());
             assertEquals(9, tuple._9);
         }
 
         @Test
         void from_sizeOne() {
-            IntTuple1 tuple = IntTuple.from(new int[] { 42 });
+            var tuple = assertInstanceOf(IntTuple1.class, IntTuple.from(new int[] { 42 }));
             assertEquals(1, tuple.arity());
             assertEquals(42, tuple._1);
         }
 
         @Test
         void from_sizeSeven() {
-            IntTuple7 tuple = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7 });
+            var tuple = assertInstanceOf(IntTuple7.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7 }));
             assertEquals(7, tuple.arity());
             assertEquals(7, tuple._7);
         }
 
         @Test
         void from_sizeSix() {
-            IntTuple6 tuple = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6 });
+            var tuple = assertInstanceOf(IntTuple6.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6 }));
             assertEquals(6, tuple.arity());
             assertEquals(6, tuple._6);
         }
 
         @Test
         void from_sizeThree() {
-            IntTuple3 tuple = IntTuple.from(new int[] { 1, 2, 3 });
+            var tuple = assertInstanceOf(IntTuple3.class, IntTuple.from(new int[] { 1, 2, 3 }));
             assertEquals(3, tuple.arity());
             assertEquals(1, tuple._1);
             assertEquals(3, tuple._3);
@@ -291,7 +267,7 @@ class IntTupleTest {
 
         @Test
         void from_sizeTwo() {
-            IntTuple2 tuple = IntTuple.from(new int[] { 1, 2 });
+            var tuple = assertInstanceOf(IntTuple2.class, IntTuple.from(new int[] { 1, 2 }));
             assertEquals(2, tuple.arity());
             assertEquals(1, tuple._1);
             assertEquals(2, tuple._2);
@@ -311,49 +287,48 @@ class IntTupleTest {
 
         @Test
         void from_two() {
-            IntTuple2 tuple = IntTuple.from(new int[] { 10, 20 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(IntTuple2.class, IntTuple.from(new int[] { 10, 20 }));
             assertEquals(10, tuple._1);
             assertEquals(20, tuple._2);
         }
 
         @Test
         void from1() {
-            IntTuple1 tuple = IntTuple.from(new int[] { 42 });
+            var tuple = assertInstanceOf(IntTuple1.class, IntTuple.from(new int[] { 42 }));
             assertEquals(42, tuple._1);
             assertEquals(1, tuple.arity());
         }
 
         @Test
         void from2Through8() {
-            IntTuple2 tuple2 = IntTuple.from(new int[] { 1, 2 });
+            var tuple2 = assertInstanceOf(IntTuple2.class, IntTuple.from(new int[] { 1, 2 }));
             assertEquals(1, tuple2._1);
             assertEquals(2, tuple2._2);
 
-            IntTuple4 tuple4 = IntTuple.from(new int[] { 1, 2, 3, 4 });
+            var tuple4 = assertInstanceOf(IntTuple4.class, IntTuple.from(new int[] { 1, 2, 3, 4 }));
             assertEquals(1, tuple4._1);
             assertEquals(4, tuple4._4);
 
-            IntTuple5 tuple5 = IntTuple.from(new int[] { 1, 2, 3, 4, 5 });
+            var tuple5 = assertInstanceOf(IntTuple5.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5 }));
             assertEquals(1, tuple5._1);
             assertEquals(5, tuple5._5);
 
-            IntTuple6 tuple6 = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6 });
+            var tuple6 = assertInstanceOf(IntTuple6.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6 }));
             assertEquals(1, tuple6._1);
             assertEquals(6, tuple6._6);
 
-            IntTuple7 tuple7 = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7 });
+            var tuple7 = assertInstanceOf(IntTuple7.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7 }));
             assertEquals(1, tuple7._1);
             assertEquals(7, tuple7._7);
 
-            IntTuple8 tuple8 = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+            var tuple8 = assertInstanceOf(IntTuple8.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
             assertEquals(1, tuple8._1);
             assertEquals(8, tuple8._8);
         }
 
         @Test
         void from3() {
-            IntTuple3 tuple = IntTuple.from(new int[] { 1, 2, 3 });
+            var tuple = assertInstanceOf(IntTuple3.class, IntTuple.from(new int[] { 1, 2, 3 }));
             assertEquals(1, tuple._1);
             assertEquals(2, tuple._2);
             assertEquals(3, tuple._3);
@@ -361,22 +336,20 @@ class IntTupleTest {
 
         @Test
         void from9() {
-            IntTuple9 tuple = IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+            var tuple = assertInstanceOf(IntTuple9.class, IntTuple.from(new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
             assertEquals(1, tuple._1);
             assertEquals(9, tuple._9);
         }
 
         @Test
         void fromEmpty() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             assertEquals(0, tuple.arity());
         }
 
         @Test
         void fromNull() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(null);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(null));
             assertEquals(0, tuple.arity());
         }
     }
@@ -403,31 +376,12 @@ class IntTupleTest {
     }
 
     @Nested
-    class ElementsTests {
-
-        @Test
-        void elementsMethod() {
-            // Just test that elements are cached properly
-            IntTuple.IntTuple3 tuple = IntTuple.of(10, 20, 30);
-            int[] elements1 = tuple.elements();
-            int[] elements2 = tuple.elements();
-            assertSame(elements1, elements2); // Should return same cached array
-        }
-    }
-
-    @Nested
     class MinTests {
-
-        @Test
-        void arity0_min_throwsException() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.min());
-        }
 
         @Test
         void arity1_min() {
             IntTuple.IntTuple1 tuple = IntTuple.of(1);
-            assertNotNull(tuple.min());
+            assertEquals(1, tuple.min());
         }
 
         @Test
@@ -439,7 +393,7 @@ class IntTupleTest {
         @Test
         void arity2_min() {
             IntTuple.IntTuple2 tuple = IntTuple.of(1, 2);
-            assertNotNull(tuple.min());
+            assertEquals(1, tuple.min());
         }
 
         @Test
@@ -451,7 +405,7 @@ class IntTupleTest {
         @Test
         void arity3_min() {
             IntTuple.IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            assertNotNull(tuple.min());
+            assertEquals(1, tuple.min());
         }
 
         @Test
@@ -477,7 +431,7 @@ class IntTupleTest {
             IntTuple.IntTuple3 tuple = IntTuple.of(30, 10, 20);
             assertEquals(10, tuple.min());
 
-            IntTuple.IntTuple0 empty = IntTuple.from(new int[0]);
+            var empty = assertInstanceOf(IntTuple.IntTuple0.class, IntTuple.from(new int[0]));
             assertThrows(NoSuchElementException.class, () -> empty.min());
         }
 
@@ -514,7 +468,7 @@ class IntTupleTest {
 
         @Test
         void minTuple0ThrowsException() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
@@ -547,15 +501,9 @@ class IntTupleTest {
     class MaxTests {
 
         @Test
-        void arity0_max_throwsException() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.max());
-        }
-
-        @Test
         void arity1_max() {
             IntTuple.IntTuple1 tuple = IntTuple.of(1);
-            assertNotNull(tuple.max());
+            assertEquals(1, tuple.max());
         }
 
         @Test
@@ -567,7 +515,7 @@ class IntTupleTest {
         @Test
         void arity2_max() {
             IntTuple.IntTuple2 tuple = IntTuple.of(1, 2);
-            assertNotNull(tuple.max());
+            assertEquals(2, tuple.max());
         }
 
         @Test
@@ -579,7 +527,7 @@ class IntTupleTest {
         @Test
         void arity3_max() {
             IntTuple.IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            assertNotNull(tuple.max());
+            assertEquals(3, tuple.max());
         }
 
         @Test
@@ -605,7 +553,7 @@ class IntTupleTest {
             IntTuple.IntTuple3 tuple = IntTuple.of(30, 10, 20);
             assertEquals(30, tuple.max());
 
-            IntTuple.IntTuple0 empty = IntTuple.from(new int[0]);
+            var empty = assertInstanceOf(IntTuple.IntTuple0.class, IntTuple.from(new int[0]));
             assertThrows(NoSuchElementException.class, () -> empty.max());
         }
 
@@ -636,7 +584,7 @@ class IntTupleTest {
 
         @Test
         void maxTuple0ThrowsException() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
@@ -669,15 +617,9 @@ class IntTupleTest {
     class SumTests {
 
         @Test
-        void arity0_sum() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
-            assertEquals(0, tuple.sum());
-        }
-
-        @Test
         void arity1_sum() {
             IntTuple.IntTuple1 tuple = IntTuple.of(1);
-            assertNotNull(tuple.sum());
+            assertEquals(1, tuple.sum());
         }
 
         @Test
@@ -689,7 +631,7 @@ class IntTupleTest {
         @Test
         void arity2_sum() {
             IntTuple.IntTuple2 tuple = IntTuple.of(1, 2);
-            assertNotNull(tuple.sum());
+            assertEquals(3, tuple.sum());
         }
 
         @Test
@@ -701,7 +643,7 @@ class IntTupleTest {
         @Test
         void arity3_sum() {
             IntTuple.IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            assertNotNull(tuple.sum());
+            assertEquals(6, tuple.sum());
         }
 
         @Test
@@ -747,7 +689,7 @@ class IntTupleTest {
             IntTuple.IntTuple3 tuple = IntTuple.of(10, 20, 30);
             assertEquals(60, tuple.sum());
 
-            IntTuple.IntTuple0 empty = IntTuple.from(new int[0]);
+            var empty = assertInstanceOf(IntTuple.IntTuple0.class, IntTuple.from(new int[0]));
             assertEquals(0, empty.sum());
         }
 
@@ -778,7 +720,7 @@ class IntTupleTest {
 
         @Test
         void sumTuple0() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             assertEquals(0, tuple.sum());
         }
 
@@ -799,15 +741,9 @@ class IntTupleTest {
     class AverageTests {
 
         @Test
-        void arity0_average_returnsEmpty() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
-            assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
         void arity1_average() {
             IntTuple.IntTuple1 tuple = IntTuple.of(1);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(1d, tuple.average().getAsDouble());
         }
 
         @Test
@@ -819,7 +755,7 @@ class IntTupleTest {
         @Test
         void arity2_average() {
             IntTuple.IntTuple2 tuple = IntTuple.of(1, 2);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(1.5d, tuple.average().getAsDouble());
         }
 
         @Test
@@ -831,7 +767,7 @@ class IntTupleTest {
         @Test
         void arity3_average() {
             IntTuple.IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(2d, tuple.average().getAsDouble());
         }
 
         @Test
@@ -857,7 +793,7 @@ class IntTupleTest {
             IntTuple.IntTuple3 tuple = IntTuple.of(10, 20, 30);
             assertEquals(20.0, tuple.average().getAsDouble());
 
-            IntTuple.IntTuple0 empty = IntTuple.from(new int[0]);
+            var empty = assertInstanceOf(IntTuple.IntTuple0.class, IntTuple.from(new int[0]));
             assertTrue(empty.average().isEmpty());
         }
 
@@ -895,7 +831,7 @@ class IntTupleTest {
 
         @Test
         void averageTuple0ReturnsEmpty() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             assertTrue(tuple.average().isEmpty());
         }
 
@@ -922,15 +858,9 @@ class IntTupleTest {
     class MedianTests {
 
         @Test
-        void arity0_median_throwsException() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
         void arity1_median() {
             IntTuple.IntTuple1 tuple = IntTuple.of(1);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(1, tuple.lowerMedian());
         }
 
         @Test
@@ -942,7 +872,7 @@ class IntTupleTest {
         @Test
         void arity2_median() {
             IntTuple.IntTuple2 tuple = IntTuple.of(1, 2);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(1, tuple.lowerMedian());
         }
 
         @Test
@@ -955,7 +885,7 @@ class IntTupleTest {
         @Test
         void arity3_median() {
             IntTuple.IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(2, tuple.lowerMedian());
         }
 
         @Test
@@ -992,7 +922,7 @@ class IntTupleTest {
             IntTuple.IntTuple4 evenTuple = IntTuple.of(10, 20, 30, 40);
             assertEquals(20, evenTuple.lowerMedian()); // even arity returns the lower of the two middle values: 20
 
-            IntTuple.IntTuple0 empty = IntTuple.from(new int[0]);
+            var empty = assertInstanceOf(IntTuple.IntTuple0.class, IntTuple.from(new int[0]));
             assertThrows(NoSuchElementException.class, () -> empty.lowerMedian());
         }
 
@@ -1029,7 +959,7 @@ class IntTupleTest {
 
         @Test
         void medianTuple0ThrowsException() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
         }
 
@@ -1064,7 +994,7 @@ class IntTupleTest {
 
         @Test
         void arity0_reversed() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             IntTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
         }
@@ -1073,7 +1003,7 @@ class IntTupleTest {
         void arity1_reversed() {
             IntTuple.IntTuple1 tuple = IntTuple.of(1);
             IntTuple.IntTuple1 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._1);
+            assertSame(tuple, reversed);
             assertEquals(tuple._1, reversed._1);
         }
 
@@ -1167,7 +1097,7 @@ class IntTupleTest {
 
         @Test
         void reversed_empty() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             IntTuple0 reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(0, reversed.arity());
@@ -1196,7 +1126,7 @@ class IntTupleTest {
         @Test
         void reversed_reversesElementOrder() {
             // Test Tuple0
-            IntTuple.IntTuple0 empty = IntTuple.from(new int[0]);
+            var empty = assertInstanceOf(IntTuple.IntTuple0.class, IntTuple.from(new int[0]));
             IntTuple.IntTuple0 reversedEmpty = empty.reversed();
             assertEquals(0, reversedEmpty.arity());
 
@@ -1234,7 +1164,7 @@ class IntTupleTest {
             IntTuple1 reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(42, reversed._1);
-            assertNotSame(tuple, reversed); // Should be new instance
+            assertSame(tuple, reversed);
         }
 
         @Test
@@ -1262,7 +1192,7 @@ class IntTupleTest {
 
         @Test
         void reversedTuple0() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             IntTuple<IntTuple0> reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(0, reversed.arity());
@@ -1360,7 +1290,7 @@ class IntTupleTest {
 
         @Test
         void toArray_empty() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             int[] array = tuple.toArray();
             assertNotNull(array);
             assertEquals(0, array.length);
@@ -1458,7 +1388,7 @@ class IntTupleTest {
 
         @Test
         void toArrayTuple0() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             int[] array = tuple.toArray();
             assertEquals(0, array.length);
         }
@@ -1469,7 +1399,7 @@ class IntTupleTest {
 
         @Test
         void toList_empty() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             IntList list = tuple.toList();
             assertNotNull(list);
             assertEquals(0, list.size());
@@ -1530,7 +1460,7 @@ class IntTupleTest {
 
         @Test
         void toListTuple0() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             IntList list = tuple.toList();
             assertEquals(0, list.size());
         }
@@ -1675,7 +1605,7 @@ class IntTupleTest {
 
         @Test
         void forEach_empty() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             AtomicInteger count = new AtomicInteger(0);
             tuple.forEach(i -> count.incrementAndGet());
             assertEquals(0, count.get());
@@ -1806,7 +1736,7 @@ class IntTupleTest {
 
         @Test
         void forEachTuple0() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             List<Integer> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
             assertEquals(0, result.size());
@@ -1871,7 +1801,7 @@ class IntTupleTest {
 
         @Test
         void stream_empty() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             int sum = tuple.stream().sum();
             assertEquals(0, sum);
         }
@@ -1934,7 +1864,7 @@ class IntTupleTest {
 
         @Test
         void streamTuple0() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             IntStream stream = tuple.stream();
             assertEquals(0, stream.count());
         }
@@ -2308,6 +2238,19 @@ class IntTupleTest {
     @Nested
     class HashCodeTests {
 
+        @ParameterizedTest(name = "ordered element hashes at arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void hashCode_allNonemptyArities_combinesEachElementOnce(int arity) {
+            int[] values = { Integer.MIN_VALUE, 7, Integer.MAX_VALUE, -23, 0, 42, 419, -101, 0x76543210 };
+            int expected = 0;
+
+            for (int i = 0; i < arity; i++) {
+                expected = 31 * expected + Integer.hashCode(values[i]);
+            }
+
+            assertEquals(expected, IntTuple.from(java.util.Arrays.copyOf(values, arity)).hashCode());
+        }
+
         @Test
         void arity1_hashCode() {
             IntTuple.IntTuple1 tuple1 = IntTuple.of(1);
@@ -2402,8 +2345,8 @@ class IntTupleTest {
 
         @Test
         void hashCode_empty() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
-            assertNotNull(tuple.hashCode());
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
+            assertEquals(1, tuple.hashCode());
         }
 
         @Test
@@ -2596,15 +2539,9 @@ class IntTupleTest {
     class ToStringTests {
 
         @Test
-        void arity0_toString() {
-            IntTuple0 tuple = IntTuple.from(new int[0]);
-            assertEquals("()", tuple.toString());
-        }
-
-        @Test
         void arity1_toString() {
             IntTuple.IntTuple1 tuple = IntTuple.of(1);
-            assertNotNull(tuple.toString());
+            assertEquals("(1)", tuple.toString());
         }
 
         @Test
@@ -2616,7 +2553,7 @@ class IntTupleTest {
         @Test
         void arity2_toString() {
             IntTuple.IntTuple2 tuple = IntTuple.of(1, 2);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2)", tuple.toString());
         }
 
         @Test
@@ -2628,43 +2565,43 @@ class IntTupleTest {
         @Test
         void arity3_toString() {
             IntTuple.IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3)", tuple.toString());
         }
 
         @Test
         void arity4_toString() {
             IntTuple.IntTuple4 tuple = IntTuple.of(1, 2, 3, 4);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4)", tuple.toString());
         }
 
         @Test
         void arity5_toString() {
             IntTuple.IntTuple5 tuple = IntTuple.of(1, 2, 3, 4, 5);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5)", tuple.toString());
         }
 
         @Test
         void arity6_toString() {
             IntTuple.IntTuple6 tuple = IntTuple.of(1, 2, 3, 4, 5, 6);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5, 6)", tuple.toString());
         }
 
         @Test
         void arity7_toString() {
             IntTuple.IntTuple7 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5, 6, 7)", tuple.toString());
         }
 
         @Test
         void arity8_toString() {
             IntTuple.IntTuple8 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5, 6, 7, 8)", tuple.toString());
         }
 
         @Test
         void arity9_toString() {
             IntTuple.IntTuple9 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
-            assertNotNull(tuple.toString());
+            assertEquals("(1, 2, 3, 4, 5, 6, 7, 8, 9)", tuple.toString());
         }
 
         @Test
@@ -2678,7 +2615,7 @@ class IntTupleTest {
 
         @Test
         void toString_formatsValue() {
-            IntTuple.IntTuple0 empty = IntTuple.from(new int[0]);
+            var empty = assertInstanceOf(IntTuple.IntTuple0.class, IntTuple.from(new int[0]));
             assertEquals("()", empty.toString());
 
             IntTuple.IntTuple1 single = IntTuple.of(10);
@@ -2711,7 +2648,7 @@ class IntTupleTest {
 
         @Test
         void toStringTuple0() {
-            IntTuple<IntTuple0> tuple = IntTuple.from(new int[0]);
+            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             assertEquals("()", tuple.toString());
         }
 
@@ -2862,7 +2799,7 @@ class IntTupleTest {
 
         @Test
         void inheritedAggregateEmptyBehavior() {
-            final IntTuple.IntTuple0 tuple = IntTuple.from(new int[0]);
+            final var tuple = assertInstanceOf(IntTuple.IntTuple0.class, IntTuple.from(new int[0]));
 
             assertThrows(NoSuchElementException.class, tuple::min);
             assertThrows(NoSuchElementException.class, tuple::max);
@@ -3373,14 +3310,10 @@ class IntTupleTest {
             assertEquals(9, tuple9.lowerMedian());
             assertTrue(tuple9.contains(17));
         }
-    }
-
-    @Nested
-    class OptimizationVerificationTests {
 
         @Test
         void tuple0_fastPaths_preserveContract() {
-            IntTuple0 empty = IntTuple.from(new int[0]);
+            var empty = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
 
             int[] a1 = empty.toArray();
             int[] a2 = empty.toArray();
@@ -3409,7 +3342,7 @@ class IntTupleTest {
         }
 
         @Test
-        void elements_caching_returnsSameReferenceForArities1To9() {
+        void streamExportsAreIndependentForArities1To9() {
             for (int arity = 1; arity <= 9; arity++) {
                 int[] input = new int[arity];
                 for (int i = 0; i < arity; i++) {
@@ -3417,10 +3350,32 @@ class IntTupleTest {
                 }
 
                 IntTuple<?> tuple = IntTuple.from(input);
-                int[] first = tuple.elements();
-                int[] second = tuple.elements();
-                assertSame(first, second, "arity=" + arity);
+                int[] first = tuple.stream().toArray();
+                int[] second = tuple.stream().toArray();
+                assertNotSame(first, second, "arity=" + arity);
                 assertArrayEquals(input, first, "arity=" + arity);
+                first[0]++;
+                assertArrayEquals(input, second);
+                assertArrayEquals(input, tuple.toArray());
+            }
+        }
+
+        @Test
+        void evenMediansPreserveBothSignedMiddleValues() {
+            for (final int arity : new int[] { 4, 6, 8 }) {
+                for (final int lower : new int[] { Integer.MIN_VALUE + 1, -4, -1, Integer.MAX_VALUE - 2 }) {
+                    final int[] values = new int[arity];
+                    java.util.Arrays.fill(values, 0, arity / 2, Integer.MIN_VALUE);
+                    java.util.Arrays.fill(values, arity / 2, arity, Integer.MAX_VALUE);
+                    values[0] = lower;
+                    values[arity - 1] = lower + 1;
+
+                    final IntTuple<?> tuple = IntTuple.from(values);
+                    assertEquals(lower, tuple.lowerMedian());
+                    assertEquals(lower + 0.5, tuple.median());
+                    assertEquals(lower, tuple.reversed().lowerMedian());
+                    assertEquals(lower + 0.5, tuple.reversed().median());
+                }
             }
         }
 

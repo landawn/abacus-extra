@@ -2478,6 +2478,15 @@ class ArraysConversionTest {
     class ConversionContractTests {
 
         @Test
+        void charConversionPreservesPairedAndUnpairedSurrogates() {
+            final char[] units = { 'A', (char) 0xD83D, (char) 0xDE00, (char) 0xD800, Character.MAX_VALUE };
+            final int[] widened = Arrays.toInt(units);
+
+            assertArrayEquals(new int[] { 65, 55357, 56832, 55296, 65535 }, widened);
+            assertArrayEquals(units, Arrays.toChar(widened));
+        }
+
+        @Test
         void conversion_nullInputs_returnEmptyArrays() {
             assertEquals(0, Arrays.toBoolean((byte[]) null).length);
             assertEquals(0, Arrays.toBoolean((byte[][]) null).length);

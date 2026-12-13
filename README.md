@@ -44,8 +44,13 @@ Use JDK 21 or later. `abacus-common` supplies primitive collections, streams, op
 <dependencies>
     <dependency>
         <groupId>com.landawn.abacus</groupId>
+        <artifactId>abacus-common</artifactId>
+        <version>8.3.6</version>
+    </dependency>
+    <dependency>
+        <groupId>com.landawn.abacus</groupId>
         <artifactId>abacus-extra</artifactId>
-        <version>3.9.4</version>
+        <version>3.9.5</version>
     </dependency>
 </dependencies>
 ```
@@ -55,13 +60,15 @@ Use JDK 21 or later. `abacus-common` supplies primitive collections, streams, op
 Groovy DSL:
 
 ```groovy
-implementation 'com.landawn.abacus:abacus-extra:3.9.4'
+implementation 'com.landawn.abacus:abacus-common:8.3.6'
+implementation 'com.landawn.abacus:abacus-extra:3.9.5'
 ```
 
 Kotlin DSL:
 
 ```kotlin
-implementation("com.landawn.abacus:abacus-extra:3.9.4")
+implementation("com.landawn.abacus:abacus-common:8.3.6")
+implementation("com.landawn.abacus:abacus-extra:3.9.5")
 ```
 
 These examples use the checkout's versions. If that version is unavailable in your configured repository, use a published version with its corresponding requirements, or install this checkout locally using the [build instructions](#building-and-testing).
@@ -113,7 +120,7 @@ The shorter Java examples below are method-body fragments using these imports. A
 | A read-only integer sequence of arbitrary length | `ImmutableIntArray` | Indexed access, aggregates, ranges, traversal; copying or shared backing. |
 | Transform or combine arrays | `Arrays` | Primitive overloads and object helpers grouped by dimension. |
 
-`Arrays` and `ImmutableIntArray` are annotated `@Beta`; their APIs may evolve. Primitive tuples use sealed hierarchies. Their common `PrimitiveTuple` base is package-private: application code should use the public families or their nested arity-specific types.
+`Arrays` and `ImmutableIntArray` are annotated `@Beta` and their APIs may evolve. Use `PrimitiveTuple<?>` to work with mixed tuple families. It exposes `arity()`, `reversed()` and the whole-tuple functional operations. Use a specific tuple type for direct field access.
 
 ## Primitive tuples
 
@@ -144,7 +151,7 @@ For narrow types, supply the correct primitive type, for example `ByteTuple.of((
 | `arity()` | Element count, from 0 through 9. |
 | `_1`, `_2`, ... | Direct access on the corresponding nonempty nested type. |
 | `contains(value)` | Whether an equal primitive value occurs. |
-| `reversed()` | Tuple of the same arity with reversed element order. |
+| `reversed()` | Empty and single-element tuples return themselves. Larger tuples return a new tuple in reverse order. |
 | `toArray()` / `toList()` | Independent primitive array / Abacus primitive list. |
 | `forEach(action)` | Visit primitive elements in order. |
 | `stream()` | Abacus stream; `BooleanTuple` uses `Stream<Boolean>`. |
@@ -163,14 +170,14 @@ Streams and optionals belong to `com.landawn.abacus.util.stream` and `com.landaw
 | Family | `min()` / `max()` / `lowerMedian()` | `sum()` | `average()` | `median()` |
 | --- | --- | --- | --- | --- |
 | `ByteTuple` | `byte` | `int` | Abacus `OptionalDouble` | `double` |
-| `CharTuple` | `char` | `int` | Abacus `OptionalDouble` | Not available |
+| `CharTuple` | `char` | `int` | Abacus `OptionalDouble` | `double` |
 | `ShortTuple` | `short` | `int` | Abacus `OptionalDouble` | `double` |
 | `IntTuple` | `int` | `int`, checked overflow | Abacus `OptionalDouble` | `double` |
 | `LongTuple` | `long` | `long`, wrapping overflow | Abacus `OptionalDouble` | `double` |
 | `FloatTuple` | `float` | `float` | Abacus `OptionalDouble` | `double` |
 | `DoubleTuple` | `double` | `double` | Abacus `OptionalDouble` | `double` |
 
-`lowerMedian()` selects the lower middle sorted value for even sizes. `median()` averages the two middle values for even sizes. Neither changes tuple order. Character aggregates operate on UTF-16 code-unit values.
+`lowerMedian()` selects the lower middle sorted value for even sizes. `median()` averages the two middle values for even sizes. Neither changes tuple order. Character aggregates use unsigned UTF-16 code units. For example, `CharTuple.of('A', 'B').median()` is `65.5`, while `lowerMedian()` returns `'A'`.
 
 ```java
 IntTuple.IntTuple4 values = IntTuple.of(8, 2, 6, 4);
@@ -182,7 +189,11 @@ assert values.lowerMedian() == 4;
 assert values.median() == 5.0;
 ```
 
-`IntTuple.sum()` throws `ArithmeticException` if the total cannot fit in an `int`. `LongTuple.sum()` uses wrapping `long` arithmetic. Floating-point operations retain precision limits and special-value behavior; do not assume exact decimal sums or identical results after reordering. Float/double tuple equality and containment use `Float.compare` / `Double.compare`: NaN matches NaN, and positive zero differs from negative zero.
+`IntTuple.sum()` throws `ArithmeticException` if the total cannot fit in an `int`. Use `IntTuple.sumToLong()` for the exact total. `LongTuple.sum()` uses wrapping `long` arithmetic. `LongTuple.average()` rounds the exact mean to the nearest `double`, with ties to even. Reordering the values leaves the result unchanged even when a partial sum overflows.
+
+`FloatTuple.sumToDouble()` returns the double-precision total used by `average()`. It retains values that would overflow or lose precision when `sum()` rounds to a `float`. For example, adding two `Float.MAX_VALUE` elements gives a finite `double` total and an infinite `float` sum.
+
+Floating-point sums and averages can depend on element order. Float and double tuple equality and containment follow `Float.compare` and `Double.compare`. NaN matches NaN, and positive zero differs from negative zero.
 
 ### Functional operations
 
@@ -202,13 +213,20 @@ Callbacks use checked-exception-capable `Throwables` interfaces. Callback except
 
 ### Empty tuples and deprecated factories
 
-Arity 0 through 9 is supported, but the `of(...)` factories take 1 through 9 arguments; there is no zero-argument `of()`. Eight- and nine-element `of(...)` overloads are deprecated in favor of a custom type with meaningful property names.
+Each family provides `of()` for its shared empty tuple. For example, `IntTuple.of()` returns an `IntTuple.IntTuple0` with arity zero. The other overloads take one through nine values. The eight- and nine-element overloads are deprecated in favor of a custom type with meaningful property names.
 
 Deprecated `from(primitiveArray)` chooses arity at runtime. Null or empty input produces a shared empty tuple; more than nine elements throws `IllegalArgumentException`. Input values are copied. Prefer `of(...)` for known arities.
 
-In legacy code, assign `from` results to a family wildcard such as `IntTuple<?>` unless the exact length is guaranteed. The generic return type does not verify arity: assigning a two-element result to `IntTuple.IntTuple3` causes `ClassCastException`.
+`from` now returns a family wildcard such as `IntTuple<?>`. Code that assigned its result directly to an arity-specific type must use `of(...)` or check the result with a pattern match.
 
-For empty numeric tuples, `sum()` is zero and `average()` is empty. `min()`, `max()`, `lowerMedian()`, and `median()` (where available) throw `NoSuchElementException`. An empty tuple's `toOptional()` remains present because the tuple itself is a value.
+```java
+IntTuple<?> tuple = IntTuple.from(new int[] {4, 8});
+if (tuple instanceof IntTuple.IntTuple2 pair) {
+    assert pair._1 == 4 && pair._2 == 8;
+}
+```
+
+For empty numeric tuples, all sums are zero and `average()` is empty. `min()`, `max()`, `lowerMedian()`, and `median()` throw `NoSuchElementException`. An empty tuple's `toOptional()` remains present because the tuple itself is a value.
 
 ## Point and value records
 
@@ -261,31 +279,34 @@ assert snapshot.get(0) == 10; // defensive copy
 assert shared.get(0) == 99;   // shared backing
 
 ImmutableIntArray middle = snapshot.subArray(1, 3); // [20, 30]
-int[] exported = snapshot.copyOfRange(0, snapshot.length());
+int[] exported = snapshot.toArray();
 exported[0] = -1;
 assert snapshot.get(0) == 10;
 ```
 
-Prefer `copyOf` if the source may change. Use `unsafeWrap` only when you control source-array access throughout the wrapper's lifetime. Both accept null and produce an empty wrapper.
+Prefer `copyOf` if the source may change. Use `unsafeWrap` only when you control source-array access throughout the wrapper's lifetime. Both treat null as an empty array. To snapshot a small part of a large array, use `copyOf(source, from, to)` to copy only that range.
 
 | Method | Contract |
 | --- | --- |
 | `copyOf(int[])` | Defensive copy; null becomes empty. |
+| `copyOf(int[], from, to)` | Independent wrapper for the selected range. Only `[0, 0)` is valid for a null source. |
 | `unsafeWrap(int[])` | Retains input storage; external changes remain visible. |
 | `length()`, `isEmpty()` | Size and emptiness. |
 | `get(index)` | Zero-based access; invalid index throws `ArrayIndexOutOfBoundsException`. |
 | `contains(value)` | Linear search by value. |
 | `min()`, `max()` | Extremum; empty input throws `NoSuchElementException`. |
 | `sum()` | `int` total; zero for empty input; overflow throws `ArithmeticException`. |
+| `sumToLong()` | Exact `long` total for any input, including zero for an empty array. |
 | `average()` | Abacus `OptionalDouble`, empty when there are no values. |
 | `forEach(action)` | Visit elements in index order. |
 | `forEachIndexed(action)` | Callback receives `(index, value)`. |
 | `stream()` | Fresh Abacus `IntStream` over backing storage. |
+| `toArray()` | Independent `int[]` containing all current values. |
 | `subArray(from, to)` | Independent wrapper containing a copied range. |
 | `copyOfRange(from, to)` | Independent plain `int[]` containing a copied range. |
 | `equals`, `hashCode`, `toString` | Ordered content comparison and readable contents. |
 
-Ranges are half-open, `[from, to)`, with `0 <= from <= to <= length()`. Equal endpoints produce an empty result. Invalid ranges throw `IndexOutOfBoundsException`; results are never padded. Export all values with `copyOfRange(0, length())`.
+Ranges are half-open, `[from, to)`, with `0 <= from <= to <= length()`. Equal endpoints produce an empty result. Invalid ranges throw `IndexOutOfBoundsException`. Results are never padded. Calling `toArray()` has the same effect as `copyOfRange(0, length())`.
 
 ```java
 ImmutableIntArray numbers = ImmutableIntArray.copyOf(new int[] {10, 20, 30});
@@ -295,7 +316,7 @@ assert numbers.stream().filter(value -> value >= 20).sum() == 50;
 numbers.forEachIndexed((index, value) -> System.out.println(index + ": " + value));
 ```
 
-Every `stream()` call returns a fresh, single-use stream. Nonempty streams read backing storage directly, so unsafe wrappers can expose external mutations during traversal. After a terminal operation or close, obtain another stream. External writes also change equality/hash codes; do not use shared wrappers as hash keys while mutation remains possible.
+Every `stream()` call returns a fresh, single-use stream. Nonempty streams read backing storage directly, so unsafe wrappers can expose external mutations during traversal. After a terminal operation or close, obtain another stream. External writes can also change equality and hash codes. Avoid using a shared wrapper as a hash key while its source can change.
 
 ## Array operations
 
@@ -459,7 +480,9 @@ Arrays.mutateViaFlatArray(values, flat -> java.util.Arrays.sort(flat));
 
 The action is skipped for a null/empty outer array. For a nonempty outer array containing only null/empty rows, it runs once with an empty flat array. Copy-back happens only after the action returns normally.
 
-This is not a general transaction: direct writes to the original array or shared object elements are not rolled back. Do not change original array structure inside the callback. When multiple positions reference the same row, copy-back proceeds in index order and the last copy wins. Temporary storage is proportional to total element count.
+Copy-back reads each row or plane reference as it reaches that position. If several positions share a row, the last copy wins. Replacing a row in the callback can change the destination or leave too few flat elements for a later row. If a copy fails, earlier writes remain in place. Direct changes to the source or shared objects also remain visible if the callback throws.
+
+The flat array has one slot per logical element, including repeats. Counting and copying can reuse work for large shared planes. Temporary caches are local to the operation, so later calls observe changes to the source.
 
 ### Inspecting shape and printing
 
@@ -474,7 +497,7 @@ String printed = Arrays.println(ragged);
 
 `totalElementCount` counts innermost elements, not rows. Null/empty arrays contribute zero. `minRowLength` treats null rows as length zero; both row-length methods return zero for null/empty outer arrays. Object equivalents are `Arrays.ff.totalElementCount`, `Arrays.fff.totalElementCount`, and 2D `Arrays.ff.minRowLength` / `maxRowLength`.
 
-`println` prints to the console and returns the formatted text. Multidimensional output uses `\n` and indentation. It is not a formatting-only operation; avoid using it merely to obtain a string when console output is unwanted.
+`println` returns the text it prints, excluding the final platform line separator. The selected overload controls indentation. The 1D overload adds no internal line breaks. The 2D and 3D overloads separate outer entries with `",\n "`, and the 3D overload separates rows within a plane with `",\n  "`. Array-valued elements expand by content. Cycles appear as `[...]`, and repeated references outside the current path expand each time.
 
 ### Nulls, runtime types, and exceptions
 
@@ -521,7 +544,7 @@ Array transformations provide no synchronization or atomicity. Share immutable v
 | `Arrays` ambiguity or missing method | Import Abacus `Arrays`, qualify JDK calls, and use `f` / `ff` / `fff` for object methods. |
 | Cannot assign `average()` to `double` | It returns Abacus `OptionalDouble`; handle emptiness or supply a fallback. |
 | Tuple `map` receives an unexpected type | One-argument callbacks receive the tuple; use element traversal or pair/triple component overloads. |
-| `ClassCastException` from tuple creation | Deprecated `from` was assigned to the wrong arity. Prefer `of` or a family wildcard. |
+| Assignment from `from(array)` fails to compile | Use a family wildcard and check the arity with `instanceof`, or use `of` for a known arity. |
 | Object map/zip rejects a result | Supply a target class broad enough for all result values. |
 | Reshape creates a short final row | Intentional: reshape does not pad. |
 | Zip drops trailing elements | Use the overload with defaults to extend to the longest input. |
@@ -560,7 +583,7 @@ mvn javadoc:javadoc
 
 Maven discovers `*Test.java` classes and excludes the `slow-test` tag by default. Test failures fail the build. In PowerShell, quote comma-separated selections: `mvn '-Dtest=IntTupleTest,ArraysShapeTest' test`.
 
-The main JAR is `target/abacus-extra-3.9.0.jar`. Coverage is at `target/site/jacoco/index.html`; consult Javadoc command output for the generated `apidocs/index.html` location. Packaging attaches sources and Javadoc. GPG signing is bound to `verify`; use `-Dgpg.skip=true` for local `verify` or `install` runs when signing is not intended.
+The main JAR is `target/abacus-extra-3.9.5.jar`. Coverage is at `target/site/jacoco/index.html`. Consult Javadoc command output for the generated `apidocs/index.html` location. Packaging attaches sources and Javadoc. GPG signing is bound to `verify`. Use `-Dgpg.skip=true` for local `verify` or `install` runs when signing is not intended.
 
 See [the test guide](src/test/README.md) for test organization/coverage, and [tools/README.md](tools/README.md) and [scripts/README.md](scripts/README.md) for optional maintenance tooling.
 

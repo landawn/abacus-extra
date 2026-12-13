@@ -34,9 +34,11 @@ import com.landawn.abacus.util.stream.ShortStream;
 /**
  * Base class for immutable tuples of primitive {@code short} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Prefer the {@code of(...)} factory
- * overloads to create a specific arity; {@link #from(short[])} is deprecated and retained only for
- * compatibility. The base class supplies aggregate, reversal, containment, conversion, streaming, and
+ * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the shared empty tuple
+ * or pass individual values to the corresponding {@code of(...)} overload. The deprecated
+ * {@link #from(short[])} factory remains available for compatibility.</p>
+ *
+ * <p>This class defines aggregate, reversal, containment, conversion, streaming, and
  * {@link #forEach(Throwables.ShortConsumer) forEach} iteration helpers (with element-unpacking
  * {@code accept}/{@code map}/{@code filter} overloads on {@link ShortTuple2} and {@link ShortTuple3}),
  * along with inherited whole-tuple helpers
@@ -47,7 +49,8 @@ import com.landawn.abacus.util.stream.ShortStream;
  *
  * <p>Arity-specific nested types ({@code ShortTuple1} through {@code ShortTuple9}) expose their components as
  * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types; all instances are immutable.</p>
+ * the built-in nested types. Each tuple stores its values directly in those fields. Arrays and lists returned by
+ * {@link #toArray()} and {@link #toList()} are independent copies.</p>
  *
  * <p><b>Numeric semantics:</b> Values are signed {@code short}s (range {@code -32768} to {@code 32767}).
  * {@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code short}; {@link #sum()}
@@ -70,15 +73,27 @@ import com.landawn.abacus.util.stream.ShortStream;
 public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends PrimitiveTuple<TP>
         permits ShortTuple0, ShortTuple1, ShortTuple2, ShortTuple3, ShortTuple4, ShortTuple5, ShortTuple6, ShortTuple7, ShortTuple8, ShortTuple9 {
 
-    /** Internal element storage for non-empty tuples; lazily initialized when {@link #elements()} is first called. */
-    volatile short[] elements;
-
     /**
      * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
      * This constructor is not intended for direct use. Use the static factory methods
      * such as {@link #of(short)}, {@link #of(short, short)}, etc., to create tuple instances.
      */
     ShortTuple() {
+    }
+
+    /**
+     * Returns the shared empty {@code short} tuple.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * ShortTuple.ShortTuple0 empty = ShortTuple.of();
+     * empty.arity();   // returns 0
+     * }</pre>
+     *
+     * @return the immutable tuple of arity zero
+     */
+    public static ShortTuple0 of() {
+        return ShortTuple0.EMPTY;
     }
 
     /**
@@ -378,89 +393,46 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * Creates a ShortTuple from an array of short values.
-     * <p>
-     * The size of the returned tuple depends on the length of the input array.
-     * This factory method supports arrays with 0 to 9 elements. For {@code null} or empty
-     * arrays, returns the shared empty tuple. For arrays with 1-9 elements, returns the
-     * corresponding {@code ShortTuple1}..{@code ShortTuple9} instance. The values are copied
-     * into the new tuple; subsequent modifications to the input array do not affect it.
-     * </p>
+     * Copies up to nine values into a tuple whose arity is determined by the array length.
+     * A null or empty array yields the shared empty tuple. Later writes to the array do
+     * not change the tuple.
+     *
+     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code ShortTuple<?>}
+     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Typical 3-element array
-     * short[] values = {1, 2, 3};
-     * ShortTuple.ShortTuple3 t3 = ShortTuple.from(values);
-     * assert t3._1 == 1;
-     * assert t3._3 == 3;
-     *
-     * // Typical 1-element array
-     * ShortTuple.ShortTuple1 t1 = ShortTuple.from(new short[]{42});
-     * assert t1._1 == 42;
-     *
-     * // Edge: null input returns the empty tuple
-     * ShortTuple<?> fromNull = ShortTuple.from(null);
-     * fromNull.arity();                  // returns 0
-     *
-     * // Edge: empty array returns the empty tuple
-     * ShortTuple<?> fromEmpty = ShortTuple.from(new short[0]);
-     * fromEmpty.toString();              // returns "()"
-     *
-     * // Edge: array length > 9 throws IllegalArgumentException
-     * ShortTuple.from(new short[10]); // throws IllegalArgumentException
+     * short[] values = {1, 2};
+     * ShortTuple<?> tuple = ShortTuple.from(values);
+     * if (tuple instanceof ShortTuple.ShortTuple2 pair) {
+     *     assert pair._1 == values[0] && pair._2 == values[1];
+     * }
+     * ShortTuple.from(null).arity();   // returns 0
+     * ShortTuple.from(new short[10]);   // throws IllegalArgumentException
      * }</pre>
      *
-     * <p><b>&#9888;&#65039; Warning:</b> The runtime tuple implementation is chosen solely by {@code values} being {@code null} or by {@code values.length}.
-     * The generic return type is only type-safe when assigned to the matching arity-specific subtype,
-     * or to the base tuple type. Assigning to the wrong arity-specific subtype will result in a
-     * {@link ClassCastException} at the assignment site.</p>
-     *
-     * @param <TP> the base tuple type or matching arity-specific subtype expected by the caller
-     * @param values the array of short values; may be {@code null} or empty, in which case the shared empty tuple is returned
-     * @return a {@code ShortTuple} of the appropriate arity containing the array values, or the shared empty tuple if the array is {@code null} or empty
-     * @throws IllegalArgumentException if {@code values} has more than 9 elements
-     * @deprecated Use the {@code of(...)} factory methods instead; this method may be removed in a future release.
+     * @param values the values in encounter order, or {@code null} for an empty tuple
+     * @return the tuple of the corresponding arity
+     * @throws IllegalArgumentException if the array has more than nine elements
+     * @deprecated Prefer the {@code of(...)} overloads when the arity is known.
+     * @see #of()
      * @see #of(short)
      */
     @Deprecated
-    @SuppressWarnings({ "unchecked" })
-    public static <TP extends ShortTuple<TP>> TP from(final short[] values) throws IllegalArgumentException {
-        if (values == null || values.length == 0) {
-            return (TP) ShortTuple0.EMPTY;
-        }
-
-        switch (values.length) {
-            case 1:
-                return (TP) ShortTuple.of(values[0]);
-
-            case 2:
-                return (TP) ShortTuple.of(values[0], values[1]);
-
-            case 3:
-                return (TP) ShortTuple.of(values[0], values[1], values[2]);
-
-            case 4:
-                return (TP) ShortTuple.of(values[0], values[1], values[2], values[3]);
-
-            case 5:
-                return (TP) ShortTuple.of(values[0], values[1], values[2], values[3], values[4]);
-
-            case 6:
-                return (TP) ShortTuple.of(values[0], values[1], values[2], values[3], values[4], values[5]);
-
-            case 7:
-                return (TP) ShortTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
-
-            case 8:
-                return (TP) ShortTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
-
-            case 9:
-                return (TP) ShortTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-
-            default:
-                throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
-        }
+    public static ShortTuple<?> from(final short[] values) throws IllegalArgumentException {
+        return switch (values == null ? 0 : values.length) {
+            case 0 -> of();
+            case 1 -> of(values[0]);
+            case 2 -> of(values[0], values[1]);
+            case 3 -> of(values[0], values[1], values[2]);
+            case 4 -> of(values[0], values[1], values[2], values[3]);
+            case 5 -> of(values[0], values[1], values[2], values[3], values[4]);
+            case 6 -> of(values[0], values[1], values[2], values[3], values[4], values[5]);
+            case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+            case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
+            case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
+            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+        };
     }
 
     /**
@@ -482,7 +454,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * neg.min();                         // returns -3
      *
      * // Edge: empty tuple throws
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.min();                       // throws NoSuchElementException
      * }</pre>
      *
@@ -492,15 +464,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @see #median()
      * @see #lowerMedian()
      */
-    public short min() throws NoSuchElementException {
-        final short[] a = elements();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute min() for an empty tuple");
-        }
-
-        return N.min(a);
-    }
+    public abstract short min() throws NoSuchElementException;
 
     /**
      * Returns the maximum (largest) short value in this tuple.
@@ -521,7 +485,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * neg.max();                         // returns -1
      *
      * // Edge: empty tuple throws
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.max();                       // throws NoSuchElementException
      * }</pre>
      *
@@ -531,22 +495,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @see #median()
      * @see #lowerMedian()
      */
-    public short max() throws NoSuchElementException {
-        final short[] a = elements();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute max() for an empty tuple");
-        }
-
-        return N.max(a);
-    }
+    public abstract short max() throws NoSuchElementException;
 
     /**
      * Returns the sum of all short values in this tuple as an {@code int}.
      * <p>
-     * While this tuple stores short values, the sum is returned as an {@code int}
-     * to prevent overflow when adding multiple short values together. For an empty
-     * tuple the sum is {@code 0}.
+     * With at most nine signed {@code short} values, the total always fits in an
+     * {@code int}. An empty tuple has a sum of zero.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -559,7 +514,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * pair.sum();                        // returns 40000
      *
      * // Edge: empty tuple returns 0
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.sum();                       // returns 0
      *
      * // Edge: negative values cancel
@@ -570,15 +525,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @return the sum of all short values in this tuple as an {@code int}; {@code 0} for an empty tuple
      * @see #average()
      */
-    public int sum() {
-        return N.sum(elements());
-    }
+    public abstract int sum();
 
     /**
      * Returns the average of all short values in this tuple as an {@code OptionalDouble}.
      * <p>
-     * The arithmetic mean is represented as a {@code double}, including any fractional part.
-     * The optional distinguishes an empty tuple from a non-empty tuple whose mean is zero.
+     * The exact {@code int} sum is divided by the arity in {@code double} precision.
+     * An empty tuple yields {@link OptionalDouble#empty()}.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -594,18 +547,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * single.average();                  // returns OptionalDouble.of(7.0)
      *
      * // Edge: empty tuple returns an empty OptionalDouble
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.average();                   // returns OptionalDouble.empty()
      * }</pre>
      *
      * @return the average of all short values in this tuple as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if this tuple is empty
      * @see #sum()
      */
-    public OptionalDouble average() {
-        final short[] a = elements();
-
-        return a.length == 0 ? OptionalDouble.empty() : OptionalDouble.of(N.average(a));
-    }
+    public abstract OptionalDouble average();
 
     /**
      * Returns the conventional statistical median of this tuple as a {@code double}.
@@ -634,7 +583,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * double singleMedian = single.median();   // 7.0
      *
      * // empty tuple -> throws NoSuchElementException
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.median();   // throws NoSuchElementException
      * }</pre>
      *
@@ -642,19 +591,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @throws NoSuchElementException if the tuple is empty
      * @see #lowerMedian()
      */
-    public double median() throws NoSuchElementException {
-        final short[] a = toArray();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute median() for an empty tuple");
-        }
-
-        // Sort the detached copy directly instead of retaining a cache and copying it again for selection.
-        java.util.Arrays.sort(a);
-        final int middle = a.length / 2;
-
-        return a.length % 2 == 0 ? (a[middle - 1] + a[middle]) / 2d : a[middle];
-    }
+    public abstract double median() throws NoSuchElementException;
 
     /**
      * Returns the lower median of this tuple as a signed {@code short}.
@@ -684,7 +621,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * short negMedian = neg.lowerMedian();   // -20 (sorted: -30, -20, -10)
      *
      * // empty tuple -> throws NoSuchElementException
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.lowerMedian();   // throws NoSuchElementException
      * }</pre>
      *
@@ -695,25 +632,11 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @see #median()
      * @see N#lowerMedian(short...)
      */
-    public short lowerMedian() throws NoSuchElementException {
-        final short[] a = toArray();
-
-        if (a.length == 0) {
-            throw new NoSuchElementException("Cannot compute lowerMedian() for an empty tuple");
-        }
-
-        java.util.Arrays.sort(a);
-
-        return a[(a.length - 1) / 2];
-    }
+    public abstract short lowerMedian() throws NoSuchElementException;
 
     /**
-     * Returns a tuple with the elements in reverse order.
-     * <p>
-     * Non-empty built-in tuples return a new tuple instance of the same arity-specific
-     * subtype with all elements in reversed order; the empty tuple returns itself. The
-     * original tuple remains unchanged as tuples are immutable.
-     * </p>
+     * Returns a tuple of the same type with the elements in reverse order.
+     * Empty and single-element tuples return themselves. Larger tuples return a new instance.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -726,17 +649,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * ShortTuple.ShortTuple3 rev3 = t3.reversed();
      * rev3.toString();                   // returns "(3, 2, 1)"
      *
-     * // single-element tuple reverses to an equal tuple
      * ShortTuple.ShortTuple1 t1 = ShortTuple.of((short) 9);
-     * assert t1.reversed()._1 == 9;
+     * assert t1.reversed() == t1;
      *
      * // Edge: empty tuple - returns the same instance
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.reversed().arity();           // returns 0
      * }</pre>
      *
      * @return a tuple of the same arity with the elements in reverse order
      */
+    @Override
     public abstract TP reversed();
 
     /**
@@ -757,7 +680,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * dup.contains((short) 10);          // returns true
      *
      * // Edge: empty tuple never contains anything
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.contains((short) 0);         // returns false
      *
      * // Edge: negative value search
@@ -790,7 +713,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * pair.toArray();                    // returns [10, 20]
      *
      * // Edge: empty tuple returns zero-length array
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * assert empty.toArray().length == 0;
      *
      * // Edge: single element
@@ -802,9 +725,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @see #toList()
      * @see #stream()
      */
-    public short[] toArray() {
-        return elements().clone();
-    }
+    public abstract short[] toArray();
 
     /**
      * Returns a new {@link ShortList} containing all elements of this tuple.
@@ -825,7 +746,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * pair.toList().get(1);              // returns 20
      *
      * // Edge: empty tuple gives empty list
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.toList().size();             // returns 0
      *
      * // Edge: list is mutable but independent - adding does not affect tuple
@@ -868,7 +789,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * assert visited.equals(expected);   // same encounter order as the tuple
      *
      * // Edge: empty tuple - consumer is never called
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * java.util.concurrent.atomic.AtomicInteger cnt = new java.util.concurrent.atomic.AtomicInteger();
      * empty.forEach(v -> cnt.incrementAndGet());   // action not invoked (empty tuple)
      * cnt.get();                                   // returns 0
@@ -883,13 +804,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @throws E if {@code action} throws while processing an element of this tuple
      * @see #stream()
      */
-    public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
-        N.checkArgNotNull(action, cs.action);
-
-        for (final short element : elements()) {
-            action.accept(element);
-        }
-    }
+    public abstract <E extends Exception> void forEach(Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
      * Returns a {@link ShortStream} of all elements in this tuple.
@@ -908,7 +823,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * pair.stream().max().getAsShort();  // returns 20
      *
      * // Edge: empty tuple produces empty stream
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
+     * ShortTuple<?> empty = ShortTuple.of();
      * empty.stream().sum();              // returns 0
      * empty.stream().count();            // returns 0
      *
@@ -922,17 +837,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @see #toList()
      */
     public ShortStream stream() {
-        final short[] a = elements;
-
-        return ShortStream.of(a != null ? a : toArray());
+        return ShortStream.of(toArray());
     }
 
     /**
-     * Returns a hash code value for this tuple.
-     * <p>
-     * The hash code is content-based and consistent with {@link #equals(Object)}:
-     * equal tuples produce equal hash codes.
-     * </p>
+     * Returns an order-sensitive hash code. For a non-empty tuple, start with zero and
+     * apply {@code hash = 31 * hash + value} to each signed element in order using
+     * {@code int} arithmetic. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -941,33 +852,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * boolean same = a.hashCode() == b.hashCode(); // true
      *
      * // Edge: empty tuple has a stable hash
-     * ShortTuple<?> empty = ShortTuple.from(new short[0]);
-     * empty.hashCode();                  // does not throw
+     * ShortTuple<?> empty = ShortTuple.of();
+     * empty.hashCode();                  // returns 1
      *
      * // Edge: single-element tuple
      * ShortTuple.ShortTuple1 t1 = ShortTuple.of((short) 0);
-     * t1.hashCode();                     // does not throw
+     * t1.hashCode();                     // returns 0
      * }</pre>
      *
      * @return a hash code value for this tuple
      * @see #equals(Object)
      */
     @Override
-    public int hashCode() {
-        final short[] a = elements();
-
-        if (a.length == 0) {
-            return 1;
-        }
-
-        int result = a[0];
-
-        for (int i = 1; i < a.length; i++) {
-            result = 31 * result + a[i];
-        }
-
-        return result;
-    }
+    public abstract int hashCode();
 
     /**
      * Compares this tuple to the specified object for equality.
@@ -1005,62 +902,22 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @see #hashCode()
      */
     @Override
-    public boolean equals(final Object obj) {
-        if (this == obj) {
-            return true;
-        } else if (obj == null || !(this.getClass().equals(obj.getClass()))) {
-            return false;
-        } else {
-            return N.equals(elements(), ((ShortTuple<?>) obj).elements());
-        }
-    }
+    public abstract boolean equals(Object obj);
 
     /**
      * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
      * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
-     * <p>The arity-specific subclasses override this method with an equivalent specialized implementation.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * ShortTuple.of((short) 1, (short) 2, (short) 3).toString();   // returns "(1, 2, 3)"
-     * ShortTuple.from(new short[0]).toString();   // returns "()"
+     * ShortTuple.of().toString();   // returns "()"
      * }</pre>
      *
      * @return a string representation of this tuple
      */
     @Override
-    public String toString() {
-        final short[] a = elements();
-
-        if (a.length == 0) {
-            return "()";
-        }
-
-        final StringBuilder sb = Objectory.createStringBuilder();
-
-        try {
-            sb.append('(').append(a[0]);
-
-            for (int i = 1; i < a.length; i++) {
-                sb.append(", ").append(a[i]);
-            }
-
-            return sb.append(')').toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    /**
-     * Returns the internal array containing all short elements in this tuple.
-     * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-     * Modifying the returned array will compromise the immutability of this tuple.
-     * Use {@link #toArray()} instead if you need an array that can be safely modified.
-     * </p>
-     *
-     * @return the internal array of short elements
-     */
-    abstract short[] elements();
+    public abstract String toString();
 
     private static short minOf(final short a, final short b) {
         return a <= b ? a : b;
@@ -1075,8 +932,8 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * <p>
      * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
      * {@link ShortTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private; callers obtain the shared instance via {@link #from(short[])} with a
-     * {@code null} or zero-length array. {@link #sum()} returns 0 and {@link #average()} returns an empty {@code OptionalDouble}, while
+     * remains package-private. Use {@link ShortTuple#of()} to obtain the shared instance.
+     * {@link #sum()} returns 0 and {@link #average()} returns an empty {@code OptionalDouble}, while
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw {@link java.util.NoSuchElementException}.
      * </p>
      */
@@ -1087,7 +944,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
 
         /**
          * Package-private constructor for internal use only; the empty tuple is exposed as a shared
-         * singleton via {@link ShortTuple#from(short[])}.
+         * singleton via {@link ShortTuple#of()}.
          */
         ShortTuple0() {
         }
@@ -1251,16 +1108,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         @Override
         public boolean equals(final Object obj) {
             return obj instanceof ShortTuple0;
-        }
-
-        /**
-         * Returns the shared empty short array.
-         *
-         * @return an empty short array
-         */
-        @Override
-        short[] elements() {
-            return N.EMPTY_SHORT_ARRAY;
         }
     }
 
@@ -1474,32 +1321,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple1 with the same element.
-         * Since this tuple has only one element, reversing has no effect on the contained value.
+         * Returns this tuple because its only element stays in place.
          *
-         * <p><b>Usage Examples:</b></p>
-         * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 42);
-         * ShortTuple.ShortTuple1 rev = t.reversed();
-         * // rev._1 == 42  (same value, new instance)
-         *
-         * ShortTuple.ShortTuple1 neg = ShortTuple.of((short) -1);
-         * ShortTuple.ShortTuple1 negRev = neg.reversed();
-         * // negRev._1 == -1
-         *
-         * ShortTuple.ShortTuple1 maxVal = ShortTuple.of(Short.MAX_VALUE);
-         * ShortTuple.ShortTuple1 maxRev = maxVal.reversed();
-         * // maxRev._1 == Short.MAX_VALUE
-         *
-         * ShortTuple.ShortTuple1 dup = ShortTuple.of((short) 0);
-         * // dup.reversed()._1 == 0
-         * }</pre>
-         *
-         * @return a new ShortTuple.ShortTuple1 with the same element
+         * @return {@code this}
          */
         @Override
         public ShortTuple1 reversed() {
-            return new ShortTuple1(_1);
+            return this;
         }
 
         /**
@@ -1626,27 +1454,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
             N.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
-        }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1 };
-            }
-
-            return a;
         }
     }
 
@@ -1819,7 +1626,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2) / 2d);
+            return OptionalDouble.of(sum() / 2d);
         }
 
         /**
@@ -1840,7 +1647,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            return (_1 + _2) / 2d;
+            return sum() / 2d;
         }
 
         /**
@@ -2170,27 +1977,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         public short[] toArray() {
             return new short[] { _1, _2 };
         }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1, _2 };
-            }
-
-            return a;
-        }
     }
 
     /**
@@ -2362,7 +2148,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3) / 3d);
+            return OptionalDouble.of(sum() / 3d);
         }
 
         /**
@@ -2411,7 +2197,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public short lowerMedian() {
-            return (short) Math.max(Math.min(_1, _2), Math.min(Math.max(_1, _2), _3));
+            return (short) IntegralMedian.of(_1, _2, _3);
         }
 
         /**
@@ -2650,7 +2436,8 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * _1 + _2)) + _3;
+            int result = 31 * _1 + _2;
+            return 31 * result + _3;
         }
 
         /**
@@ -2715,27 +2502,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         @Override
         public short[] toArray() {
             return new short[] { _1, _2, _3 };
-        }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1, _2, _3 };
-            }
-
-            return a;
         }
     }
 
@@ -2899,7 +2665,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4) / 4d);
+            return OptionalDouble.of(sum() / 4d);
         }
 
         /**
@@ -2917,14 +2683,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            // 4-element sorting-network selection: pairwise order (_1, _2) and (_3, _4);
-            // the two middle values are max(lo1, lo2) and min(hi1, hi2).
-            final short lo1 = minOf(_1, _2);
-            final short hi1 = maxOf(_1, _2);
-            final short lo2 = minOf(_3, _4);
-            final short hi2 = maxOf(_3, _4);
-
-            return (maxOf(lo1, lo2) + minOf(hi1, hi2)) / 2d;
+            return IntegralMedian.of(_1, _2, _3, _4);
         }
 
         /**
@@ -2941,14 +2700,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public short lowerMedian() {
-            // 4-element sorting-network selection: pairwise order (_1, _2) and (_3, _4);
-            // the lower middle value is min(max(lo1, lo2), min(hi1, hi2)).
-            final short lo1 = minOf(_1, _2);
-            final short hi1 = maxOf(_1, _2);
-            final short lo2 = minOf(_3, _4);
-            final short hi2 = maxOf(_3, _4);
-
-            return minOf(maxOf(lo1, lo2), minOf(hi1, hi2));
+            return (short) IntegralMedian.lower(_1, _2, _3, _4);
         }
 
         /**
@@ -3044,7 +2796,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * _1 + _2) + _3)) + _4;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            return 31 * result + _4;
         }
 
         /**
@@ -3102,27 +2856,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         @Override
         public short[] toArray() {
             return new short[] { _1, _2, _3, _4 };
-        }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1, _2, _3, _4 };
-            }
-
-            return a;
         }
     }
 
@@ -3290,7 +3023,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5) / 5d);
+            return OptionalDouble.of(sum() / 5d);
         }
 
         /**
@@ -3326,34 +3059,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public short lowerMedian() {
-            // Optimal 6-comparison register selection network for median of 5:
-            // order (_1, _2) -> (a, b) and (_3, _4) -> (c, d), drop min(a, c) (which is <= at least 3 elements),
-            // pair its partner with _5 -> (e, f), then select the 2nd smallest of the remaining two ordered pairs.
-            final short a, b, c, d;
-            if (_1 <= _2) {
-                a = _1;
-                b = _2;
-            } else {
-                a = _2;
-                b = _1;
-            }
-            if (_3 <= _4) {
-                c = _3;
-                d = _4;
-            } else {
-                c = _4;
-                d = _3;
-            }
-
-            if (a < c) {
-                final short e = b <= _5 ? b : _5;
-                final short f = b <= _5 ? _5 : b;
-                return e < c ? (c < f ? c : f) : (e < d ? e : d);
-            } else {
-                final short e = d <= _5 ? d : _5;
-                final short f = d <= _5 ? _5 : d;
-                return e < a ? (a < f ? a : f) : (e < b ? e : b);
-            }
+            return (short) IntegralMedian.of(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -3450,7 +3156,10 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4)) + _5;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            return 31 * result + _5;
         }
 
         /**
@@ -3508,27 +3217,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         @Override
         public short[] toArray() {
             return new short[] { _1, _2, _3, _4, _5 };
-        }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1, _2, _3, _4, _5 };
-            }
-
-            return a;
         }
     }
 
@@ -3700,7 +3388,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6) / 6d);
+            return OptionalDouble.of(sum() / 6d);
         }
 
         /**
@@ -3718,49 +3406,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            // Register selection network for the two middle ranks (2 and 3) without array allocation.
-            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
-            short t;
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            if (v0 > v2) {
-                t = v0;
-                v0 = v2;
-                v2 = t;
-            }
-            if (v1 > v4) {
-                t = v1;
-                v1 = v4;
-                v4 = t;
-            }
-            if (v3 > v5) {
-                t = v3;
-                v3 = v5;
-                v5 = t;
-            }
-            v1 = maxOf(v0, v1);
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            v4 = minOf(v4, v5);
-            v2 = maxOf(v1, v2);
-            v3 = minOf(v3, v4);
-            return (v2 + v3) / 2d;
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3777,50 +3423,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public short lowerMedian() {
-            // Register selection network for rank 2 without array allocation.
-            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6;
-            short t;
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            if (v0 > v2) {
-                t = v0;
-                v0 = v2;
-                v2 = t;
-            }
-            if (v1 > v4) {
-                t = v1;
-                v1 = v4;
-                v4 = t;
-            }
-            if (v3 > v5) {
-                t = v3;
-                v3 = v5;
-                v5 = t;
-            }
-            v1 = maxOf(v0, v1);
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            v4 = minOf(v4, v5);
-            v2 = maxOf(v1, v2);
-            v3 = minOf(v3, v4);
-            v2 = minOf(v2, v3);
-            return v2;
+            return (short) IntegralMedian.lower(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3918,7 +3521,11 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5)) + _6;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            return 31 * result + _6;
         }
 
         /**
@@ -3976,27 +3583,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         @Override
         public short[] toArray() {
             return new short[] { _1, _2, _3, _4, _5, _6 };
-        }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1, _2, _3, _4, _5, _6 };
-            }
-
-            return a;
         }
     }
 
@@ -4171,14 +3757,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * t3.average();   // returns OptionalDouble.of(1.0)
          *
          * ShortTuple.ShortTuple7 t4 = ShortTuple.of((short)0, (short)0, (short)0, (short)1, (short)1, (short)1, (short)1);
-         * t4.average();   // returns OptionalDouble.of(~0.5714) (4.0 / 7.0)
+         * t4.average();   // returns OptionalDouble.of(4.0 / 7.0)
          * }</pre>
          *
          * @return the average of all seven short values as an {@code OptionalDouble}
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7) / 7d);
+            return OptionalDouble.of(sum() / 7d);
         }
 
         /**
@@ -4213,66 +3799,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public short lowerMedian() {
-            // Register selection network for rank 3 without array allocation.
-            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7;
-            short t;
-            if (v1 > v2) {
-                t = v1;
-                v1 = v2;
-                v2 = t;
-            }
-            if (v3 > v4) {
-                t = v3;
-                v3 = v4;
-                v4 = t;
-            }
-            if (v5 > v6) {
-                t = v5;
-                v5 = v6;
-                v6 = t;
-            }
-            if (v0 > v2) {
-                t = v0;
-                v0 = v2;
-                v2 = t;
-            }
-            if (v3 > v5) {
-                t = v3;
-                v3 = v5;
-                v5 = t;
-            }
-            if (v4 > v6) {
-                t = v4;
-                v4 = v6;
-                v6 = t;
-            }
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            v2 = minOf(v2, v6);
-            if (v0 > v4) {
-                t = v0;
-                v0 = v4;
-                v4 = t;
-            }
-            if (v1 > v5) {
-                t = v1;
-                v1 = v5;
-                v5 = t;
-            }
-            v3 = maxOf(v0, v3);
-            v2 = minOf(v2, v5);
-            v3 = maxOf(v1, v3);
-            v2 = minOf(v2, v4);
-            v3 = maxOf(v2, v3);
-            return v3;
+            return (short) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -4378,7 +3905,12 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6)) + _7;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            return 31 * result + _7;
         }
 
         /**
@@ -4441,27 +3973,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         @Override
         public short[] toArray() {
             return new short[] { _1, _2, _3, _4, _5, _6, _7 };
-        }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1, _2, _3, _4, _5, _6, _7 };
-            }
-
-            return a;
         }
     }
 
@@ -4654,7 +4165,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7 + _8) / 8d);
+            return OptionalDouble.of(sum() / 8d);
         }
 
         /**
@@ -4672,76 +4183,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            // Register selection network for the two middle ranks (3 and 4) without array allocation.
-            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
-            short t;
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            if (v6 > v7) {
-                t = v6;
-                v6 = v7;
-                v7 = t;
-            }
-            if (v0 > v2) {
-                t = v0;
-                v0 = v2;
-                v2 = t;
-            }
-            if (v1 > v3) {
-                t = v1;
-                v1 = v3;
-                v3 = t;
-            }
-            if (v4 > v6) {
-                t = v4;
-                v4 = v6;
-                v6 = t;
-            }
-            if (v5 > v7) {
-                t = v5;
-                v5 = v7;
-                v7 = t;
-            }
-            if (v1 > v2) {
-                t = v1;
-                v1 = v2;
-                v2 = t;
-            }
-            if (v5 > v6) {
-                t = v5;
-                v5 = v6;
-                v6 = t;
-            }
-            v4 = maxOf(v0, v4);
-            v3 = minOf(v3, v7);
-            if (v1 > v5) {
-                t = v1;
-                v1 = v5;
-                v5 = t;
-            }
-            if (v2 > v6) {
-                t = v2;
-                v2 = v6;
-                v6 = t;
-            }
-            v4 = maxOf(v1, v4);
-            v3 = minOf(v3, v6);
-            v4 = maxOf(v2, v4);
-            v3 = minOf(v3, v5);
-            return (v3 + v4) / 2d;
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -4758,77 +4200,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public short lowerMedian() {
-            // Register selection network for rank 3 without array allocation.
-            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8;
-            short t;
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v2 > v3) {
-                t = v2;
-                v2 = v3;
-                v3 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            if (v6 > v7) {
-                t = v6;
-                v6 = v7;
-                v7 = t;
-            }
-            if (v0 > v2) {
-                t = v0;
-                v0 = v2;
-                v2 = t;
-            }
-            if (v1 > v3) {
-                t = v1;
-                v1 = v3;
-                v3 = t;
-            }
-            if (v4 > v6) {
-                t = v4;
-                v4 = v6;
-                v6 = t;
-            }
-            if (v5 > v7) {
-                t = v5;
-                v5 = v7;
-                v7 = t;
-            }
-            if (v1 > v2) {
-                t = v1;
-                v1 = v2;
-                v2 = t;
-            }
-            if (v5 > v6) {
-                t = v5;
-                v5 = v6;
-                v6 = t;
-            }
-            v4 = maxOf(v0, v4);
-            v3 = minOf(v3, v7);
-            if (v1 > v5) {
-                t = v1;
-                v1 = v5;
-                v5 = t;
-            }
-            if (v2 > v6) {
-                t = v2;
-                v2 = v6;
-                v6 = t;
-            }
-            v4 = maxOf(v1, v4);
-            v3 = minOf(v3, v6);
-            v4 = maxOf(v2, v4);
-            v3 = minOf(v3, v5);
-            v3 = minOf(v3, v4);
-            return v3;
+            return (short) IntegralMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -4935,7 +4307,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6) + _7)) + _8;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            result = 31 * result + _7;
+            return 31 * result + _8;
         }
 
         /**
@@ -4999,27 +4377,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         @Override
         public short[] toArray() {
             return new short[] { _1, _2, _3, _4, _5, _6, _7, _8 };
-        }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1, _2, _3, _4, _5, _6, _7, _8 };
-            }
-
-            return a;
         }
     }
 
@@ -5217,7 +4574,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of((_1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9) / 9d);
+            return OptionalDouble.of(sum() / 9d);
         }
 
         /**
@@ -5252,78 +4609,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public short lowerMedian() {
-            // Register selection network for rank 4 without array allocation.
-            short v0 = _1, v1 = _2, v2 = _3, v3 = _4, v4 = _5, v5 = _6, v6 = _7, v7 = _8, v8 = _9;
-            short t;
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v3 > v4) {
-                t = v3;
-                v3 = v4;
-                v4 = t;
-            }
-            if (v6 > v7) {
-                t = v6;
-                v6 = v7;
-                v7 = t;
-            }
-            if (v1 > v2) {
-                t = v1;
-                v1 = v2;
-                v2 = t;
-            }
-            if (v4 > v5) {
-                t = v4;
-                v4 = v5;
-                v5 = t;
-            }
-            if (v7 > v8) {
-                t = v7;
-                v7 = v8;
-                v8 = t;
-            }
-            if (v0 > v1) {
-                t = v0;
-                v0 = v1;
-                v1 = t;
-            }
-            if (v3 > v4) {
-                t = v3;
-                v3 = v4;
-                v4 = t;
-            }
-            if (v6 > v7) {
-                t = v6;
-                v6 = v7;
-                v7 = t;
-            }
-            v3 = maxOf(v0, v3);
-            v6 = maxOf(v3, v6);
-            if (v1 > v4) {
-                t = v1;
-                v1 = v4;
-                v4 = t;
-            }
-            v4 = minOf(v4, v7);
-            v4 = maxOf(v1, v4);
-            if (v2 > v5) {
-                t = v2;
-                v2 = v5;
-                v5 = t;
-            }
-            v5 = minOf(v5, v8);
-            v2 = minOf(v2, v5);
-            if (v2 > v6) {
-                t = v2;
-                v2 = v6;
-                v6 = t;
-            }
-            v4 = minOf(v4, v6);
-            v4 = maxOf(v2, v4);
-            return v4;
+            return (short) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -5431,7 +4717,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return (31 * (31 * (31 * (31 * (31 * (31 * (31 * (31 * _1 + _2) + _3) + _4) + _5) + _6) + _7) + _8)) + _9;
+            int result = 31 * _1 + _2;
+            result = 31 * result + _3;
+            result = 31 * result + _4;
+            result = 31 * result + _5;
+            result = 31 * result + _6;
+            result = 31 * result + _7;
+            result = 31 * result + _8;
+            return 31 * result + _9;
         }
 
         /**
@@ -5495,27 +4788,6 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         @Override
         public short[] toArray() {
             return new short[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-        }
-
-        /**
-         * Returns the internal array of short elements.
-         * The array is lazily initialized on first access.
-         * <p><b>&#9888;&#65039; Warning:</b> The returned array is the internal representation of this tuple.
-         * Modifying the returned array will compromise the immutability of this tuple.
-         * Use {@link #toArray()} instead if you need an array that can be safely modified.
-         * </p>
-         *
-         * @return the internal array of short elements
-         */
-        @Override
-        short[] elements() {
-            short[] a = elements;
-
-            if (a == null) {
-                elements = a = new short[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-            }
-
-            return a;
         }
     }
 

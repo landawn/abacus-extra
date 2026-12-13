@@ -3,6 +3,7 @@ package com.landawn.abacus.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -166,16 +167,14 @@ class CharTupleTest {
 
         @Test
         void create_arraySize1() {
-            CharTuple1 tuple = CharTuple.from(new char[] { 'A' });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple1.class, CharTuple.from(new char[] { 'A' }));
             assertEquals(1, tuple.arity());
             assertEquals('A', tuple._1);
         }
 
         @Test
         void create_arraySize2() {
-            CharTuple2 tuple = CharTuple.from(new char[] { 'A', 'B' });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple2.class, CharTuple.from(new char[] { 'A', 'B' }));
             assertEquals(2, tuple.arity());
             assertEquals('A', tuple._1);
             assertEquals('B', tuple._2);
@@ -183,8 +182,7 @@ class CharTupleTest {
 
         @Test
         void create_arraySize9() {
-            CharTuple9 tuple = CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I' });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple9.class, CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I' }));
             assertEquals(9, tuple.arity());
             assertEquals('A', tuple._1);
             assertEquals('I', tuple._9);
@@ -198,60 +196,45 @@ class CharTupleTest {
         }
 
         @Test
-        void create_nullArray() {
-            CharTuple0 tuple = CharTuple.from(null);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
         void from_array3() {
-            CharTuple3 tuple = CharTuple.from(new char[] { 'A', 'B', 'C' });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple3.class, CharTuple.from(new char[] { 'A', 'B', 'C' }));
             assertEquals(3, tuple.arity());
         }
 
         @Test
         void from_array4() {
-            CharTuple4 tuple = CharTuple.from(new char[] { 'A', 'B', 'C', 'D' });
+            var tuple = assertInstanceOf(CharTuple4.class, CharTuple.from(new char[] { 'A', 'B', 'C', 'D' }));
             assertEquals(4, tuple.arity());
         }
 
         @Test
         void from_array5() {
-            CharTuple5 tuple = CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E' });
+            var tuple = assertInstanceOf(CharTuple5.class, CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E' }));
             assertEquals(5, tuple.arity());
         }
 
         @Test
         void from_array6() {
-            CharTuple6 tuple = CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F' });
+            var tuple = assertInstanceOf(CharTuple6.class, CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F' }));
             assertEquals(6, tuple.arity());
         }
 
         @Test
         void from_array7() {
-            CharTuple7 tuple = CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G' });
+            var tuple = assertInstanceOf(CharTuple7.class, CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G' }));
             assertEquals(7, tuple.arity());
         }
 
         @Test
         void from_array8() {
-            CharTuple8 tuple = CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H' });
+            var tuple = assertInstanceOf(CharTuple8.class, CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H' }));
             assertEquals(8, tuple.arity());
         }
 
         @Test
         void from_array9() {
-            CharTuple9 tuple = CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I' });
+            var tuple = assertInstanceOf(CharTuple9.class, CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I' }));
             assertEquals(9, tuple.arity());
-        }
-
-        @Test
-        void from_empty() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
         }
 
         @Test
@@ -263,8 +246,7 @@ class CharTupleTest {
 
         @Test
         void from_nine() {
-            CharTuple9 tuple = CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I' });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple9.class, CharTuple.from(new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I' }));
             assertEquals('A', tuple._1);
             assertEquals('I', tuple._9);
             assertEquals(9, tuple.arity());
@@ -279,8 +261,7 @@ class CharTupleTest {
 
         @Test
         void from_single() {
-            CharTuple1 tuple = CharTuple.from(new char[] { 'X' });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple1.class, CharTuple.from(new char[] { 'X' }));
             assertEquals('X', tuple._1);
             assertEquals(1, tuple.arity());
         }
@@ -294,56 +275,55 @@ class CharTupleTest {
 
         @Test
         void from_two() {
-            CharTuple2 tuple = CharTuple.from(new char[] { 'X', 'Y' });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple2.class, CharTuple.from(new char[] { 'X', 'Y' }));
             assertEquals('X', tuple._1);
             assertEquals('Y', tuple._2);
         }
 
         @Test
         void from1() {
-            CharTuple1 tuple = CharTuple.from(new char[] { 'a' });
+            var tuple = assertInstanceOf(CharTuple1.class, CharTuple.from(new char[] { 'a' }));
             assertEquals('a', tuple._1);
             assertEquals(1, tuple.arity());
         }
 
         @Test
         void from2() {
-            CharTuple2 tuple = CharTuple.from(new char[] { 'a', 'b' });
+            var tuple = assertInstanceOf(CharTuple2.class, CharTuple.from(new char[] { 'a', 'b' }));
             assertEquals('a', tuple._1);
             assertEquals('b', tuple._2);
         }
 
         @Test
         void from2Through8() {
-            CharTuple2 tuple2 = CharTuple.from(new char[] { 'a', 'b' });
+            var tuple2 = assertInstanceOf(CharTuple2.class, CharTuple.from(new char[] { 'a', 'b' }));
             assertEquals('a', tuple2._1);
             assertEquals('b', tuple2._2);
 
-            CharTuple4 tuple4 = CharTuple.from(new char[] { 'a', 'b', 'c', 'd' });
+            var tuple4 = assertInstanceOf(CharTuple4.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd' }));
             assertEquals('a', tuple4._1);
             assertEquals('d', tuple4._4);
 
-            CharTuple5 tuple5 = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e' });
+            var tuple5 = assertInstanceOf(CharTuple5.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e' }));
             assertEquals('a', tuple5._1);
             assertEquals('e', tuple5._5);
 
-            CharTuple6 tuple6 = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f' });
+            var tuple6 = assertInstanceOf(CharTuple6.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f' }));
             assertEquals('a', tuple6._1);
             assertEquals('f', tuple6._6);
 
-            CharTuple7 tuple7 = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g' });
+            var tuple7 = assertInstanceOf(CharTuple7.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g' }));
             assertEquals('a', tuple7._1);
             assertEquals('g', tuple7._7);
 
-            CharTuple8 tuple8 = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' });
+            var tuple8 = assertInstanceOf(CharTuple8.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' }));
             assertEquals('a', tuple8._1);
             assertEquals('h', tuple8._8);
         }
 
         @Test
         void from3() {
-            CharTuple3 tuple = CharTuple.from(new char[] { 'a', 'b', 'c' });
+            var tuple = assertInstanceOf(CharTuple3.class, CharTuple.from(new char[] { 'a', 'b', 'c' }));
             assertEquals('a', tuple._1);
             assertEquals('b', tuple._2);
             assertEquals('c', tuple._3);
@@ -351,57 +331,55 @@ class CharTupleTest {
 
         @Test
         void from4() {
-            CharTuple4 tuple = CharTuple.from(new char[] { 'a', 'b', 'c', 'd' });
+            var tuple = assertInstanceOf(CharTuple4.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd' }));
             assertEquals('a', tuple._1);
             assertEquals('d', tuple._4);
         }
 
         @Test
         void from5() {
-            CharTuple5 tuple = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e' });
+            var tuple = assertInstanceOf(CharTuple5.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e' }));
             assertEquals('a', tuple._1);
             assertEquals('e', tuple._5);
         }
 
         @Test
         void from6() {
-            CharTuple6 tuple = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f' });
+            var tuple = assertInstanceOf(CharTuple6.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f' }));
             assertEquals('a', tuple._1);
             assertEquals('f', tuple._6);
         }
 
         @Test
         void from7() {
-            CharTuple7 tuple = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g' });
+            var tuple = assertInstanceOf(CharTuple7.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g' }));
             assertEquals('a', tuple._1);
             assertEquals('g', tuple._7);
         }
 
         @Test
         void from8() {
-            CharTuple8 tuple = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' });
+            var tuple = assertInstanceOf(CharTuple8.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' }));
             assertEquals('a', tuple._1);
             assertEquals('h', tuple._8);
         }
 
         @Test
         void from9() {
-            CharTuple9 tuple = CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i' });
+            var tuple = assertInstanceOf(CharTuple9.class, CharTuple.from(new char[] { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i' }));
             assertEquals('a', tuple._1);
             assertEquals('i', tuple._9);
         }
 
         @Test
         void fromEmpty() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             assertEquals(0, tuple.arity());
         }
 
         @Test
         void fromNull() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(null);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(null));
             assertEquals(0, tuple.arity());
         }
 
@@ -441,19 +419,19 @@ class CharTupleTest {
         @Test
         void arity1_min() {
             CharTuple.CharTuple1 tuple = CharTuple.of('a');
-            assertNotNull(tuple.min());
+            assertEquals('a', tuple.min());
         }
 
         @Test
         void arity2_min() {
             CharTuple.CharTuple2 tuple = CharTuple.of('a', 'b');
-            assertNotNull(tuple.min());
+            assertEquals('a', tuple.min());
         }
 
         @Test
         void arity3_min() {
             CharTuple.CharTuple3 tuple = CharTuple.of('a', 'b', 'c');
-            assertNotNull(tuple.min());
+            assertEquals('a', tuple.min());
         }
 
         @Test
@@ -484,7 +462,7 @@ class CharTupleTest {
 
         @Test
         void minTuple0ThrowsException() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
@@ -503,12 +481,6 @@ class CharTupleTest {
         @Test
         void tuple0_min_throwsException() {
             CharTuple<?> tuple = CharTuple.from(new char[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.min());
-        }
-
-        @Test
-        void tuple0_min_throwsException_values_CharTuple_from() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
@@ -537,19 +509,19 @@ class CharTupleTest {
         @Test
         void arity1_max() {
             CharTuple.CharTuple1 tuple = CharTuple.of('a');
-            assertNotNull(tuple.max());
+            assertEquals('a', tuple.max());
         }
 
         @Test
         void arity2_max() {
             CharTuple.CharTuple2 tuple = CharTuple.of('a', 'b');
-            assertNotNull(tuple.max());
+            assertEquals('b', tuple.max());
         }
 
         @Test
         void arity3_max() {
             CharTuple.CharTuple3 tuple = CharTuple.of('a', 'b', 'c');
-            assertNotNull(tuple.max());
+            assertEquals('c', tuple.max());
         }
 
         @Test
@@ -572,7 +544,7 @@ class CharTupleTest {
 
         @Test
         void maxTuple0ThrowsException() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
@@ -591,12 +563,6 @@ class CharTupleTest {
         @Test
         void tuple0_max_throwsException() {
             CharTuple<?> tuple = CharTuple.from(new char[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.max());
-        }
-
-        @Test
-        void tuple0_max_throwsException_values_CharTuple_from() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
@@ -631,19 +597,19 @@ class CharTupleTest {
         @Test
         void arity1_sum() {
             CharTuple.CharTuple1 tuple = CharTuple.of('a');
-            assertNotNull(tuple.sum());
+            assertEquals(97, tuple.sum());
         }
 
         @Test
         void arity2_sum() {
             CharTuple.CharTuple2 tuple = CharTuple.of('a', 'b');
-            assertNotNull(tuple.sum());
+            assertEquals(195, tuple.sum());
         }
 
         @Test
         void arity3_sum() {
             CharTuple.CharTuple3 tuple = CharTuple.of('a', 'b', 'c');
-            assertNotNull(tuple.sum());
+            assertEquals(294, tuple.sum());
         }
 
         @Test
@@ -655,7 +621,7 @@ class CharTupleTest {
 
         @Test
         void sumTuple0() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             assertEquals(0, tuple.sum());
         }
 
@@ -674,12 +640,6 @@ class CharTupleTest {
         @Test
         void tuple0_sum() {
             CharTuple<?> tuple = CharTuple.from(new char[0]);
-            assertEquals(0, tuple.sum());
-        }
-
-        @Test
-        void tuple0_sum_values_CharTuple_from() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
             assertEquals(0, tuple.sum());
         }
 
@@ -726,19 +686,19 @@ class CharTupleTest {
         @Test
         void arity1_average() {
             CharTuple.CharTuple1 tuple = CharTuple.of('a');
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(97.0, tuple.average().getAsDouble());
         }
 
         @Test
         void arity2_average() {
             CharTuple.CharTuple2 tuple = CharTuple.of('a', 'b');
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(97.5, tuple.average().getAsDouble());
         }
 
         @Test
         void arity3_average() {
             CharTuple.CharTuple3 tuple = CharTuple.of('a', 'b', 'c');
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(98.0, tuple.average().getAsDouble());
         }
 
         @Test
@@ -762,7 +722,7 @@ class CharTupleTest {
 
         @Test
         void averageTuple0ReturnsEmpty() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             assertTrue(tuple.average().isEmpty());
         }
 
@@ -781,12 +741,6 @@ class CharTupleTest {
         @Test
         void tuple0_average_returnsEmpty() {
             CharTuple<?> tuple = CharTuple.from(new char[0]);
-            assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
-        void tuple0_average_returnsEmpty_values_CharTuple_from() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
             assertTrue(tuple.average().isEmpty());
         }
 
@@ -828,13 +782,48 @@ class CharTupleTest {
     }
 
     @Nested
+    class MedianTests {
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("medianInputs")
+        void medianAndLowerMedianUseUnsignedCodeUnits(String scenario, CharTuple<?> tuple, double median, char lowerMedian) {
+            assertEquals(median, tuple.median(), scenario);
+            assertEquals(lowerMedian, tuple.lowerMedian(), scenario);
+        }
+
+        @Test
+        void emptyTupleHasNoMedian() {
+            assertThrows(NoSuchElementException.class, CharTuple.of()::median);
+        }
+
+        @Test
+        void medianCountsBothHalvesOfASurrogatePair() {
+            final char[] pair = Character.toChars(0x1F600);
+
+            assertEquals(56094.5, CharTuple.of(pair[0], pair[1]).median());
+            assertEquals(pair[0], CharTuple.of(pair[0], pair[1], 'A').median());
+        }
+
+        private static List<Arguments> medianInputs() {
+            return List.of(Arguments.of("single element", CharTuple.of('a'), 97.0, 'a'),
+                    Arguments.of("halfway between adjacent elements", CharTuple.of('a', 'b'), 97.5, 'a'),
+                    Arguments.of("middle element", CharTuple.of('a', 'b', 'c'), 98.0, 'b'),
+                    Arguments.of("unsigned extremes", CharTuple.of(Character.MAX_VALUE, '\0'), 32767.5, '\0'),
+                    Arguments.of("middle pair across the sign bit", CharTuple.of((char) 0x8000, '\0', Character.MAX_VALUE, (char) 0x7fff), 32767.5,
+                            (char) 0x7fff),
+                    Arguments.of("repeated maximum", CharTuple.of(Character.MAX_VALUE, 'a', Character.MAX_VALUE, Character.MAX_VALUE), 65535.0,
+                            Character.MAX_VALUE));
+        }
+    }
+
+    @Nested
     class ReversedTests {
 
         @Test
         void arity1_reversed() {
             CharTuple.CharTuple1 tuple = CharTuple.of('a');
             CharTuple.CharTuple1 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._1);
+            assertSame(tuple, reversed);
             assertEquals(tuple._1, reversed._1);
         }
 
@@ -904,7 +893,7 @@ class CharTupleTest {
 
         @Test
         void reversed_empty() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             CharTuple0 reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(0, reversed.arity());
@@ -930,7 +919,7 @@ class CharTupleTest {
 
         @Test
         void reversedTuple0() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             CharTuple<CharTuple0> reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(0, reversed.arity());
@@ -1027,7 +1016,7 @@ class CharTupleTest {
 
         @Test
         void tuple0_reversed_values_CharTuple_from() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             CharTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
         }
@@ -1037,7 +1026,7 @@ class CharTupleTest {
             CharTuple1 tuple = CharTuple.of('A');
             CharTuple1 reversed = tuple.reversed();
             assertEquals('A', reversed._1);
-            assertNotSame(tuple, reversed);
+            assertSame(tuple, reversed);
         }
 
         @Test
@@ -1046,7 +1035,7 @@ class CharTupleTest {
             CharTuple1 reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals('A', reversed._1);
-            assertNotSame(tuple, reversed);
+            assertSame(tuple, reversed);
         }
 
         @Test
@@ -1249,7 +1238,7 @@ class CharTupleTest {
 
         @Test
         void toArrayTuple0() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             char[] array = tuple.toArray();
             assertEquals(0, array.length);
         }
@@ -1270,7 +1259,7 @@ class CharTupleTest {
 
         @Test
         void tuple0_toArray() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             char[] array = tuple.toArray();
             assertNotNull(array);
             assertEquals(0, array.length);
@@ -1303,7 +1292,7 @@ class CharTupleTest {
 
         @Test
         void toList_empty() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             CharList list = tuple.toList();
             assertNotNull(list);
             assertEquals(0, list.size());
@@ -1348,7 +1337,7 @@ class CharTupleTest {
 
         @Test
         void toListTuple0() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             CharList list = tuple.toList();
             assertEquals(0, list.size());
         }
@@ -1386,7 +1375,7 @@ class CharTupleTest {
 
         @Test
         void tuple0_toList() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             CharList list = tuple.toList();
             assertNotNull(list);
             assertTrue(list.isEmpty());
@@ -1487,7 +1476,7 @@ class CharTupleTest {
 
         @Test
         void forEach_empty() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             AtomicInteger count = new AtomicInteger(0);
             tuple.forEach(c -> count.incrementAndGet());
             assertEquals(0, count.get());
@@ -1528,7 +1517,7 @@ class CharTupleTest {
 
         @Test
         void forEachTuple0() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             List<Character> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
             assertEquals(0, result.size());
@@ -1584,7 +1573,7 @@ class CharTupleTest {
 
         @Test
         void tuple0_forEach() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             List<Character> collected = new ArrayList<>();
             tuple.forEach(collected::add);
             assertTrue(collected.isEmpty());
@@ -1681,7 +1670,7 @@ class CharTupleTest {
 
         @Test
         void stream_empty() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             int sum = tuple.stream().sum();
             assertEquals(0, sum);
         }
@@ -1710,7 +1699,7 @@ class CharTupleTest {
 
         @Test
         void streamTuple0() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             CharStream stream = tuple.stream();
             assertEquals(0, stream.count());
         }
@@ -1740,7 +1729,7 @@ class CharTupleTest {
 
         @Test
         void tuple0_stream() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             long count = tuple.stream().count();
             assertEquals(0, count);
         }
@@ -1901,14 +1890,14 @@ class CharTupleTest {
         void arity2_map_biFunction() {
             CharTuple.CharTuple2 tuple = CharTuple.of('a', 'b');
             String result = tuple.map((a, b) -> "test");
-            assertNotNull(result);
+            assertEquals("test", result);
         }
 
         @Test
         void arity3_map_triFunction() {
             CharTuple.CharTuple3 tuple = CharTuple.of('a', 'b', 'c');
             String result = tuple.map((a, b, c) -> "test");
-            assertNotNull(result);
+            assertEquals("test", result);
         }
 
         @Test
@@ -2176,8 +2165,8 @@ class CharTupleTest {
 
         @Test
         void hashCode_empty() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
-            assertNotNull(tuple.hashCode());
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
+            assertEquals(1, tuple.hashCode());
         }
 
         @Test
@@ -2246,6 +2235,16 @@ class CharTupleTest {
 
     @Nested
     class EqualsTests {
+
+        @Test
+        void reorderedElementsCanCollideWithoutComparingEqual() {
+            final CharTuple3 first = CharTuple.of('B', 'A', 'a');
+            final CharTuple3 rotated = CharTuple.of('A', 'a', 'B');
+
+            assertEquals(first.hashCode(), rotated.hashCode());
+            assertNotEquals(first, rotated);
+            assertNotEquals(rotated, first);
+        }
 
         @ParameterizedTest(name = "arity {0}: equality value contract")
         @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
@@ -2466,7 +2465,7 @@ class CharTupleTest {
 
         @Test
         void toStringTuple0() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             assertEquals("()", tuple.toString());
         }
 
@@ -2493,12 +2492,6 @@ class CharTupleTest {
         }
 
         @Test
-        void tuple0_toString_values_CharTuple_from() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
-            assertEquals("()", tuple.toString());
-        }
-
-        @Test
         void tuple1_toString() {
             CharTuple1 tuple = CharTuple.of('A');
             assertEquals("(A)", tuple.toString());
@@ -2519,24 +2512,6 @@ class CharTupleTest {
 
     @Nested
     class ContractTests {
-
-        @Test
-        void arity1_median() {
-            CharTuple.CharTuple1 tuple = CharTuple.of('a');
-            assertNotNull(tuple.lowerMedian());
-        }
-
-        @Test
-        void arity2_median() {
-            CharTuple.CharTuple2 tuple = CharTuple.of('a', 'b');
-            assertNotNull(tuple.lowerMedian());
-        }
-
-        @Test
-        void arity3_median() {
-            CharTuple.CharTuple3 tuple = CharTuple.of('a', 'b', 'c');
-            assertNotNull(tuple.lowerMedian());
-        }
 
         @Test
         void classDocExamples_renderAsDocumented() {
@@ -2613,7 +2588,7 @@ class CharTupleTest {
 
         @Test
         void inheritedAggregateEmptyBehavior() {
-            final CharTuple.CharTuple0 tuple = CharTuple.from(new char[0]);
+            final var tuple = assertInstanceOf(CharTuple.CharTuple0.class, CharTuple.from(new char[0]));
 
             assertThrows(NoSuchElementException.class, tuple::min);
             assertThrows(NoSuchElementException.class, tuple::max);
@@ -2685,7 +2660,7 @@ class CharTupleTest {
 
         @Test
         void medianTuple0ThrowsException() {
-            CharTuple<CharTuple0> tuple = CharTuple.from(new char[0]);
+            var tuple = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
         }
 
@@ -2789,12 +2764,6 @@ class CharTupleTest {
         @Test
         void tuple0_median_throwsException() {
             CharTuple<?> tuple = CharTuple.from(new char[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple0_median_throwsException_values_CharTuple_from() {
-            CharTuple0 tuple = CharTuple.from(new char[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
         }
 
@@ -3077,7 +3046,7 @@ class CharTupleTest {
 
         @Test
         void tuple0_fastPathOverrides_preserveContract() {
-            CharTuple0 empty = CharTuple.from(new char[0]);
+            var empty = assertInstanceOf(CharTuple0.class, CharTuple.from(new char[0]));
 
             char[] a1 = empty.toArray();
             char[] a2 = empty.toArray();
@@ -3104,6 +3073,23 @@ class CharTupleTest {
             assertFalse(empty.equals(null));
             assertFalse(empty.equals("()"));
             assertFalse(empty.equals(CharTuple.of('\0')));
+        }
+
+        @Test
+        void mediansUseUnsignedOrderAcrossTheSignedShortBoundary() {
+            for (int arity = 1; arity <= 9; arity++) {
+                char[] values = new char[arity];
+                for (int mask = 0; mask < 1 << arity; mask++) {
+                    for (int i = 0; i < arity; i++) {
+                        values[i] = (mask & (1 << i)) == 0 ? (char) 0x7fff : (char) 0x8000;
+                    }
+                    final int highCount = Integer.bitCount(mask);
+                    final char expected = highCount > arity / 2 ? (char) 0x8000 : (char) 0x7fff;
+                    final CharTuple<?> tuple = CharTuple.from(values);
+                    assertEquals(expected, tuple.lowerMedian());
+                    assertEquals(2 * highCount == arity ? 32767.5 : expected, tuple.median());
+                }
+            }
         }
 
         @Test
@@ -3184,7 +3170,7 @@ class CharTupleTest {
                     assertEquals(N.max(arr), tuple.max());
                     assertEquals(N.sum(arr), tuple.sum());
                     assertEquals(N.average(arr), tuple.average().getAsDouble());
-                    assertSame(tuple.elements(), tuple.elements());
+                    assertArrayEquals(arr, tuple.toArray());
                 }
             }
         }

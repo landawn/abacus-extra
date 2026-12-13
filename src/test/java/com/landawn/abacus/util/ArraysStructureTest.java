@@ -50,6 +50,9 @@ class ArraysStructureTest {
             Object cube = nestedArray(elementType, 3, null, nestedArray(elementType, 2), rows);
             assertEquals(4L, invokeArrayMethod(gridCount, rows));
             assertEquals(4L, invokeArrayMethod(cubeCount, cube));
+
+            Object repeated = nestedArray(elementType, 3, rows, null, nestedArray(elementType, 2), rows, rows);
+            assertEquals(12L, invokeArrayMethod(cubeCount, repeated));
         }
 
         @Test
@@ -392,8 +395,79 @@ class ArraysStructureTest {
 
         @Test
         void totalElementCount_3D_rejectsLongOverflow() {
-            assertEquals(Long.MAX_VALUE, Arrays.addElementCountExact(Long.MAX_VALUE - 1, 1));
-            assertThrows(ArithmeticException.class, () -> Arrays.addElementCountExact(Long.MAX_VALUE, 1));
+            // (2^21)^3 is exactly Long.MAX_VALUE + 1. Share the rows and planes so only the
+            // last row needs to change to exercise both sides of the limit.
+            final int side = 1 << 21;
+            final byte[] row = new byte[side];
+            final byte[][] plane = new byte[side][];
+            java.util.Arrays.fill(plane, row);
+            final byte[][][] cube = new byte[side][][];
+            java.util.Arrays.fill(cube, plane);
+            final byte[][] last = plane.clone();
+            cube[side - 1] = last;
+            last[side - 1] = new byte[side - 1];
+
+            assertEquals(Long.MAX_VALUE, Arrays.totalElementCount(cube));
+            last[side - 1] = row;
+            assertThrows(ArithmeticException.class, () -> Arrays.totalElementCount(cube));
+
+            // Put the exceptional plane between runs. The last addition now reuses
+            // the first plane's 2^42 count and must still check the combined total.
+            cube[side - 1] = plane;
+            cube[side / 2] = last;
+            assertThrows(ArithmeticException.class, () -> Arrays.totalElementCount(cube));
+            last[side - 1] = new byte[side - 1];
+            assertEquals(Long.MAX_VALUE, Arrays.totalElementCount(cube));
+        }
+
+        @Test
+        void firstPlaneKeepsItsFullCountAcrossAShortPlane() {
+            // A single occurrence contributes more than 32 bits. Truncating its saved
+            // length would leave only the extra element in each row on the second visit.
+            final int side = 1 << 16;
+            final Object[][] first = new Object[side][];
+            java.util.Arrays.fill(first, new Object[side + 1]);
+            final Object[][][] cube = { first, null, { { "gap" } }, {}, first };
+            assertEquals(2L * side * (side + 1) + 1, fff.totalElementCount(cube));
+        }
+
+        @Test
+        void interleavedPlanesCountEachOccurrenceAndObserveChangesBetweenCalls() {
+            // The two planes share a row but have different lengths and together represent over four billion row slots.
+            final int side = 1 << 16;
+            final byte[][] first = new byte[side][];
+            final byte[][] second = new byte[side + 1][];
+            final byte[] row = new byte[side];
+            java.util.Arrays.fill(first, row);
+            second[side] = row;
+            final byte[][][] cube = new byte[side][][];
+            java.util.Arrays.setAll(cube, i -> (i & 1) == 0 ? first : second);
+
+            final long pairs = side / 2;
+            assertEquals(pairs * (side + 1) * side, Arrays.totalElementCount(cube));
+            second[side] = null;
+            assertEquals(pairs * side * side, Arrays.totalElementCount(cube));
+        }
+
+        @Test
+        void repeatedPlanesKeepLongCountsWhenTheCacheIsFull() {
+            // Evict the last plane before its second visit. Its rows share storage but
+            // contribute 2^31 elements per visit, more than a flat array can hold.
+            final int distinct = 80;
+            final byte[][][] cube = new byte[2 * distinct][][];
+            long smallCount = 0;
+            for (int i = 0; i < distinct - 1; i++) {
+                final byte[][] plane = new byte[4096][];
+                plane[i] = new byte[i + 1];
+                cube[i] = plane;
+                smallCount += i + 1;
+            }
+
+            final byte[][] large = new byte[1 << 15][];
+            java.util.Arrays.fill(large, new byte[1 << 16]);
+            cube[distinct - 1] = large;
+            System.arraycopy(cube, 0, cube, distinct, distinct);
+            assertEquals(2 * (smallCount + (1L << 31)), Arrays.totalElementCount(cube));
         }
 
         @Test

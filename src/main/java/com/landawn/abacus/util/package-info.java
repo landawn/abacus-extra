@@ -30,30 +30,47 @@
  *       {@link com.landawn.abacus.util.Points.D3 Points.D3}. Coordinate and primitive payload types
  *       are {@code byte}, {@code int}, {@code long}, and {@code double}; payloads may also be
  *       generic object values.</li>
- *   <li>{@link com.landawn.abacus.util.BooleanTuple},
+ *   <li>The sealed {@link com.landawn.abacus.util.PrimitiveTuple} hierarchy includes
+ *       {@link com.landawn.abacus.util.BooleanTuple},
  *       {@link com.landawn.abacus.util.ByteTuple}, {@link com.landawn.abacus.util.CharTuple},
  *       {@link com.landawn.abacus.util.ShortTuple}, {@link com.landawn.abacus.util.IntTuple},
  *       {@link com.landawn.abacus.util.LongTuple}, {@link com.landawn.abacus.util.FloatTuple}, and
- *       {@link com.landawn.abacus.util.DoubleTuple} provide immutable, primitive-specialized tuples
- *       with fixed arities from zero through nine elements.</li>
+ *       {@link com.landawn.abacus.util.DoubleTuple}. Each family provides immutable tuples
+ *       with fixed arities from zero through nine elements. Each family's no-argument
+ *       {@code of()} factory returns its shared empty tuple, for example
+ *       {@link com.landawn.abacus.util.IntTuple#of() IntTuple.of()}. Use {@code PrimitiveTuple<?>}
+ *       to inspect or reverse tuples of different families together. Reversing an empty or
+ *       single-element tuple returns the same instance. All families except {@code BooleanTuple}
+ *       provide numeric aggregates. For an even number of elements, {@code lowerMedian()}
+ *       selects the lower middle value and {@code median()} returns the mean of the two middle
+ *       values. Character aggregates treat each UTF-16 code unit as an unsigned integer.
+ *       For a wider sum, use {@link com.landawn.abacus.util.IntTuple#sumToLong() IntTuple.sumToLong()}
+ *       or {@link com.landawn.abacus.util.FloatTuple#sumToDouble() FloatTuple.sumToDouble()}.</li>
  * </ul>
  *
  * <h2>Mutation and ownership</h2>
  * <ul>
  *   <li>Array operations named {@code map}, {@code mapToXxx}, {@code reshape}, {@code flatten},
  *       {@code zip}, or {@code toXxx} return a result array without modifying the supplied array.
- *       Empty results may use a shared empty-array constant. Operations named {@code updateAll},
- *       {@code replaceIf}, or {@code mutateViaFlatArray} modify the supplied array.</li>
+ *       Empty results may use a shared empty-array constant. The {@code updateAll} and
+ *       {@code replaceIf} methods write each change immediately. The {@code mutateViaFlatArray}
+ *       methods pass a temporary array to the action and copy its contents back only after the
+ *       action returns normally. A failure during copying can leave earlier writes in place.</li>
  *   <li>Object-array transformations do not defensively copy the element objects. Callbacks receive
  *       the original references and may mutate those objects; callback side effects are not rolled
  *       back if a later invocation throws.</li>
  *   <li>{@link com.landawn.abacus.util.ImmutableIntArray#copyOf(int[]) ImmutableIntArray.copyOf}
- *       makes a defensive copy. In contrast,
+ *       makes a defensive copy. Use
+ *       {@link com.landawn.abacus.util.ImmutableIntArray#copyOf(int[], int, int) copyOf(array, from, to)}
+ *       to snapshot a range without copying the whole array first. Both
+ *       {@link com.landawn.abacus.util.ImmutableIntArray#toArray() toArray} and
+ *       {@link com.landawn.abacus.util.ImmutableIntArray#subArray(int, int) subArray} copy
+ *       the selected elements, even for the full range.
  *       {@link com.landawn.abacus.util.ImmutableIntArray#unsafeWrap(int[]) ImmutableIntArray.unsafeWrap}
  *       retains the supplied array, so later external changes remain observable.</li>
- *   <li>Primitive tuples are immutable and return a copy from {@code toArray()}. Point records have
- *       immutable components, but an object payload may itself be mutable and is not defensively
- *       copied.</li>
+ *   <li>Primitive tuples are immutable. Modifying the result of {@code toArray()} leaves the tuple
+ *       unchanged. Point records retain their object payloads by reference. A mutable payload
+ *       can change the point's equality and hash code.</li>
  *   <li>Null, empty-input, range, overflow, and ragged-array behavior is method-specific; consult
  *       the selected method's contract rather than assuming a package-wide policy.</li>
  * </ul>

@@ -3,6 +3,7 @@ package com.landawn.abacus.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -166,8 +167,7 @@ class ByteTupleTest {
 
         @Test
         void create_arraySize9() {
-            ByteTuple9 tuple = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ByteTuple9.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
             assertEquals(9, tuple.arity());
             assertEquals((byte) 1, tuple._1);
             assertEquals((byte) 9, tuple._9);
@@ -181,59 +181,44 @@ class ByteTupleTest {
         }
 
         @Test
-        void create_emptyArray() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void create_nullArray() {
-            ByteTuple0 tuple = ByteTuple.from(null);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
         void from_array3() {
-            ByteTuple3 tuple = ByteTuple.from(new byte[] { 10, 20, 30 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ByteTuple3.class, ByteTuple.from(new byte[] { 10, 20, 30 }));
             assertEquals(3, tuple.arity());
         }
 
         @Test
         void from_array4() {
-            ByteTuple4 tuple = ByteTuple.from(new byte[] { 1, 2, 3, 4 });
+            var tuple = assertInstanceOf(ByteTuple4.class, ByteTuple.from(new byte[] { 1, 2, 3, 4 }));
             assertEquals(4, tuple.arity());
         }
 
         @Test
         void from_array5() {
-            ByteTuple5 tuple = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5 });
+            var tuple = assertInstanceOf(ByteTuple5.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5 }));
             assertEquals(5, tuple.arity());
         }
 
         @Test
         void from_array6() {
-            ByteTuple6 tuple = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6 });
+            var tuple = assertInstanceOf(ByteTuple6.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6 }));
             assertEquals(6, tuple.arity());
         }
 
         @Test
         void from_array7() {
-            ByteTuple7 tuple = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7 });
+            var tuple = assertInstanceOf(ByteTuple7.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7 }));
             assertEquals(7, tuple.arity());
         }
 
         @Test
         void from_array8() {
-            ByteTuple8 tuple = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+            var tuple = assertInstanceOf(ByteTuple8.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
             assertEquals(8, tuple.arity());
         }
 
         @Test
         void from_array9() {
-            ByteTuple9 tuple = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+            var tuple = assertInstanceOf(ByteTuple9.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
             assertEquals(9, tuple.arity());
         }
 
@@ -246,8 +231,7 @@ class ByteTupleTest {
 
         @Test
         void from_nineElements() {
-            ByteTuple9 tuple = ByteTuple.from(new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ByteTuple9.class, ByteTuple.from(new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 }));
             assertEquals(9, tuple.arity());
             assertEquals((byte) 10, tuple._1);
             assertEquals((byte) 90, tuple._9);
@@ -270,17 +254,17 @@ class ByteTupleTest {
             assertEquals(0, empty.arity());
 
             // Test array with 1 element
-            ByteTuple.ByteTuple1 tuple1 = ByteTuple.from(new byte[] { 10 });
+            var tuple1 = assertInstanceOf(ByteTuple.ByteTuple1.class, ByteTuple.from(new byte[] { 10 }));
             assertEquals(1, tuple1.arity());
             assertEquals(10, tuple1._1);
 
             // Test array with 5 elements
-            ByteTuple.ByteTuple5 tuple5 = ByteTuple.from(new byte[] { 10, 20, 30, 40, 50 });
+            var tuple5 = assertInstanceOf(ByteTuple.ByteTuple5.class, ByteTuple.from(new byte[] { 10, 20, 30, 40, 50 }));
             assertEquals(5, tuple5.arity());
             assertEquals(50, tuple5._5);
 
             // Test array with 9 elements
-            ByteTuple.ByteTuple9 tuple9 = ByteTuple.from(new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 });
+            var tuple9 = assertInstanceOf(ByteTuple.ByteTuple9.class, ByteTuple.from(new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 }));
             assertEquals(9, tuple9.arity());
             assertEquals(90, tuple9._9);
 
@@ -290,8 +274,7 @@ class ByteTupleTest {
 
         @Test
         void from_singleElement() {
-            ByteTuple1 tuple = ByteTuple.from(new byte[] { 10 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ByteTuple1.class, ByteTuple.from(new byte[] { 10 }));
             assertEquals(1, tuple.arity());
             assertEquals((byte) 10, tuple._1);
         }
@@ -303,8 +286,7 @@ class ByteTupleTest {
 
         @Test
         void from_twoElements() {
-            ByteTuple2 tuple = ByteTuple.from(new byte[] { 10, 20 });
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ByteTuple2.class, ByteTuple.from(new byte[] { 10, 20 }));
             assertEquals(2, tuple.arity());
             assertEquals((byte) 10, tuple._1);
             assertEquals((byte) 20, tuple._2);
@@ -312,41 +294,41 @@ class ByteTupleTest {
 
         @Test
         void from1() {
-            ByteTuple1 tuple = ByteTuple.from(new byte[] { (byte) 1 });
+            var tuple = assertInstanceOf(ByteTuple1.class, ByteTuple.from(new byte[] { (byte) 1 }));
             assertEquals((byte) 1, tuple._1);
             assertEquals(1, tuple.arity());
         }
 
         @Test
         void from2Through8() {
-            ByteTuple2 tuple2 = ByteTuple.from(new byte[] { 1, 2 });
+            var tuple2 = assertInstanceOf(ByteTuple2.class, ByteTuple.from(new byte[] { 1, 2 }));
             assertEquals((byte) 1, tuple2._1);
             assertEquals((byte) 2, tuple2._2);
 
-            ByteTuple4 tuple4 = ByteTuple.from(new byte[] { 1, 2, 3, 4 });
+            var tuple4 = assertInstanceOf(ByteTuple4.class, ByteTuple.from(new byte[] { 1, 2, 3, 4 }));
             assertEquals((byte) 1, tuple4._1);
             assertEquals((byte) 4, tuple4._4);
 
-            ByteTuple5 tuple5 = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5 });
+            var tuple5 = assertInstanceOf(ByteTuple5.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5 }));
             assertEquals((byte) 1, tuple5._1);
             assertEquals((byte) 5, tuple5._5);
 
-            ByteTuple6 tuple6 = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6 });
+            var tuple6 = assertInstanceOf(ByteTuple6.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6 }));
             assertEquals((byte) 1, tuple6._1);
             assertEquals((byte) 6, tuple6._6);
 
-            ByteTuple7 tuple7 = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7 });
+            var tuple7 = assertInstanceOf(ByteTuple7.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7 }));
             assertEquals((byte) 1, tuple7._1);
             assertEquals((byte) 7, tuple7._7);
 
-            ByteTuple8 tuple8 = ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+            var tuple8 = assertInstanceOf(ByteTuple8.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
             assertEquals((byte) 1, tuple8._1);
             assertEquals((byte) 8, tuple8._8);
         }
 
         @Test
         void from3() {
-            ByteTuple3 tuple = ByteTuple.from(new byte[] { (byte) 1, (byte) 2, (byte) 3 });
+            var tuple = assertInstanceOf(ByteTuple3.class, ByteTuple.from(new byte[] { (byte) 1, (byte) 2, (byte) 3 }));
             assertEquals((byte) 1, tuple._1);
             assertEquals((byte) 2, tuple._2);
             assertEquals((byte) 3, tuple._3);
@@ -354,22 +336,21 @@ class ByteTupleTest {
 
         @Test
         void from9() {
-            ByteTuple9 tuple = ByteTuple.from(new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9 });
+            var tuple = assertInstanceOf(ByteTuple9.class,
+                    ByteTuple.from(new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9 }));
             assertEquals((byte) 1, tuple._1);
             assertEquals((byte) 9, tuple._9);
         }
 
         @Test
         void fromEmpty() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals(0, tuple.arity());
         }
 
         @Test
         void fromNull() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(null);
-            assertNotNull(tuple);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(null));
             assertEquals(0, tuple.arity());
         }
 
@@ -409,37 +390,24 @@ class ByteTupleTest {
     }
 
     @Nested
-    class ElementsTests {
-
-        @Test
-        void elementsMethod() {
-            // Just test that elements are cached properly
-            ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
-            byte[] elements1 = tuple.elements();
-            byte[] elements2 = tuple.elements();
-            assertSame(elements1, elements2); // Should return same cached array
-        }
-    }
-
-    @Nested
     class MinTests {
 
         @Test
         void arity1_min() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertNotNull(tuple.min());
+            assertEquals((byte) 1, tuple.min());
         }
 
         @Test
         void arity2_min() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertNotNull(tuple.min());
+            assertEquals((byte) 1, tuple.min());
         }
 
         @Test
         void arity3_min() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertNotNull(tuple.min());
+            assertEquals((byte) 1, tuple.min());
         }
 
         @Test
@@ -447,7 +415,7 @@ class ByteTupleTest {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
             assertEquals(10, tuple.min());
 
-            ByteTuple.ByteTuple0 empty = ByteTuple.from(new byte[0]);
+            var empty = assertInstanceOf(ByteTuple.ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> empty.min());
         }
 
@@ -461,7 +429,7 @@ class ByteTupleTest {
 
         @Test
         void minTuple0ThrowsException() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
@@ -480,12 +448,6 @@ class ByteTupleTest {
         @Test
         void tuple0_min_throwsException() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.min());
-        }
-
-        @Test
-        void tuple0_min_throwsException_values_ByteTuple_from() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
@@ -532,19 +494,19 @@ class ByteTupleTest {
         @Test
         void arity1_max() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertNotNull(tuple.max());
+            assertEquals((byte) 1, tuple.max());
         }
 
         @Test
         void arity2_max() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertNotNull(tuple.max());
+            assertEquals((byte) 2, tuple.max());
         }
 
         @Test
         void arity3_max() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertNotNull(tuple.max());
+            assertEquals((byte) 3, tuple.max());
         }
 
         @Test
@@ -552,13 +514,13 @@ class ByteTupleTest {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
             assertEquals(30, tuple.max());
 
-            ByteTuple.ByteTuple0 empty = ByteTuple.from(new byte[0]);
+            var empty = assertInstanceOf(ByteTuple.ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> empty.max());
         }
 
         @Test
         void maxTuple0ThrowsException() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
@@ -577,12 +539,6 @@ class ByteTupleTest {
         @Test
         void tuple0_max_throwsException() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.max());
-        }
-
-        @Test
-        void tuple0_max_throwsException_values_ByteTuple_from() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
@@ -635,19 +591,19 @@ class ByteTupleTest {
         @Test
         void arity1_sum() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertNotNull(tuple.sum());
+            assertEquals(1, tuple.sum());
         }
 
         @Test
         void arity2_sum() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertNotNull(tuple.sum());
+            assertEquals(3, tuple.sum());
         }
 
         @Test
         void arity3_sum() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertNotNull(tuple.sum());
+            assertEquals(6, tuple.sum());
         }
 
         @Test
@@ -655,13 +611,13 @@ class ByteTupleTest {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             assertEquals(60, tuple.sum());
 
-            ByteTuple.ByteTuple0 empty = ByteTuple.from(new byte[0]);
+            var empty = assertInstanceOf(ByteTuple.ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals(0, empty.sum());
         }
 
         @Test
         void sumTuple0() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals(0, tuple.sum());
         }
 
@@ -680,12 +636,6 @@ class ByteTupleTest {
         @Test
         void tuple0_sum() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
-            assertEquals(0, tuple.sum());
-        }
-
-        @Test
-        void tuple0_sum_values_ByteTuple_from() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
             assertEquals(0, tuple.sum());
         }
 
@@ -726,19 +676,19 @@ class ByteTupleTest {
         @Test
         void arity1_average() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(1.0, tuple.average().getAsDouble());
         }
 
         @Test
         void arity2_average() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(1.5, tuple.average().getAsDouble());
         }
 
         @Test
         void arity3_average() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertTrue(tuple.average().getAsDouble() >= 0 || tuple.average().getAsDouble() < 0);
+            assertEquals(2.0, tuple.average().getAsDouble());
         }
 
         @Test
@@ -746,13 +696,13 @@ class ByteTupleTest {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             assertEquals(20.0, tuple.average().getAsDouble());
 
-            ByteTuple.ByteTuple0 empty = ByteTuple.from(new byte[0]);
+            var empty = assertInstanceOf(ByteTuple.ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertTrue(empty.average().isEmpty());
         }
 
         @Test
         void averageTuple0ReturnsEmpty() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertTrue(tuple.average().isEmpty());
         }
 
@@ -771,12 +721,6 @@ class ByteTupleTest {
         @Test
         void tuple0_average_returnsEmpty() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
-            assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
-        void tuple0_average_returnsEmpty_values_ByteTuple_from() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
             assertTrue(tuple.average().isEmpty());
         }
 
@@ -817,19 +761,22 @@ class ByteTupleTest {
         @Test
         void arity1_median() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(1.0, tuple.median());
+            assertEquals((byte) 1, tuple.lowerMedian());
         }
 
         @Test
         void arity2_median() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(1.5, tuple.median());
+            assertEquals((byte) 1, tuple.lowerMedian());
         }
 
         @Test
         void arity3_median() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertNotNull(tuple.lowerMedian());
+            assertEquals(2.0, tuple.median());
+            assertEquals((byte) 2, tuple.lowerMedian());
         }
 
         @Test
@@ -837,13 +784,13 @@ class ByteTupleTest {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
             assertEquals(20, tuple.lowerMedian());
 
-            ByteTuple.ByteTuple0 empty = ByteTuple.from(new byte[0]);
+            var empty = assertInstanceOf(ByteTuple.ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> empty.lowerMedian());
         }
 
         @Test
         void medianTuple0ThrowsException() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
         }
 
@@ -862,12 +809,6 @@ class ByteTupleTest {
         @Test
         void tuple0_median_throwsException() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple0_median_throwsException_values_ByteTuple_from() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
         }
 
@@ -932,7 +873,7 @@ class ByteTupleTest {
         void arity1_reversed() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
             ByteTuple.ByteTuple1 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._1);
+            assertSame(tuple, reversed);
             assertEquals(tuple._1, reversed._1);
         }
 
@@ -1010,7 +951,7 @@ class ByteTupleTest {
         @Test
         void reversed_reversesElementOrder() {
             // Test Tuple0
-            ByteTuple.ByteTuple0 empty = ByteTuple.from(new byte[0]);
+            var empty = assertInstanceOf(ByteTuple.ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteTuple.ByteTuple0 reversedEmpty = empty.reversed();
             assertEquals(0, reversedEmpty.arity());
 
@@ -1044,7 +985,7 @@ class ByteTupleTest {
 
         @Test
         void reversedTuple0() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteTuple<ByteTuple0> reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(0, reversed.arity());
@@ -1084,7 +1025,7 @@ class ByteTupleTest {
 
         @Test
         void tuple0_reversed_values_ByteTuple_from() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteTuple0 reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(tuple, reversed);
@@ -1092,7 +1033,7 @@ class ByteTupleTest {
 
         @Test
         void tuple0_reversed_returnsSameInstance() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
         }
@@ -1102,7 +1043,7 @@ class ByteTupleTest {
             ByteTuple1 tuple = ByteTuple.of((byte) 10);
             ByteTuple1 reversed = tuple.reversed();
             assertNotNull(reversed);
-            assertNotSame(tuple, reversed);
+            assertSame(tuple, reversed);
             assertEquals((byte) 10, reversed._1);
         }
 
@@ -1308,7 +1249,7 @@ class ByteTupleTest {
 
         @Test
         void toArrayTuple0() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             byte[] array = tuple.toArray();
             assertEquals(0, array.length);
         }
@@ -1329,7 +1270,7 @@ class ByteTupleTest {
 
         @Test
         void tuple0_toArray() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             byte[] array = tuple.toArray();
             assertNotNull(array);
             assertEquals(0, array.length);
@@ -1406,7 +1347,7 @@ class ByteTupleTest {
 
         @Test
         void toListTuple0() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteList list = tuple.toList();
             assertEquals(0, list.size());
         }
@@ -1444,7 +1385,7 @@ class ByteTupleTest {
 
         @Test
         void tuple0_toList() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteList list = tuple.toList();
             assertNotNull(list);
             assertEquals(0, list.size());
@@ -1452,7 +1393,7 @@ class ByteTupleTest {
 
         @Test
         void tuple0_toList_values_ByteTuple_from() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteList list = tuple.toList();
             assertNotNull(list);
             assertTrue(list.isEmpty());
@@ -1600,7 +1541,7 @@ class ByteTupleTest {
 
         @Test
         void forEachTuple0() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             List<Byte> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
             assertEquals(0, result.size());
@@ -1656,7 +1597,7 @@ class ByteTupleTest {
 
         @Test
         void tuple0_forEach() throws Exception {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             List<Byte> results = new ArrayList<>();
             tuple.forEach(b -> results.add(b));
             assertEquals(0, results.size());
@@ -1759,7 +1700,7 @@ class ByteTupleTest {
 
         @Test
         void streamTuple0() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteStream stream = tuple.stream();
             assertEquals(0, stream.count());
         }
@@ -1789,7 +1730,7 @@ class ByteTupleTest {
 
         @Test
         void tuple0_stream() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             long count = tuple.stream().count();
             assertEquals(0, count);
         }
@@ -1946,14 +1887,14 @@ class ByteTupleTest {
         void arity2_map_biFunction() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
             String result = tuple.map((a, b) -> "test");
-            assertNotNull(result);
+            assertEquals("test", result);
         }
 
         @Test
         void arity3_map_triFunction() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             String result = tuple.map((a, b, c) -> "test");
-            assertNotNull(result);
+            assertEquals("test", result);
         }
 
         @Test
@@ -2283,8 +2224,8 @@ class ByteTupleTest {
 
         @Test
         void tuple0_hashCode() {
-            ByteTuple0 tuple1 = ByteTuple.from(new byte[0]);
-            ByteTuple0 tuple2 = ByteTuple.from(new byte[0]);
+            var tuple1 = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
+            var tuple2 = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
         }
 
@@ -2587,7 +2528,7 @@ class ByteTupleTest {
 
         @Test
         void toString_formatsValue() {
-            ByteTuple.ByteTuple0 empty = ByteTuple.from(new byte[0]);
+            var empty = assertInstanceOf(ByteTuple.ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals("()", empty.toString());
 
             ByteTuple.ByteTuple1 single = ByteTuple.of((byte) 10);
@@ -2602,7 +2543,7 @@ class ByteTupleTest {
 
         @Test
         void toStringTuple0() {
-            ByteTuple<ByteTuple0> tuple = ByteTuple.from(new byte[0]);
+            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals("()", tuple.toString());
         }
 
@@ -2625,12 +2566,6 @@ class ByteTupleTest {
         @Test
         void tuple0_toString() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
-            assertEquals("()", tuple.toString());
-        }
-
-        @Test
-        void tuple0_toString_values_ByteTuple_from() {
-            ByteTuple0 tuple = ByteTuple.from(new byte[0]);
             assertEquals("()", tuple.toString());
         }
 
@@ -2720,7 +2655,7 @@ class ByteTupleTest {
 
         @Test
         void inheritedAggregateEmptyBehavior() {
-            final ByteTuple.ByteTuple0 tuple = ByteTuple.from(new byte[0]);
+            final var tuple = assertInstanceOf(ByteTuple.ByteTuple0.class, ByteTuple.from(new byte[0]));
 
             assertThrows(NoSuchElementException.class, tuple::min);
             assertThrows(NoSuchElementException.class, tuple::max);
@@ -3111,7 +3046,7 @@ class ByteTupleTest {
 
         @Test
         void tuple0_fastPathOverrides_preserveContract() {
-            ByteTuple0 empty = ByteTuple.from(new byte[0]);
+            var empty = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
 
             byte[] a1 = empty.toArray();
             byte[] a2 = empty.toArray();
@@ -3221,7 +3156,7 @@ class ByteTupleTest {
                     assertEquals(N.max(arr), tuple.max());
                     assertEquals(N.sum(arr), tuple.sum());
                     assertEquals(N.average(arr), tuple.average().getAsDouble());
-                    assertSame(tuple.elements(), tuple.elements());
+                    assertArrayEquals(arr, tuple.toArray());
                 }
             }
         }

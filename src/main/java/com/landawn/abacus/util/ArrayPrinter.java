@@ -1,0 +1,306 @@
+/*
+ * Copyright (C) 2026 HaiYang Li
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package com.landawn.abacus.util;
+
+import java.util.IdentityHashMap;
+
+/** Formats the array shape selected by the caller, which may be shallower than the runtime type. */
+final class ArrayPrinter {
+    private ArrayPrinter() {
+    }
+
+    static String format(final Object[] array, final int dimensions) {
+        if (array == null) {
+            return "null";
+        } else if (array.length == 0) {
+            return "[]";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            if (dimensions == 1) {
+                appendObjects(sb, array, null);
+            } else if (dimensions == 2) {
+                appendRows(sb, array, ",\n ", null);
+            } else {
+                sb.append('[');
+                Traversal traversal = null;
+
+                for (int i = 0; i < array.length; i++) {
+                    if (i > 0) {
+                        sb.append(",\n ");
+                    }
+
+                    traversal = appendRows(sb, (Object[]) array[i], ",\n  ", traversal);
+                }
+
+                sb.append(']');
+            }
+
+            return sb.toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    private static Traversal appendRows(final StringBuilder sb, final Object[] rows, final String separator, Traversal traversal) {
+        if (rows == null) {
+            sb.append("null");
+            return traversal;
+        }
+
+        sb.append('[');
+
+        for (int i = 0; i < rows.length; i++) {
+            if (i > 0) {
+                sb.append(separator);
+            }
+
+            final Object current = rows[i];
+
+            if (current instanceof Object[] row) {
+                // Structural rows supply indentation only. Each array-valued element starts its own cycle check.
+                sb.append('[');
+
+                for (int j = 0; j < row.length; j++) {
+                    if (j > 0) {
+                        sb.append(", ");
+                    }
+
+                    final Object value = row[j];
+
+                    if (value instanceof Object[] nested) {
+                        traversal = appendObjects(sb, nested, traversal);
+                    } else {
+                        appendValue(sb, value);
+                    }
+                }
+
+                sb.append(']');
+            } else {
+                appendValue(sb, current);
+            }
+        }
+
+        sb.append(']');
+        return traversal;
+    }
+
+    // A wide array may have thousands of children but only one suspended parent.
+    // Reuse the same stack across siblings, rows and planes, growing it only for deeper nesting.
+    private static final class Traversal {
+        private Object[][] parents = new Object[4][];
+        private int[] nextIndexes = new int[4];
+        private IdentityHashMap<Object[], Boolean> ancestors;
+
+        boolean contains(final Object[] child, final int depth) {
+            if (ancestors != null) {
+                return ancestors.containsKey(child);
+            }
+
+            // A short identity scan saves a hash table for ordinary nested arrays.
+            for (int i = 0; i < depth; i++) {
+                if (parents[i] == child) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        void push(final int depth, final Object[] array, final int nextIndex) {
+            if (depth == parents.length) {
+                parents = java.util.Arrays.copyOf(parents, depth * 2);
+                nextIndexes = java.util.Arrays.copyOf(nextIndexes, depth * 2);
+
+                // Index the active path on the first resize so deeply nested inputs stay linear.
+                if (ancestors == null) {
+                    ancestors = new IdentityHashMap<>(parents.length);
+
+                    for (int i = 0; i < depth; i++) {
+                        ancestors.put(parents[i], Boolean.TRUE);
+                    }
+                }
+            }
+
+            if (ancestors != null) {
+                ancestors.put(array, Boolean.TRUE);
+            }
+
+            parents[depth] = array;
+            nextIndexes[depth] = nextIndex;
+        }
+
+        Object[] pop(final int depth) {
+            final Object[] array = parents[depth];
+            parents[depth] = null;
+
+            if (ancestors != null) {
+                ancestors.remove(array);
+            }
+
+            return array;
+        }
+    }
+
+    // Return the lazily allocated stack so flat inputs need no traversal state.
+    private static Traversal appendObjects(final StringBuilder sb, Object[] array, Traversal traversal) {
+        int depth = 0;
+        int index = 0;
+        sb.append('[');
+
+        while (true) {
+            if (index == array.length) {
+                sb.append(']');
+
+                if (depth == 0) {
+                    return traversal;
+                }
+
+                // Only ancestors are active. A shared child must print in full on each visit.
+                array = traversal.pop(--depth);
+                index = traversal.nextIndexes[depth];
+                continue;
+            }
+
+            if (index > 0) {
+                sb.append(", ");
+            }
+
+            final Object value = array[index++];
+
+            if (!(value instanceof Object[] child)) {
+                appendValue(sb, value);
+            } else if (child.length == 0) {
+                sb.append("[]");
+            } else if (child == array || (depth > 0 && traversal.contains(child, depth))) {
+                sb.append("[...]");
+            } else {
+                if (traversal == null) {
+                    traversal = new Traversal();
+                }
+
+                traversal.push(depth++, array, index);
+                array = child;
+                index = 0;
+                sb.append('[');
+            }
+        }
+    }
+
+    // Unbox known wrappers so StringBuilder can format them without a temporary string per element.
+    // Other values, including custom Number and CharSequence types, keep their own toString behavior.
+    private static void appendScalar(final StringBuilder sb, final Object value) {
+        switch (value) {
+            case Integer n -> sb.append(n.intValue());
+            case Long n -> sb.append(n.longValue());
+            case Double n -> sb.append(n.doubleValue());
+            case Float n -> sb.append(n.floatValue());
+            case Character ch -> sb.append(ch.charValue());
+            case Byte n -> sb.append(n.intValue());
+            case Short n -> sb.append(n.intValue());
+            case Boolean b -> sb.append(b.booleanValue());
+            case null, default -> sb.append(value);
+        }
+    }
+
+    // Append primitive arrays directly to the shared buffer without boxing elements or creating row strings.
+    private static void appendValue(final StringBuilder sb, final Object value) {
+        if (value == null || !value.getClass().isArray()) {
+            appendScalar(sb, value);
+            return;
+        }
+
+        sb.append('[');
+
+        switch (value) {
+            case boolean[] row -> {
+                for (int i = 0; i < row.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+
+                    sb.append(row[i]);
+                }
+            }
+            case char[] row -> {
+                for (int i = 0; i < row.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+
+                    sb.append(row[i]);
+                }
+            }
+            case byte[] row -> {
+                for (int i = 0; i < row.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+
+                    sb.append(row[i]);
+                }
+            }
+            case short[] row -> {
+                for (int i = 0; i < row.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+
+                    sb.append(row[i]);
+                }
+            }
+            case int[] row -> {
+                for (int i = 0; i < row.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+
+                    sb.append(row[i]);
+                }
+            }
+            case long[] row -> {
+                for (int i = 0; i < row.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+
+                    sb.append(row[i]);
+                }
+            }
+            case float[] row -> {
+                for (int i = 0; i < row.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+
+                    sb.append(row[i]);
+                }
+            }
+            case double[] row -> {
+                for (int i = 0; i < row.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+
+                    sb.append(row[i]);
+                }
+            }
+            default -> throw new AssertionError("Expected a primitive array");
+        }
+
+        sb.append(']');
+    }
+}

@@ -470,6 +470,24 @@ class ArraysMappingTest {
             assertEquals(0, calls[0]);
         }
 
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void mapToObj_preservesArrayValuedTargetsAndMapsEachSharedPlaneSeparately(Class<?> elementType) throws Throwable {
+            final var method = arrayMethod("mapToObj", elementType, 3, 3);
+            final Object row = ArrayTestSupport.primitiveArray(elementType, 1);
+            final Object plane = ArrayTestSupport.nestedArray(elementType, 2, row, null, ArrayTestSupport.primitiveArray(elementType));
+            final Object cube = ArrayTestSupport.nestedArray(elementType, 3, plane, null, ArrayTestSupport.nestedArray(elementType, 2), plane);
+            final int[] calls = { 0 };
+            final Object mapper = callback(method.getParameterTypes()[1], args -> new int[] { ++calls[0] });
+
+            // Each int[] returned by the mapper is one element, adding a fourth dimension to the result.
+            final int[][][][] result = (int[][][][]) invokeArrayMethod(method, cube, mapper, int[].class);
+            assertArrayEquals(new int[][][][] { { { { 1 } }, {}, {} }, {}, {}, { { { 2 } }, {}, {} } }, result);
+            assertEquals(2, calls[0]);
+            assertNotSame(result[0], result[3]);
+            assertNotSame(result[0][0], result[3][0]);
+        }
+
         @Test
         void edgeCase_largeArray() {
             int[] arr = new int[10000];

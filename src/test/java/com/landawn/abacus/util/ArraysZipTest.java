@@ -47,6 +47,18 @@ class ArraysZipTest {
     class ZipTests {
 
         @Test
+        void objectZipDefaultsFillMissingPositionsAndPreserveExplicitNulls() {
+            final String[][] left = { { null, "a" }, null, { "b" } };
+            final String[][] right = { { "x" }, { null }, null };
+            final String[][] expected = { { "null/x", "a/R" }, { "L/null" }, { "b/R" } };
+            assertArrayEquals(expected, ff.zip(left, right, "L", "R", (a, b) -> a + "/" + b));
+
+            final String[][][] cube = fff.zip(new String[][][] { left, null }, new String[][][] { right, { { null } } }, "L", "R", (a, b) -> a + "/" + b,
+                    String.class);
+            assertArrayEquals(new String[][][] { expected, { { "L/null" } } }, cube);
+        }
+
+        @Test
         void objectZipGrid_shorterRightInput_suppliesDefaultsForRemainingRows() {
             String[][] left = { { "a" }, { "b", "c" } };
             String[][] right = { { "x" } };

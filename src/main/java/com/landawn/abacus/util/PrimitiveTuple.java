@@ -20,12 +20,20 @@ import com.landawn.abacus.util.u.Optional;
 /**
  * Common base class for the immutable primitive tuple families in this package.
  *
- * <p>It declares the {@link #arity()} contract and provides the small functional toolkit shared by the
- * concrete tuple types: {@link #accept(Throwables.Consumer)}, {@link #map(Throwables.Function)},
- * {@link #filter(Throwables.Predicate)}, and {@link #toOptional()}. Concrete families layer their
- * arity-specific fields and domain operations on top of this base.</p>
+ * <p>Use {@code PrimitiveTuple<?>} to handle tuples of different primitive types together.
+ * The common operations work on the whole tuple, including empty tuples. To access individual
+ * elements, use the appropriate family or match a concrete type such as {@link IntTuple.IntTuple2}.</p>
  *
- * <p>This sealed base type permits only the built-in primitive tuple families.</p>
+ * <p>Tuples compare equal only within the same primitive family and arity, with equal values in
+ * the same order. For example, the empty {@link IntTuple} and the empty {@link LongTuple} are
+ * distinct values. Floating-point families distinguish signed zeros and treat all NaNs as equal.</p>
+ *
+ * <pre>{@code
+ * PrimitiveTuple<?> tuple = IntTuple.of(1, 2);
+ * assert tuple.arity() == 2;
+ * assert tuple.reversed().equals(IntTuple.of(2, 1));
+ * assert !tuple.equals(LongTuple.of(1L, 2L));
+ * }</pre>
  *
  * @param <TP> the concrete tuple subtype (self-type), used so that helper methods such as
  *             {@link #accept(Throwables.Consumer)}, {@link #map(Throwables.Function)}, and
@@ -33,8 +41,11 @@ import com.landawn.abacus.util.u.Optional;
  *             this abstract base
  */
 @com.landawn.abacus.annotation.Immutable
-abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements Immutable
+public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements Immutable
         permits BooleanTuple, ByteTuple, CharTuple, DoubleTuple, FloatTuple, IntTuple, LongTuple, ShortTuple {
+
+    PrimitiveTuple() {
+    }
 
     /**
      * Returns the fixed number of elements stored by this tuple type.
@@ -42,6 +53,15 @@ abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements I
      * @return the number of elements in this tuple
      */
     public abstract int arity();
+
+    /**
+     * Returns a tuple of the same primitive type and arity in reverse element order.
+     * Empty and single-element tuples return themselves. Larger tuples return a new instance,
+     * even when their elements form a palindrome.
+     *
+     * @return the reversed tuple
+     */
+    public abstract TP reversed();
 
     /**
      * Returns this tuple as its self type. The cast is safe because the sealed tuple hierarchy binds

@@ -3,7 +3,6 @@ package com.landawn.abacus.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,7 +22,7 @@ class SmallTupleContractTest {
     class AggregateTests {
 
         @Test
-        void byteAggregatesMatchAnIndependentOracleAtEveryArityWithoutCaching() {
+        void byteAggregatesMatchAnIndependentOracleAtEveryArity() {
             for (int arity = 1; arity <= 9; arity++) {
                 for (final int[] input : aggregateInputs(arity, Byte.MIN_VALUE, Byte.MAX_VALUE)) {
                     final byte[] values = new byte[arity];
@@ -43,7 +42,6 @@ class SmallTupleContractTest {
                     assertEquals((double) sum / arity, tuple.average().getAsDouble());
                     assertEquals((sorted[(arity - 1) / 2] + sorted[arity / 2]) / 2d, tuple.median());
                     assertEquals(sorted[(arity - 1) / 2], tuple.lowerMedian());
-                    assertNull(tuple.elements, "Scalar aggregates must not retain an array cache");
                     assertArrayEquals(values, tuple.toArray());
                     assertArrayEquals(values, tuple.stream().toArray());
                 }
@@ -51,7 +49,7 @@ class SmallTupleContractTest {
         }
 
         @Test
-        void charAggregatesMatchAnIndependentUnsignedOracleAtEveryArityWithoutCaching() {
+        void charAggregatesMatchAnIndependentUnsignedOracleAtEveryArity() {
             for (int arity = 1; arity <= 9; arity++) {
                 for (final int[] input : aggregateInputs(arity, Character.MIN_VALUE, Character.MAX_VALUE)) {
                     final char[] values = new char[arity];
@@ -69,8 +67,8 @@ class SmallTupleContractTest {
                     assertEquals(sorted[arity - 1], tuple.max());
                     assertEquals(sum, tuple.sum());
                     assertEquals((double) sum / arity, tuple.average().getAsDouble());
+                    assertEquals((sorted[(arity - 1) / 2] + sorted[arity / 2]) / 2d, tuple.median());
                     assertEquals(sorted[(arity - 1) / 2], tuple.lowerMedian());
-                    assertNull(tuple.elements, "Scalar aggregates must not retain an array cache");
                     assertArrayEquals(values, tuple.toArray());
                     assertArrayEquals(values, tuple.stream().toArray());
                 }
@@ -78,7 +76,7 @@ class SmallTupleContractTest {
         }
 
         @Test
-        void shortAggregatesMatchAnIndependentOracleAtEveryArityWithoutCaching() {
+        void shortAggregatesMatchAnIndependentOracleAtEveryArity() {
             for (int arity = 1; arity <= 9; arity++) {
                 for (final int[] input : aggregateInputs(arity, Short.MIN_VALUE, Short.MAX_VALUE)) {
                     final short[] values = new short[arity];
@@ -98,7 +96,6 @@ class SmallTupleContractTest {
                     assertEquals((double) sum / arity, tuple.average().getAsDouble());
                     assertEquals((sorted[(arity - 1) / 2] + sorted[arity / 2]) / 2d, tuple.median());
                     assertEquals(sorted[(arity - 1) / 2], tuple.lowerMedian());
-                    assertNull(tuple.elements, "Scalar aggregates must not retain an array cache");
                     assertArrayEquals(values, tuple.toArray());
                     assertArrayEquals(values, tuple.stream().toArray());
                 }
@@ -110,7 +107,7 @@ class SmallTupleContractTest {
     class MedianTests {
 
         @Test
-        void medianLeavesPreviouslyCachedElementsInTheirOriginalOrder() {
+        void medianPreservesOriginalOrder() {
             final byte[] byteValues = { Byte.MAX_VALUE, Byte.MIN_VALUE, 2, -2, 0, 3, -3, 1, -1 };
             final short[] shortValues = { Short.MAX_VALUE, Short.MIN_VALUE, 2000, -2000, 0, 3000, -3000, 1000, -1000 };
 
@@ -119,8 +116,6 @@ class SmallTupleContractTest {
                 final short[] expectedShorts = java.util.Arrays.copyOf(shortValues, arity);
                 final ByteTuple<?> byteTuple = ByteTuple.from(expectedBytes);
                 final ShortTuple<?> shortTuple = ShortTuple.from(expectedShorts);
-                final byte[] cachedBytes = byteTuple.elements();
-                final short[] cachedShorts = shortTuple.elements();
                 final byte[] sortedBytes = expectedBytes.clone();
                 final short[] sortedShorts = expectedShorts.clone();
                 java.util.Arrays.sort(sortedBytes);
@@ -128,17 +123,15 @@ class SmallTupleContractTest {
 
                 assertEquals((sortedBytes[(arity - 1) / 2] + sortedBytes[arity / 2]) / 2d, byteTuple.median());
                 assertEquals((sortedShorts[(arity - 1) / 2] + sortedShorts[arity / 2]) / 2d, shortTuple.median());
-                assertSame(cachedBytes, byteTuple.elements());
-                assertSame(cachedShorts, shortTuple.elements());
-                assertArrayEquals(expectedBytes, cachedBytes);
-                assertArrayEquals(expectedShorts, cachedShorts);
+                assertArrayEquals(expectedBytes, byteTuple.toArray());
+                assertArrayEquals(expectedShorts, shortTuple.toArray());
                 assertArrayEquals(expectedBytes, byteTuple.stream().toArray());
                 assertArrayEquals(expectedShorts, shortTuple.stream().toArray());
             }
         }
 
         @Test
-        void highAritySelectionNetworksAndStreamsAvoidCacheAndCheckedThrows() throws Exception {
+        void highAritySelectionAndStreamOrder() throws Exception {
             for (int arity = 6; arity <= 9; arity++) {
                 final Class<?> byteCls = Class.forName(ByteTuple.class.getName() + "$ByteTuple" + arity);
                 final Class<?> shortCls = Class.forName(ShortTuple.class.getName() + "$ShortTuple" + arity);
@@ -148,6 +141,7 @@ class SmallTupleContractTest {
                 assertEquals(0, byteCls.getDeclaredMethod("lowerMedian").getExceptionTypes().length);
                 assertEquals(0, shortCls.getDeclaredMethod("median").getExceptionTypes().length);
                 assertEquals(0, shortCls.getDeclaredMethod("lowerMedian").getExceptionTypes().length);
+                assertEquals(0, charCls.getDeclaredMethod("median").getExceptionTypes().length);
                 assertEquals(0, charCls.getDeclaredMethod("lowerMedian").getExceptionTypes().length);
 
                 final byte[] bytes = new byte[arity];
@@ -167,17 +161,13 @@ class SmallTupleContractTest {
                 assertEquals(N.lowerMedian(bytes), bt.lowerMedian());
                 assertEquals(N.median(shorts), st.median());
                 assertEquals(N.lowerMedian(shorts), st.lowerMedian());
+                // These code units are in descending order, so the two middle positions are already known.
+                assertEquals((chars[(arity - 1) / 2] + chars[arity / 2]) / 2d, ct.median());
                 assertEquals(N.lowerMedian(chars), ct.lowerMedian());
-                assertNull(bt.elements);
-                assertNull(st.elements);
-                assertNull(ct.elements);
 
                 assertArrayEquals(bytes, bt.stream().toArray());
                 assertArrayEquals(shorts, st.stream().toArray());
                 assertArrayEquals(chars, ct.stream().toArray());
-                assertNull(bt.elements, "ByteTuple.stream() must not populate elements cache");
-                assertNull(st.elements, "ShortTuple.stream() must not populate elements cache");
-                assertNull(ct.elements, "CharTuple.stream() must not populate elements cache");
             }
         }
     }
@@ -200,7 +190,7 @@ class SmallTupleContractTest {
     class ExportTests {
 
         @Test
-        void booleanExportsStayDetachedWithoutInitializingCache() {
+        void booleanExportsStayDetached() {
             final boolean[] values = { true, false, false, true, false, true, true, false, true };
 
             for (int arity = 0; arity <= values.length; arity++) {
@@ -215,23 +205,18 @@ class SmallTupleContractTest {
                 assertNotSame(list, tuple.toList());
 
                 if (arity > 0) {
-                    assertNull(tuple.elements, "Exports must not initialize the tuple cache");
                     exported[0] = !exported[0];
                     list.set(0, !expected[0]);
                     assertArrayEquals(expected, tuple.toArray());
                     assertArrayEquals(expected, tuple.toList().toArray());
                 }
 
-                final boolean[] cached = tuple.elements();
-                assertSame(cached, tuple.elements());
-                assertNotSame(cached, tuple.toArray());
-                assertArrayEquals(expected, cached);
                 assertEquals(BooleanList.of(expected).boxed(), tuple.stream().toList());
             }
         }
 
         @Test
-        void byteExportsAndLowerMedianPreserveSignedOrderWithoutInitializingCache() {
+        void byteExportsAndLowerMedianPreserveSignedOrder() {
             final byte[] values = { Byte.MAX_VALUE, Byte.MIN_VALUE, 0, -1, 1, Byte.MIN_VALUE, Byte.MAX_VALUE, 42, -42 };
             final byte[] medians = { Byte.MAX_VALUE, Byte.MIN_VALUE, 0, -1, 0, -1, 0, 0, 0 };
 
@@ -249,31 +234,20 @@ class SmallTupleContractTest {
                 if (arity == 0) {
                     assertThrows(NoSuchElementException.class, tuple::lowerMedian);
                 } else {
-                    assertNull(tuple.elements, "Exports must not initialize the tuple cache");
                     exported[0] = 11;
                     list.set(0, (byte) 12);
                     assertArrayEquals(expected, tuple.toArray());
                     assertArrayEquals(expected, tuple.toList().toArray());
                     assertEquals(medians[arity - 1], tuple.lowerMedian());
-                    assertNull(tuple.elements, "lowerMedian must not initialize the tuple cache");
                 }
 
-                final byte[] cached = tuple.elements();
-
-                if (arity > 0) {
-                    assertEquals(medians[arity - 1], tuple.lowerMedian());
-                }
-
-                assertSame(cached, tuple.elements());
-                assertNotSame(cached, tuple.toArray());
-                assertArrayEquals(expected, cached);
                 assertArrayEquals(expected, tuple.toArray());
                 assertArrayEquals(expected, tuple.stream().toArray());
             }
         }
 
         @Test
-        void charExportsAndLowerMedianPreserveUnsignedCodeUnitOrderWithoutInitializingCache() {
+        void charExportsAndLowerMedianPreserveUnsignedCodeUnitOrder() {
             final char[] values = { Character.MAX_VALUE, 0, 0x8000, 127, 128, 0xD800, 0xDFFF, 1, Character.MAX_VALUE };
             final char[] medians = { Character.MAX_VALUE, 0, 0x8000, 127, 128, 128, 0x8000, 128, 0x8000 };
 
@@ -291,31 +265,20 @@ class SmallTupleContractTest {
                 if (arity == 0) {
                     assertThrows(NoSuchElementException.class, tuple::lowerMedian);
                 } else {
-                    assertNull(tuple.elements, "Exports must not initialize the tuple cache");
                     exported[0] = 11;
                     list.set(0, (char) 12);
                     assertArrayEquals(expected, tuple.toArray());
                     assertArrayEquals(expected, tuple.toList().toArray());
                     assertEquals(medians[arity - 1], tuple.lowerMedian());
-                    assertNull(tuple.elements, "lowerMedian must not initialize the tuple cache");
                 }
 
-                final char[] cached = tuple.elements();
-
-                if (arity > 0) {
-                    assertEquals(medians[arity - 1], tuple.lowerMedian());
-                }
-
-                assertSame(cached, tuple.elements());
-                assertNotSame(cached, tuple.toArray());
-                assertArrayEquals(expected, cached);
                 assertArrayEquals(expected, tuple.toArray());
                 assertArrayEquals(expected, tuple.stream().toArray());
             }
         }
 
         @Test
-        void shortExportsAndLowerMedianPreserveSignedOrderWithoutInitializingCache() {
+        void shortExportsAndLowerMedianPreserveSignedOrder() {
             final short[] values = { Short.MAX_VALUE, Short.MIN_VALUE, 0, -1, 1, Short.MIN_VALUE, Short.MAX_VALUE, 1024, -1024 };
             final short[] medians = { Short.MAX_VALUE, Short.MIN_VALUE, 0, -1, 0, -1, 0, 0, 0 };
 
@@ -333,24 +296,13 @@ class SmallTupleContractTest {
                 if (arity == 0) {
                     assertThrows(NoSuchElementException.class, tuple::lowerMedian);
                 } else {
-                    assertNull(tuple.elements, "Exports must not initialize the tuple cache");
                     exported[0] = 11;
                     list.set(0, (short) 12);
                     assertArrayEquals(expected, tuple.toArray());
                     assertArrayEquals(expected, tuple.toList().toArray());
                     assertEquals(medians[arity - 1], tuple.lowerMedian());
-                    assertNull(tuple.elements, "lowerMedian must not initialize the tuple cache");
                 }
 
-                final short[] cached = tuple.elements();
-
-                if (arity > 0) {
-                    assertEquals(medians[arity - 1], tuple.lowerMedian());
-                }
-
-                assertSame(cached, tuple.elements());
-                assertNotSame(cached, tuple.toArray());
-                assertArrayEquals(expected, cached);
                 assertArrayEquals(expected, tuple.toArray());
                 assertArrayEquals(expected, tuple.stream().toArray());
             }
@@ -447,10 +399,6 @@ class SmallTupleContractTest {
             assertSame(failure, assertThrows(IOException.class, () -> shortTuple.forEach(value -> {
                 throw failure;
             })));
-            assertNull(booleanTuple.elements);
-            assertNull(byteTuple.elements);
-            assertNull(charTuple.elements);
-            assertNull(shortTuple.elements);
         }
     }
 
@@ -488,6 +436,26 @@ class SmallTupleContractTest {
 
     @Nested
     class ValueContractTests {
+
+        @Test
+        void integralHashesIncludeEveryFieldInOrderEvenAfterOverflow() {
+            final byte[] bytes = { Byte.MIN_VALUE, Byte.MAX_VALUE, -1, 0, 1, 86, -65, 2, -3 };
+            final char[] chars = { Character.MAX_VALUE, 0x8000, 0, 0x7fff, 1, 0xd800, 0xdc00, 17, 65534 };
+            final short[] shorts = { Short.MIN_VALUE, Short.MAX_VALUE, -1, 0, 1, 16000, -6000, 10, -100 };
+            int seedContribution = 1;
+
+            for (int arity = 1; arity <= 9; arity++) {
+                final byte[] b = java.util.Arrays.copyOf(bytes, arity);
+                final char[] c = java.util.Arrays.copyOf(chars, arity);
+                final short[] s = java.util.Arrays.copyOf(shorts, arity);
+
+                // Arrays.hashCode starts at one. Remove its 31^arity term to match the tuple's zero seed.
+                seedContribution *= 31;
+                assertEquals(java.util.Arrays.hashCode(b) - seedContribution, ByteTuple.from(b).hashCode());
+                assertEquals(java.util.Arrays.hashCode(c) - seedContribution, CharTuple.from(c).hashCode());
+                assertEquals(java.util.Arrays.hashCode(s) - seedContribution, ShortTuple.from(s).hashCode());
+            }
+        }
 
         @Test
         void everyBooleanPatternPreservesValueAndHashContractsAcrossAllArities() {

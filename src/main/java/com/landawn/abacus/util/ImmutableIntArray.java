@@ -14,9 +14,6 @@
 
 package com.landawn.abacus.util;
 
-import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.NoSuchElementException;
 
 import com.landawn.abacus.annotation.Beta;
@@ -24,16 +21,16 @@ import com.landawn.abacus.util.stream.IntStream;
 import com.landawn.abacus.util.u.OptionalDouble;
 
 /**
- * Immutable-style wrapper around an {@code int[]}.
+ * Read-only wrapper around an {@code int[]}. Use {@link #copyOf(int[])} for an immutable snapshot
+ * of the whole array or {@link #copyOf(int[], int, int)} to copy just the elements you need.
  *
- * <p><b>&#9888;&#65039; Shared backing:</b> {@link #copyOf(int[])} creates an isolated snapshot, while {@link #unsafeWrap(int[])} keeps the
- * supplied array as backing storage. The latter avoids copying but is only as immutable as the caller's
- * discipline, so prefer {@code copyOf} unless the backing array is exclusively owned for the lifetime of
- * the wrapper.</p>
+ * <p>{@link #unsafeWrap(int[])} avoids copying by retaining the supplied array.
+ * Use it only when the caller can prevent writes for the lifetime of the wrapper.
+ * External writes can change equality, hash codes, and the values seen during traversal.</p>
  *
- * <p>The wrapper itself exposes no mutator methods. For non-empty instances, the stream
- * returned by {@link #stream()} is constructed directly over the backing array; for empty instances it returns a
- * fresh empty stream that is not tied to the backing array. See that method's javadoc for the implications.</p>
+ * <p>{@link #stream()} reads from the backing array. Use {@link #toArray()} for an independent
+ * copy of all elements or {@link #copyOfRange(int, int)} for a selected range.
+ * {@link #subArray(int, int)} wraps a copied range in another read-only instance.</p>
  *
  * <p>This class is annotated with {@link Beta @Beta} and its API may evolve in future releases.</p>
  *
@@ -45,13 +42,6 @@ import com.landawn.abacus.util.u.OptionalDouble;
 @com.landawn.abacus.annotation.Immutable
 public final class ImmutableIntArray implements Immutable {
     private static final ImmutableIntArray EMPTY = new ImmutableIntArray(N.EMPTY_INT_ARRAY);
-
-    /**
-     * Precision for dividing a total beyond 2<sup>53</sup> in {@link #average()}. A quotient that is not exactly a
-     * {@code double} rounding midpoint lies more than 10<sup>-28</sup> (relative) from one, so rounding it to 64 digits
-     * cannot change which {@code double} is nearest.
-     */
-    private static final MathContext AVERAGE_CONTEXT = new MathContext(64, RoundingMode.HALF_EVEN);
 
     /**
      * Backing storage for this wrapper. Its fixed length also supplies the bounds, avoiding
@@ -70,16 +60,9 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Creates an ImmutableIntArray that uses the provided int array as backing storage without copying.
-     *
-     * <p><b>&#9888;&#65039; Warning:</b> This method does NOT create a defensive copy of a non-empty array.
-     * A non-empty array is used directly as the underlying storage (whereas {@code null} or an empty array
-     * returns a shared empty instance). For true immutability,
-     * the caller must not modify the original array after passing it to this method.
-     * If the source array might be modified externally, use {@link #copyOf(int[])} instead.</p>
-     *
-     * <p>This method is more efficient than {@link #copyOf(int[])} when you know the array
-     * will not be modified, as it avoids the overhead of array copying.</p>
+     * Wraps the supplied array in constant time without copying its contents.
+     * Changes to the original array remain visible through this wrapper. Use {@link #copyOf(int[])}
+     * when the array might be modified later.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -112,15 +95,8 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Creates an ImmutableIntArray containing a defensive copy of the provided array.
-     *
-     * <p>This method creates a complete copy of the input array, ensuring that any subsequent
-     * modifications to the original array will NOT affect the returned ImmutableIntArray.
-     * This is the recommended factory method when the source array might be modified after
-     * creating the ImmutableIntArray, or when you need guaranteed immutability.</p>
-     *
-     * <p>Unlike {@link #unsafeWrap(int[])}, which wraps the array directly, this method provides
-     * true immutability at the cost of array copying overhead.</p>
+     * Takes an immutable snapshot of the supplied array. Subsequent changes to the source
+     * cannot affect this wrapper, its streams, or its hash code.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -146,10 +122,43 @@ public final class ImmutableIntArray implements Immutable {
      * @param array the int array to copy, or {@code null} or empty to obtain an empty ImmutableIntArray
      * @return an ImmutableIntArray containing a defensive copy of the provided array,
      *         or an empty ImmutableIntArray if the input is {@code null} or empty
+     * @see #copyOf(int[], int, int)
      * @see #unsafeWrap(int[])
      */
     public static ImmutableIntArray copyOf(final int[] array) {
         return array == null || array.length == 0 ? EMPTY : new ImmutableIntArray(array.clone());
+    }
+
+    /**
+     * Takes a snapshot of the range {@code [fromIndex, toIndex)}. Only the selected elements
+     * are copied, so a small snapshot does not retain the rest of the source array.
+     * Equal endpoints yield an empty snapshot. The range is never padded.
+     *
+     * <pre>{@code
+     * int[] readings = {10, 20, 30, 40};
+     * ImmutableIntArray middle = ImmutableIntArray.copyOf(readings, 1, 3);
+     * readings[1] = 0;
+     * assert middle.get(0) == 20 && middle.get(1) == 30;
+     * assert ImmutableIntArray.copyOf(null, 0, 0).isEmpty();
+     * }</pre>
+     *
+     * @param array the source array, with {@code null} treated as an array of length zero
+     * @param fromIndex the starting index, inclusive
+     * @param toIndex the ending index, exclusive
+     * @return an independent snapshot of the selected range
+     * @throws IndexOutOfBoundsException if the range is reversed or either endpoint falls outside
+     *         {@code [0, length]}, where {@code length} is the source length
+     * @see #copyOf(int[])
+     * @see #subArray(int, int)
+     */
+    public static ImmutableIntArray copyOf(final int[] array, final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
+        N.checkFromToIndex(fromIndex, toIndex, N.len(array));
+
+        if (fromIndex == toIndex) {
+            return EMPTY;
+        }
+
+        return new ImmutableIntArray(java.util.Arrays.copyOfRange(array, fromIndex, toIndex));
     }
 
     /**
@@ -245,8 +254,8 @@ public final class ImmutableIntArray implements Immutable {
      *         (including when the array is empty)
      */
     public boolean contains(final int value) {
-        for (int i = 0; i < elements.length; i++) {
-            if (elements[i] == value) {
+        for (final int element : elements) {
+            if (element == value) {
                 return true;
             }
         }
@@ -292,9 +301,7 @@ public final class ImmutableIntArray implements Immutable {
         int min = a[0];
 
         for (int i = 1; i < a.length; i++) {
-            if (a[i] < min) {
-                min = a[i];
-            }
+            min = Math.min(min, a[i]);
         }
 
         return min;
@@ -338,9 +345,7 @@ public final class ImmutableIntArray implements Immutable {
         int max = a[0];
 
         for (int i = 1; i < a.length; i++) {
-            if (a[i] > max) {
-                max = a[i];
-            }
+            max = Math.max(max, a[i]);
         }
 
         return max;
@@ -353,7 +358,7 @@ public final class ImmutableIntArray implements Immutable {
      * so intermediate totals may exceed the {@code int} range and later cancel. An
      * {@link ArithmeticException} is thrown only if the final sum is outside the {@code int} range.</p>
      *
-     * <p>Unlike {@link #min()} and {@link #max()}, this method does not throw on an empty array.</p>
+     * <p>Use {@link #sumToLong()} if the total may fall outside the {@code int} range.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -389,6 +394,31 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
+     * Returns the exact sum of the elements as a {@code long}. Every possible Java
+     * {@code int[]} has fewer than 2<sup>31</sup> elements, each of magnitude at most
+     * 2<sup>31</sup>, so the total always fits.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * ImmutableIntArray values = ImmutableIntArray.copyOf(new int[] {Integer.MAX_VALUE, 1});
+     * values.sumToLong();   // returns 2147483648L
+     * }</pre>
+     *
+     * @return the exact total, or zero if empty
+     * @see #sum()
+     * @see #average()
+     */
+    public long sumToLong() {
+        long total = 0L;
+
+        for (final int element : elements) {
+            total += element;
+        }
+
+        return total;
+    }
+
+    /**
      * Returns the arithmetic mean of all elements in this array as an {@code OptionalDouble}.
      *
      * <p>The mean is represented as a {@code double}, including any fractional part. The optional
@@ -396,7 +426,8 @@ public final class ImmutableIntArray implements Immutable {
      *
      * <p>Unlike {@link #sum()}, this method still returns a mean when the final sum exceeds the
      * {@code int} range: the total is accumulated exactly in a {@code long}, and the result is the {@code double}
-     * nearest to the true mean, even when the total exceeds 2<sup>53</sup> in magnitude.</p>
+     * nearest to the true mean, even when the total exceeds 2<sup>53</sup> in magnitude.
+     * Ties round to the value with an even significand.</p>
      *
      * <p>Unlike {@link #min()} and {@link #max()}, this method does not throw on an empty array;
      * it returns an empty {@code OptionalDouble} instead.</p>
@@ -432,25 +463,7 @@ public final class ImmutableIntArray implements Immutable {
             return OptionalDouble.empty();
         }
 
-        final long total = sumToLong();
-
-        // Converting a total beyond 2^53 to double already rounds, so dividing it would round twice (N.average does).
-        // That needs more than 4,194,304 elements; divide such totals exactly so the mean is rounded only once.
-        if (Math.abs(total) <= 1L << 53) {
-            return OptionalDouble.of((double) total / len);
-        }
-
-        return OptionalDouble.of(new BigDecimal(total).divide(BigDecimal.valueOf(len), AVERAGE_CONTEXT).doubleValue());
-    }
-
-    private long sumToLong() {
-        long total = 0L;
-
-        for (final int element : elements) {
-            total += element;
-        }
-
-        return total;
+        return OptionalDouble.of(IntegralMean.of(sumToLong(), len));
     }
 
     /**
@@ -538,8 +551,8 @@ public final class ImmutableIntArray implements Immutable {
     public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
         N.checkArgNotNull(action, cs.action);
 
-        for (int i = 0; i < elements.length; i++) {
-            action.accept(elements[i]);
+        for (final int element : elements) {
+            action.accept(element);
         }
     }
 
@@ -603,23 +616,12 @@ public final class ImmutableIntArray implements Immutable {
     /**
      * Returns an IntStream containing all elements of this ImmutableIntArray.
      *
-     * <p>The returned stream provides a functional programming interface for processing
-     * the array elements, supporting operations such as filtering, mapping, reduction,
-     * and collection. The stream processes elements in array order (from index 0 to
-     * {@code length() - 1}).</p>
+     * <p>Each call creates a fresh, single-use stream in index order, even for an empty array.
+     * Closing one stream has no effect on other streams from this wrapper.</p>
      *
-     * <p>Each call creates a fresh stream, including for an empty array. A stream is single-use:
-     * after a terminal operation or an explicit close, obtain another stream from this method
-     * for another traversal. Closing one stream does not close other streams from this wrapper.</p>
-     *
-     * <p>This method is useful for applying functional transformations and operations
-     * on the array elements without manually iterating through them.</p>
-     *
-     * <p><b>&#9888;&#65039; Warning:</b> For non-empty arrays, the returned stream is constructed directly over the backing
-     * array; it does not make a defensive copy. When this wrapper was created via {@link #unsafeWrap(int[])},
-     * the backing array is the caller-supplied array, so mutations before or during stream traversal can be
-     * observable through the returned stream. Use {@link #copyOf(int[])} to build the wrapper from a defensive copy if you require
-     * full isolation from the original source array.</p>
+     * <p>The stream reads the backing array directly. Changes to a source supplied to
+     * {@link #unsafeWrap(int[])} may be visible before or during traversal.
+     * Use {@link #toArray()} to take a snapshot without creating a stream.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -646,12 +648,33 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
+     * Copies all current elements into a new array in index order.
+     * The result is independent of the backing array, even for {@link #unsafeWrap(int[])}.
+     *
+     * <pre>{@code
+     * int[] source = {10, 20};
+     * ImmutableIntArray view = ImmutableIntArray.unsafeWrap(source);
+     * int[] copy = view.toArray();
+     * copy[0] = -1;
+     * assert view.get(0) == 10;
+     * source[1] = 30;
+     * assert copy[1] == 20;
+     * }</pre>
+     *
+     * @return a newly allocated array, including when this wrapper is empty
+     * @see #copyOfRange(int, int)
+     * @see #copyOf(int[])
+     */
+    public int[] toArray() {
+        return elements.clone();
+    }
+
+    /**
      * Returns an ImmutableIntArray containing the elements in the specified range.
      *
-     * <p>The range follows the half-open interval convention: {@code [fromIndex, toIndex)}.
-     * For non-empty ranges, the returned object owns a copied array, so it is independent of this object's
-     * backing storage; empty ranges return an empty ImmutableIntArray.
-     * Both indices must be within this array; the result is never padded.
+     * <p>The half-open range {@code [fromIndex, toIndex)} is copied even when it spans
+     * the entire backing array. Equal endpoints yield an empty snapshot, including when
+     * both equal {@link #length()}. The result is never padded.
      * To obtain the same range as a plain {@code int[]}, use {@link #copyOfRange(int, int)} instead.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -667,25 +690,20 @@ public final class ImmutableIntArray implements Immutable {
      * @return an ImmutableIntArray containing the elements in {@code [fromIndex, toIndex)}
      * @throws IndexOutOfBoundsException if {@code fromIndex < 0}, {@code toIndex > length()},
      *                                   or {@code fromIndex > toIndex}
+     * @see #copyOf(int[], int, int)
      * @see #copyOfRange(int, int)
      */
     public ImmutableIntArray subArray(final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
-        N.checkFromToIndex(fromIndex, toIndex, elements.length);
-
-        if (fromIndex == toIndex) {
-            return EMPTY;
-        }
-
-        // Always copy for non-empty ranges (including [0, elements.length)) so instances created via
-        // unsafeWrap do not leak shared backing storage into the returned sub-array.
-        return new ImmutableIntArray(java.util.Arrays.copyOfRange(elements, fromIndex, toIndex));
+        // Even a full-range snapshot must detach from arrays retained by unsafeWrap.
+        return copyOf(elements, fromIndex, toIndex);
     }
 
     /**
      * Returns a new int array containing a copy of the elements in the specified range.
      *
-     * <p>The range follows the half-open interval convention: {@code [fromIndex, toIndex)}.
-     * To obtain the same range as an {@code ImmutableIntArray}, use {@link #subArray(int, int)} instead.</p>
+     * <p>The half-open range {@code [fromIndex, toIndex)} must fit within this array.
+     * An end index beyond {@link #length()} is rejected, so the result is never padded.
+     * Use {@link #subArray(int, int)} for an {@code ImmutableIntArray} containing the same range.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -701,12 +719,10 @@ public final class ImmutableIntArray implements Immutable {
      * @throws IndexOutOfBoundsException if {@code fromIndex < 0}, {@code toIndex > length()},
      *                                   or {@code fromIndex > toIndex}
      * @see #subArray(int, int)
+     * @see #toArray()
      */
     public int[] copyOfRange(final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
         N.checkFromToIndex(fromIndex, toIndex, elements.length);
-
-        // The range is already validated above, so copy directly; java.util.Arrays.copyOfRange always allocates
-        // a new array (including for empty ranges), as the @return contract requires.
         return java.util.Arrays.copyOfRange(elements, fromIndex, toIndex);
     }
 

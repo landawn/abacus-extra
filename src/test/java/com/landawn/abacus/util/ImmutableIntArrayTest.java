@@ -132,7 +132,6 @@ class ImmutableIntArrayTest {
 
         @Test
         void unsafeWrapGet() {
-            // From unsafeWrap() Javadoc: "System.out.println(array.get(1));   // prints: 20"
             int[] data = new int[] { 10, 20, 30 };
             ImmutableIntArray array = ImmutableIntArray.unsafeWrap(data);
             assertEquals(20, array.get(1));
@@ -141,6 +140,45 @@ class ImmutableIntArrayTest {
 
     @Nested
     class CopyOfTests {
+
+        @Test
+        void rangeSnapshotsMatchSubArraysAndStayIndependent() {
+            final int[] source = { Integer.MIN_VALUE, -1, 0, 4, Integer.MAX_VALUE };
+            final ImmutableIntArray whole = ImmutableIntArray.copyOf(source);
+
+            for (int from = 0; from <= source.length; from++) {
+                for (int to = from; to <= source.length; to++) {
+                    final ImmutableIntArray part = ImmutableIntArray.copyOf(source, from, to);
+                    assertEquals(whole.subArray(from, to), part);
+                    assertArrayEquals(java.util.Arrays.copyOfRange(source, from, to), part.toArray());
+                }
+            }
+
+            final ImmutableIntArray middle = ImmutableIntArray.copyOf(source, 1, 4);
+            final ImmutableIntArray full = ImmutableIntArray.copyOf(source, 0, source.length);
+            java.util.Arrays.fill(source, 42);
+            assertArrayEquals(new int[] { -1, 0, 4 }, middle.toArray());
+            assertEquals(whole, full);
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        void emptySourcesAllowOnlyTheEmptyRangeAtZero(int[] source) {
+            assertSame(ImmutableIntArray.copyOf(source), ImmutableIntArray.copyOf(source, 0, 0));
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, -1, 0));
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 0, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 1, 1));
+        }
+
+        @Test
+        void rangeSnapshotsRejectReversedOrOutOfBoundsRangesWithoutPadding() {
+            final int[] source = { 1, 2, 3 };
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 2, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, -1, 3));
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 4, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, Integer.MIN_VALUE, Integer.MAX_VALUE));
+        }
 
         @Test
         void copyOf() {
@@ -249,7 +287,6 @@ class ImmutableIntArrayTest {
 
         @Test
         void copyOfGet() {
-            // From class-level Javadoc: "int value = immutable.get(2);   // returns 3"
             int[] data = { 1, 2, 3, 4, 5 };
             ImmutableIntArray immutable = ImmutableIntArray.copyOf(data);
             assertEquals(3, immutable.get(2));
@@ -493,6 +530,23 @@ class ImmutableIntArrayTest {
     class SumTests {
 
         @Test
+        void sumToLongPreservesBothOverflowDirectionsAndTracksSharedStorage() {
+            final int[] source = { Integer.MAX_VALUE, Integer.MAX_VALUE };
+            final ImmutableIntArray wrapped = ImmutableIntArray.unsafeWrap(source);
+            final ImmutableIntArray snapshot = ImmutableIntArray.copyOf(source);
+
+            assertEquals(0L, ImmutableIntArray.copyOf(null).sumToLong());
+            assertEquals(4_294_967_294L, wrapped.sumToLong());
+            assertThrows(ArithmeticException.class, wrapped::sum);
+            source[0] = Integer.MIN_VALUE;
+            assertEquals(-1L, wrapped.sumToLong());
+            source[1] = Integer.MIN_VALUE;
+            assertEquals(-4_294_967_296L, wrapped.sumToLong());
+            assertThrows(ArithmeticException.class, wrapped::sum);
+            assertEquals(4_294_967_294L, snapshot.sumToLong());
+        }
+
+        @Test
         void sum_emptyArrayReturnsZero() {
             ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(new int[0]);
             assertEquals(0, empty.sum());
@@ -578,6 +632,10 @@ class ImmutableIntArrayTest {
             }
 
             assertEquals(-2.147482647405145E9, ImmutableIntArray.unsafeWrap(values).average().getAsDouble(), 0.0);
+
+            // The fractional part of the magnitude now exceeds half an ulp, so round away from zero.
+            values[0] -= 4;
+            assertEquals(-2.1474826474051456E9, ImmutableIntArray.unsafeWrap(values).average().getAsDouble());
         }
 
         @Test
@@ -865,6 +923,23 @@ class ImmutableIntArrayTest {
     class StreamTests {
 
         @Test
+        void streamTransformsAndMutableExportsLeaveSnapshotsIntact() {
+            final int[] source = { 4, -2, 7, 4, 0 };
+            final ImmutableIntArray copy = ImmutableIntArray.copyOf(source);
+            final int originalHash = copy.hashCode();
+            final int[] exported = copy.stream().toArray();
+            exported[0] = 100;
+            final IntList values = copy.stream().toIntList();
+            values.set(1, 200);
+
+            assertArrayEquals(new int[] { -2, 0, 4, 4, 7 }, copy.stream().sorted().toArray());
+            assertArrayEquals(new int[] { 0, 4, 7, -2, 4 }, copy.stream().reversed().toArray());
+            assertEquals(4, copy.stream().kthLargest(2).getAsInt());
+            assertEquals(originalHash, copy.hashCode());
+            assertArrayEquals(source, copy.toArray());
+        }
+
+        @Test
         void emptyCopiesKeepIndependentStreamLifecycles() {
             final ImmutableIntArray first = ImmutableIntArray.copyOf(new int[0]);
             final ImmutableIntArray second = ImmutableIntArray.copyOf(new int[0]);
@@ -1000,7 +1075,6 @@ class ImmutableIntArrayTest {
 
         @Test
         void streamMax() {
-            // From stream() Javadoc: "int max = array.stream().max().orElse(0);   // returns 5"
             ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4, 5 });
             int max = array.stream().max().orElse(0);
             assertEquals(5, max);
@@ -1008,7 +1082,6 @@ class ImmutableIntArrayTest {
 
         @Test
         void streamSum() {
-            // From stream() Javadoc: "int sum = array.stream().sum();   // returns 15"
             ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4, 5 });
             int sum = array.stream().sum();
             assertEquals(15, sum);
@@ -1016,10 +1089,42 @@ class ImmutableIntArrayTest {
 
         @Test
         void streamSumOfSquares() {
-            // From stream() Javadoc: "int sumOfSquares = ... // returns 55 (1 + 4 + 9 + 16 + 25)"
             ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4, 5 });
             int sumOfSquares = array.stream().map(x -> x * x).sum();
             assertEquals(55, sumOfSquares);
+        }
+    }
+
+    @Nested
+    class ToArrayTests {
+
+        @Test
+        void exportsRemainIndependentOfTheSourceAndEachOther() {
+            final int[] source = { Integer.MIN_VALUE, 0, Integer.MAX_VALUE };
+            final ImmutableIntArray snapshot = ImmutableIntArray.copyOf(source);
+            final ImmutableIntArray view = ImmutableIntArray.unsafeWrap(source);
+            final int[] before = view.toArray();
+
+            source[1] = 42;
+            final int[] after = view.toArray();
+            assertArrayEquals(new int[] { Integer.MIN_VALUE, 0, Integer.MAX_VALUE }, before);
+            assertArrayEquals(source, after);
+            assertArrayEquals(before, snapshot.toArray());
+
+            after[0] = -1;
+            final int[] exported = snapshot.toArray();
+            exported[2] = -1;
+            assertEquals(Integer.MIN_VALUE, view.get(0));
+            assertEquals(Integer.MAX_VALUE, snapshot.get(2));
+            assertArrayEquals(before, snapshot.toArray());
+        }
+
+        @Test
+        void emptyExportsUseFreshArrays() {
+            final ImmutableIntArray empty = ImmutableIntArray.copyOf(null);
+            final int[] first = empty.toArray();
+            assertEquals(0, first.length);
+            assertNotSame(first, empty.toArray());
         }
     }
 
