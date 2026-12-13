@@ -2349,13 +2349,20 @@ class FloatTupleTest {
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
         void hashCode_allNonemptyArities_combinesEachElementOnce(int arity) {
             float[] values = { -0f, Float.intBitsToFloat(0x7fc00001), Float.MIN_VALUE, Float.MAX_VALUE, 0f, 7f, -23f, Float.POSITIVE_INFINITY, -1.5f };
-            int expected = 0;
+            int expected = 1;
 
             for (int i = 0; i < arity; i++) {
-                expected = 31 * expected + Float.hashCode(values[i]);
+                expected = 31 * expected + mixFloatHash(values[i]);
             }
 
             assertEquals(expected, FloatTuple.from(java.util.Arrays.copyOf(values, arity)).hashCode());
+        }
+
+        private int mixFloatHash(final float value) {
+            int h = Float.hashCode(value);
+            h ^= h >>> 16;
+            h *= 0x85ebca6b;
+            return h ^ (h >>> 13);
         }
 
         @Test
@@ -2473,25 +2480,96 @@ class FloatTupleTest {
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
             assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
 
-            // Test specific hashcodes for coverage
+            // Test specific hashcodes (seed 1 with mixed Float.hashCode)
             FloatTuple.FloatTuple1 single = FloatTuple.of(1.5f);
-            assertEquals(Float.floatToIntBits(1.5f), single.hashCode());
+            final int h1 = mixFloatHash(1.5f);
+            final int h2 = mixFloatHash(2.5f);
+            assertEquals(31 + h1, single.hashCode());
 
             FloatTuple.FloatTuple2 pair = FloatTuple.of(1.5f, 2.5f);
-            assertEquals(31 * Float.floatToIntBits(1.5f) + Float.floatToIntBits(2.5f), pair.hashCode());
+            assertEquals(31 * (31 + h1) + h2, pair.hashCode());
         }
 
         @Test
-        void hashCode_signChangesCanCollideForUnequalTuples() {
+        void hashCode_signChangesAvoidSystematicCollisionsForEvenArities() {
+            final FloatTuple.FloatTuple2 positive2 = FloatTuple.of(1.0f, 2.0f);
+            final FloatTuple.FloatTuple2 negative2 = FloatTuple.of(-1.0f, -2.0f);
+            assertNotEquals(positive2, negative2);
+            assertNotEquals(positive2.hashCode(), negative2.hashCode());
+
             final FloatTuple.FloatTuple4 positive4 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
             final FloatTuple.FloatTuple4 negative4 = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f);
             assertNotEquals(positive4, negative4);
-            assertEquals(positive4.hashCode(), negative4.hashCode());
+            assertNotEquals(positive4.hashCode(), negative4.hashCode());
 
             final FloatTuple.FloatTuple6 positive6 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
             final FloatTuple.FloatTuple6 negative6 = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f);
             assertNotEquals(positive6, negative6);
-            assertEquals(positive6.hashCode(), negative6.hashCode());
+            assertNotEquals(positive6.hashCode(), negative6.hashCode());
+
+            final FloatTuple.FloatTuple8 positive8 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+            final FloatTuple.FloatTuple8 negative8 = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f);
+            assertNotEquals(positive8, negative8);
+            assertNotEquals(positive8.hashCode(), negative8.hashCode());
+
+            assertNotEquals(FloatTuple.of(0.0f, 0.0f).hashCode(), FloatTuple.of(-0.0f, -0.0f).hashCode());
+        }
+
+        @Test
+        void hashCode_hashMapBucketDistributionAvoidsClusteringOnCoordinateGrids() {
+            // Simulates HashMap's (h ^ (h >>> 16)) & (cap - 1) spreading across 2,048 buckets.
+            // A pure (h ^ (h >>> 16)) element mixer would cancel with HashMap spreading and collapse to ~28 buckets.
+            final int capacity = 2048;
+            final int[] positiveBuckets = new int[capacity];
+            final int[] signedBuckets = new int[capacity];
+
+            for (int x = 0; x < 32; x++) {
+                for (int y = 0; y < 32; y++) {
+                    final int hPos = FloatTuple.of((float) x, (float) y).hashCode();
+                    positiveBuckets[(hPos ^ (hPos >>> 16)) & (capacity - 1)]++;
+
+                    final int hSigned = FloatTuple.of((float) (x - 16), (float) (y - 16)).hashCode();
+                    signedBuckets[(hSigned ^ (hSigned >>> 16)) & (capacity - 1)]++;
+                }
+            }
+
+            assertGoodBucketDistribution(positiveBuckets, 700, 10);
+            assertGoodBucketDistribution(signedBuckets, 700, 10);
+
+            final int[] singleBuckets = new int[capacity];
+            for (int x = 0; x < 1024; x++) {
+                final int h = FloatTuple.of((float) x).hashCode();
+                singleBuckets[(h ^ (h >>> 16)) & (capacity - 1)]++;
+            }
+            assertGoodBucketDistribution(singleBuckets, 700, 10);
+
+            final int[] tripleBuckets = new int[capacity];
+            for (int x = 0; x < 10; x++) {
+                for (int y = 0; y < 10; y++) {
+                    for (int z = 0; z < 10; z++) {
+                        final int h = FloatTuple.of((float) x, (float) y, (float) z).hashCode();
+                        tripleBuckets[(h ^ (h >>> 16)) & (capacity - 1)]++;
+                    }
+                }
+            }
+            assertGoodBucketDistribution(tripleBuckets, 700, 10);
+        }
+
+        private void assertGoodBucketDistribution(final int[] buckets, final int minOccupied, final int maxBucketSize) {
+            int occupied = 0;
+            int largest = 0;
+            for (final int count : buckets) {
+                if (count > 0) {
+                    occupied++;
+                    if (count > largest) {
+                        largest = count;
+                    }
+                }
+            }
+            final int actualOccupied = occupied;
+            final int actualLargest = largest;
+            assertTrue(actualOccupied >= minOccupied, () -> "Expected >= " + minOccupied + " occupied buckets, got " + actualOccupied);
+            assertTrue(actualLargest <= maxBucketSize, () -> "Expected largest bucket <= " + maxBucketSize + ", got " + actualLargest);
         }
 
         @Test

@@ -2207,8 +2207,8 @@ class CharTupleTest {
             CharTuple1 tuple3 = CharTuple.of('B');
 
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
-            assertEquals(65, tuple1.hashCode()); // ASCII value of 'A'
-            assertEquals(66, tuple3.hashCode()); // ASCII value of 'B'
+            assertEquals(31 + 65, tuple1.hashCode()); // 31 + ASCII value of 'A'
+            assertEquals(31 + 66, tuple3.hashCode()); // 31 + ASCII value of 'B'
         }
 
         @Test

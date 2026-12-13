@@ -107,6 +107,7 @@ public sealed class Arrays permits Arrays.f {
      * current path. Shared children expand again when encountered on another path. Other elements
      * use their own {@code toString()}, including collections that contain arrays.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: mixed-type elements
      * Object[] array = {"Hello", "World", 123};
@@ -131,12 +132,12 @@ public sealed class Arrays permits Arrays.f {
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
      * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
-     * @see #println(Object[][]) for two-dimensional array printing
-     * @see #println(Object[][][]) for three-dimensional array printing
-     * @see N#println(Object) for the underlying print implementation
+     * @see #println(Object[][])
+     * @see #println(Object[][][])
+     * @see N#println(Object)
      */
-    public static String println(final Object[] a) throws RuntimeException {
-        return N.println(ArrayPrinter.format(a, 1));
+    public static String println(final Object[] a) {
+        return N.println(ArrayPrinter.format1D(a));
     }
 
     /**
@@ -150,10 +151,11 @@ public sealed class Arrays permits Arrays.f {
      * {@code Object[][]} separates only its outermost entries with line breaks.</p>
      *
      * <p>Array-valued elements expand inline. Other elements use their own {@code toString()}.
-     * Cycle detection starts separately at each element. A reference back to the row or an
-     * enclosing array expands once before {@code [...]} marks the cycle. For example, a row
-     * {@code r} with {@code r[0] = 1} and {@code r[1] = r} prints as {@code [1, [1, [...]]]}.</p>
+     * Cycle detection tracks active ancestors from the outermost array, so any reference back to the
+     * outer array, current row, or an active ancestor prints immediately as {@code [...]}. For example,
+     * a row {@code r} with {@code r[0] = 1} and {@code r[1] = r} prints as {@code [1, [...]]}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: single-row array
      * Object[][] single = {{"a", "b", "c"}};
@@ -178,11 +180,11 @@ public sealed class Arrays permits Arrays.f {
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
      * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
-     * @see #println(Object[]) for one-dimensional array printing
-     * @see #println(Object[][][]) for three-dimensional array printing
+     * @see #println(Object[])
+     * @see #println(Object[][][])
      */
-    public static String println(final Object[][] a) throws RuntimeException {
-        return ff.println(a);
+    public static String println(final Object[][] a) {
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -196,10 +198,11 @@ public sealed class Arrays permits Arrays.f {
      * <p>Array-valued elements inside a row expand inline. Non-array elements use their own
      * {@code toString()} representation.</p>
      *
-     * <p>Cycle detection starts separately at each element. A reference back to the row or an
-     * enclosing array expands once before {@code [...]} marks the cycle. For example, a row
-     * {@code r} with {@code r[0] = 1} and {@code r[1] = r} prints as {@code [1, [1, [...]]]}.</p>
+     * <p>Cycle detection tracks active ancestors from the outermost array, so any reference back to the
+     * outer array, current plane, current row, or an active ancestor prints immediately as {@code [...]}.
+     * For example, a row {@code r} with {@code r[0] = 1} and {@code r[1] = r} prints as {@code [1, [...]]}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Single-element at deepest level
      * Object[][][] single = {{{"x"}}};
@@ -224,11 +227,11 @@ public sealed class Arrays permits Arrays.f {
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
      * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
-     * @see #println(Object[]) for one-dimensional array printing
-     * @see #println(Object[][]) for two-dimensional array printing
+     * @see #println(Object[])
+     * @see #println(Object[][])
      */
-    public static String println(final Object[][][] a) throws RuntimeException {
-        return fff.println(a);
+    public static String println(final Object[][][] a) {
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -266,8 +269,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(boolean[][], Throwables.BooleanFunction, Class) for two-dimensional arrays
-     * @see #mapToObj(boolean[][][], Throwables.BooleanFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(boolean[][], Throwables.BooleanFunction, Class)
+     * @see #mapToObj(boolean[][][], Throwables.BooleanFunction, Class)
      */
     public static <T, E extends Exception> T[] mapToObj(final boolean[] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -316,8 +319,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(boolean[], Throwables.BooleanFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(boolean[][][], Throwables.BooleanFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(boolean[], Throwables.BooleanFunction, Class)
+     * @see #mapToObj(boolean[][][], Throwables.BooleanFunction, Class)
      */
     public static <T, E extends Exception> T[][] mapToObj(final boolean[][] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -325,8 +328,9 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
+        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObjNonEmpty(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -368,30 +372,12 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(boolean[], Throwables.BooleanFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(boolean[][], Throwables.BooleanFunction, Class) for two-dimensional arrays
+     * @see #mapToObj(boolean[], Throwables.BooleanFunction, Class)
+     * @see #mapToObj(boolean[][], Throwables.BooleanFunction, Class)
      */
     public static <T, E extends Exception> T[][][] mapToObj(final boolean[][][] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
-        checkTargetElementType(targetElementType);
-
-        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
-        final T[] emptyRow = emptyArray(targetElementType);
-        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
-        final T[][] emptyPlane = emptyArray(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
-
-        final int len = N.len(a);
-        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
-
-        for (int i = 0; i < len; i++) {
-            final boolean[][] plane = a[i];
-
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-        }
-
-        return result;
+        return mapToObj3D(a, mapper, targetElementType, Arrays::mapToObjNonEmpty);
     }
 
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final boolean[] a, final Throwables.BooleanFunction<? extends T, E> mapper,
@@ -406,10 +392,10 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    private static <T, E extends Exception> T[][] mapToObjUnchecked(final boolean[][] a, final Throwables.BooleanFunction<? extends T, E> mapper,
+    private static <T, E extends Exception> T[][] mapToObjNonEmpty(final boolean[][] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        final int len = N.len(a);
-        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
+        final int len = a.length;
+        final T[][] result = newNonEmptyArray(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final boolean[] row = a[i];
@@ -455,8 +441,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(char[][], Throwables.CharFunction, Class) for two-dimensional arrays
-     * @see #mapToObj(char[][][], Throwables.CharFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(char[][], Throwables.CharFunction, Class)
+     * @see #mapToObj(char[][][], Throwables.CharFunction, Class)
      */
     public static <T, E extends Exception> T[] mapToObj(final char[] a, final Throwables.CharFunction<? extends T, E> mapper, final Class<T> targetElementType)
             throws IllegalArgumentException, E, ArrayStoreException {
@@ -505,8 +491,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(char[], Throwables.CharFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(char[][][], Throwables.CharFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(char[], Throwables.CharFunction, Class)
+     * @see #mapToObj(char[][][], Throwables.CharFunction, Class)
      */
     public static <T, E extends Exception> T[][] mapToObj(final char[][] a, final Throwables.CharFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -514,8 +500,9 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
+        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObjNonEmpty(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -557,30 +544,12 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(char[], Throwables.CharFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(char[][], Throwables.CharFunction, Class) for two-dimensional arrays
+     * @see #mapToObj(char[], Throwables.CharFunction, Class)
+     * @see #mapToObj(char[][], Throwables.CharFunction, Class)
      */
     public static <T, E extends Exception> T[][][] mapToObj(final char[][][] a, final Throwables.CharFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
-        checkTargetElementType(targetElementType);
-
-        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
-        final T[] emptyRow = emptyArray(targetElementType);
-        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
-        final T[][] emptyPlane = emptyArray(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
-
-        final int len = N.len(a);
-        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
-
-        for (int i = 0; i < len; i++) {
-            final char[][] plane = a[i];
-
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-        }
-
-        return result;
+        return mapToObj3D(a, mapper, targetElementType, Arrays::mapToObjNonEmpty);
     }
 
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final char[] a, final Throwables.CharFunction<? extends T, E> mapper,
@@ -595,10 +564,10 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    private static <T, E extends Exception> T[][] mapToObjUnchecked(final char[][] a, final Throwables.CharFunction<? extends T, E> mapper,
+    private static <T, E extends Exception> T[][] mapToObjNonEmpty(final char[][] a, final Throwables.CharFunction<? extends T, E> mapper,
             final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        final int len = N.len(a);
-        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
+        final int len = a.length;
+        final T[][] result = newNonEmptyArray(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final char[] row = a[i];
@@ -644,8 +613,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(byte[][], Throwables.ByteFunction, Class) for two-dimensional arrays
-     * @see #mapToObj(byte[][][], Throwables.ByteFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(byte[][], Throwables.ByteFunction, Class)
+     * @see #mapToObj(byte[][][], Throwables.ByteFunction, Class)
      */
     public static <T, E extends Exception> T[] mapToObj(final byte[] a, final Throwables.ByteFunction<? extends T, E> mapper, final Class<T> targetElementType)
             throws IllegalArgumentException, E, ArrayStoreException {
@@ -694,8 +663,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(byte[], Throwables.ByteFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(byte[][][], Throwables.ByteFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(byte[], Throwables.ByteFunction, Class)
+     * @see #mapToObj(byte[][][], Throwables.ByteFunction, Class)
      */
     public static <T, E extends Exception> T[][] mapToObj(final byte[][] a, final Throwables.ByteFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -703,8 +672,9 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
+        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObjNonEmpty(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -746,30 +716,12 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(byte[], Throwables.ByteFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(byte[][], Throwables.ByteFunction, Class) for two-dimensional arrays
+     * @see #mapToObj(byte[], Throwables.ByteFunction, Class)
+     * @see #mapToObj(byte[][], Throwables.ByteFunction, Class)
      */
     public static <T, E extends Exception> T[][][] mapToObj(final byte[][][] a, final Throwables.ByteFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
-        checkTargetElementType(targetElementType);
-
-        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
-        final T[] emptyRow = emptyArray(targetElementType);
-        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
-        final T[][] emptyPlane = emptyArray(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
-
-        final int len = N.len(a);
-        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
-
-        for (int i = 0; i < len; i++) {
-            final byte[][] plane = a[i];
-
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-        }
-
-        return result;
+        return mapToObj3D(a, mapper, targetElementType, Arrays::mapToObjNonEmpty);
     }
 
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final byte[] a, final Throwables.ByteFunction<? extends T, E> mapper,
@@ -784,10 +736,10 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    private static <T, E extends Exception> T[][] mapToObjUnchecked(final byte[][] a, final Throwables.ByteFunction<? extends T, E> mapper,
+    private static <T, E extends Exception> T[][] mapToObjNonEmpty(final byte[][] a, final Throwables.ByteFunction<? extends T, E> mapper,
             final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        final int len = N.len(a);
-        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
+        final int len = a.length;
+        final T[][] result = newNonEmptyArray(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final byte[] row = a[i];
@@ -833,8 +785,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(short[][], Throwables.ShortFunction, Class) for two-dimensional arrays
-     * @see #mapToObj(short[][][], Throwables.ShortFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(short[][], Throwables.ShortFunction, Class)
+     * @see #mapToObj(short[][][], Throwables.ShortFunction, Class)
      */
     public static <T, E extends Exception> T[] mapToObj(final short[] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -883,8 +835,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(short[], Throwables.ShortFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(short[][][], Throwables.ShortFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(short[], Throwables.ShortFunction, Class)
+     * @see #mapToObj(short[][][], Throwables.ShortFunction, Class)
      */
     public static <T, E extends Exception> T[][] mapToObj(final short[][] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -892,8 +844,9 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
+        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObjNonEmpty(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -935,30 +888,12 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(short[], Throwables.ShortFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(short[][], Throwables.ShortFunction, Class) for two-dimensional arrays
+     * @see #mapToObj(short[], Throwables.ShortFunction, Class)
+     * @see #mapToObj(short[][], Throwables.ShortFunction, Class)
      */
     public static <T, E extends Exception> T[][][] mapToObj(final short[][][] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
-        checkTargetElementType(targetElementType);
-
-        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
-        final T[] emptyRow = emptyArray(targetElementType);
-        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
-        final T[][] emptyPlane = emptyArray(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
-
-        final int len = N.len(a);
-        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
-
-        for (int i = 0; i < len; i++) {
-            final short[][] plane = a[i];
-
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-        }
-
-        return result;
+        return mapToObj3D(a, mapper, targetElementType, Arrays::mapToObjNonEmpty);
     }
 
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final short[] a, final Throwables.ShortFunction<? extends T, E> mapper,
@@ -973,10 +908,10 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    private static <T, E extends Exception> T[][] mapToObjUnchecked(final short[][] a, final Throwables.ShortFunction<? extends T, E> mapper,
+    private static <T, E extends Exception> T[][] mapToObjNonEmpty(final short[][] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        final int len = N.len(a);
-        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
+        final int len = a.length;
+        final T[][] result = newNonEmptyArray(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final short[] row = a[i];
@@ -1022,8 +957,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(int[][], Throwables.IntFunction, Class) for two-dimensional arrays
-     * @see #mapToObj(int[][][], Throwables.IntFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(int[][], Throwables.IntFunction, Class)
+     * @see #mapToObj(int[][][], Throwables.IntFunction, Class)
      */
     public static <T, E extends Exception> T[] mapToObj(final int[] a, final Throwables.IntFunction<? extends T, E> mapper, final Class<T> targetElementType)
             throws IllegalArgumentException, E, ArrayStoreException {
@@ -1072,8 +1007,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(int[], Throwables.IntFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(int[][][], Throwables.IntFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(int[], Throwables.IntFunction, Class)
+     * @see #mapToObj(int[][][], Throwables.IntFunction, Class)
      */
     public static <T, E extends Exception> T[][] mapToObj(final int[][] a, final Throwables.IntFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -1081,8 +1016,9 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
+        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObjNonEmpty(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -1124,30 +1060,12 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(int[], Throwables.IntFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(int[][], Throwables.IntFunction, Class) for two-dimensional arrays
+     * @see #mapToObj(int[], Throwables.IntFunction, Class)
+     * @see #mapToObj(int[][], Throwables.IntFunction, Class)
      */
     public static <T, E extends Exception> T[][][] mapToObj(final int[][][] a, final Throwables.IntFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
-        checkTargetElementType(targetElementType);
-
-        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
-        final T[] emptyRow = emptyArray(targetElementType);
-        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
-        final T[][] emptyPlane = emptyArray(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
-
-        final int len = N.len(a);
-        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
-
-        for (int i = 0; i < len; i++) {
-            final int[][] plane = a[i];
-
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-        }
-
-        return result;
+        return mapToObj3D(a, mapper, targetElementType, Arrays::mapToObjNonEmpty);
     }
 
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final int[] a, final Throwables.IntFunction<? extends T, E> mapper,
@@ -1162,10 +1080,10 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    private static <T, E extends Exception> T[][] mapToObjUnchecked(final int[][] a, final Throwables.IntFunction<? extends T, E> mapper,
+    private static <T, E extends Exception> T[][] mapToObjNonEmpty(final int[][] a, final Throwables.IntFunction<? extends T, E> mapper,
             final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        final int len = N.len(a);
-        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
+        final int len = a.length;
+        final T[][] result = newNonEmptyArray(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final int[] row = a[i];
@@ -1211,8 +1129,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(long[][], Throwables.LongFunction, Class) for two-dimensional arrays
-     * @see #mapToObj(long[][][], Throwables.LongFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(long[][], Throwables.LongFunction, Class)
+     * @see #mapToObj(long[][][], Throwables.LongFunction, Class)
      */
     public static <T, E extends Exception> T[] mapToObj(final long[] a, final Throwables.LongFunction<? extends T, E> mapper, final Class<T> targetElementType)
             throws IllegalArgumentException, E, ArrayStoreException {
@@ -1261,8 +1179,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(long[], Throwables.LongFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(long[][][], Throwables.LongFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(long[], Throwables.LongFunction, Class)
+     * @see #mapToObj(long[][][], Throwables.LongFunction, Class)
      */
     public static <T, E extends Exception> T[][] mapToObj(final long[][] a, final Throwables.LongFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -1270,8 +1188,9 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
+        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObjNonEmpty(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -1314,30 +1233,12 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(long[], Throwables.LongFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(long[][], Throwables.LongFunction, Class) for two-dimensional arrays
+     * @see #mapToObj(long[], Throwables.LongFunction, Class)
+     * @see #mapToObj(long[][], Throwables.LongFunction, Class)
      */
     public static <T, E extends Exception> T[][][] mapToObj(final long[][][] a, final Throwables.LongFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
-        checkTargetElementType(targetElementType);
-
-        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
-        final T[] emptyRow = emptyArray(targetElementType);
-        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
-        final T[][] emptyPlane = emptyArray(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
-
-        final int len = N.len(a);
-        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
-
-        for (int i = 0; i < len; i++) {
-            final long[][] plane = a[i];
-
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-        }
-
-        return result;
+        return mapToObj3D(a, mapper, targetElementType, Arrays::mapToObjNonEmpty);
     }
 
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final long[] a, final Throwables.LongFunction<? extends T, E> mapper,
@@ -1352,10 +1253,10 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    private static <T, E extends Exception> T[][] mapToObjUnchecked(final long[][] a, final Throwables.LongFunction<? extends T, E> mapper,
+    private static <T, E extends Exception> T[][] mapToObjNonEmpty(final long[][] a, final Throwables.LongFunction<? extends T, E> mapper,
             final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        final int len = N.len(a);
-        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
+        final int len = a.length;
+        final T[][] result = newNonEmptyArray(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final long[] row = a[i];
@@ -1401,8 +1302,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(float[][], Throwables.FloatFunction, Class) for two-dimensional arrays
-     * @see #mapToObj(float[][][], Throwables.FloatFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(float[][], Throwables.FloatFunction, Class)
+     * @see #mapToObj(float[][][], Throwables.FloatFunction, Class)
      */
     public static <T, E extends Exception> T[] mapToObj(final float[] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -1451,8 +1352,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(float[], Throwables.FloatFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(float[][][], Throwables.FloatFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(float[], Throwables.FloatFunction, Class)
+     * @see #mapToObj(float[][][], Throwables.FloatFunction, Class)
      */
     public static <T, E extends Exception> T[][] mapToObj(final float[][] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -1460,8 +1361,9 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
+        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObjNonEmpty(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -1503,30 +1405,12 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(float[], Throwables.FloatFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(float[][], Throwables.FloatFunction, Class) for two-dimensional arrays
+     * @see #mapToObj(float[], Throwables.FloatFunction, Class)
+     * @see #mapToObj(float[][], Throwables.FloatFunction, Class)
      */
     public static <T, E extends Exception> T[][][] mapToObj(final float[][][] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
-        checkTargetElementType(targetElementType);
-
-        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
-        final T[] emptyRow = emptyArray(targetElementType);
-        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
-        final T[][] emptyPlane = emptyArray(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
-
-        final int len = N.len(a);
-        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
-
-        for (int i = 0; i < len; i++) {
-            final float[][] plane = a[i];
-
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-        }
-
-        return result;
+        return mapToObj3D(a, mapper, targetElementType, Arrays::mapToObjNonEmpty);
     }
 
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final float[] a, final Throwables.FloatFunction<? extends T, E> mapper,
@@ -1541,10 +1425,10 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    private static <T, E extends Exception> T[][] mapToObjUnchecked(final float[][] a, final Throwables.FloatFunction<? extends T, E> mapper,
+    private static <T, E extends Exception> T[][] mapToObjNonEmpty(final float[][] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        final int len = N.len(a);
-        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
+        final int len = a.length;
+        final T[][] result = newNonEmptyArray(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final float[] row = a[i];
@@ -1590,8 +1474,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(double[][], Throwables.DoubleFunction, Class) for two-dimensional arrays
-     * @see #mapToObj(double[][][], Throwables.DoubleFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(double[][], Throwables.DoubleFunction, Class)
+     * @see #mapToObj(double[][][], Throwables.DoubleFunction, Class)
      */
     public static <T, E extends Exception> T[] mapToObj(final double[] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -1640,8 +1524,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(double[], Throwables.DoubleFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(double[][][], Throwables.DoubleFunction, Class) for three-dimensional arrays
+     * @see #mapToObj(double[], Throwables.DoubleFunction, Class)
+     * @see #mapToObj(double[][][], Throwables.DoubleFunction, Class)
      */
     public static <T, E extends Exception> T[][] mapToObj(final double[][] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -1649,8 +1533,9 @@ public sealed class Arrays permits Arrays.f {
         checkTargetElementType(targetElementType);
 
         final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return mapToObjUnchecked(a, mapper, targetElementType, runtimeClass(emptyRow), emptyRow);
+        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObjNonEmpty(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -1692,30 +1577,12 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code mapper} function throws an exception.
      * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
      *         {@code targetElementType}.
-     * @see #mapToObj(double[], Throwables.DoubleFunction, Class) for one-dimensional arrays
-     * @see #mapToObj(double[][], Throwables.DoubleFunction, Class) for two-dimensional arrays
+     * @see #mapToObj(double[], Throwables.DoubleFunction, Class)
+     * @see #mapToObj(double[][], Throwables.DoubleFunction, Class)
      */
     public static <T, E extends Exception> T[][][] mapToObj(final double[][][] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
-        checkTargetElementType(targetElementType);
-
-        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
-        final T[] emptyRow = emptyArray(targetElementType);
-        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
-        final T[][] emptyPlane = emptyArray(rowArrayType);
-        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
-
-        final int len = N.len(a);
-        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
-
-        for (int i = 0; i < len; i++) {
-            final double[][] plane = a[i];
-
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObjUnchecked(plane, mapper, targetElementType, rowArrayType, emptyRow);
-        }
-
-        return result;
+        return mapToObj3D(a, mapper, targetElementType, Arrays::mapToObjNonEmpty);
     }
 
     private static <T, E extends Exception> T[] mapToObjNonEmpty(final double[] a, final Throwables.DoubleFunction<? extends T, E> mapper,
@@ -1730,15 +1597,43 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
-    private static <T, E extends Exception> T[][] mapToObjUnchecked(final double[][] a, final Throwables.DoubleFunction<? extends T, E> mapper,
+    private static <T, E extends Exception> T[][] mapToObjNonEmpty(final double[][] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType, final Class<T[]> rowArrayType, final T[] emptyRow) throws IllegalArgumentException, E, ArrayStoreException {
-        final int len = N.len(a);
-        final T[][] result = newArrayOrSharedEmpty(rowArrayType, len);
+        final int len = a.length;
+        final T[][] result = newNonEmptyArray(rowArrayType, len);
 
         for (int i = 0; i < len; i++) {
             final double[] row = a[i];
 
             result[i] = N.isEmpty(row) ? emptyRow : mapToObjNonEmpty(row, mapper, targetElementType);
+        }
+
+        return result;
+    }
+
+    @FunctionalInterface
+    private interface NonEmptyPlaneMapper<R, M, T, E extends Exception> {
+        T[][] apply(R[] plane, M mapper, Class<T> targetElementType, Class<T[]> rowArrayType, T[] emptyRow) throws E;
+    }
+
+    private static <R, M, T, E extends Exception> T[][][] mapToObj3D(final R[][] a, final M mapper, final Class<T> targetElementType,
+            final NonEmptyPlaneMapper<R, M, T, E> planeMapper) throws IllegalArgumentException, E, ArrayStoreException {
+        N.checkArgNotNull(mapper, cs.mapper);
+        checkTargetElementType(targetElementType);
+
+        // Derive both runtime classes from the empty arrays reused for missing rows and planes.
+        final T[] emptyRow = emptyArray(targetElementType);
+        final Class<T[]> rowArrayType = runtimeClass(emptyRow);
+        final T[][] emptyPlane = emptyArray(rowArrayType);
+        final Class<T[][]> planeArrayType = runtimeClass(emptyPlane);
+
+        final int len = N.len(a);
+        final T[][][] result = newArrayOrSharedEmpty(planeArrayType, len);
+
+        for (int i = 0; i < len; i++) {
+            final R[] plane = a[i];
+
+            result[i] = plane == null || plane.length == 0 ? emptyPlane : planeMapper.apply(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1782,8 +1677,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a long array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToLong(int[][], Throwables.IntToLongFunction) for two-dimensional arrays
-     * @see #mapToLong(int[][][], Throwables.IntToLongFunction) for three-dimensional arrays
+     * @see #mapToLong(int[][], Throwables.IntToLongFunction)
+     * @see #mapToLong(int[][][], Throwables.IntToLongFunction)
      */
     public static <E extends Exception> long[] mapToLong(final int[] a, final Throwables.IntToLongFunction<E> mapper) throws IllegalArgumentException, E {
         N.checkArgNotNull(mapper, cs.mapper);
@@ -1827,8 +1722,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a two-dimensional long array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToLong(int[], Throwables.IntToLongFunction) for one-dimensional arrays
-     * @see #mapToLong(int[][][], Throwables.IntToLongFunction) for three-dimensional arrays
+     * @see #mapToLong(int[], Throwables.IntToLongFunction)
+     * @see #mapToLong(int[][][], Throwables.IntToLongFunction)
      */
     public static <E extends Exception> long[][] mapToLong(final int[][] a, final Throwables.IntToLongFunction<E> mapper) throws IllegalArgumentException, E {
         N.checkArgNotNull(mapper, cs.mapper);
@@ -1877,8 +1772,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a three-dimensional long array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToLong(int[], Throwables.IntToLongFunction) for one-dimensional arrays
-     * @see #mapToLong(int[][], Throwables.IntToLongFunction) for two-dimensional arrays
+     * @see #mapToLong(int[], Throwables.IntToLongFunction)
+     * @see #mapToLong(int[][], Throwables.IntToLongFunction)
      */
     public static <E extends Exception> long[][][] mapToLong(final int[][][] a, final Throwables.IntToLongFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -1966,8 +1861,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a double array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToDouble(int[][], Throwables.IntToDoubleFunction) for two-dimensional arrays
-     * @see #mapToDouble(int[][][], Throwables.IntToDoubleFunction) for three-dimensional arrays
+     * @see #mapToDouble(int[][], Throwables.IntToDoubleFunction)
+     * @see #mapToDouble(int[][][], Throwables.IntToDoubleFunction)
      */
     public static <E extends Exception> double[] mapToDouble(final int[] a, final Throwables.IntToDoubleFunction<E> mapper) throws IllegalArgumentException, E {
         N.checkArgNotNull(mapper, cs.mapper);
@@ -2011,8 +1906,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a two-dimensional double array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToDouble(int[], Throwables.IntToDoubleFunction) for one-dimensional arrays
-     * @see #mapToDouble(int[][][], Throwables.IntToDoubleFunction) for three-dimensional arrays
+     * @see #mapToDouble(int[], Throwables.IntToDoubleFunction)
+     * @see #mapToDouble(int[][][], Throwables.IntToDoubleFunction)
      */
     public static <E extends Exception> double[][] mapToDouble(final int[][] a, final Throwables.IntToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2057,8 +1952,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a three-dimensional double array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToDouble(int[], Throwables.IntToDoubleFunction) for one-dimensional arrays
-     * @see #mapToDouble(int[][], Throwables.IntToDoubleFunction) for two-dimensional arrays
+     * @see #mapToDouble(int[], Throwables.IntToDoubleFunction)
+     * @see #mapToDouble(int[][], Throwables.IntToDoubleFunction)
      */
     public static <E extends Exception> double[][][] mapToDouble(final int[][][] a, final Throwables.IntToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2146,8 +2041,8 @@ public sealed class Arrays permits Arrays.f {
      * @return an int array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToInt(long[][], Throwables.LongToIntFunction) for two-dimensional arrays
-     * @see #mapToInt(long[][][], Throwables.LongToIntFunction) for three-dimensional arrays
+     * @see #mapToInt(long[][], Throwables.LongToIntFunction)
+     * @see #mapToInt(long[][][], Throwables.LongToIntFunction)
      */
     public static <E extends Exception> int[] mapToInt(final long[] a, final Throwables.LongToIntFunction<E> mapper) throws IllegalArgumentException, E {
         N.checkArgNotNull(mapper, cs.mapper);
@@ -2192,8 +2087,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a two-dimensional int array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToInt(long[], Throwables.LongToIntFunction) for one-dimensional arrays
-     * @see #mapToInt(long[][][], Throwables.LongToIntFunction) for three-dimensional arrays
+     * @see #mapToInt(long[], Throwables.LongToIntFunction)
+     * @see #mapToInt(long[][][], Throwables.LongToIntFunction)
      */
     public static <E extends Exception> int[][] mapToInt(final long[][] a, final Throwables.LongToIntFunction<E> mapper) throws IllegalArgumentException, E {
         N.checkArgNotNull(mapper, cs.mapper);
@@ -2238,8 +2133,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a three-dimensional int array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToInt(long[], Throwables.LongToIntFunction) for one-dimensional arrays
-     * @see #mapToInt(long[][], Throwables.LongToIntFunction) for two-dimensional arrays
+     * @see #mapToInt(long[], Throwables.LongToIntFunction)
+     * @see #mapToInt(long[][], Throwables.LongToIntFunction)
      */
     public static <E extends Exception> int[][][] mapToInt(final long[][][] a, final Throwables.LongToIntFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2328,8 +2223,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a double array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToDouble(long[][], Throwables.LongToDoubleFunction) for two-dimensional arrays
-     * @see #mapToDouble(long[][][], Throwables.LongToDoubleFunction) for three-dimensional arrays
+     * @see #mapToDouble(long[][], Throwables.LongToDoubleFunction)
+     * @see #mapToDouble(long[][][], Throwables.LongToDoubleFunction)
      */
     public static <E extends Exception> double[] mapToDouble(final long[] a, final Throwables.LongToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2375,8 +2270,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a two-dimensional double array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToDouble(long[], Throwables.LongToDoubleFunction) for one-dimensional arrays
-     * @see #mapToDouble(long[][][], Throwables.LongToDoubleFunction) for three-dimensional arrays
+     * @see #mapToDouble(long[], Throwables.LongToDoubleFunction)
+     * @see #mapToDouble(long[][][], Throwables.LongToDoubleFunction)
      */
     public static <E extends Exception> double[][] mapToDouble(final long[][] a, final Throwables.LongToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2421,8 +2316,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a three-dimensional double array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToDouble(long[], Throwables.LongToDoubleFunction) for one-dimensional arrays
-     * @see #mapToDouble(long[][], Throwables.LongToDoubleFunction) for two-dimensional arrays
+     * @see #mapToDouble(long[], Throwables.LongToDoubleFunction)
+     * @see #mapToDouble(long[][], Throwables.LongToDoubleFunction)
      */
     public static <E extends Exception> double[][][] mapToDouble(final long[][][] a, final Throwables.LongToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2506,8 +2401,8 @@ public sealed class Arrays permits Arrays.f {
      * @return an int array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToInt(double[][], Throwables.DoubleToIntFunction) for two-dimensional arrays
-     * @see #mapToInt(double[][][], Throwables.DoubleToIntFunction) for three-dimensional arrays
+     * @see #mapToInt(double[][], Throwables.DoubleToIntFunction)
+     * @see #mapToInt(double[][][], Throwables.DoubleToIntFunction)
      */
     public static <E extends Exception> int[] mapToInt(final double[] a, final Throwables.DoubleToIntFunction<E> mapper) throws IllegalArgumentException, E {
         N.checkArgNotNull(mapper, cs.mapper);
@@ -2552,8 +2447,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a two-dimensional int array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToInt(double[], Throwables.DoubleToIntFunction) for one-dimensional arrays
-     * @see #mapToInt(double[][][], Throwables.DoubleToIntFunction) for three-dimensional arrays
+     * @see #mapToInt(double[], Throwables.DoubleToIntFunction)
+     * @see #mapToInt(double[][][], Throwables.DoubleToIntFunction)
      */
     public static <E extends Exception> int[][] mapToInt(final double[][] a, final Throwables.DoubleToIntFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2599,8 +2494,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a three-dimensional int array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToInt(double[], Throwables.DoubleToIntFunction) for one-dimensional arrays
-     * @see #mapToInt(double[][], Throwables.DoubleToIntFunction) for two-dimensional arrays
+     * @see #mapToInt(double[], Throwables.DoubleToIntFunction)
+     * @see #mapToInt(double[][], Throwables.DoubleToIntFunction)
      */
     public static <E extends Exception> int[][][] mapToInt(final double[][][] a, final Throwables.DoubleToIntFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2657,9 +2552,9 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: convert price to cents by scaling and casting
+     * // Basic: convert price to cents by scaling and rounding
      * double[] prices = {10.50, 20.75, 30.25};
-     * long[] cents = Arrays.mapToLong(prices, d -> (long) (d * 100));
+     * long[] cents = Arrays.mapToLong(prices, d -> Math.round(d * 100));
      * // returns {1050L, 2075L, 3025L}
      *
      * // Basic: round to nearest long
@@ -2689,8 +2584,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a long array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToLong(double[][], Throwables.DoubleToLongFunction) for two-dimensional arrays
-     * @see #mapToLong(double[][][], Throwables.DoubleToLongFunction) for three-dimensional arrays
+     * @see #mapToLong(double[][], Throwables.DoubleToLongFunction)
+     * @see #mapToLong(double[][][], Throwables.DoubleToLongFunction)
      */
     public static <E extends Exception> long[] mapToLong(final double[] a, final Throwables.DoubleToLongFunction<E> mapper) throws IllegalArgumentException, E {
         N.checkArgNotNull(mapper, cs.mapper);
@@ -2708,7 +2603,7 @@ public sealed class Arrays permits Arrays.f {
      * <pre>{@code
      * // Basic: convert prices to cents
      * double[][] prices = {{10.50, 20.75}, {30.25, 40.50}};
-     * long[][] cents = Arrays.mapToLong(prices, d -> (long) (d * 100));
+     * long[][] cents = Arrays.mapToLong(prices, d -> Math.round(d * 100));
      * // returns {{1050L, 2075L}, {3025L, 4050L}}
      *
      * // Basic: truncate toward zero (negative: -2.9 -> -2L)
@@ -2735,8 +2630,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a two-dimensional long array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToLong(double[], Throwables.DoubleToLongFunction) for one-dimensional arrays
-     * @see #mapToLong(double[][][], Throwables.DoubleToLongFunction) for three-dimensional arrays
+     * @see #mapToLong(double[], Throwables.DoubleToLongFunction)
+     * @see #mapToLong(double[][][], Throwables.DoubleToLongFunction)
      */
     public static <E extends Exception> long[][] mapToLong(final double[][] a, final Throwables.DoubleToLongFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2772,7 +2667,7 @@ public sealed class Arrays permits Arrays.f {
      * // returns {} (length 0)
      *
      * // Edge: single-element 3D array
-     * long[][][] single = Arrays.mapToLong(new double[][][]{{{3.14}}}, d -> (long) (d * 100));
+     * long[][][] single = Arrays.mapToLong(new double[][][]{{{3.14}}}, d -> Math.round(d * 100));
      * // returns {{{314L}}}
      * }</pre>
      *
@@ -2782,8 +2677,8 @@ public sealed class Arrays permits Arrays.f {
      * @return a three-dimensional long array with mapped values, or an empty array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} is {@code null}.
      * @throws E if the {@code mapper} function throws an exception.
-     * @see #mapToLong(double[], Throwables.DoubleToLongFunction) for one-dimensional arrays
-     * @see #mapToLong(double[][], Throwables.DoubleToLongFunction) for two-dimensional arrays
+     * @see #mapToLong(double[], Throwables.DoubleToLongFunction)
+     * @see #mapToLong(double[][], Throwables.DoubleToLongFunction)
      */
     public static <E extends Exception> long[][][] mapToLong(final double[][][] a, final Throwables.DoubleToLongFunction<E> mapper)
             throws IllegalArgumentException, E {
@@ -2862,8 +2757,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(boolean[][], Throwables.BooleanUnaryOperator) for two-dimensional arrays
-     * @see #updateAll(boolean[][][], Throwables.BooleanUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(boolean[][], Throwables.BooleanUnaryOperator)
+     * @see #updateAll(boolean[][][], Throwables.BooleanUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final boolean[] a, final Throwables.BooleanUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
@@ -2881,7 +2776,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the two-dimensional boolean array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -2906,8 +2801,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(boolean[], Throwables.BooleanUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(boolean[][][], Throwables.BooleanUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(boolean[], Throwables.BooleanUnaryOperator)
+     * @see #updateAll(boolean[][][], Throwables.BooleanUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final boolean[][] a, final Throwables.BooleanUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
@@ -2931,7 +2826,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the three-dimensional boolean array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -2956,8 +2851,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(boolean[], Throwables.BooleanUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(boolean[][], Throwables.BooleanUnaryOperator) for two-dimensional arrays
+     * @see #updateAll(boolean[], Throwables.BooleanUnaryOperator)
+     * @see #updateAll(boolean[][], Throwables.BooleanUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final boolean[][][] a, final Throwables.BooleanUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
@@ -3014,8 +2909,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(boolean[][], Throwables.BooleanPredicate, boolean) for two-dimensional arrays
-     * @see #replaceIf(boolean[][][], Throwables.BooleanPredicate, boolean) for three-dimensional arrays
+     * @see #replaceIf(boolean[][], Throwables.BooleanPredicate, boolean)
+     * @see #replaceIf(boolean[][][], Throwables.BooleanPredicate, boolean)
      */
     public static <E extends Exception> void replaceIf(final boolean[] a, final Throwables.BooleanPredicate<E> predicate, final boolean newValue)
             throws IllegalArgumentException, E {
@@ -3035,7 +2930,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces all elements in a two-dimensional boolean array that match the predicate with a new value.
      * Elements that don't match the predicate remain unchanged. This method modifies the array
-     * in-place, traversing all sub-arrays.
+     * in-place, traversing all sub-arrays. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -3061,8 +2956,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(boolean[], Throwables.BooleanPredicate, boolean) for one-dimensional arrays
-     * @see #replaceIf(boolean[][][], Throwables.BooleanPredicate, boolean) for three-dimensional arrays
+     * @see #replaceIf(boolean[], Throwables.BooleanPredicate, boolean)
+     * @see #replaceIf(boolean[][][], Throwables.BooleanPredicate, boolean)
      */
     public static <E extends Exception> void replaceIf(final boolean[][] a, final Throwables.BooleanPredicate<E> predicate, final boolean newValue)
             throws IllegalArgumentException, E {
@@ -3088,7 +2983,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces all elements in a three-dimensional boolean array that match the predicate with a new value.
      * Elements that don't match the predicate remain unchanged. This method modifies the array
-     * in-place, traversing all nested sub-arrays.
+     * in-place, traversing all nested sub-arrays. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -3096,7 +2991,7 @@ public sealed class Arrays permits Arrays.f {
      * boolean[][][] cube = {{{true, false}, {true, false}}, {{false, true}, {false, true}}};
      * Arrays.replaceIf(cube, b -> !b, true);  // cube is now: {{{true, true}, {true, true}}, {{true, true}, {true, true}}}
      *
-     * // Replace all true elements with false (invert from other direction)
+     * // Replace all true elements with false; false elements stay unchanged
      * boolean[][][] cube2 = {{{true, false}}, {{false, true}}};
      * Arrays.replaceIf(cube2, b -> b, false);  // cube2 is now: {{{false, false}}, {{false, false}}}
      *
@@ -3114,8 +3009,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(boolean[], Throwables.BooleanPredicate, boolean) for one-dimensional arrays
-     * @see #replaceIf(boolean[][], Throwables.BooleanPredicate, boolean) for two-dimensional arrays
+     * @see #replaceIf(boolean[], Throwables.BooleanPredicate, boolean)
+     * @see #replaceIf(boolean[][], Throwables.BooleanPredicate, boolean)
      */
     public static <E extends Exception> void replaceIf(final boolean[][][] a, final Throwables.BooleanPredicate<E> predicate, final boolean newValue)
             throws IllegalArgumentException, E {
@@ -3172,7 +3067,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a two-dimensional boolean array with the specified number of columns, or an empty two-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
-     * @see #reshape(boolean[], int, int) for reshaping into a three-dimensional array
+     * @see #reshape(boolean[], int, int)
      */
     public static boolean[][] reshape(final boolean[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
@@ -3230,7 +3125,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row of the two-dimensional sub-arrays (must be positive).
      * @return a three-dimensional boolean array with the specified number of rows and columns, or an empty three-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code rowCount <= 0} or {@code columnCount <= 0}.
-     * @see #reshape(boolean[], int) for reshaping into a two-dimensional array
+     * @see #reshape(boolean[], int)
      */
     public static boolean[][][] reshape(final boolean[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
@@ -3293,11 +3188,11 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional boolean array to flatten (can be {@code null} or contain {@code null} sub-arrays).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(boolean[][][]) for three-dimensional arrays
-     * @see #mutateViaFlatArray(boolean[][], Throwables.Consumer) for performing operations on flattened arrays
+     * @see #flatten(boolean[][][])
+     * @see #mutateViaFlatArray(boolean[][], Throwables.Consumer)
      */
     public static boolean[] flatten(final boolean[][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
@@ -3305,11 +3200,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-        final boolean[] result = new boolean[count];
-
-        if (count != 0) {
-            copyRows(a, result, 0);
+        if (count == 0) {
+            return N.EMPTY_BOOLEAN_ARRAY;
         }
+
+        final boolean[] result = new boolean[count];
+        copyRows(a, result, 0);
 
         return result;
     }
@@ -3344,18 +3240,18 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional boolean array to flatten (can be {@code null} or contain {@code null} sub-arrays at any level).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(boolean[][]) for flattening two-dimensional arrays
-     * @see #mutateViaFlatArray(boolean[][][], Throwables.Consumer) for performing operations on flattened three-dimensional arrays
+     * @see #flatten(boolean[][])
+     * @see #mutateViaFlatArray(boolean[][][], Throwables.Consumer)
      */
     public static boolean[] flatten(final boolean[][][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
             return N.EMPTY_BOOLEAN_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, boolean[]::new, Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_BOOLEAN_ARRAY : new boolean[len], Arrays::copyRows);
     }
 
     /**
@@ -3404,8 +3300,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(boolean[][][], Throwables.Consumer) for three-dimensional arrays
-     * @see #flatten(boolean[][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(boolean[][][], Throwables.Consumer)
+     * @see #flatten(boolean[][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final boolean[][] a, final Throwables.Consumer<? super boolean[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -3467,8 +3363,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(boolean[][], Throwables.Consumer) for two-dimensional arrays
-     * @see #flatten(boolean[][][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(boolean[][], Throwables.Consumer)
+     * @see #flatten(boolean[][][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final boolean[][][] a, final Throwables.Consumer<? super boolean[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -3566,8 +3462,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -3669,9 +3565,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
      * @param c the third array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
-     * @param defaultValueC the default value to use when array 'c' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
+     * @param defaultValueC the default value to use when array {@code c} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -3776,8 +3672,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -3887,9 +3783,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
      * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -4008,8 +3904,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -4162,9 +4058,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
      * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -4415,7 +4311,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the two-dimensional boolean array (can be {@code null}).
      * @return the total number of elements across all sub-arrays.
-     * @see #totalElementCount(boolean[][][]) for three-dimensional arrays
+     * @see #totalElementCount(boolean[][][])
      */
     public static long totalElementCount(final boolean[][] a) {
         if (N.isEmpty(a)) {
@@ -4424,8 +4320,8 @@ public sealed class Arrays permits Arrays.f {
 
         long count = 0;
 
-        for (final boolean[] element : a) {
-            count += (element == null ? 0 : element.length);
+        for (final boolean[] row : a) {
+            count += (row == null ? 0 : row.length);
         }
 
         return count;
@@ -4459,7 +4355,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the three-dimensional boolean array (can be {@code null}).
      * @return the total number of elements across all sub-arrays.
      * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-     * @see #totalElementCount(boolean[][]) for two-dimensional arrays
+     * @see #totalElementCount(boolean[][])
      */
     public static long totalElementCount(final boolean[][][] a) throws ArithmeticException {
         return countPlanes(a, Arrays::totalElementCount);
@@ -4501,12 +4397,12 @@ public sealed class Arrays permits Arrays.f {
 
         int minLen = Integer.MAX_VALUE;
 
-        for (final boolean[] ae : a) {
-            if (N.isEmpty(ae)) {
+        for (final boolean[] row : a) {
+            if (N.isEmpty(row)) {
                 return 0;
             }
 
-            minLen = N.min(minLen, ae.length);
+            minLen = N.min(minLen, row.length);
         }
 
         return minLen;
@@ -4548,8 +4444,8 @@ public sealed class Arrays permits Arrays.f {
 
         int maxLen = 0;
 
-        for (final boolean[] ae : a) {
-            maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+        for (final boolean[] row : a) {
+            maxLen = N.max(maxLen, row == null ? 0 : row.length);
         }
 
         return maxLen;
@@ -4561,6 +4457,7 @@ public sealed class Arrays permits Arrays.f {
      * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
      * as {@code null} and an empty array as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: mixed true/false values
      * boolean[] array = {true, false, true};
@@ -4582,8 +4479,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(boolean[][]) for two-dimensional array printing
-     * @see #println(boolean[][][]) for three-dimensional array printing
+     * @see #println(boolean[][])
+     * @see #println(boolean[][][])
      */
     public static String println(final boolean[] a) {
         return N.println(N.toString(a));
@@ -4596,6 +4493,7 @@ public sealed class Arrays permits Arrays.f {
      * Elements within each row are separated by {@code ", "}. A null array or row prints
      * as {@code null} and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: two rows; rows are separated by ",\n " in the output string
      * boolean[][] array = {{true, false}, {false, true}};
@@ -4618,11 +4516,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(boolean[]) for one-dimensional array printing
-     * @see #println(boolean[][][]) for three-dimensional array printing
+     * @see #println(boolean[])
+     * @see #println(boolean[][][])
      */
     public static String println(final boolean[][] a) {
-        return N.println(ArrayPrinter.format(a, 2));
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -4633,6 +4531,7 @@ public sealed class Arrays permits Arrays.f {
      * Each level uses square brackets. A null array, plane or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic case: two blocks; blocks separated by ",\n "; rows within a block by ",\n  " (2 spaces)
      * boolean[][][] array = {{{true, false}, {false, true}}, {{true}}};
@@ -4655,11 +4554,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(boolean[]) for one-dimensional array printing
-     * @see #println(boolean[][]) for two-dimensional array printing
+     * @see #println(boolean[])
+     * @see #println(boolean[][])
      */
     public static String println(final boolean[][][] a) {
-        return N.println(ArrayPrinter.format(a, 3));
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -4692,8 +4591,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(char[][], Throwables.CharUnaryOperator) for two-dimensional arrays
-     * @see #updateAll(char[][][], Throwables.CharUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(char[][], Throwables.CharUnaryOperator)
+     * @see #updateAll(char[][][], Throwables.CharUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final char[] a, final Throwables.CharUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -4710,7 +4609,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the two-dimensional char array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -4736,8 +4635,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(char[], Throwables.CharUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(char[][][], Throwables.CharUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(char[], Throwables.CharUnaryOperator)
+     * @see #updateAll(char[][][], Throwables.CharUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final char[][] a, final Throwables.CharUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -4760,7 +4659,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the three-dimensional char array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -4787,8 +4686,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(char[], Throwables.CharUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(char[][], Throwables.CharUnaryOperator) for two-dimensional arrays
+     * @see #updateAll(char[], Throwables.CharUnaryOperator)
+     * @see #updateAll(char[][], Throwables.CharUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final char[][][] a, final Throwables.CharUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -4846,8 +4745,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to be placed in the array if the predicate is true.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(char[][], Throwables.CharPredicate, char) for two-dimensional arrays
-     * @see #replaceIf(char[][][], Throwables.CharPredicate, char) for three-dimensional arrays
+     * @see #replaceIf(char[][], Throwables.CharPredicate, char)
+     * @see #replaceIf(char[][][], Throwables.CharPredicate, char)
      */
     public static <E extends Exception> void replaceIf(final char[] a, final Throwables.CharPredicate<E> predicate, final char newValue)
             throws IllegalArgumentException, E {
@@ -4867,7 +4766,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces each element of a two-dimensional character array with a new value if the
      * element satisfies the given predicate. The predicate is applied to all elements in all
-     * sub-arrays. The operation is performed in-place.
+     * sub-arrays. The operation is performed in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -4896,8 +4795,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to be placed in the array if the predicate is true.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(char[], Throwables.CharPredicate, char) for one-dimensional arrays
-     * @see #replaceIf(char[][][], Throwables.CharPredicate, char) for three-dimensional arrays
+     * @see #replaceIf(char[], Throwables.CharPredicate, char)
+     * @see #replaceIf(char[][][], Throwables.CharPredicate, char)
      */
     public static <E extends Exception> void replaceIf(final char[][] a, final Throwables.CharPredicate<E> predicate, final char newValue)
             throws IllegalArgumentException, E {
@@ -4923,7 +4822,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces each element of a three-dimensional character array with a new value if the
      * element satisfies the given predicate. The predicate is applied to all elements in all
-     * nested sub-arrays. The operation is performed in-place.
+     * nested sub-arrays. The operation is performed in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -4951,8 +4850,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to be placed in the array if the predicate is true.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(char[], Throwables.CharPredicate, char) for one-dimensional arrays
-     * @see #replaceIf(char[][], Throwables.CharPredicate, char) for two-dimensional arrays
+     * @see #replaceIf(char[], Throwables.CharPredicate, char)
+     * @see #replaceIf(char[][], Throwables.CharPredicate, char)
      */
     public static <E extends Exception> void replaceIf(final char[][][] a, final Throwables.CharPredicate<E> predicate, final char newValue)
             throws IllegalArgumentException, E {
@@ -5010,7 +4909,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new two-dimensional character array containing the reshaped data, or an empty two-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
-     * @see #reshape(char[], int, int) for reshaping into a three-dimensional array
+     * @see #reshape(char[], int, int)
      */
     public static char[][] reshape(final char[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
@@ -5065,7 +4964,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row of the two-dimensional sub-arrays (must be positive).
      * @return a new three-dimensional character array containing the reshaped data, or an empty three-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code rowCount <= 0} or {@code columnCount <= 0}.
-     * @see #reshape(char[], int) for reshaping into a two-dimensional array
+     * @see #reshape(char[], int)
      */
     public static char[][][] reshape(final char[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
@@ -5128,11 +5027,11 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional character array to flatten (can be {@code null} or contain {@code null} sub-arrays).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(char[][][]) for three-dimensional arrays
-     * @see #mutateViaFlatArray(char[][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(char[][][])
+     * @see #mutateViaFlatArray(char[][], Throwables.Consumer)
      */
     public static char[] flatten(final char[][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
@@ -5140,11 +5039,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-        final char[] result = new char[count];
-
-        if (count != 0) {
-            copyRows(a, result, 0);
+        if (count == 0) {
+            return N.EMPTY_CHAR_ARRAY;
         }
+
+        final char[] result = new char[count];
+        copyRows(a, result, 0);
 
         return result;
     }
@@ -5179,18 +5079,18 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional character array to flatten (can be {@code null} or contain {@code null} sub-arrays at any level).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(char[][]) for two-dimensional arrays
-     * @see #mutateViaFlatArray(char[][][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(char[][])
+     * @see #mutateViaFlatArray(char[][][], Throwables.Consumer)
      */
     public static char[] flatten(final char[][][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
             return N.EMPTY_CHAR_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, char[]::new, Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_CHAR_ARRAY : new char[len], Arrays::copyRows);
     }
 
     /**
@@ -5244,8 +5144,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(char[][][], Throwables.Consumer) for three-dimensional arrays
-     * @see #flatten(char[][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(char[][][], Throwables.Consumer)
+     * @see #flatten(char[][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final char[][] a, final Throwables.Consumer<? super char[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -5309,8 +5209,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(char[][], Throwables.Consumer) for two-dimensional arrays
-     * @see #flatten(char[][][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(char[][], Throwables.Consumer)
+     * @see #flatten(char[][][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final char[][][] a, final Throwables.Consumer<? super char[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -5407,8 +5307,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -5511,9 +5411,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
      * @param c the third array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
-     * @param defaultValueC the default value to use when array 'c' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
+     * @param defaultValueC the default value to use when array {@code c} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -5611,8 +5511,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -5717,9 +5617,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
      * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -5833,8 +5733,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -5982,9 +5882,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
      * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -6239,7 +6139,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the two-dimensional character array to count (can be {@code null} or empty).
      * @return the total number of character elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
-     * @see #totalElementCount(char[][][]) for three-dimensional arrays
+     * @see #totalElementCount(char[][][])
      */
     public static long totalElementCount(final char[][] a) {
         if (N.isEmpty(a)) {
@@ -6248,8 +6148,8 @@ public sealed class Arrays permits Arrays.f {
 
         long count = 0;
 
-        for (final char[] element : a) {
-            count += (element == null ? 0 : element.length);
+        for (final char[] row : a) {
+            count += (row == null ? 0 : row.length);
         }
 
         return count;
@@ -6284,7 +6184,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the three-dimensional character array to count (can be {@code null} or empty).
      * @return the total number of character elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
      * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-     * @see #totalElementCount(char[][]) for two-dimensional arrays
+     * @see #totalElementCount(char[][])
      */
     public static long totalElementCount(final char[][][] a) throws ArithmeticException {
         return countPlanes(a, Arrays::totalElementCount);
@@ -6331,12 +6231,12 @@ public sealed class Arrays permits Arrays.f {
 
         int minLen = Integer.MAX_VALUE;
 
-        for (final char[] ae : a) {
-            if (N.isEmpty(ae)) {
+        for (final char[] row : a) {
+            if (N.isEmpty(row)) {
                 return 0;
             }
 
-            minLen = N.min(minLen, ae.length);
+            minLen = N.min(minLen, row.length);
         }
 
         return minLen;
@@ -6383,8 +6283,8 @@ public sealed class Arrays permits Arrays.f {
 
         int maxLen = 0;
 
-        for (final char[] ae : a) {
-            maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+        for (final char[] row : a) {
+            maxLen = N.max(maxLen, row == null ? 0 : row.length);
         }
 
         return maxLen;
@@ -6398,6 +6298,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p>Characters are printed as supplied, without quotes or escaping.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints and returns a comma-separated bracket notation
      * char[] array = {'H', 'e', 'l', 'l', 'o'};
@@ -6421,8 +6322,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(char[][]) for two-dimensional array printing
-     * @see #println(char[][][]) for three-dimensional array printing
+     * @see #println(char[][])
+     * @see #println(char[][][])
      */
     public static String println(final char[] a) {
         return N.println(N.toString(a));
@@ -6437,6 +6338,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p>Characters are printed as supplied, without quotes or escaping.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: sub-arrays printed with comma-and-newline separation, null/empty handled
      * char[][] array = {{'a', 'b', 'c'}, {'d', 'e'}, null, {}, {'f'}};
@@ -6460,11 +6362,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(char[]) for one-dimensional array printing
-     * @see #println(char[][][]) for three-dimensional array printing
+     * @see #println(char[])
+     * @see #println(char[][][])
      */
     public static String println(final char[][] a) {
-        return N.println(ArrayPrinter.format(a, 2));
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -6477,6 +6379,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p>Characters are printed as supplied, without quotes or escaping.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: deeply nested structure with null and empty at various levels
      * char[][][] array = {{{'a', 'b', 'c'}, {'d', 'e'}}, {{'f', 'g'}, null, {}}, null};
@@ -6500,11 +6403,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(char[]) for one-dimensional array printing
-     * @see #println(char[][]) for two-dimensional array printing
+     * @see #println(char[])
+     * @see #println(char[][])
      */
     public static String println(final char[][][] a) {
-        return N.println(ArrayPrinter.format(a, 3));
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -6540,8 +6443,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(byte[][], Throwables.ByteUnaryOperator) for two-dimensional arrays
-     * @see #updateAll(byte[][][], Throwables.ByteUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(byte[][], Throwables.ByteUnaryOperator)
+     * @see #updateAll(byte[][][], Throwables.ByteUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final byte[] a, final Throwables.ByteUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -6558,7 +6461,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the two-dimensional byte array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -6583,8 +6486,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(byte[], Throwables.ByteUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(byte[][][], Throwables.ByteUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(byte[], Throwables.ByteUnaryOperator)
+     * @see #updateAll(byte[][][], Throwables.ByteUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final byte[][] a, final Throwables.ByteUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -6607,7 +6510,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the three-dimensional byte array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -6632,8 +6535,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(byte[], Throwables.ByteUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(byte[][], Throwables.ByteUnaryOperator) for two-dimensional arrays
+     * @see #updateAll(byte[], Throwables.ByteUnaryOperator)
+     * @see #updateAll(byte[][], Throwables.ByteUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final byte[][][] a, final Throwables.ByteUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -6695,8 +6598,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(byte[][], Throwables.BytePredicate, byte) for two-dimensional arrays
-     * @see #replaceIf(byte[][][], Throwables.BytePredicate, byte) for three-dimensional arrays
+     * @see #replaceIf(byte[][], Throwables.BytePredicate, byte)
+     * @see #replaceIf(byte[][][], Throwables.BytePredicate, byte)
      */
     public static <E extends Exception> void replaceIf(final byte[] a, final Throwables.BytePredicate<E> predicate, final byte newValue)
             throws IllegalArgumentException, E {
@@ -6716,7 +6619,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces all elements in a two-dimensional byte array that match the predicate with a new value.
      * Elements that don't match the predicate remain unchanged. This method modifies the array
-     * in-place, traversing all sub-arrays.
+     * in-place, traversing all sub-arrays. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -6744,8 +6647,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(byte[], Throwables.BytePredicate, byte) for one-dimensional arrays
-     * @see #replaceIf(byte[][][], Throwables.BytePredicate, byte) for three-dimensional arrays
+     * @see #replaceIf(byte[], Throwables.BytePredicate, byte)
+     * @see #replaceIf(byte[][][], Throwables.BytePredicate, byte)
      */
     public static <E extends Exception> void replaceIf(final byte[][] a, final Throwables.BytePredicate<E> predicate, final byte newValue)
             throws IllegalArgumentException, E {
@@ -6771,7 +6674,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces all elements in a three-dimensional byte array that match the predicate with a new value.
      * Elements that don't match the predicate remain unchanged. This method modifies the array
-     * in-place, traversing all nested sub-arrays.
+     * in-place, traversing all nested sub-arrays. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -6799,8 +6702,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(byte[], Throwables.BytePredicate, byte) for one-dimensional arrays
-     * @see #replaceIf(byte[][], Throwables.BytePredicate, byte) for two-dimensional arrays
+     * @see #replaceIf(byte[], Throwables.BytePredicate, byte)
+     * @see #replaceIf(byte[][], Throwables.BytePredicate, byte)
      */
     public static <E extends Exception> void replaceIf(final byte[][][] a, final Throwables.BytePredicate<E> predicate, final byte newValue)
             throws IllegalArgumentException, E {
@@ -6861,7 +6764,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a two-dimensional byte array with the specified number of columns, or an empty two-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
-     * @see #reshape(byte[], int, int) for reshaping into a three-dimensional array
+     * @see #reshape(byte[], int, int)
      */
     public static byte[][] reshape(final byte[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
@@ -6921,7 +6824,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row of the two-dimensional sub-arrays (must be positive).
      * @return a three-dimensional byte array with the specified number of rows and columns, or an empty three-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code rowCount <= 0} or {@code columnCount <= 0}.
-     * @see #reshape(byte[], int) for reshaping into a two-dimensional array
+     * @see #reshape(byte[], int)
      */
     public static byte[][][] reshape(final byte[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
@@ -6986,11 +6889,11 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional byte array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(byte[][][]) for three-dimensional arrays
-     * @see #mutateViaFlatArray(byte[][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(byte[][][])
+     * @see #mutateViaFlatArray(byte[][], Throwables.Consumer)
      */
     public static byte[] flatten(final byte[][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
@@ -6998,11 +6901,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-        final byte[] result = new byte[count];
-
-        if (count != 0) {
-            copyRows(a, result, 0);
+        if (count == 0) {
+            return N.EMPTY_BYTE_ARRAY;
         }
+
+        final byte[] result = new byte[count];
+        copyRows(a, result, 0);
 
         return result;
     }
@@ -7040,18 +6944,18 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional byte array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(byte[][]) for two-dimensional arrays
-     * @see #mutateViaFlatArray(byte[][][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(byte[][])
+     * @see #mutateViaFlatArray(byte[][][], Throwables.Consumer)
      */
     public static byte[] flatten(final byte[][][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
             return N.EMPTY_BYTE_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, byte[]::new, Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_BYTE_ARRAY : new byte[len], Arrays::copyRows);
     }
 
     /**
@@ -7101,8 +7005,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(byte[][][], Throwables.Consumer) for three-dimensional arrays
-     * @see #flatten(byte[][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(byte[][][], Throwables.Consumer)
+     * @see #flatten(byte[][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final byte[][] a, final Throwables.Consumer<? super byte[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -7167,8 +7071,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(byte[][], Throwables.Consumer) for two-dimensional arrays
-     * @see #flatten(byte[][][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(byte[][], Throwables.Consumer)
+     * @see #flatten(byte[][][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final byte[][][] a, final Throwables.Consumer<? super byte[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -7257,8 +7161,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -7351,9 +7255,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
      * @param c the third array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
-     * @param defaultValueC the default value to use when array 'c' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
+     * @param defaultValueC the default value to use when array {@code c} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -7441,8 +7345,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -7538,9 +7442,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
      * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -7560,7 +7464,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: both outer arrays have 2 slices; inner zipping truncates to shortest row
+     * // Basic: matching 2x2x2 arrays zipped element-wise
      * byte[][][] a = {{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}};
      * byte[][][] b = {{{10, 20}, {30, 40}}, {{50, 60}, {70, 80}}};
      * byte[][][] result = Arrays.zip(a, b, (x, y) -> (byte)(x + y));
@@ -7641,8 +7545,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -7778,9 +7682,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
      * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -8028,7 +7932,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the two-dimensional byte array (can be {@code null} or empty).
      * @return the total count of all elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
-     * @see #totalElementCount(byte[][][]) for three-dimensional arrays
+     * @see #totalElementCount(byte[][][])
      */
     public static long totalElementCount(final byte[][] a) {
         if (N.isEmpty(a)) {
@@ -8037,8 +7941,8 @@ public sealed class Arrays permits Arrays.f {
 
         long count = 0;
 
-        for (final byte[] element : a) {
-            count += (element == null ? 0 : element.length);
+        for (final byte[] row : a) {
+            count += (row == null ? 0 : row.length);
         }
 
         return count;
@@ -8068,7 +7972,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the three-dimensional byte array (can be {@code null} or empty).
      * @return the total count of all elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
      * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-     * @see #totalElementCount(byte[][]) for two-dimensional arrays
+     * @see #totalElementCount(byte[][])
      */
     public static long totalElementCount(final byte[][][] a) throws ArithmeticException {
         return countPlanes(a, Arrays::totalElementCount);
@@ -8110,12 +8014,12 @@ public sealed class Arrays permits Arrays.f {
 
         int minLen = Integer.MAX_VALUE;
 
-        for (final byte[] ae : a) {
-            if (N.isEmpty(ae)) {
+        for (final byte[] row : a) {
+            if (N.isEmpty(row)) {
                 return 0;
             }
 
-            minLen = N.min(minLen, ae.length);
+            minLen = N.min(minLen, row.length);
         }
 
         return minLen;
@@ -8157,8 +8061,8 @@ public sealed class Arrays permits Arrays.f {
 
         int maxLen = 0;
 
-        for (final byte[] ae : a) {
-            maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+        for (final byte[] row : a) {
+            maxLen = N.max(maxLen, row == null ? 0 : row.length);
         }
 
         return maxLen;
@@ -8170,6 +8074,7 @@ public sealed class Arrays permits Arrays.f {
      * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
      * as {@code null} and an empty array as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints and returns the string representation
      * byte[] array = {1, 2, 3, 4, 5};
@@ -8193,8 +8098,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(byte[][]) for two-dimensional array printing
-     * @see #println(byte[][][]) for three-dimensional array printing
+     * @see #println(byte[][])
+     * @see #println(byte[][][])
      */
     public static String println(final byte[] a) {
         return N.println(N.toString(a));
@@ -8207,6 +8112,7 @@ public sealed class Arrays permits Arrays.f {
      * Elements within each row are separated by {@code ", "}. A null array or row prints
      * as {@code null} and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints each row on its own line with separators
      * byte[][] array = {{1, 2, 3}, {4, 5}, null, {}, {6}};
@@ -8230,11 +8136,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(byte[]) for one-dimensional array printing
-     * @see #println(byte[][][]) for three-dimensional array printing
+     * @see #println(byte[])
+     * @see #println(byte[][][])
      */
     public static String println(final byte[][] a) {
-        return N.println(ArrayPrinter.format(a, 2));
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -8245,6 +8151,7 @@ public sealed class Arrays permits Arrays.f {
      * Each level uses square brackets. A null array, plane or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints with line separators between slices and within each 2D slice
      * byte[][][] array = {{{1, 2, 3}, {4, 5}}, {{6, 7}, null, {}}, null};
@@ -8268,11 +8175,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(byte[]) for one-dimensional array printing
-     * @see #println(byte[][]) for two-dimensional array printing
+     * @see #println(byte[])
+     * @see #println(byte[][])
      */
     public static String println(final byte[][][] a) {
-        return N.println(ArrayPrinter.format(a, 3));
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -8304,8 +8211,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(short[][], Throwables.ShortUnaryOperator) for two-dimensional arrays
-     * @see #updateAll(short[][][], Throwables.ShortUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(short[][], Throwables.ShortUnaryOperator)
+     * @see #updateAll(short[][][], Throwables.ShortUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final short[] a, final Throwables.ShortUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -8322,7 +8229,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the two-dimensional short array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -8347,8 +8254,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(short[], Throwables.ShortUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(short[][][], Throwables.ShortUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(short[], Throwables.ShortUnaryOperator)
+     * @see #updateAll(short[][][], Throwables.ShortUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final short[][] a, final Throwables.ShortUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -8371,7 +8278,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the three-dimensional short array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -8397,8 +8304,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(short[], Throwables.ShortUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(short[][], Throwables.ShortUnaryOperator) for two-dimensional arrays
+     * @see #updateAll(short[], Throwables.ShortUnaryOperator)
+     * @see #updateAll(short[][], Throwables.ShortUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final short[][][] a, final Throwables.ShortUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
@@ -8456,8 +8363,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(short[][], Throwables.ShortPredicate, short) for two-dimensional arrays
-     * @see #replaceIf(short[][][], Throwables.ShortPredicate, short) for three-dimensional arrays
+     * @see #replaceIf(short[][], Throwables.ShortPredicate, short)
+     * @see #replaceIf(short[][][], Throwables.ShortPredicate, short)
      */
     public static <E extends Exception> void replaceIf(final short[] a, final Throwables.ShortPredicate<E> predicate, final short newValue)
             throws IllegalArgumentException, E {
@@ -8476,7 +8383,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Replaces elements in a two-dimensional short array that match the predicate with a new value.
-     * The predicate is applied to all elements in all sub-arrays. This method modifies the array in-place.
+     * The predicate is applied to all elements in all sub-arrays. This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -8505,8 +8412,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(short[], Throwables.ShortPredicate, short) for one-dimensional arrays
-     * @see #replaceIf(short[][][], Throwables.ShortPredicate, short) for three-dimensional arrays
+     * @see #replaceIf(short[], Throwables.ShortPredicate, short)
+     * @see #replaceIf(short[][][], Throwables.ShortPredicate, short)
      */
     public static <E extends Exception> void replaceIf(final short[][] a, final Throwables.ShortPredicate<E> predicate, final short newValue)
             throws IllegalArgumentException, E {
@@ -8531,7 +8438,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Replaces elements in a three-dimensional short array that match the predicate with a new value.
-     * The predicate is applied iteratively across all nested sub-arrays. This method modifies the array in-place.
+     * The predicate is applied iteratively across all nested sub-arrays. This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -8559,8 +8466,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(short[], Throwables.ShortPredicate, short) for one-dimensional arrays
-     * @see #replaceIf(short[][], Throwables.ShortPredicate, short) for two-dimensional arrays
+     * @see #replaceIf(short[], Throwables.ShortPredicate, short)
+     * @see #replaceIf(short[][], Throwables.ShortPredicate, short)
      */
     public static <E extends Exception> void replaceIf(final short[][][] a, final Throwables.ShortPredicate<E> predicate, final short newValue)
             throws IllegalArgumentException, E {
@@ -8617,7 +8524,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a two-dimensional array with the specified column count, or an empty two-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
-     * @see #reshape(short[], int, int) for reshaping into a three-dimensional array
+     * @see #reshape(short[], int, int)
      */
     public static short[][] reshape(final short[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
@@ -8673,7 +8580,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a three-dimensional array with the specified dimensions, or an empty three-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code rowCount <= 0} or {@code columnCount <= 0}.
-     * @see #reshape(short[], int) for reshaping into a two-dimensional array
+     * @see #reshape(short[], int)
      */
     public static short[][][] reshape(final short[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
@@ -8735,11 +8642,11 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(short[][][]) for three-dimensional arrays
-     * @see #mutateViaFlatArray(short[][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(short[][][])
+     * @see #mutateViaFlatArray(short[][], Throwables.Consumer)
      */
     public static short[] flatten(final short[][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
@@ -8747,11 +8654,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-        final short[] result = new short[count];
-
-        if (count != 0) {
-            copyRows(a, result, 0);
+        if (count == 0) {
+            return N.EMPTY_SHORT_ARRAY;
         }
+
+        final short[] result = new short[count];
+        copyRows(a, result, 0);
 
         return result;
     }
@@ -8786,18 +8694,18 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(short[][]) for two-dimensional arrays
-     * @see #mutateViaFlatArray(short[][][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(short[][])
+     * @see #mutateViaFlatArray(short[][][], Throwables.Consumer)
      */
     public static short[] flatten(final short[][][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
             return N.EMPTY_SHORT_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, short[]::new, Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_SHORT_ARRAY : new short[len], Arrays::copyRows);
     }
 
     /**
@@ -8845,8 +8753,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(short[][][], Throwables.Consumer) for three-dimensional arrays
-     * @see #flatten(short[][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(short[][][], Throwables.Consumer)
+     * @see #flatten(short[][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final short[][] a, final Throwables.Consumer<? super short[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -8910,8 +8818,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(short[][], Throwables.Consumer) for two-dimensional arrays
-     * @see #flatten(short[][][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(short[][], Throwables.Consumer)
+     * @see #flatten(short[][][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final short[][][] a, final Throwables.Consumer<? super short[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -9000,8 +8908,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -9096,9 +9004,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
      * @param c the third array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
-     * @param defaultValueC the default value to use when array 'c' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
+     * @param defaultValueC the default value to use when array {@code c} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -9191,8 +9099,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -9290,9 +9198,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
      * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -9398,8 +9306,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -9539,9 +9447,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
      * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -9790,7 +9698,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the two-dimensional array to count elements in (can be {@code null} or empty).
      * @return the total number of elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
-     * @see #totalElementCount(short[][][]) for three-dimensional arrays
+     * @see #totalElementCount(short[][][])
      */
     public static long totalElementCount(final short[][] a) {
         if (N.isEmpty(a)) {
@@ -9799,8 +9707,8 @@ public sealed class Arrays permits Arrays.f {
 
         long count = 0;
 
-        for (final short[] element : a) {
-            count += (element == null ? 0 : element.length);
+        for (final short[] row : a) {
+            count += (row == null ? 0 : row.length);
         }
 
         return count;
@@ -9834,7 +9742,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the three-dimensional array to count elements in (can be {@code null} or empty).
      * @return the total number of elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
      * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-     * @see #totalElementCount(short[][]) for two-dimensional arrays
+     * @see #totalElementCount(short[][])
      */
     public static long totalElementCount(final short[][][] a) throws ArithmeticException {
         return countPlanes(a, Arrays::totalElementCount);
@@ -9876,12 +9784,12 @@ public sealed class Arrays permits Arrays.f {
 
         int minLen = Integer.MAX_VALUE;
 
-        for (final short[] ae : a) {
-            if (N.isEmpty(ae)) {
+        for (final short[] row : a) {
+            if (N.isEmpty(row)) {
                 return 0;
             }
 
-            minLen = N.min(minLen, ae.length);
+            minLen = N.min(minLen, row.length);
         }
 
         return minLen;
@@ -9923,8 +9831,8 @@ public sealed class Arrays permits Arrays.f {
 
         int maxLen = 0;
 
-        for (final short[] ae : a) {
-            maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+        for (final short[] row : a) {
+            maxLen = N.max(maxLen, row == null ? 0 : row.length);
         }
 
         return maxLen;
@@ -9936,6 +9844,7 @@ public sealed class Arrays permits Arrays.f {
      * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
      * as {@code null} and an empty array as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: array with multiple elements
      * short[] array = {1, 2, 3, 4, 5};
@@ -9958,8 +9867,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(short[][]) for two-dimensional array printing
-     * @see #println(short[][][]) for three-dimensional array printing
+     * @see #println(short[][])
+     * @see #println(short[][][])
      */
     public static String println(final short[] a) {
         return N.println(N.toString(a));
@@ -9972,6 +9881,7 @@ public sealed class Arrays permits Arrays.f {
      * Elements within each row are separated by {@code ", "}. A null array or row prints
      * as {@code null} and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: array with mixed rows (including null and empty sub-arrays)
      * short[][] array = {{1, 2, 3}, {4, 5}, null, {}, {6}};
@@ -9999,11 +9909,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(short[]) for one-dimensional array printing
-     * @see #println(short[][][]) for three-dimensional array printing
+     * @see #println(short[])
+     * @see #println(short[][][])
      */
     public static String println(final short[][] a) {
-        return N.println(ArrayPrinter.format(a, 2));
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -10014,6 +9924,7 @@ public sealed class Arrays permits Arrays.f {
      * Each level uses square brackets. A null array, plane or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: 3D array with mixed sub-arrays (null, empty) at various levels
      * short[][][] array = {{{1, 2, 3}, {4, 5}}, {{6, 7}, null, {}}, null};
@@ -10042,11 +9953,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(short[]) for one-dimensional array printing
-     * @see #println(short[][]) for two-dimensional array printing
+     * @see #println(short[])
+     * @see #println(short[][])
      */
     public static String println(final short[][][] a) {
-        return N.println(ArrayPrinter.format(a, 3));
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -10082,8 +9993,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(int[][], Throwables.IntUnaryOperator) for two-dimensional arrays
-     * @see #updateAll(int[][][], Throwables.IntUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(int[][], Throwables.IntUnaryOperator)
+     * @see #updateAll(int[][][], Throwables.IntUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final int[] a, final Throwables.IntUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -10100,7 +10011,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the two-dimensional int array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -10129,8 +10040,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(int[], Throwables.IntUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(int[][][], Throwables.IntUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(int[], Throwables.IntUnaryOperator)
+     * @see #updateAll(int[][][], Throwables.IntUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final int[][] a, final Throwables.IntUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -10153,7 +10064,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the three-dimensional int array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -10178,8 +10089,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(int[], Throwables.IntUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(int[][], Throwables.IntUnaryOperator) for two-dimensional arrays
+     * @see #updateAll(int[], Throwables.IntUnaryOperator)
+     * @see #updateAll(int[][], Throwables.IntUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final int[][][] a, final Throwables.IntUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -10244,8 +10155,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(int[][], Throwables.IntPredicate, int) for two-dimensional arrays
-     * @see #replaceIf(int[][][], Throwables.IntPredicate, int) for three-dimensional arrays
+     * @see #replaceIf(int[][], Throwables.IntPredicate, int)
+     * @see #replaceIf(int[][][], Throwables.IntPredicate, int)
      */
     public static <E extends Exception> void replaceIf(final int[] a, final Throwables.IntPredicate<E> predicate, final int newValue)
             throws IllegalArgumentException, E {
@@ -10267,7 +10178,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p>This method modifies the original two-dimensional array by testing each element in all sub-arrays
      * with the predicate and replacing matching elements with the new value.
-     * If the array is {@code null} or empty, the method returns without performing any operation.</p>
+     * If the array is {@code null} or empty, the method returns without performing any operation. Null or empty sub-arrays are skipped.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -10297,8 +10208,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(int[], Throwables.IntPredicate, int) for one-dimensional arrays
-     * @see #replaceIf(int[][][], Throwables.IntPredicate, int) for three-dimensional arrays
+     * @see #replaceIf(int[], Throwables.IntPredicate, int)
+     * @see #replaceIf(int[][][], Throwables.IntPredicate, int)
      */
     public static <E extends Exception> void replaceIf(final int[][] a, final Throwables.IntPredicate<E> predicate, final int newValue)
             throws IllegalArgumentException, E {
@@ -10326,7 +10237,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p>This method modifies the original three-dimensional array by testing each element in all nested arrays
      * with the predicate and replacing matching elements with the new value.
-     * If the array is {@code null} or empty, the method returns without performing any operation.</p>
+     * If the array is {@code null} or empty, the method returns without performing any operation. Null or empty sub-arrays at any level are skipped.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -10353,8 +10264,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(int[], Throwables.IntPredicate, int) for one-dimensional arrays
-     * @see #replaceIf(int[][], Throwables.IntPredicate, int) for two-dimensional arrays
+     * @see #replaceIf(int[], Throwables.IntPredicate, int)
+     * @see #replaceIf(int[][], Throwables.IntPredicate, int)
      */
     public static <E extends Exception> void replaceIf(final int[][][] a, final Throwables.IntPredicate<E> predicate, final int newValue)
             throws IllegalArgumentException, E {
@@ -10423,7 +10334,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new two-dimensional array containing the reshaped data, or an empty two-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
-     * @see #reshape(int[], int, int) for reshaping into a three-dimensional array
+     * @see #reshape(int[], int, int)
      */
     public static int[][] reshape(final int[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
@@ -10488,7 +10399,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new three-dimensional array containing the reshaped data, or an empty three-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code rowCount <= 0} or {@code columnCount <= 0}.
-     * @see #reshape(int[], int) for reshaping into a two-dimensional array
+     * @see #reshape(int[], int)
      */
     public static int[][][] reshape(final int[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
@@ -10561,11 +10472,11 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(int[][][]) for three-dimensional arrays
-     * @see #mutateViaFlatArray(int[][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(int[][][])
+     * @see #mutateViaFlatArray(int[][], Throwables.Consumer)
      */
     public static int[] flatten(final int[][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
@@ -10573,11 +10484,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-        final int[] result = new int[count];
-
-        if (count != 0) {
-            copyRows(a, result, 0);
+        if (count == 0) {
+            return N.EMPTY_INT_ARRAY;
         }
+
+        final int[] result = new int[count];
+        copyRows(a, result, 0);
 
         return result;
     }
@@ -10619,18 +10531,18 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(int[][]) for two-dimensional arrays
-     * @see #mutateViaFlatArray(int[][][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(int[][])
+     * @see #mutateViaFlatArray(int[][][], Throwables.Consumer)
      */
     public static int[] flatten(final int[][][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
             return N.EMPTY_INT_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, int[]::new, Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_INT_ARRAY : new int[len], Arrays::copyRows);
     }
 
     /**
@@ -10683,8 +10595,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(int[][][], Throwables.Consumer) for three-dimensional arrays
-     * @see #flatten(int[][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(int[][][], Throwables.Consumer)
+     * @see #flatten(int[][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final int[][] a, final Throwables.Consumer<? super int[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -10751,8 +10663,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(int[][], Throwables.Consumer) for two-dimensional arrays
-     * @see #flatten(int[][][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(int[][], Throwables.Consumer)
+     * @see #flatten(int[][][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final int[][][] a, final Throwables.Consumer<? super int[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -10845,8 +10757,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -10938,9 +10850,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
      * @param c the third array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
-     * @param defaultValueC the default value to use when array 'c' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
+     * @param defaultValueC the default value to use when array {@code c} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -11027,8 +10939,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -11125,9 +11037,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
      * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -11228,8 +11140,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -11364,9 +11276,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
      * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -11617,7 +11529,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the two-dimensional integer array (can be {@code null}).
      * @return the total count of integer elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
-     * @see #totalElementCount(int[][][]) for three-dimensional arrays
+     * @see #totalElementCount(int[][][])
      */
     public static long totalElementCount(final int[][] a) {
         if (N.isEmpty(a)) {
@@ -11626,8 +11538,8 @@ public sealed class Arrays permits Arrays.f {
 
         long count = 0;
 
-        for (final int[] element : a) {
-            count += (element == null ? 0 : element.length);
+        for (final int[] row : a) {
+            count += (row == null ? 0 : row.length);
         }
 
         return count;
@@ -11665,7 +11577,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the three-dimensional integer array (can be {@code null}).
      * @return the total count of integer elements across all sub-arrays at all depths, or 0 if the input array is {@code null} or empty.
      * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-     * @see #totalElementCount(int[][]) for two-dimensional arrays
+     * @see #totalElementCount(int[][])
      */
     public static long totalElementCount(final int[][][] a) throws ArithmeticException {
         return countPlanes(a, Arrays::totalElementCount);
@@ -11711,12 +11623,12 @@ public sealed class Arrays permits Arrays.f {
 
         int minLen = Integer.MAX_VALUE;
 
-        for (final int[] ae : a) {
-            if (N.isEmpty(ae)) {
+        for (final int[] row : a) {
+            if (N.isEmpty(row)) {
                 return 0;
             }
 
-            minLen = N.min(minLen, ae.length);
+            minLen = N.min(minLen, row.length);
         }
 
         return minLen;
@@ -11761,8 +11673,8 @@ public sealed class Arrays permits Arrays.f {
 
         int maxLen = 0;
 
-        for (final int[] ae : a) {
-            maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+        for (final int[] row : a) {
+            maxLen = N.max(maxLen, row == null ? 0 : row.length);
         }
 
         return maxLen;
@@ -11774,6 +11686,7 @@ public sealed class Arrays permits Arrays.f {
      * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
      * as {@code null} and an empty array as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: standard array
      * String result = Arrays.println(new int[]{1, 2, 3, 4, 5});
@@ -11798,8 +11711,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(int[][]) for two-dimensional array printing
-     * @see #println(int[][][]) for three-dimensional array printing
+     * @see #println(int[][])
+     * @see #println(int[][][])
      */
     public static String println(final int[] a) {
         return N.println(N.toString(a));
@@ -11812,6 +11725,7 @@ public sealed class Arrays permits Arrays.f {
      * Elements within each row are separated by {@code ", "}. A null array or row prints
      * as {@code null} and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: single row
      * String result = Arrays.println(new int[][]{{1, 2, 3}});
@@ -11832,11 +11746,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(int[]) for one-dimensional array printing
-     * @see #println(int[][][]) for three-dimensional array printing
+     * @see #println(int[])
+     * @see #println(int[][][])
      */
     public static String println(final int[][] a) {
-        return N.println(ArrayPrinter.format(a, 2));
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -11847,6 +11761,7 @@ public sealed class Arrays permits Arrays.f {
      * Each level uses square brackets. A null array, plane or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: single element
      * String result = Arrays.println(new int[][][]{{{42}}});
@@ -11867,11 +11782,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(int[]) for one-dimensional array printing
-     * @see #println(int[][]) for two-dimensional array printing
+     * @see #println(int[])
+     * @see #println(int[][])
      */
     public static String println(final int[][][] a) {
-        return N.println(ArrayPrinter.format(a, 3));
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -11901,8 +11816,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(long[][], Throwables.LongUnaryOperator) for two-dimensional arrays
-     * @see #updateAll(long[][][], Throwables.LongUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(long[][], Throwables.LongUnaryOperator)
+     * @see #updateAll(long[][][], Throwables.LongUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final long[] a, final Throwables.LongUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -11919,7 +11834,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the two-dimensional long array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -11943,8 +11858,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(long[], Throwables.LongUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(long[][][], Throwables.LongUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(long[], Throwables.LongUnaryOperator)
+     * @see #updateAll(long[][][], Throwables.LongUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final long[][] a, final Throwables.LongUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -11967,7 +11882,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the three-dimensional long array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -11991,8 +11906,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(long[], Throwables.LongUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(long[][], Throwables.LongUnaryOperator) for two-dimensional arrays
+     * @see #updateAll(long[], Throwables.LongUnaryOperator)
+     * @see #updateAll(long[][], Throwables.LongUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final long[][][] a, final Throwables.LongUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -12047,8 +11962,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(long[][], Throwables.LongPredicate, long) for two-dimensional arrays
-     * @see #replaceIf(long[][][], Throwables.LongPredicate, long) for three-dimensional arrays
+     * @see #replaceIf(long[][], Throwables.LongPredicate, long)
+     * @see #replaceIf(long[][][], Throwables.LongPredicate, long)
      */
     public static <E extends Exception> void replaceIf(final long[] a, final Throwables.LongPredicate<E> predicate, final long newValue)
             throws IllegalArgumentException, E {
@@ -12068,7 +11983,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces elements in the two-dimensional array that match the given predicate with the specified new value.
      * Elements that don't match the predicate remain unchanged.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -12093,8 +12008,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(long[], Throwables.LongPredicate, long) for one-dimensional arrays
-     * @see #replaceIf(long[][][], Throwables.LongPredicate, long) for three-dimensional arrays
+     * @see #replaceIf(long[], Throwables.LongPredicate, long)
+     * @see #replaceIf(long[][][], Throwables.LongPredicate, long)
      */
     public static <E extends Exception> void replaceIf(final long[][] a, final Throwables.LongPredicate<E> predicate, final long newValue)
             throws IllegalArgumentException, E {
@@ -12120,7 +12035,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces elements in the three-dimensional array that match the given predicate with the specified new value.
      * Elements that don't match the predicate remain unchanged.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -12145,8 +12060,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(long[], Throwables.LongPredicate, long) for one-dimensional arrays
-     * @see #replaceIf(long[][], Throwables.LongPredicate, long) for two-dimensional arrays
+     * @see #replaceIf(long[], Throwables.LongPredicate, long)
+     * @see #replaceIf(long[][], Throwables.LongPredicate, long)
      */
     public static <E extends Exception> void replaceIf(final long[][][] a, final Throwables.LongPredicate<E> predicate, final long newValue)
             throws IllegalArgumentException, E {
@@ -12201,7 +12116,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new two-dimensional long array, or an empty two-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
-     * @see #reshape(long[], int, int) for reshaping into a three-dimensional array
+     * @see #reshape(long[], int, int)
      */
     public static long[][] reshape(final long[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
@@ -12255,7 +12170,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new three-dimensional long array, or an empty three-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code rowCount <= 0} or {@code columnCount <= 0}.
-     * @see #reshape(long[], int) for reshaping into a two-dimensional array
+     * @see #reshape(long[], int)
      */
     public static long[][][] reshape(final long[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
@@ -12315,11 +12230,11 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(long[][][]) for three-dimensional arrays
-     * @see #mutateViaFlatArray(long[][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(long[][][])
+     * @see #mutateViaFlatArray(long[][], Throwables.Consumer)
      */
     public static long[] flatten(final long[][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
@@ -12327,11 +12242,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-        final long[] result = new long[count];
-
-        if (count != 0) {
-            copyRows(a, result, 0);
+        if (count == 0) {
+            return N.EMPTY_LONG_ARRAY;
         }
+
+        final long[] result = new long[count];
+        copyRows(a, result, 0);
 
         return result;
     }
@@ -12364,18 +12280,18 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(long[][]) for two-dimensional arrays
-     * @see #mutateViaFlatArray(long[][][], Throwables.Consumer) for flatten-operate-copy-back
+     * @see #flatten(long[][])
+     * @see #mutateViaFlatArray(long[][][], Throwables.Consumer)
      */
     public static long[] flatten(final long[][][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, long[]::new, Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_LONG_ARRAY : new long[len], Arrays::copyRows);
     }
 
     /**
@@ -12422,8 +12338,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(long[][][], Throwables.Consumer) for three-dimensional arrays
-     * @see #flatten(long[][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(long[][][], Throwables.Consumer)
+     * @see #flatten(long[][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final long[][] a, final Throwables.Consumer<? super long[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -12484,8 +12400,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(long[][], Throwables.Consumer) for two-dimensional arrays
-     * @see #flatten(long[][][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(long[][], Throwables.Consumer)
+     * @see #flatten(long[][][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final long[][][] a, final Throwables.Consumer<? super long[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -12570,8 +12486,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -12659,9 +12575,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
      * @param c the third array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
-     * @param defaultValueC the default value to use when array 'c' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
+     * @param defaultValueC the default value to use when array {@code c} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -12748,8 +12664,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -12841,9 +12757,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
      * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -12922,12 +12838,12 @@ public sealed class Arrays permits Arrays.f {
      * long[][][] r1 = Arrays.zip(a, b, 0L, 10L, (x, y) -> x + y);
      * // r1 is [[[11, 22], [33, 44]], [[55, 66], [70, 80]], [[90]]]
      * // block0: zip(a[0],b[0]): full match; block1: a[1] shorter (1 row vs 2)
-     * // block2: a absent, b[2]={{90}}: zip(null,{90},0,10)={90}
+     * // block2: a absent, b[2]={{90}}: zip(null,{{90}},0,10)={{90}}
      *
      * long[][][] c = {{{1L}}};
      * long[][][] d = {{{2L}}, {{3L}}};
      * long[][][] r2 = Arrays.zip(c, d, 0L, 10L, (x, y) -> x + y);
-     * // r2 is [[[3]], [[3]]]  (block1: zip(null,{3},0,10)=0+3=3)
+     * // r2 is [[[3]], [[3]]]  (block1: zip(null,{{3}},0,10)={{3}})
      *
      * // both null => empty outer result
      * long[][][] r3 = Arrays.zip((long[][][]) null, (long[][][]) null, 0L, 0L, (x, y) -> x + y);
@@ -12941,8 +12857,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -13058,7 +12974,7 @@ public sealed class Arrays permits Arrays.f {
      * long[][][] e = {{{2L}}, {{3L}}};
      * long[][][] f = {{{4L}}};
      * long[][][] r2 = Arrays.zip(d, e, f, 0L, 10L, 20L, (x, y, z) -> x + y + z);
-     * // r2 is [[[7]], [[23]]]  (block1: zip(null,{3},null,0,10,20)=0+3+20=23)
+     * // r2 is [[[7]], [[23]]]  (block1: zip(null,{{3}},null,0,10,20)={{23}})
      *
      * // all null => empty outer result
      * long[][][] r3 = Arrays.zip((long[][][]) null, (long[][][]) null, (long[][][]) null, 0L, 0L, 0L, (x, y, z) -> x + y + z);
@@ -13073,9 +12989,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
      * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -13322,7 +13238,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the two-dimensional long array (can be {@code null} or empty).
      * @return the total count of all elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
-     * @see #totalElementCount(long[][][]) for three-dimensional arrays
+     * @see #totalElementCount(long[][][])
      */
     public static long totalElementCount(final long[][] a) {
         if (N.isEmpty(a)) {
@@ -13331,8 +13247,8 @@ public sealed class Arrays permits Arrays.f {
 
         long count = 0;
 
-        for (final long[] element : a) {
-            count += (element == null ? 0 : element.length);
+        for (final long[] row : a) {
+            count += (row == null ? 0 : row.length);
         }
 
         return count;
@@ -13364,7 +13280,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the three-dimensional long array (can be {@code null} or empty).
      * @return the total count of all elements across all sub-arrays, or 0 if the input array is {@code null} or empty.
      * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-     * @see #totalElementCount(long[][]) for two-dimensional arrays
+     * @see #totalElementCount(long[][])
      */
     public static long totalElementCount(final long[][][] a) throws ArithmeticException {
         return countPlanes(a, Arrays::totalElementCount);
@@ -13404,12 +13320,12 @@ public sealed class Arrays permits Arrays.f {
 
         int minLen = Integer.MAX_VALUE;
 
-        for (final long[] ae : a) {
-            if (N.isEmpty(ae)) {
+        for (final long[] row : a) {
+            if (N.isEmpty(row)) {
                 return 0;
             }
 
-            minLen = N.min(minLen, ae.length);
+            minLen = N.min(minLen, row.length);
         }
 
         return minLen;
@@ -13449,8 +13365,8 @@ public sealed class Arrays permits Arrays.f {
 
         int maxLen = 0;
 
-        for (final long[] ae : a) {
-            maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+        for (final long[] row : a) {
+            maxLen = N.max(maxLen, row == null ? 0 : row.length);
         }
 
         return maxLen;
@@ -13462,6 +13378,7 @@ public sealed class Arrays permits Arrays.f {
      * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
      * as {@code null} and an empty array as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * long[] a = {1L, 2L, 3L, 4L, 5L};
      * String r1 = Arrays.println(a);
@@ -13482,8 +13399,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(long[][]) for two-dimensional array printing
-     * @see #println(long[][][]) for three-dimensional array printing
+     * @see #println(long[][])
+     * @see #println(long[][][])
      */
     public static String println(final long[] a) {
         return N.println(N.toString(a));
@@ -13496,6 +13413,7 @@ public sealed class Arrays permits Arrays.f {
      * Elements within each row are separated by {@code ", "}. A null array or row prints
      * as {@code null} and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * long[][] a = {{1L, 2L, 3L}, {4L, 5L}};
      * String r1 = Arrays.println(a);
@@ -13517,11 +13435,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(long[]) for one-dimensional array printing
-     * @see #println(long[][][]) for three-dimensional array printing
+     * @see #println(long[])
+     * @see #println(long[][][])
      */
     public static String println(final long[][] a) {
-        return N.println(ArrayPrinter.format(a, 2));
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -13532,6 +13450,7 @@ public sealed class Arrays permits Arrays.f {
      * Each level uses square brackets. A null array, plane or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * long[][][] a = {{{1L, 2L}, {3L}}, {{4L, 5L}}};
      * String r1 = Arrays.println(a);
@@ -13553,11 +13472,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(long[]) for one-dimensional array printing
-     * @see #println(long[][]) for two-dimensional array printing
+     * @see #println(long[])
+     * @see #println(long[][])
      */
     public static String println(final long[][][] a) {
-        return N.println(ArrayPrinter.format(a, 3));
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -13592,8 +13511,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(float[][], Throwables.FloatUnaryOperator) for two-dimensional arrays
-     * @see #updateAll(float[][][], Throwables.FloatUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(float[][], Throwables.FloatUnaryOperator)
+     * @see #updateAll(float[][][], Throwables.FloatUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final float[] a, final Throwables.FloatUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -13610,7 +13529,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the two-dimensional float array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -13635,8 +13554,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(float[], Throwables.FloatUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(float[][][], Throwables.FloatUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(float[], Throwables.FloatUnaryOperator)
+     * @see #updateAll(float[][][], Throwables.FloatUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final float[][] a, final Throwables.FloatUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -13659,7 +13578,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the three-dimensional float array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -13684,8 +13603,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(float[], Throwables.FloatUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(float[][], Throwables.FloatUnaryOperator) for two-dimensional arrays
+     * @see #updateAll(float[], Throwables.FloatUnaryOperator)
+     * @see #updateAll(float[][], Throwables.FloatUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final float[][][] a, final Throwables.FloatUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
@@ -13745,8 +13664,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(float[][], Throwables.FloatPredicate, float) for two-dimensional arrays
-     * @see #replaceIf(float[][][], Throwables.FloatPredicate, float) for three-dimensional arrays
+     * @see #replaceIf(float[][], Throwables.FloatPredicate, float)
+     * @see #replaceIf(float[][][], Throwables.FloatPredicate, float)
      */
     public static <E extends Exception> void replaceIf(final float[] a, final Throwables.FloatPredicate<E> predicate, final float newValue)
             throws IllegalArgumentException, E {
@@ -13766,7 +13685,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces elements in the two-dimensional array that match the given predicate with the specified new value.
      * Elements that don't match the predicate remain unchanged.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -13793,8 +13712,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(float[], Throwables.FloatPredicate, float) for one-dimensional arrays
-     * @see #replaceIf(float[][][], Throwables.FloatPredicate, float) for three-dimensional arrays
+     * @see #replaceIf(float[], Throwables.FloatPredicate, float)
+     * @see #replaceIf(float[][][], Throwables.FloatPredicate, float)
      */
     public static <E extends Exception> void replaceIf(final float[][] a, final Throwables.FloatPredicate<E> predicate, final float newValue)
             throws IllegalArgumentException, E {
@@ -13820,7 +13739,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces elements in the three-dimensional array that match the given predicate with the specified new value.
      * Elements that don't match the predicate remain unchanged.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -13850,8 +13769,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(float[], Throwables.FloatPredicate, float) for one-dimensional arrays
-     * @see #replaceIf(float[][], Throwables.FloatPredicate, float) for two-dimensional arrays
+     * @see #replaceIf(float[], Throwables.FloatPredicate, float)
+     * @see #replaceIf(float[][], Throwables.FloatPredicate, float)
      */
     public static <E extends Exception> void replaceIf(final float[][][] a, final Throwables.FloatPredicate<E> predicate, final float newValue)
             throws IllegalArgumentException, E {
@@ -13910,7 +13829,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new two-dimensional array containing the elements of the input array, or an empty two-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
-     * @see #reshape(float[], int, int) for reshaping into a three-dimensional array
+     * @see #reshape(float[], int, int)
      */
     public static float[][] reshape(final float[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
@@ -13966,7 +13885,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new three-dimensional array containing the elements of the input array, or an empty three-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code rowCount <= 0} or {@code columnCount <= 0}.
-     * @see #reshape(float[], int) for reshaping into a two-dimensional array
+     * @see #reshape(float[], int)
      */
     public static float[][][] reshape(final float[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
@@ -14034,11 +13953,11 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(float[][][]) for three-dimensional arrays
-     * @see #mutateViaFlatArray(float[][], Throwables.Consumer) for performing operations on flattened arrays
+     * @see #flatten(float[][][])
+     * @see #mutateViaFlatArray(float[][], Throwables.Consumer)
      */
     public static float[] flatten(final float[][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
@@ -14046,11 +13965,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-        final float[] result = new float[count];
-
-        if (count != 0) {
-            copyRows(a, result, 0);
+        if (count == 0) {
+            return N.EMPTY_FLOAT_ARRAY;
         }
+
+        final float[] result = new float[count];
+        copyRows(a, result, 0);
 
         return result;
     }
@@ -14091,18 +14011,18 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(float[][]) for flattening two-dimensional arrays
-     * @see #mutateViaFlatArray(float[][][], Throwables.Consumer) for performing operations on flattened arrays
+     * @see #flatten(float[][])
+     * @see #mutateViaFlatArray(float[][][], Throwables.Consumer)
      */
     public static float[] flatten(final float[][][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, float[]::new, Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_FLOAT_ARRAY : new float[len], Arrays::copyRows);
     }
 
     /**
@@ -14151,8 +14071,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(float[][][], Throwables.Consumer) for three-dimensional arrays
-     * @see #flatten(float[][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(float[][][], Throwables.Consumer)
+     * @see #flatten(float[][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final float[][] a, final Throwables.Consumer<? super float[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -14215,8 +14135,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(float[][], Throwables.Consumer) for two-dimensional arrays
-     * @see #flatten(float[][][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(float[][], Throwables.Consumer)
+     * @see #flatten(float[][][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final float[][][] a, final Throwables.Consumer<? super float[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -14309,8 +14229,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -14407,9 +14327,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
      * @param c the third array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
-     * @param defaultValueC the default value to use when array 'c' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
+     * @param defaultValueC the default value to use when array {@code c} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -14499,8 +14419,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -14598,9 +14518,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
      * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -14704,8 +14624,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -14843,9 +14763,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
      * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -15069,7 +14989,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Calculates the total number of elements in a two-dimensional float array.
-     * This method sums the lengths of all sub-arrays.
+     * This method sums the lengths of all sub-arrays. Null sub-arrays are treated as having zero elements.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -15095,7 +15015,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the two-dimensional array to count elements in (can be {@code null}).
      * @return the total count of elements, or 0 if the input array is {@code null} or empty.
-     * @see #totalElementCount(float[][][]) for three-dimensional arrays
+     * @see #totalElementCount(float[][][])
      */
     public static long totalElementCount(final float[][] a) {
         if (N.isEmpty(a)) {
@@ -15104,8 +15024,8 @@ public sealed class Arrays permits Arrays.f {
 
         long count = 0;
 
-        for (final float[] element : a) {
-            count += (element == null ? 0 : element.length);
+        for (final float[] row : a) {
+            count += (row == null ? 0 : row.length);
         }
 
         return count;
@@ -15140,7 +15060,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the three-dimensional array to count elements in (can be {@code null}).
      * @return the total count of elements, or 0 if the input array is {@code null} or empty.
      * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-     * @see #totalElementCount(float[][]) for two-dimensional arrays
+     * @see #totalElementCount(float[][])
      */
     public static long totalElementCount(final float[][][] a) throws ArithmeticException {
         return countPlanes(a, Arrays::totalElementCount);
@@ -15182,12 +15102,12 @@ public sealed class Arrays permits Arrays.f {
 
         int minLen = Integer.MAX_VALUE;
 
-        for (final float[] ae : a) {
-            if (N.isEmpty(ae)) {
+        for (final float[] row : a) {
+            if (N.isEmpty(row)) {
                 return 0;
             }
 
-            minLen = N.min(minLen, ae.length);
+            minLen = N.min(minLen, row.length);
         }
 
         return minLen;
@@ -15230,8 +15150,8 @@ public sealed class Arrays permits Arrays.f {
 
         int maxLen = 0;
 
-        for (final float[] ae : a) {
-            maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+        for (final float[] row : a) {
+            maxLen = N.max(maxLen, row == null ? 0 : row.length);
         }
 
         return maxLen;
@@ -15243,6 +15163,7 @@ public sealed class Arrays permits Arrays.f {
      * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
      * as {@code null} and an empty array as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: prints and returns a formatted float array string
      * float[] array = {1.1f, 2.2f, 3.3f, 4.4f, 5.5f};
@@ -15268,8 +15189,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(float[][]) for two-dimensional array printing
-     * @see #println(float[][][]) for three-dimensional array printing
+     * @see #println(float[][])
+     * @see #println(float[][][])
      */
     public static String println(final float[] a) {
         return N.println(N.toString(a));
@@ -15282,6 +15203,7 @@ public sealed class Arrays permits Arrays.f {
      * Elements within each row are separated by {@code ", "}. A null array or row prints
      * as {@code null} and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: mixed null/empty sub-arrays; rows are separated by comma + newline
      * float[][] array = {{1.1f, 2.2f, 3.3f}, {4.4f, 5.5f}, null, {}, {6.6f}};
@@ -15312,11 +15234,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(float[]) for one-dimensional array printing
-     * @see #println(float[][][]) for three-dimensional array printing
+     * @see #println(float[])
+     * @see #println(float[][][])
      */
     public static String println(final float[][] a) {
-        return N.println(ArrayPrinter.format(a, 2));
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -15327,6 +15249,7 @@ public sealed class Arrays permits Arrays.f {
      * Each level uses square brackets. A null array, plane or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: mixed null/empty sub-arrays at multiple levels; blocks separated by comma + newline
      * float[][][] array = {{{1.1f, 2.2f, 3.3f}, {4.4f, 5.5f}}, {{6.6f, 7.7f}, null, {}}, null};
@@ -15358,11 +15281,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(float[]) for one-dimensional array printing
-     * @see #println(float[][]) for two-dimensional array printing
+     * @see #println(float[])
+     * @see #println(float[][])
      */
     public static String println(final float[][][] a) {
-        return N.println(ArrayPrinter.format(a, 3));
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -15384,7 +15307,7 @@ public sealed class Arrays permits Arrays.f {
      * Arrays.updateAll((double[]) null, x -> x + 1);
      * // no effect, no exception
      *
-     * // Edge: Infinity propagates - division by zero produces Infinity/NaN
+     * // Edge: floating-point division by zero produces Infinity and NaN
      * double[] edge = {1.0, 0.0};
      * Arrays.updateAll(edge, x -> x / 0.0);  // edge[0] is Infinity, edge[1] is NaN
      * }</pre>
@@ -15394,8 +15317,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(double[][], Throwables.DoubleUnaryOperator) for two-dimensional arrays
-     * @see #updateAll(double[][][], Throwables.DoubleUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(double[][], Throwables.DoubleUnaryOperator)
+     * @see #updateAll(double[][][], Throwables.DoubleUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final double[] a, final Throwables.DoubleUnaryOperator<E> operator) throws IllegalArgumentException, E {
         N.checkArgNotNull(operator, cs.operator);
@@ -15412,7 +15335,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the two-dimensional double array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -15438,8 +15361,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(double[], Throwables.DoubleUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(double[][][], Throwables.DoubleUnaryOperator) for three-dimensional arrays
+     * @see #updateAll(double[], Throwables.DoubleUnaryOperator)
+     * @see #updateAll(double[][][], Throwables.DoubleUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final double[][] a, final Throwables.DoubleUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
@@ -15463,13 +15386,13 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Updates all elements in the three-dimensional double array by applying the provided unary operator.
      * Each element is replaced with the result of applying the operator.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: round all elements
      * double[][][] cube = {{{1.1}, {2.8}}, {{3.3}, {4.6}}};
-     * Arrays.updateAll(cube, x -> (double) Math.round(x));  // cube is now {{{1.0}, {3.0}}, {{3.0}, {5.0}}}
+     * Arrays.updateAll(cube, x -> Math.round(x));  // cube is now {{{1.0}, {3.0}}, {{3.0}, {5.0}}}
      *
      * // Basic: negate all elements
      * double[][][] cube2 = {{{1.0, 2.0}}, {{3.0}}};
@@ -15489,8 +15412,8 @@ public sealed class Arrays permits Arrays.f {
      * @param operator the unary operator to apply to each element (must not be {@code null}).
      * @throws IllegalArgumentException if {@code operator} is {@code null}.
      * @throws E if the {@code operator} throws an exception.
-     * @see #updateAll(double[], Throwables.DoubleUnaryOperator) for one-dimensional arrays
-     * @see #updateAll(double[][], Throwables.DoubleUnaryOperator) for two-dimensional arrays
+     * @see #updateAll(double[], Throwables.DoubleUnaryOperator)
+     * @see #updateAll(double[][], Throwables.DoubleUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final double[][][] a, final Throwables.DoubleUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
@@ -15547,8 +15470,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(double[][], Throwables.DoublePredicate, double) for two-dimensional arrays
-     * @see #replaceIf(double[][][], Throwables.DoublePredicate, double) for three-dimensional arrays
+     * @see #replaceIf(double[][], Throwables.DoublePredicate, double)
+     * @see #replaceIf(double[][][], Throwables.DoublePredicate, double)
      */
     public static <E extends Exception> void replaceIf(final double[] a, final Throwables.DoublePredicate<E> predicate, final double newValue)
             throws IllegalArgumentException, E {
@@ -15568,7 +15491,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces elements in the two-dimensional array that match the given predicate with the specified new value.
      * Elements that don't match the predicate remain unchanged.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -15595,8 +15518,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(double[], Throwables.DoublePredicate, double) for one-dimensional arrays
-     * @see #replaceIf(double[][][], Throwables.DoublePredicate, double) for three-dimensional arrays
+     * @see #replaceIf(double[], Throwables.DoublePredicate, double)
+     * @see #replaceIf(double[][][], Throwables.DoublePredicate, double)
      */
     public static <E extends Exception> void replaceIf(final double[][] a, final Throwables.DoublePredicate<E> predicate, final double newValue)
             throws IllegalArgumentException, E {
@@ -15622,7 +15545,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Replaces elements in the three-dimensional array that match the given predicate with the specified new value.
      * Elements that don't match the predicate remain unchanged.
-     * This method modifies the array in-place.
+     * This method modifies the array in-place. Null or empty sub-arrays at any level are skipped.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -15649,8 +15572,8 @@ public sealed class Arrays permits Arrays.f {
      * @param newValue the value to replace matching elements with.
      * @throws IllegalArgumentException if {@code predicate} is {@code null}.
      * @throws E if the {@code predicate} throws an exception.
-     * @see #replaceIf(double[], Throwables.DoublePredicate, double) for one-dimensional arrays
-     * @see #replaceIf(double[][], Throwables.DoublePredicate, double) for two-dimensional arrays
+     * @see #replaceIf(double[], Throwables.DoublePredicate, double)
+     * @see #replaceIf(double[][], Throwables.DoublePredicate, double)
      */
     public static <E extends Exception> void replaceIf(final double[][][] a, final Throwables.DoublePredicate<E> predicate, final double newValue)
             throws IllegalArgumentException, E {
@@ -15708,7 +15631,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new two-dimensional array containing the elements of the input array, or an empty two-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
-     * @see #reshape(double[], int, int) for reshaping into a three-dimensional array
+     * @see #reshape(double[], int, int)
      */
     public static double[][] reshape(final double[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
@@ -15764,7 +15687,7 @@ public sealed class Arrays permits Arrays.f {
      * @param columnCount the number of columns in each row (must be positive).
      * @return a new three-dimensional array containing the elements of the input array, or an empty three-dimensional array if input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code rowCount <= 0} or {@code columnCount <= 0}.
-     * @see #reshape(double[], int) for reshaping into a two-dimensional array
+     * @see #reshape(double[], int)
      */
     public static double[][][] reshape(final double[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
@@ -15826,11 +15749,11 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the two-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(double[][][]) for three-dimensional arrays
-     * @see #mutateViaFlatArray(double[][], Throwables.Consumer) for performing operations on flattened arrays
+     * @see #flatten(double[][][])
+     * @see #mutateViaFlatArray(double[][], Throwables.Consumer)
      */
     public static double[] flatten(final double[][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
@@ -15838,11 +15761,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int count = flatElementCount(a);
-        final double[] result = new double[count];
-
-        if (count != 0) {
-            copyRows(a, result, 0);
+        if (count == 0) {
+            return N.EMPTY_DOUBLE_ARRAY;
         }
+
+        final double[] result = new double[count];
+        copyRows(a, result, 0);
 
         return result;
     }
@@ -15877,18 +15801,18 @@ public sealed class Arrays permits Arrays.f {
      * }</pre>
      *
      * @param a the three-dimensional array to flatten (can be {@code null}).
-     * @return the elements in row-major order, skipping null and empty sub-arrays. A null or empty outer array
-     *         returns a shared empty array. Any other input produces a fresh array, even when its length is zero.
+     * @return the elements in row-major order, skipping null and empty sub-arrays, or a shared empty array
+     *         if the input is {@code null}, empty, or contains no elements.
      * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-     * @see #flatten(double[][]) for flattening two-dimensional arrays
-     * @see #mutateViaFlatArray(double[][][], Throwables.Consumer) for performing operations on flattened arrays
+     * @see #flatten(double[][])
+     * @see #mutateViaFlatArray(double[][][], Throwables.Consumer)
      */
     public static double[] flatten(final double[][][] a) throws ArithmeticException {
         if (N.isEmpty(a)) {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, double[]::new, Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_DOUBLE_ARRAY : new double[len], Arrays::copyRows);
     }
 
     /**
@@ -15937,8 +15861,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(double[][][], Throwables.Consumer) for three-dimensional arrays
-     * @see #flatten(double[][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(double[][][], Throwables.Consumer)
+     * @see #flatten(double[][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final double[][] a, final Throwables.Consumer<? super double[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -16001,8 +15925,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws E if the {@code action} throws an exception.
      * @throws IndexOutOfBoundsException if the action changes the input structure so that copying the flattened elements into
      *         its current rows requires more elements than the temporary array contains.
-     * @see #mutateViaFlatArray(double[][], Throwables.Consumer) for two-dimensional arrays
-     * @see #flatten(double[][][]) for flattening without copy-back
+     * @see #mutateViaFlatArray(double[][], Throwables.Consumer)
+     * @see #flatten(double[][][])
      */
     public static <E extends Exception> void mutateViaFlatArray(final double[][][] a, final Throwables.Consumer<? super double[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
@@ -16091,8 +16015,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -16178,9 +16102,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first array (can be {@code null}, treated as empty).
      * @param b the second array (can be {@code null}, treated as empty).
      * @param c the third array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' is shorter.
-     * @param defaultValueB the default value to use when array 'b' is shorter.
-     * @param defaultValueC the default value to use when array 'c' is shorter.
+     * @param defaultValueA the default value to use when array {@code a} is shorter.
+     * @param defaultValueB the default value to use when array {@code b} is shorter.
+     * @param defaultValueC the default value to use when array {@code c} is shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new array with length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -16269,8 +16193,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -16365,9 +16289,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first two-dimensional array (can be {@code null}, treated as empty).
      * @param b the second two-dimensional array (can be {@code null}, treated as empty).
      * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new two-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -16470,8 +16394,8 @@ public sealed class Arrays permits Arrays.f {
      * @param <E> the type of exception that the zip function may throw.
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longer input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -16606,9 +16530,9 @@ public sealed class Arrays permits Arrays.f {
      * @param a the first three-dimensional array (can be {@code null}, treated as empty).
      * @param b the second three-dimensional array (can be {@code null}, treated as empty).
      * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-     * @param defaultValueA the default value to use when array 'a' or its sub-arrays are shorter.
-     * @param defaultValueB the default value to use when array 'b' or its sub-arrays are shorter.
-     * @param defaultValueC the default value to use when array 'c' or its sub-arrays are shorter.
+     * @param defaultValueA the default value to use when array {@code a} or its sub-arrays are shorter.
+     * @param defaultValueB the default value to use when array {@code b} or its sub-arrays are shorter.
+     * @param defaultValueC the default value to use when array {@code c} or its sub-arrays are shorter.
      * @param zipFunction the function to apply to corresponding elements (must not be {@code null}).
      * @return a new three-dimensional array with outer length equal to the longest input array.
      * @throws IllegalArgumentException if {@code zipFunction} is {@code null}.
@@ -16833,7 +16757,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Calculates the total number of elements in a two-dimensional double array.
-     * This method sums the lengths of all sub-arrays.
+     * This method sums the lengths of all sub-arrays. Null sub-arrays are treated as having zero elements.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -16859,7 +16783,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the two-dimensional array (can be {@code null}).
      * @return the total count of elements, or 0 if the input array is {@code null} or empty.
-     * @see #totalElementCount(double[][][]) for three-dimensional arrays
+     * @see #totalElementCount(double[][][])
      */
     public static long totalElementCount(final double[][] a) {
         if (N.isEmpty(a)) {
@@ -16868,8 +16792,8 @@ public sealed class Arrays permits Arrays.f {
 
         long count = 0;
 
-        for (final double[] element : a) {
-            count += (element == null ? 0 : element.length);
+        for (final double[] row : a) {
+            count += (row == null ? 0 : row.length);
         }
 
         return count;
@@ -16904,7 +16828,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the three-dimensional array (can be {@code null}).
      * @return the total count of elements, or 0 if the input array is {@code null} or empty.
      * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-     * @see #totalElementCount(double[][]) for two-dimensional arrays
+     * @see #totalElementCount(double[][])
      */
     public static long totalElementCount(final double[][][] a) throws ArithmeticException {
         return countPlanes(a, Arrays::totalElementCount);
@@ -16946,12 +16870,12 @@ public sealed class Arrays permits Arrays.f {
 
         int minLen = Integer.MAX_VALUE;
 
-        for (final double[] ae : a) {
-            if (N.isEmpty(ae)) {
+        for (final double[] row : a) {
+            if (N.isEmpty(row)) {
                 return 0;
             }
 
-            minLen = N.min(minLen, ae.length);
+            minLen = N.min(minLen, row.length);
         }
 
         return minLen;
@@ -16994,8 +16918,8 @@ public sealed class Arrays permits Arrays.f {
 
         int maxLen = 0;
 
-        for (final double[] ae : a) {
-            maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+        for (final double[] row : a) {
+            maxLen = N.max(maxLen, row == null ? 0 : row.length);
         }
 
         return maxLen;
@@ -17007,6 +16931,7 @@ public sealed class Arrays permits Arrays.f {
      * <p>Elements appear in square brackets separated by {@code ", "}. A null array prints
      * as {@code null} and an empty array as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: standard non-empty array
      * double[] array = {1.1, 2.2, 3.3, 4.4, 5.5};
@@ -17032,8 +16957,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(double[][]) for two-dimensional array printing
-     * @see #println(double[][][]) for three-dimensional array printing
+     * @see #println(double[][])
+     * @see #println(double[][][])
      */
     public static String println(final double[] a) {
         return N.println(N.toString(a));
@@ -17046,13 +16971,14 @@ public sealed class Arrays permits Arrays.f {
      * Elements within each row are separated by {@code ", "}. A null array or row prints
      * as {@code null} and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: mixed rows including null and empty sub-arrays
      * double[][] array = {{1.1, 2.2, 3.3}, {4.4, 5.5}, null, {}, {6.6}};
      * String result = Arrays.println(array);
      * // Prints and returns "[[1.1, 2.2, 3.3],\n [4.4, 5.5],\n null,\n [],\n [6.6]]"
      *
-     * // Basic: single-element row with NaN
+     * // Edge: single-element row with NaN
      * String nan = Arrays.println(new double[][]{{Double.NaN}});
      * // nan is "[[NaN]]"
      *
@@ -17067,11 +16993,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(double[]) for one-dimensional array printing
-     * @see #println(double[][][]) for three-dimensional array printing
+     * @see #println(double[])
+     * @see #println(double[][][])
      */
     public static String println(final double[][] a) {
-        return N.println(ArrayPrinter.format(a, 2));
+        return N.println(ArrayPrinter.format2D(a));
     }
 
     /**
@@ -17082,15 +17008,16 @@ public sealed class Arrays permits Arrays.f {
      * Each level uses square brackets. A null array, plane or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: 3D with null and empty sub-arrays at inner levels
      * double[][][] array = {{{1.1, 2.2, 3.3}, {4.4, 5.5}}, {{6.6, 7.7}, null, {}}, null};
      * String result = Arrays.println(array);
      * // Prints and returns "[[[1.1, 2.2, 3.3],\n  [4.4, 5.5]],\n [[6.6, 7.7],\n  null,\n  []],\n null]"
      *
-     * // Basic: single block with NaN and Infinity
+     * // Edge: single block with NaN and Infinity
      * String special = Arrays.println(new double[][][]{{{Double.NaN, Double.POSITIVE_INFINITY}}});
-     * // special contains "NaN" and "Infinity"
+     * // special is "[[[NaN, Infinity]]]"
      *
      * // Edge: null input -> "null"
      * String nullResult = Arrays.println((double[][][]) null);
@@ -17103,11 +17030,11 @@ public sealed class Arrays permits Arrays.f {
      *
      * @param a the array to print, possibly {@code null}
      * @return the printed text without the final platform line separator
-     * @see #println(double[]) for one-dimensional array printing
-     * @see #println(double[][]) for two-dimensional array printing
+     * @see #println(double[])
+     * @see #println(double[][])
      */
     public static String println(final double[][][] a) {
-        return N.println(ArrayPrinter.format(a, 3));
+        return N.println(ArrayPrinter.format3D(a));
     }
 
     /**
@@ -18325,6 +18252,141 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(short[][])
      */
     public static int[][][] toInt(final short[][][] a) {
+        if (N.isEmpty(a)) {
+            return EMPTY_INT_3D_ARRAY;
+        }
+
+        final int len = a.length;
+        final int[][][] result = new int[len][][];
+
+        for (int i = 0; i < len; i++) {
+            result[i] = toInt(a[i]);
+        }
+
+        return result;
+    }
+
+    /**
+     * Converts a one-dimensional {@code long} array to a one-dimensional {@code int} array by narrowing each
+     * element with a Java {@code (int)} cast (retaining the low 32 bits; values outside the {@code int} range wrap).
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * // Basic: values within int range convert without loss
+     * long[] longs = {1L, -2L, 300L};
+     * int[] ints = Arrays.toInt(longs);
+     * // ints is {1, -2, 300}
+     *
+     * // Edge: out-of-range value narrows to low 32 bits
+     * int[] wrapped = Arrays.toInt(new long[]{Integer.MAX_VALUE + 1L});
+     * // wrapped is {Integer.MIN_VALUE}
+     *
+     * // Edge: null input returns empty array
+     * int[] fromNull = Arrays.toInt((long[]) null);
+     * // fromNull is {} (length 0)
+     *
+     * // Edge: empty input returns empty array
+     * int[] fromEmpty = Arrays.toInt(new long[0]);
+     * // fromEmpty is {} (length 0)
+     * }</pre>
+     *
+     * @param a the one-dimensional {@code long} array to convert. Can be {@code null}.
+     * @return a new one-dimensional {@code int} array, or an empty array if the input is {@code null} or empty.
+     * @see #toInt(long[][])
+     * @see #toInt(long[][][])
+     * @see #toLong(int[])
+     */
+    public static int[] toInt(final long[] a) {
+        if (N.isEmpty(a)) {
+            return N.EMPTY_INT_ARRAY;
+        }
+
+        final int len = a.length;
+        final int[] result = new int[len];
+
+        for (int i = 0; i < len; i++) {
+            result[i] = (int) a[i];
+        }
+
+        return result;
+    }
+
+    /**
+     * Converts a two-dimensional {@code long} array to a two-dimensional {@code int} array by narrowing each
+     * element with a Java {@code (int)} cast (retaining the low 32 bits).
+     * The two-dimensional (jagged) structure is preserved; {@code null} or empty inner sub-arrays are mapped
+     * to empty arrays in the result.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * // Basic: jagged 2D long array
+     * long[][] longs = {{1L, 2L}, {3L}};
+     * int[][] ints = Arrays.toInt(longs);
+     * // ints is {{1, 2}, {3}}
+     *
+     * // Edge: null sub-array becomes empty array
+     * int[][] withNull = Arrays.toInt(new long[][]{{10L}, null});
+     * // withNull is {{10}, {}}
+     *
+     * // Edge: null input returns empty 2D array
+     * int[][] fromNull = Arrays.toInt((long[][]) null);
+     * // fromNull is {} (length 0)
+     *
+     * // Edge: empty input returns empty 2D array
+     * int[][] fromEmpty = Arrays.toInt(new long[0][]);
+     * // fromEmpty is {} (length 0)
+     * }</pre>
+     *
+     * @param a the two-dimensional {@code long} array to convert. Can be {@code null}.
+     * @return a new two-dimensional {@code int} array, or an empty array if the input is {@code null} or empty.
+     * @see #toInt(long[])
+     * @see #toInt(long[][][])
+     * @see #toLong(int[][])
+     */
+    public static int[][] toInt(final long[][] a) {
+        if (N.isEmpty(a)) {
+            return EMPTY_INT_2D_ARRAY;
+        }
+
+        final int len = a.length;
+        final int[][] result = new int[len][];
+
+        for (int i = 0; i < len; i++) {
+            result[i] = toInt(a[i]);
+        }
+
+        return result;
+    }
+
+    /**
+     * Converts a three-dimensional {@code long} array to a three-dimensional {@code int} array by narrowing each
+     * element with a Java {@code (int)} cast (retaining the low 32 bits).
+     * The three-dimensional (jagged) structure is preserved; {@code null} or empty inner sub-arrays
+     * at any nesting level are mapped to empty arrays in the result.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * // Basic: 3D long array
+     * long[][][] longs = {{{1L, 2L}}, {{3L}}};
+     * int[][][] ints = Arrays.toInt(longs);
+     * // ints is {{{1, 2}}, {{3}}}
+     *
+     * // Edge: null input returns empty 3D array
+     * int[][][] fromNull = Arrays.toInt((long[][][]) null);
+     * // fromNull is {} (length 0)
+     *
+     * // Edge: empty input returns empty 3D array
+     * int[][][] fromEmpty = Arrays.toInt(new long[0][][]);
+     * // fromEmpty is {} (length 0)
+     * }</pre>
+     *
+     * @param a the three-dimensional {@code long} array to convert. Can be {@code null}.
+     * @return a new three-dimensional {@code int} array, or an empty array if the input is {@code null} or empty.
+     * @see #toInt(long[])
+     * @see #toInt(long[][])
+     * @see #toLong(int[][][])
+     */
+    public static int[][][] toInt(final long[][][] a) {
         if (N.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
@@ -19668,6 +19730,10 @@ public sealed class Arrays permits Arrays.f {
      * float[] r3 = Arrays.toFloat((int[]) null);
      * // r3 is float[0]  (length 0)
      *
+     * // empty input returns empty array
+     * float[] r3b = Arrays.toFloat(new int[0]);
+     * // r3b is float[0]  (length 0)
+     *
      * // Large value loses precision: 16777217 = 2^24 + 1 rounds to 2^24 as float
      * float[] r4 = Arrays.toFloat(new int[]{16777217});
      * // r4 is {1.6777216E7f}  (precision loss: rounds to 2^24)
@@ -19919,6 +19985,143 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(long[][])
      */
     public static float[][][] toFloat(final long[][][] a) {
+        if (N.isEmpty(a)) {
+            return EMPTY_FLOAT_3D_ARRAY;
+        }
+
+        final int len = a.length;
+        final float[][][] result = new float[len][][];
+
+        for (int i = 0; i < len; i++) {
+            result[i] = toFloat(a[i]);
+        }
+
+        return result;
+    }
+
+    /**
+     * Converts a one-dimensional {@code double} array to a one-dimensional {@code float} array by narrowing each
+     * element with a Java {@code (float)} cast (JLS &sect;5.1.3 round-to-nearest-even; magnitudes too large to round
+     * to {@link Float#MAX_VALUE} overflow to signed infinity; small magnitudes underflow to signed zero; {@code NaN}
+     * and infinities are preserved).
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * // Basic conversion
+     * double[] source = {1.5, -2.25, 3.0};
+     * float[] result = Arrays.toFloat(source);
+     * // result is {1.5f, -2.25f, 3.0f}
+     *
+     * // Special values: NaN, Infinity, and overflow to Infinity
+     * float[] special = Arrays.toFloat(new double[]{Double.NaN, Double.MAX_VALUE, -0.0});
+     * // special is {NaN, Infinity, -0.0f}
+     *
+     * // null input returns empty array
+     * float[] fromNull = Arrays.toFloat((double[]) null);
+     * // fromNull is {} (length 0)
+     *
+     * // empty input returns empty array
+     * float[] fromEmpty = Arrays.toFloat(new double[0]);
+     * // fromEmpty is {} (length 0)
+     * }</pre>
+     *
+     * @param a the one-dimensional {@code double} array to convert. Can be {@code null}.
+     * @return a new one-dimensional {@code float} array, or an empty array if the input is {@code null} or empty.
+     * @see #toFloat(double[][])
+     * @see #toFloat(double[][][])
+     * @see #toDouble(float[])
+     */
+    public static float[] toFloat(final double[] a) {
+        if (N.isEmpty(a)) {
+            return N.EMPTY_FLOAT_ARRAY;
+        }
+
+        final int len = a.length;
+        final float[] result = new float[len];
+
+        for (int i = 0; i < len; i++) {
+            result[i] = (float) a[i];
+        }
+
+        return result;
+    }
+
+    /**
+     * Converts a two-dimensional {@code double} array to a two-dimensional {@code float} array by narrowing each
+     * element with a Java {@code (float)} cast.
+     * The two-dimensional (jagged) structure is preserved; {@code null} or empty inner sub-arrays are mapped
+     * to empty arrays in the result.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * // Basic conversion
+     * double[][] source = {{1.5, 2.5}, {3.5}};
+     * float[][] result = Arrays.toFloat(source);
+     * // result is {{1.5f, 2.5f}, {3.5f}}
+     *
+     * // Edge: null sub-array becomes empty array
+     * float[][] withNull = Arrays.toFloat(new double[][]{{1.0}, null});
+     * // withNull is {{1.0f}, {}}
+     *
+     * // null input returns empty array
+     * float[][] fromNull = Arrays.toFloat((double[][]) null);
+     * // fromNull is {} (length 0)
+     *
+     * // empty input returns empty array
+     * float[][] fromEmpty = Arrays.toFloat(new double[0][]);
+     * // fromEmpty is {} (length 0)
+     * }</pre>
+     *
+     * @param a the two-dimensional {@code double} array to convert. Can be {@code null}.
+     * @return a new two-dimensional {@code float} array, or an empty array if the input is {@code null} or empty.
+     * @see #toFloat(double[])
+     * @see #toFloat(double[][][])
+     * @see #toDouble(float[][])
+     */
+    public static float[][] toFloat(final double[][] a) {
+        if (N.isEmpty(a)) {
+            return EMPTY_FLOAT_2D_ARRAY;
+        }
+
+        final int len = a.length;
+        final float[][] result = new float[len][];
+
+        for (int i = 0; i < len; i++) {
+            result[i] = toFloat(a[i]);
+        }
+
+        return result;
+    }
+
+    /**
+     * Converts a three-dimensional {@code double} array to a three-dimensional {@code float} array by narrowing each
+     * element with a Java {@code (float)} cast.
+     * The three-dimensional (jagged) structure is preserved; {@code null} or empty inner sub-arrays
+     * at any nesting level are mapped to empty arrays in the result.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * // Basic conversion
+     * double[][][] source = {{{1.5, 2.5}}, {{3.5}}};
+     * float[][][] result = Arrays.toFloat(source);
+     * // result is {{{1.5f, 2.5f}}, {{3.5f}}}
+     *
+     * // null input returns empty array
+     * float[][][] fromNull = Arrays.toFloat((double[][][]) null);
+     * // fromNull is {} (length 0)
+     *
+     * // empty input returns empty array
+     * float[][][] fromEmpty = Arrays.toFloat(new double[0][][]);
+     * // fromEmpty is {} (length 0)
+     * }</pre>
+     *
+     * @param a the three-dimensional {@code double} array to convert. Can be {@code null}.
+     * @return a new three-dimensional {@code float} array, or an empty array if the input is {@code null} or empty.
+     * @see #toFloat(double[])
+     * @see #toFloat(double[][])
+     * @see #toDouble(float[][][])
+     */
+    public static float[][][] toFloat(final double[][][] a) {
         if (N.isEmpty(a)) {
             return EMPTY_FLOAT_3D_ARRAY;
         }
@@ -20662,7 +20865,7 @@ public sealed class Arrays permits Arrays.f {
     private static final ClassValue<Object[]> EMPTY_OBJECT_ARRAY_CACHE = new ClassValue<>() {
         @Override
         protected Object[] computeValue(final Class<?> componentType) {
-            return (Object[]) java.lang.reflect.Array.newInstance(componentType, 0);
+            return componentType == Object.class ? N.EMPTY_OBJECT_ARRAY : (Object[]) java.lang.reflect.Array.newInstance(componentType, 0);
         }
     };
 
@@ -20684,10 +20887,17 @@ public sealed class Arrays permits Arrays.f {
         return length == 0 ? emptyArray(componentType) : newNonEmptyArray(componentType, length);
     }
 
-    /** Allocates a reference array when the caller has already validated the element type and positive length. */
+    /** Allocates a reference array when the caller has already validated the component type and positive length. */
     @SuppressWarnings("unchecked")
-    private static <T> T[] newNonEmptyArray(final Class<T> elementType, final int length) throws IllegalArgumentException {
-        return elementType == Object.class ? (T[]) new Object[length] : (T[]) java.lang.reflect.Array.newInstance(elementType, length);
+    private static <T> T[] newNonEmptyArray(final Class<T> componentType, final int length) throws IllegalArgumentException {
+        return componentType == Object.class ? (T[]) new Object[length] : (T[]) java.lang.reflect.Array.newInstance(componentType, length);
+    }
+
+    // For an enum constant with a class body (e.g., Op$1), infer the declaring enum class (Op)
+    // instead of the anonymous constant subclass so sibling constants can be stored in the result.
+    @SuppressWarnings("unchecked")
+    private static <T> Class<T> inferredElementClass(final T defaultValue) {
+        return defaultValue instanceof Enum<?> e ? (Class<T>) e.getDeclaringClass() : runtimeClass(defaultValue);
     }
 
     private static int flatElementCount(final boolean[][] a) throws ArithmeticException {
@@ -21005,13 +21215,12 @@ public sealed class Arrays permits Arrays.f {
      * @param target the destination array
      * @param index the destination slot index
      * @param value the value produced by the user callback
-     * @param targetElementType the runtime target element class used in error messages
      * @param translateArrayStoreException {@code true} to translate store failures to {@link IllegalArgumentException}
      * @throws IllegalArgumentException if {@code translateArrayStoreException} is {@code true} and {@code value} cannot be stored
      * @throws ArrayStoreException if {@code translateArrayStoreException} is {@code false} and {@code value} cannot be stored
      */
-    private static <R> void storeElement(final R[] target, final int index, final R value, final Class<R> targetElementType,
-            final boolean translateArrayStoreException) throws IllegalArgumentException, ArrayStoreException {
+    private static <R> void storeElement(final R[] target, final int index, final R value, final boolean translateArrayStoreException)
+            throws IllegalArgumentException, ArrayStoreException {
         if (!translateArrayStoreException) {
             target[index] = value;
             return;
@@ -21022,8 +21231,8 @@ public sealed class Arrays permits Arrays.f {
         try {
             target[index] = value;
         } catch (final ArrayStoreException e) {
-            throw new IllegalArgumentException("A produced value is not assignable to the inferred target element type " + targetElementType.getTypeName()
-                    + ". Use the overload with targetElementType.", e);
+            throw new IllegalArgumentException("A produced value is not assignable to the inferred target element type "
+                    + target.getClass().getComponentType().getTypeName() + ". Use the overload with targetElementType.", e);
         }
     }
 
@@ -21051,7 +21260,8 @@ public sealed class Arrays permits Arrays.f {
                 recent = new Object[RECENT_PLANES][];
             }
 
-            final V evicted = entries.remove(recent[next]);
+            final Object[] oldest = recent[next];
+            final V evicted = oldest == null ? null : entries.remove(oldest);
             recent[next] = plane;
             next = (next + 1) % recent.length;
             return evicted;
@@ -21269,7 +21479,7 @@ public sealed class Arrays permits Arrays.f {
 
             // Avoid two reflective scans and a temporary array at the end of a pair.
             // Look ahead only to decide whether to compact. Copy-back still reads live destinations.
-            if (consecutive && !repeatsNext(plane, planes, index)) {
+            if ((consecutive || index == planes.length - 2) && !repeatsNext(plane, planes, index)) {
                 return null;
             }
 
@@ -21299,6 +21509,15 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <R> void copyBackPlanes(final R[][] planes, final R flat, final PlaneCopier<R> copier) {
+        // A reference row can alias a plane (Object[][]) only when the 3D array's element type is compatible
+        // with Object[] (e.g., Object, Cloneable, Serializable, or a reference array type). Ordinary domain
+        // arrays such as String[][][] and Integer[][][] skip per-row instanceof invalidation checks.
+        boolean mayAliasPlanes = false;
+        if (planes instanceof Object[][][]) {
+            final Class<?> elementType = planes.getClass().getComponentType().getComponentType().getComponentType();
+            mayAliasPlanes = elementType.isAssignableFrom(Object[].class) || Object[].class.isAssignableFrom(elementType);
+        }
+
         SparseRows<R> sparseRows = null;
         R[] previous = null;
         R[] repeatedRows = null;
@@ -21326,9 +21545,9 @@ public sealed class Arrays permits Arrays.f {
             previous = plane;
 
             final R[] rows = repeatedRows == null ? plane : repeatedRows;
-            if (sparseRows != null && rows instanceof Object[][] referenceRows) {
-                // Only reference rows can also be planes. The flat array has the runtime row type.
-                offset = copyBackRows(referenceRows, (Object[]) flat, offset, sparseRows);
+            if (mayAliasPlanes && sparseRows != null) {
+                // mayAliasPlanes is only true when planes is an Object[][][], so every non-null plane and compacted slice is Object[][].
+                offset = copyBackRows((Object[][]) rows, (Object[]) flat, offset, sparseRows);
             } else {
                 offset = copier.copy(rows, flat, offset);
             }
@@ -21336,30 +21555,349 @@ public sealed class Arrays permits Arrays.f {
     }
 
     // A repeated sparse plane can represent billions of row positions. Return the plane
-    // itself for direct traversal if it is dense, self-referential or over budget.
+    // itself for direct traversal if it is dense, self-referential, or over budget.
+    // Dispatch once by runtime 2D array type to use direct arraylength instead of reflective
+    // Array.getLength, and track [first, last] so single-row planes skip pass 2 completely.
+    @SuppressWarnings("unchecked")
     private static <R> R[] rowsForRepeatedCopy(final R[] plane, final int maxRows) {
         final int limit = Math.min(plane.length / 2, maxRows);
+
+        return switch (plane) {
+            case Object[][] p -> (R[]) compactObjectRows(p, limit);
+            case int[][] p -> (R[]) compactIntRows(p, limit);
+            case long[][] p -> (R[]) compactLongRows(p, limit);
+            case double[][] p -> (R[]) compactDoubleRows(p, limit);
+            case byte[][] p -> (R[]) compactByteRows(p, limit);
+            case char[][] p -> (R[]) compactCharRows(p, limit);
+            case short[][] p -> (R[]) compactShortRows(p, limit);
+            case float[][] p -> (R[]) compactFloatRows(p, limit);
+            case boolean[][] p -> (R[]) compactBooleanRows(p, limit);
+            default -> throw new AssertionError("Expected a 2D array: " + plane.getClass().getTypeName());
+        };
+    }
+
+    private static Object[][] compactObjectRows(final Object[][] plane, final int limit) {
         int count = 0;
-        for (final R row : plane) {
-            if (row != null && java.lang.reflect.Array.getLength(row) != 0) {
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final Object[] row = plane[i];
+            if (row != null && row.length != 0) {
                 // An Object[][] can be one of its own rows. Writes then change the plane itself.
-                count++;
-                if (row == plane || count > limit) {
+                if (row == plane || ++count > limit) {
                     return plane;
                 }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
             }
         }
 
-        // Allocate directly because every slot in a copy of the plane's prefix would be overwritten below.
-        final Class<R> rowType = componentType(runtimeClass(plane));
+        final Class<Object[]> rowType = componentType(runtimeClass(plane));
         if (count == 0) {
             return emptyArray(rowType);
         }
 
-        final R[] rows = newNonEmptyArray(rowType, count);
+        final Object[][] rows = newNonEmptyArray(rowType, count);
+        if (count == 1) {
+            rows[0] = plane[first];
+            return rows;
+        }
+
         int index = 0;
-        for (final R row : plane) {
-            if (row != null && java.lang.reflect.Array.getLength(row) != 0) {
+        for (int i = first; i <= last; i++) {
+            final Object[] row = plane[i];
+            if (row != null && row.length != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
+    }
+
+    private static boolean[][] compactBooleanRows(final boolean[][] plane, final int limit) {
+        int count = 0;
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final boolean[] row = plane[i];
+            if (row != null && row.length != 0) {
+                if (++count > limit) {
+                    return plane;
+                }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+
+        if (count == 0) {
+            return EMPTY_BOOLEAN_2D_ARRAY;
+        }
+        if (count == 1) {
+            return new boolean[][] { plane[first] };
+        }
+
+        final boolean[][] rows = new boolean[count][];
+        int index = 0;
+        for (int i = first; i <= last; i++) {
+            final boolean[] row = plane[i];
+            if (row != null && row.length != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
+    }
+
+    private static char[][] compactCharRows(final char[][] plane, final int limit) {
+        int count = 0;
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final char[] row = plane[i];
+            if (row != null && row.length != 0) {
+                if (++count > limit) {
+                    return plane;
+                }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+
+        if (count == 0) {
+            return EMPTY_CHAR_2D_ARRAY;
+        }
+        if (count == 1) {
+            return new char[][] { plane[first] };
+        }
+
+        final char[][] rows = new char[count][];
+        int index = 0;
+        for (int i = first; i <= last; i++) {
+            final char[] row = plane[i];
+            if (row != null && row.length != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
+    }
+
+    private static byte[][] compactByteRows(final byte[][] plane, final int limit) {
+        int count = 0;
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final byte[] row = plane[i];
+            if (row != null && row.length != 0) {
+                if (++count > limit) {
+                    return plane;
+                }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+
+        if (count == 0) {
+            return EMPTY_BYTE_2D_ARRAY;
+        }
+        if (count == 1) {
+            return new byte[][] { plane[first] };
+        }
+
+        final byte[][] rows = new byte[count][];
+        int index = 0;
+        for (int i = first; i <= last; i++) {
+            final byte[] row = plane[i];
+            if (row != null && row.length != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
+    }
+
+    private static short[][] compactShortRows(final short[][] plane, final int limit) {
+        int count = 0;
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final short[] row = plane[i];
+            if (row != null && row.length != 0) {
+                if (++count > limit) {
+                    return plane;
+                }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+
+        if (count == 0) {
+            return EMPTY_SHORT_2D_ARRAY;
+        }
+        if (count == 1) {
+            return new short[][] { plane[first] };
+        }
+
+        final short[][] rows = new short[count][];
+        int index = 0;
+        for (int i = first; i <= last; i++) {
+            final short[] row = plane[i];
+            if (row != null && row.length != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
+    }
+
+    private static int[][] compactIntRows(final int[][] plane, final int limit) {
+        int count = 0;
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final int[] row = plane[i];
+            if (row != null && row.length != 0) {
+                if (++count > limit) {
+                    return plane;
+                }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+
+        if (count == 0) {
+            return EMPTY_INT_2D_ARRAY;
+        }
+        if (count == 1) {
+            return new int[][] { plane[first] };
+        }
+
+        final int[][] rows = new int[count][];
+        int index = 0;
+        for (int i = first; i <= last; i++) {
+            final int[] row = plane[i];
+            if (row != null && row.length != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
+    }
+
+    private static long[][] compactLongRows(final long[][] plane, final int limit) {
+        int count = 0;
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final long[] row = plane[i];
+            if (row != null && row.length != 0) {
+                if (++count > limit) {
+                    return plane;
+                }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+
+        if (count == 0) {
+            return EMPTY_LONG_2D_ARRAY;
+        }
+        if (count == 1) {
+            return new long[][] { plane[first] };
+        }
+
+        final long[][] rows = new long[count][];
+        int index = 0;
+        for (int i = first; i <= last; i++) {
+            final long[] row = plane[i];
+            if (row != null && row.length != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
+    }
+
+    private static float[][] compactFloatRows(final float[][] plane, final int limit) {
+        int count = 0;
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final float[] row = plane[i];
+            if (row != null && row.length != 0) {
+                if (++count > limit) {
+                    return plane;
+                }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+
+        if (count == 0) {
+            return EMPTY_FLOAT_2D_ARRAY;
+        }
+        if (count == 1) {
+            return new float[][] { plane[first] };
+        }
+
+        final float[][] rows = new float[count][];
+        int index = 0;
+        for (int i = first; i <= last; i++) {
+            final float[] row = plane[i];
+            if (row != null && row.length != 0) {
+                rows[index++] = row;
+            }
+        }
+        return rows;
+    }
+
+    private static double[][] compactDoubleRows(final double[][] plane, final int limit) {
+        int count = 0;
+        int first = -1;
+        int last = -1;
+
+        for (int i = 0; i < plane.length; i++) {
+            final double[] row = plane[i];
+            if (row != null && row.length != 0) {
+                if (++count > limit) {
+                    return plane;
+                }
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+
+        if (count == 0) {
+            return EMPTY_DOUBLE_2D_ARRAY;
+        }
+        if (count == 1) {
+            return new double[][] { plane[first] };
+        }
+
+        final double[][] rows = new double[count][];
+        int index = 0;
+        for (int i = first; i <= last; i++) {
+            final double[] row = plane[i];
+            if (row != null && row.length != 0) {
                 rows[index++] = row;
             }
         }
@@ -21431,6 +21969,7 @@ public sealed class Arrays permits Arrays.f {
      * @see Arrays.ff
      * @see Arrays.fff
      */
+    @Beta
     @SuppressFBWarnings("NM_CLASS_NAMING_CONVENTION")
     public static final class f extends com.landawn.abacus.util.Arrays { // NOSONAR
         /**
@@ -21487,7 +22026,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the mapping function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.ff#map(Object[][], Throwables.Function, Class) for two-dimensional arrays
+         * @see Arrays.ff#map(Object[][], Throwables.Function, Class)
          */
         public static <T, R, E extends Exception> R[] map(final T[] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -21546,7 +22085,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a boolean array containing the mapped values, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the mapping function throws an exception.
-         * @see Arrays.ff#mapToBoolean(Object[][], Throwables.ToBooleanFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToBoolean(Object[][], Throwables.ToBooleanFunction)
          */
         public static <T, E extends Exception> boolean[] mapToBoolean(final T[] a, final Throwables.ToBooleanFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -21608,7 +22147,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a char array containing the mapped values, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the mapping function throws an exception.
-         * @see Arrays.ff#mapToChar(Object[][], Throwables.ToCharFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToChar(Object[][], Throwables.ToCharFunction)
          */
         public static <T, E extends Exception> char[] mapToChar(final T[] a, final Throwables.ToCharFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -21670,7 +22209,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a byte array containing the mapped values, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the mapping function throws an exception.
-         * @see Arrays.ff#mapToByte(Object[][], Throwables.ToByteFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToByte(Object[][], Throwables.ToByteFunction)
          */
         public static <T, E extends Exception> byte[] mapToByte(final T[] a, final Throwables.ToByteFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -21732,7 +22271,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a short array containing the mapped values, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the mapping function throws an exception.
-         * @see Arrays.ff#mapToShort(Object[][], Throwables.ToShortFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToShort(Object[][], Throwables.ToShortFunction)
          */
         public static <T, E extends Exception> short[] mapToShort(final T[] a, final Throwables.ToShortFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -21794,7 +22333,7 @@ public sealed class Arrays permits Arrays.f {
          * @return an int array containing the mapped values, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the mapping function throws an exception.
-         * @see Arrays.ff#mapToInt(Object[][], Throwables.ToIntFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToInt(Object[][], Throwables.ToIntFunction)
          */
         public static <T, E extends Exception> int[] mapToInt(final T[] a, final Throwables.ToIntFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -21856,7 +22395,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a long array containing the mapped values, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the mapping function throws an exception.
-         * @see Arrays.ff#mapToLong(Object[][], Throwables.ToLongFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToLong(Object[][], Throwables.ToLongFunction)
          */
         public static <T, E extends Exception> long[] mapToLong(final T[] a, final Throwables.ToLongFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -21918,7 +22457,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a float array containing the mapped values, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the mapping function throws an exception.
-         * @see Arrays.ff#mapToFloat(Object[][], Throwables.ToFloatFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToFloat(Object[][], Throwables.ToFloatFunction)
          */
         public static <T, E extends Exception> float[] mapToFloat(final T[] a, final Throwables.ToFloatFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -21980,7 +22519,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a double array containing the mapped values, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the mapping function throws an exception.
-         * @see Arrays.ff#mapToDouble(Object[][], Throwables.ToDoubleFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToDouble(Object[][], Throwables.ToDoubleFunction)
          */
         public static <T, E extends Exception> double[] mapToDouble(final T[] a, final Throwables.ToDoubleFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -22019,6 +22558,7 @@ public sealed class Arrays permits Arrays.f {
      * @see Arrays.f
      * @see Arrays.fff
      */
+    @Beta
     @SuppressFBWarnings("NM_CLASS_NAMING_CONVENTION")
     public static final class ff { // NOSONAR
 
@@ -22064,7 +22604,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws ArrayStoreException if a value returned by the {@code operator} is not assignable to the runtime component
          *         type of the row it is stored into (possible because Java arrays are covariant); elements updated before the
          *         failure keep their new values.
-         * @see Arrays.fff#updateAll(Object[][][], Throwables.UnaryOperator) for three-dimensional arrays
+         * @see Arrays.fff#updateAll(Object[][][], Throwables.UnaryOperator)
          */
         public static <T, E extends Exception> void updateAll(final T[][] a, final Throwables.UnaryOperator<T, E> operator)
                 throws IllegalArgumentException, E, ArrayStoreException {
@@ -22122,7 +22662,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws ArrayStoreException if {@code newValue} is not assignable to the runtime component type of a row containing
          *         a matching element (possible because Java arrays are covariant); elements replaced before the failure keep
          *         the new value.
-         * @see Arrays.fff#replaceIf(Object[][][], Throwables.Predicate, Object) for three-dimensional arrays
+         * @see Arrays.fff#replaceIf(Object[][][], Throwables.Predicate, Object)
          */
         public static <T, E extends Exception> void replaceIf(final T[][] a, final Throwables.Predicate<? super T, E> predicate, final T newValue)
                 throws IllegalArgumentException, E, ArrayStoreException {
@@ -22183,7 +22723,7 @@ public sealed class Arrays permits Arrays.f {
          *         Storing an incompatible value throws {@link ArrayStoreException}.
          * @throws IllegalArgumentException if {@code a} is {@code null}, or if {@code columnCount} is not positive ({@code columnCount <=
          *         0}), or if the result would exceed 255 array dimensions.
-         * @see Arrays.fff#reshape(Object[], int, int) for three-dimensional arrays
+         * @see Arrays.fff#reshape(Object[], int, int)
          */
         public static <T> T[][] reshape(final T[] a, final int columnCount) throws IllegalArgumentException {
             N.checkArgNotNull(a, cs.a);
@@ -22241,27 +22781,27 @@ public sealed class Arrays permits Arrays.f {
          *
          * @param <T> the component type of the array elements.
          * @param a the two-dimensional array to flatten (must not be {@code null}).
-         * @return a one-dimensional array containing all elements from the input array, newly allocated unless it is
-         *         empty (an empty result may be a shared zero-length array, for example when the component type is
-         *         {@code Object}, {@code String}, or a primitive wrapper). Its component type is obtained
+         * @return a one-dimensional array containing all elements from the input array, or a shared zero-length
+         *         array if the input contains no elements. Its component type is obtained
          *         by removing two array dimensions from the runtime type of {@code a}; any additional dimensions belonging
          *         to {@code T} remain intact. This type may be narrower
          *         than {@code T}; storing an incompatible value in the result throws {@link ArrayStoreException}.
          * @throws IllegalArgumentException if {@code a} is {@code null}.
          * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-         * @see Arrays.fff#flatten(Object[][][]) for three-dimensional arrays
+         * @see Arrays.fff#flatten(Object[][][])
          */
         public static <T> T[] flatten(final T[][] a) throws IllegalArgumentException, ArithmeticException {
             N.checkArgNotNull(a, cs.a);
 
             final int count = flatElementCount(a);
+            final Class<T> elementType = componentType(componentType(runtimeClass(a)));
 
-            final Class<T[]> rowArrayClass = componentType(runtimeClass(a));
-            final T[] c = N.newArray(componentType(rowArrayClass), count);
-
-            if (count != 0) {
-                copyRows(a, c, 0);
+            if (count == 0) {
+                return emptyArray(elementType);
             }
+
+            final T[] c = newNonEmptyArray(elementType, count);
+            copyRows(a, c, 0);
 
             return c;
         }
@@ -22325,7 +22865,7 @@ public sealed class Arrays permits Arrays.f {
          *         obtained by removing two dimensions from the runtime type of {@code a}; it may be wider than
          *         an individual row's component type. Copying back can partially modify the input: rows copied
          *         before the failure retain their new values, as does the assignable prefix of the failing row.
-         * @see Arrays.fff#mutateViaFlatArray(Object[][][], Throwables.Consumer) for three-dimensional arrays
+         * @see Arrays.fff#mutateViaFlatArray(Object[][][], Throwables.Consumer)
          */
         public static <T, E extends Exception> void mutateViaFlatArray(final T[][] a, final Throwables.Consumer<? super T[], E> action)
                 throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException, ArrayStoreException {
@@ -22379,23 +22919,48 @@ public sealed class Arrays permits Arrays.f {
          * @param <T> the type of elements in both source and result arrays.
          * @param <E> the type of exception that may be thrown by the function.
          * @param a the source two-dimensional array (must not be {@code null}).
-         * @param mapper the unary operator to apply to each element (must not be {@code null}).
+         * @param mapper the function to apply to each element (must not be {@code null}).
          * @return the mapped elements in an array with the same runtime type as {@code a}
-         * @throws IllegalArgumentException if {@code a} or {@code mapper} is {@code null}, or if a mapped value is not assignable to the
+         * @throws IllegalArgumentException if {@code mapper} or {@code a} is {@code null}, or if a mapped value is not assignable to the
          *         inferred runtime element type.
          * @throws E if the function throws an exception during mapping.
          * @throws ArrayStoreException if {@code mapper} itself throws an {@code ArrayStoreException}; incompatible returned values are
          *         translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.fff#map(Object[][][], Throwables.UnaryOperator) for three-dimensional arrays
+         * @see Arrays.fff#map(Object[][][], Throwables.Function)
          */
-        public static <T, E extends Exception> T[][] map(final T[][] a, final Throwables.UnaryOperator<T, E> mapper)
+        public static <T, E extends Exception> T[][] map(final T[][] a, final Throwables.Function<? super T, ? extends T, E> mapper)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(mapper, cs.mapper);
+            N.checkArgNotNull(a, cs.a);
 
             final Class<T[]> rowArrayClass = componentType(runtimeClass(a));
             final Class<T> targetElementType = componentType(rowArrayClass);
             return mapUnchecked(a, mapper, targetElementType, rowArrayClass, null, true);
+        }
+
+        /**
+         * Maps the elements of a two-dimensional array using a {@link Throwables.UnaryOperator}, returning a new
+         * array with the same runtime type as {@code a}.
+         *
+         * <p>This overload delegates directly to {@link #map(Object[][], Throwables.Function)} and is retained for
+         * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}.</p>
+         *
+         * @param <T> the type of elements in both source and result arrays.
+         * @param <E> the type of exception that may be thrown by the operator.
+         * @param a the source two-dimensional array (must not be {@code null}).
+         * @param mapper the unary operator to apply to each element (must not be {@code null}).
+         * @return the mapped elements in an array with the same runtime type as {@code a}
+         * @throws IllegalArgumentException if {@code mapper} or {@code a} is {@code null}, or if a mapped value is not assignable to the
+         *         inferred runtime element type.
+         * @throws E if the operator throws an exception during mapping.
+         * @throws ArrayStoreException if {@code mapper} itself throws an {@code ArrayStoreException}; incompatible returned values are
+         *         translated to {@code IllegalArgumentException} instead.
+         * @see #map(Object[][], Throwables.Function)
+         * @see Arrays.fff#map(Object[][][], Throwables.UnaryOperator)
+         */
+        public static <T, E extends Exception> T[][] map(final T[][] a, final Throwables.UnaryOperator<T, E> mapper)
+                throws IllegalArgumentException, E, ArrayStoreException {
+            return map(a, (Throwables.Function<? super T, ? extends T, E>) mapper);
         }
 
         /**
@@ -22443,8 +23008,8 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the function throws an exception during mapping.
          * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.fff#map(Object[][][], Throwables.Function, Class) for three-dimensional arrays
-         * @see Arrays.f#map(Object[], Throwables.Function, Class) for one-dimensional arrays
+         * @see Arrays.fff#map(Object[][][], Throwables.Function, Class)
+         * @see Arrays.f#map(Object[], Throwables.Function, Class)
          */
         public static <T, R, E extends Exception> R[][] map(final T[][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -22478,7 +23043,7 @@ public sealed class Arrays permits Arrays.f {
                 final R[] outRow = newNonEmptyArray(targetElementType, rowLen);
 
                 for (int j = 0; j < rowLen; j++) {
-                    storeElement(outRow, j, mapper.apply(row[j]), targetElementType, translateArrayStoreException);
+                    storeElement(outRow, j, mapper.apply(row[j]), translateArrayStoreException);
                 }
 
                 c[i] = outRow;
@@ -22520,8 +23085,8 @@ public sealed class Arrays permits Arrays.f {
          * @return a new two-dimensional boolean array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.fff#mapToBoolean(Object[][][], Throwables.ToBooleanFunction) for three-dimensional arrays
-         * @see Arrays.f#mapToBoolean(Object[], Throwables.ToBooleanFunction) for one-dimensional arrays
+         * @see Arrays.fff#mapToBoolean(Object[][][], Throwables.ToBooleanFunction)
+         * @see Arrays.f#mapToBoolean(Object[], Throwables.ToBooleanFunction)
          */
         public static <T, E extends Exception> boolean[][] mapToBoolean(final T[][] a, final Throwables.ToBooleanFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -22579,8 +23144,8 @@ public sealed class Arrays permits Arrays.f {
          * @return a new two-dimensional char array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.fff#mapToChar(Object[][][], Throwables.ToCharFunction) for three-dimensional arrays
-         * @see Arrays.f#mapToChar(Object[], Throwables.ToCharFunction) for one-dimensional arrays
+         * @see Arrays.fff#mapToChar(Object[][][], Throwables.ToCharFunction)
+         * @see Arrays.f#mapToChar(Object[], Throwables.ToCharFunction)
          */
         public static <T, E extends Exception> char[][] mapToChar(final T[][] a, final Throwables.ToCharFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -22637,8 +23202,8 @@ public sealed class Arrays permits Arrays.f {
          * @return a new two-dimensional byte array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.fff#mapToByte(Object[][][], Throwables.ToByteFunction) for three-dimensional arrays
-         * @see Arrays.f#mapToByte(Object[], Throwables.ToByteFunction) for one-dimensional arrays
+         * @see Arrays.fff#mapToByte(Object[][][], Throwables.ToByteFunction)
+         * @see Arrays.f#mapToByte(Object[], Throwables.ToByteFunction)
          */
         public static <T, E extends Exception> byte[][] mapToByte(final T[][] a, final Throwables.ToByteFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -22695,8 +23260,8 @@ public sealed class Arrays permits Arrays.f {
          * @return a new two-dimensional short array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.fff#mapToShort(Object[][][], Throwables.ToShortFunction) for three-dimensional arrays
-         * @see Arrays.f#mapToShort(Object[], Throwables.ToShortFunction) for one-dimensional arrays
+         * @see Arrays.fff#mapToShort(Object[][][], Throwables.ToShortFunction)
+         * @see Arrays.f#mapToShort(Object[], Throwables.ToShortFunction)
          */
         public static <T, E extends Exception> short[][] mapToShort(final T[][] a, final Throwables.ToShortFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -22753,8 +23318,8 @@ public sealed class Arrays permits Arrays.f {
          * @return a new two-dimensional int array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.fff#mapToInt(Object[][][], Throwables.ToIntFunction) for three-dimensional arrays
-         * @see Arrays.f#mapToInt(Object[], Throwables.ToIntFunction) for one-dimensional arrays
+         * @see Arrays.fff#mapToInt(Object[][][], Throwables.ToIntFunction)
+         * @see Arrays.f#mapToInt(Object[], Throwables.ToIntFunction)
          */
         public static <T, E extends Exception> int[][] mapToInt(final T[][] a, final Throwables.ToIntFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -22811,8 +23376,8 @@ public sealed class Arrays permits Arrays.f {
          * @return a new two-dimensional long array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.fff#mapToLong(Object[][][], Throwables.ToLongFunction) for three-dimensional arrays
-         * @see Arrays.f#mapToLong(Object[], Throwables.ToLongFunction) for one-dimensional arrays
+         * @see Arrays.fff#mapToLong(Object[][][], Throwables.ToLongFunction)
+         * @see Arrays.f#mapToLong(Object[], Throwables.ToLongFunction)
          */
         public static <T, E extends Exception> long[][] mapToLong(final T[][] a, final Throwables.ToLongFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -22869,8 +23434,8 @@ public sealed class Arrays permits Arrays.f {
          * @return a new two-dimensional float array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.fff#mapToFloat(Object[][][], Throwables.ToFloatFunction) for three-dimensional arrays
-         * @see Arrays.f#mapToFloat(Object[], Throwables.ToFloatFunction) for one-dimensional arrays
+         * @see Arrays.fff#mapToFloat(Object[][][], Throwables.ToFloatFunction)
+         * @see Arrays.f#mapToFloat(Object[], Throwables.ToFloatFunction)
          */
         public static <T, E extends Exception> float[][] mapToFloat(final T[][] a, final Throwables.ToFloatFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -22928,8 +23493,8 @@ public sealed class Arrays permits Arrays.f {
          * @return a new two-dimensional double array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.fff#mapToDouble(Object[][][], Throwables.ToDoubleFunction) for three-dimensional arrays
-         * @see Arrays.f#mapToDouble(Object[], Throwables.ToDoubleFunction) for one-dimensional arrays
+         * @see Arrays.fff#mapToDouble(Object[][][], Throwables.ToDoubleFunction)
+         * @see Arrays.f#mapToDouble(Object[], Throwables.ToDoubleFunction)
          */
         public static <T, E extends Exception> double[][] mapToDouble(final T[][] a, final Throwables.ToDoubleFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -23000,12 +23565,12 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} itself throws an {@code ArrayStoreException}; incompatible returned values
          *         are translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.fff#zip(Object[][][], Object[][][], Throwables.BiFunction) for three-dimensional arrays
+         * @see Arrays.fff#zip(Object[][][], Object[][][], Throwables.BiFunction)
          */
         public static <A, B, E extends Exception> A[][] zip(final A[][] a, final B[][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends A, E> zipFunction) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
+            N.checkArgNotNull(a, cs.a);
 
             final Class<A[]> rowArrayClass = componentType(runtimeClass(a));
             final Class<A> targetElementType = componentType(rowArrayClass);
@@ -23055,7 +23620,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code zipFunction} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.fff#zip(Object[][][], Object[][][], Throwables.BiFunction, Class) for three-dimensional arrays
+         * @see Arrays.fff#zip(Object[][][], Object[][][], Throwables.BiFunction, Class)
          */
         public static <A, B, R, E extends Exception> R[][] zip(final A[][] a, final B[][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType)
@@ -23093,7 +23658,7 @@ public sealed class Arrays permits Arrays.f {
                 final R[] ret = newNonEmptyArray(targetElementType, minLen);
 
                 for (int j = 0; j < minLen; j++) {
-                    storeElement(ret, j, zipFunction.apply(aa[j], bb[j]), targetElementType, translateArrayStoreException);
+                    storeElement(ret, j, zipFunction.apply(aa[j], bb[j]), translateArrayStoreException);
                 }
 
                 result[i] = ret;
@@ -23106,7 +23671,8 @@ public sealed class Arrays permits Arrays.f {
          * Combines elements from two two-dimensional arrays with default values for missing elements.
          * The result has dimensions equal to the maximum dimensions of the input arrays; missing positions
          * in the shorter array are filled with the corresponding default value before applying the function.
-         * Null sub-arrays are treated as empty.
+         * Null sub-arrays are treated as empty. Existing {@code null} elements inside non-null rows
+         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
          *
          * <p>When one array is shorter than the other (outer or inner), the default value for that array is
          * substituted for the missing element. Both outer and inner lengths pad independently to the maximum.</p>
@@ -23145,8 +23711,8 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueB default value used when second array has no element at a position.
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @return the combined rows. The component type of each row is the runtime type of {@code a} with two array
-         *         dimensions removed, or the runtime class of {@code defaultValueA} if {@code a} is null. This type can be narrower
-         *         than {@code A}, for example when an enum constant declares a class body. Use the overload with
+         *         dimensions removed, or the runtime class of {@code defaultValueA} (or its declaring enum class for enum constants
+         *         with class bodies) if {@code a} is null. This type can still be narrower than {@code A} for subtype instances. Use the overload with
          *         {@code targetElementType} to allow other {@code A} values. Zero-length arrays may be shared.
          * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}, if {@code zipFunction} is
          *         {@code null}, if the type inferred from {@code defaultValueA} would make the result exceed 255 array dimensions, or if
@@ -23154,26 +23720,29 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} itself throws an {@code ArrayStoreException}; incompatible returned values
          *         are translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.fff#zip(Object[][][], Object[][][], Object, Object, Throwables.BiFunction) for three-dimensional arrays
+         * @see Arrays.fff#zip(Object[][][], Object[][][], Object, Object, Throwables.BiFunction)
          */
         public static <A, B, E extends Exception> A[][] zip(final A[][] a, final B[][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends A, E> zipFunction) throws IllegalArgumentException, E, ArrayStoreException {
-            checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
+            checkArgsForZipTypeInference(a, defaultValueA);
 
-            // Only a missing first input needs a cached row to infer the result type from its default.
-            final A[] emptyRow = a == null ? emptyArray(runtimeClass(defaultValueA)) : null;
-            final Class<A[]> rowArrayClass = a == null ? runtimeClass(emptyRow) : componentType(runtimeClass(a));
-            final Class<A> targetElementType = componentType(rowArrayClass);
+            if (a != null) {
+                final Class<A[]> rowArrayClass = componentType(runtimeClass(a));
+                return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, componentType(rowArrayClass), rowArrayClass, null, true);
+            }
 
-            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, emptyRow, true);
+            final Class<A> targetElementType = inferredElementClass(defaultValueA);
+            final A[] emptyRow = emptyArray(targetElementType);
+            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, runtimeClass(emptyRow), emptyRow, true);
         }
 
         /**
          * Combines elements from two two-dimensional arrays into a result array of a specified type,
          * using default values for missing elements. This is the most flexible binary zip operation,
          * allowing different input and output types while handling arrays of different sizes gracefully.
-         * Null sub-arrays are treated as empty.
+         * Null sub-arrays are treated as empty. Existing {@code null} elements inside non-null rows
+         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
          *
          * <p>Result dimensions equal the maximum of the two input dimensions. When one side is shorter,
          * its default value is substituted. Both outer and inner dimensions pad independently.</p>
@@ -23220,7 +23789,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code zipFunction} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.fff#zip(Object[][][], Object[][][], Object, Object, Throwables.BiFunction, Class) for three-dimensional arrays
+         * @see Arrays.fff#zip(Object[][][], Object[][][], Object, Object, Throwables.BiFunction, Class)
          */
         public static <A, B, R, E extends Exception> R[][] zip(final A[][] a, final B[][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType)
@@ -23305,13 +23874,13 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} itself throws an {@code ArrayStoreException}; incompatible returned values
          *         are translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.fff#zip(Object[][][], Object[][][], Object[][][], Throwables.TriFunction) for three-dimensional arrays
+         * @see Arrays.fff#zip(Object[][][], Object[][][], Object[][][], Throwables.TriFunction)
          */
         public static <A, B, C, E extends Exception> A[][] zip(final A[][] a, final B[][] b, final C[][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends A, E> zipFunction)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
+            N.checkArgNotNull(a, cs.a);
 
             final Class<A[]> rowArrayClass = componentType(runtimeClass(a));
             final Class<A> targetElementType = componentType(rowArrayClass);
@@ -23369,7 +23938,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code zipFunction} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.fff#zip(Object[][][], Object[][][], Object[][][], Throwables.TriFunction, Class) for three-dimensional arrays
+         * @see Arrays.fff#zip(Object[][][], Object[][][], Object[][][], Throwables.TriFunction, Class)
          */
         public static <A, B, C, R, E extends Exception> R[][] zip(final A[][] a, final B[][] b, final C[][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R> targetElementType)
@@ -23410,7 +23979,7 @@ public sealed class Arrays permits Arrays.f {
                 final R[] ret = newNonEmptyArray(targetElementType, minLen);
 
                 for (int j = 0; j < minLen; j++) {
-                    storeElement(ret, j, zipFunction.apply(aa[j], bb[j], cc[j]), targetElementType, translateArrayStoreException);
+                    storeElement(ret, j, zipFunction.apply(aa[j], bb[j], cc[j]), translateArrayStoreException);
                 }
 
                 result[i] = ret;
@@ -23423,7 +23992,8 @@ public sealed class Arrays permits Arrays.f {
          * Combines elements from three two-dimensional arrays with default values for missing elements.
          * The result has dimensions equal to the maximum dimensions of all input arrays; missing positions
          * are filled with the corresponding default values before applying the function.
-         * Null sub-arrays are treated as empty.
+         * Null sub-arrays are treated as empty. Existing {@code null} elements inside non-null rows
+         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23465,8 +24035,8 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueC default value for the third array.
          * @param zipFunction the function to combine three elements (must not be {@code null}).
          * @return the combined rows. The component type of each row is the runtime type of {@code a} with two array
-         *         dimensions removed, or the runtime class of {@code defaultValueA} if {@code a} is null. This type can be narrower
-         *         than {@code A}, for example when an enum constant declares a class body. Use the overload with
+         *         dimensions removed, or the runtime class of {@code defaultValueA} (or its declaring enum class for enum constants
+         *         with class bodies) if {@code a} is null. This type can still be narrower than {@code A} for subtype instances. Use the overload with
          *         {@code targetElementType} to allow other {@code A} values. Zero-length arrays may be shared.
          * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}, if {@code zipFunction} is
          *         {@code null}, if the type inferred from {@code defaultValueA} would make the result exceed 255 array dimensions, or if
@@ -23474,27 +24044,30 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} itself throws an {@code ArrayStoreException}; incompatible returned values
          *         are translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.fff#zip(Object[][][], Object[][][], Object[][][], Object, Object, Object, Throwables.TriFunction) for three-dimensional arrays
+         * @see Arrays.fff#zip(Object[][][], Object[][][], Object[][][], Object, Object, Object, Throwables.TriFunction)
          */
         public static <A, B, C, E extends Exception> A[][] zip(final A[][] a, final B[][] b, final C[][] c, final A defaultValueA, final B defaultValueB,
                 final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends A, E> zipFunction)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
+            checkArgsForZipTypeInference(a, defaultValueA);
 
-            // Only a missing first input needs a cached row to infer the result type from its default.
-            final A[] emptyRow = a == null ? emptyArray(runtimeClass(defaultValueA)) : null;
-            final Class<A[]> rowArrayClass = a == null ? runtimeClass(emptyRow) : componentType(runtimeClass(a));
-            final Class<A> targetElementType = componentType(rowArrayClass);
+            if (a != null) {
+                final Class<A[]> rowArrayClass = componentType(runtimeClass(a));
+                return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, componentType(rowArrayClass), rowArrayClass, null, true);
+            }
 
-            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass, emptyRow, true);
+            final Class<A> targetElementType = inferredElementClass(defaultValueA);
+            final A[] emptyRow = emptyArray(targetElementType);
+            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, runtimeClass(emptyRow), emptyRow, true);
         }
 
         /**
          * Combines elements from three two-dimensional arrays into a result array of a specified type,
          * using default values for missing elements. This is the most flexible three-array zip operation,
          * allowing different input and output types while padding to the maximum dimensions.
-         * Null sub-arrays are treated as empty.
+         * Null sub-arrays are treated as empty. Existing {@code null} elements inside non-null rows
+         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23546,7 +24119,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code zipFunction} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.fff#zip(Object[][][], Object[][][], Object[][][], Object, Object, Object, Throwables.TriFunction, Class) for three-dimensional arrays
+         * @see Arrays.fff#zip(Object[][][], Object[][][], Object[][][], Object, Object, Object, Throwables.TriFunction, Class)
          */
         public static <A, B, C, R, E extends Exception> R[][] zip(final A[][] a, final B[][] b, final C[][] c, final A defaultValueA, final B defaultValueB,
                 final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
@@ -23621,16 +24194,16 @@ public sealed class Arrays permits Arrays.f {
             final R[] result = newNonEmptyArray(targetElementType, len);
 
             for (int i = 0, min = N.min(lenA, lenB); i < min; i++) {
-                storeElement(result, i, zipFunction.apply(a[i], b[i]), targetElementType, translateArrayStoreException);
+                storeElement(result, i, zipFunction.apply(a[i], b[i]), translateArrayStoreException);
             }
 
             if (lenA < len) {
                 for (int i = lenA; i < len; i++) {
-                    storeElement(result, i, zipFunction.apply(defaultValueA, b[i]), targetElementType, translateArrayStoreException);
+                    storeElement(result, i, zipFunction.apply(defaultValueA, b[i]), translateArrayStoreException);
                 }
             } else if (lenB < len) {
                 for (int i = lenB; i < len; i++) {
-                    storeElement(result, i, zipFunction.apply(a[i], defaultValueB), targetElementType, translateArrayStoreException);
+                    storeElement(result, i, zipFunction.apply(a[i], defaultValueB), translateArrayStoreException);
                 }
             }
 
@@ -23673,12 +24246,12 @@ public sealed class Arrays permits Arrays.f {
             final R[] result = newNonEmptyArray(targetElementType, len);
 
             for (int i = 0; i < minLen; i++) {
-                storeElement(result, i, zipFunction.apply(a[i], b[i], c[i]), targetElementType, translateArrayStoreException);
+                storeElement(result, i, zipFunction.apply(a[i], b[i], c[i]), translateArrayStoreException);
             }
 
             for (int i = minLen; i < len; i++) {
                 storeElement(result, i, zipFunction.apply(i < lenA ? a[i] : defaultValueA, i < lenB ? b[i] : defaultValueB, i < lenC ? c[i] : defaultValueC),
-                        targetElementType, translateArrayStoreException);
+                        translateArrayStoreException);
             }
 
             return result;
@@ -23712,7 +24285,7 @@ public sealed class Arrays permits Arrays.f {
          *
          * @param a the two-dimensional array to count elements in (can be {@code null}).
          * @return the total number of elements across all sub-arrays, or 0 if the array is {@code null} or empty.
-         * @see Arrays.fff#totalElementCount(Object[][][]) for three-dimensional arrays
+         * @see Arrays.fff#totalElementCount(Object[][][])
          */
         public static long totalElementCount(final Object[][] a) {
             if (N.isEmpty(a)) {
@@ -23721,8 +24294,8 @@ public sealed class Arrays permits Arrays.f {
 
             long count = 0;
 
-            for (final Object[] element : a) {
-                count += (element == null ? 0 : element.length);
+            for (final Object[] row : a) {
+                count += (row == null ? 0 : row.length);
             }
 
             return count;
@@ -23755,7 +24328,7 @@ public sealed class Arrays permits Arrays.f {
          *
          * @param a the two-dimensional array to examine (can be {@code null}).
          * @return the minimum sub-array length, or 0 if the array is {@code null} or empty.
-         * @see Arrays.ff#maxRowLength(Object[][]) for the longest row
+         * @see Arrays.ff#maxRowLength(Object[][])
          */
         public static int minRowLength(final Object[][] a) {
             if (N.isEmpty(a)) {
@@ -23764,12 +24337,12 @@ public sealed class Arrays permits Arrays.f {
 
             int minLen = Integer.MAX_VALUE;
 
-            for (final Object[] ae : a) {
-                if (N.isEmpty(ae)) {
+            for (final Object[] row : a) {
+                if (N.isEmpty(row)) {
                     return 0;
                 }
 
-                minLen = N.min(minLen, ae.length);
+                minLen = N.min(minLen, row.length);
             }
 
             return minLen;
@@ -23803,7 +24376,7 @@ public sealed class Arrays permits Arrays.f {
          *
          * @param a the two-dimensional array to examine (can be {@code null}).
          * @return the maximum sub-array length, or 0 if the array is {@code null} or empty.
-         * @see Arrays.ff#minRowLength(Object[][]) for the shortest row
+         * @see Arrays.ff#minRowLength(Object[][])
          */
         public static int maxRowLength(final Object[][] a) {
             if (N.isEmpty(a)) {
@@ -23812,37 +24385,13 @@ public sealed class Arrays permits Arrays.f {
 
             int maxLen = 0;
 
-            for (final Object[] ae : a) {
-                maxLen = N.max(maxLen, ae == null ? 0 : ae.length);
+            for (final Object[] row : a) {
+                maxLen = N.max(maxLen, row == null ? 0 : row.length);
             }
 
             return maxLen;
         }
 
-        /**
-         * Creates a string representation of a two-dimensional array and prints it to the console.
-         * Each sub-array is formatted on a separate line for readability.
-         *
-         * <p>This method is intentionally package-private; callers outside this package use
-         * {@link Arrays#println(Object[][])}, which delegates here.</p>
-         *
-         * <p><b>Usage Examples:</b></p>
-         * <pre>{@code
-         * String[][] array = {{"a", "b"}, {"c", "d", "e"}};
-         * String result = Arrays.println(array);
-         * // Prints:
-         * // [[a, b],
-         * //  [c, d, e]]
-         * // Returns the same string
-         * }</pre>
-         *
-         * @param a the two-dimensional array to print (can be {@code null}).
-         * @return the string representation that was printed.
-         * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
-         */
-        static String println(final Object[][] a) throws RuntimeException {
-            return N.println(ArrayPrinter.format(a, 2));
-        }
     }
 
     /**
@@ -23859,6 +24408,7 @@ public sealed class Arrays permits Arrays.f {
      * @see Arrays.f
      * @see Arrays.ff
      */
+    @Beta
     @SuppressFBWarnings("NM_CLASS_NAMING_CONVENTION")
     public static final class fff { // NOSONAR
 
@@ -23907,7 +24457,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws ArrayStoreException if a value returned by the {@code operator} is not assignable to the runtime component
          *         type of the innermost row it is stored into (possible because Java arrays are covariant); elements updated
          *         before the failure keep their new values.
-         * @see Arrays.ff#updateAll(Object[][], Throwables.UnaryOperator) for two-dimensional arrays
+         * @see Arrays.ff#updateAll(Object[][], Throwables.UnaryOperator)
          */
         public static <T, E extends Exception> void updateAll(final T[][][] a, final Throwables.UnaryOperator<T, E> operator)
                 throws IllegalArgumentException, E, ArrayStoreException {
@@ -23973,7 +24523,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws ArrayStoreException if {@code newValue} is not assignable to the runtime component type of an innermost row
          *         containing a matching element (possible because Java arrays are covariant); elements replaced before the
          *         failure keep the new value.
-         * @see Arrays.ff#replaceIf(Object[][], Throwables.Predicate, Object) for two-dimensional arrays
+         * @see Arrays.ff#replaceIf(Object[][], Throwables.Predicate, Object)
          */
         public static <T, E extends Exception> void replaceIf(final T[][][] a, final Throwables.Predicate<? super T, E> predicate, final T newValue)
                 throws IllegalArgumentException, E, ArrayStoreException {
@@ -24040,7 +24590,7 @@ public sealed class Arrays permits Arrays.f {
          *         Storing an incompatible value throws {@link ArrayStoreException}.
          * @throws IllegalArgumentException if {@code a} is {@code null}, {@code rowCount <= 0}, or {@code columnCount <= 0}, or if the
          *         result would exceed 255 array dimensions.
-         * @see Arrays.ff#reshape(Object[], int) for two-dimensional arrays
+         * @see Arrays.ff#reshape(Object[], int)
          */
         public static <T> T[][][] reshape(final T[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
             N.checkArgNotNull(a, cs.a);
@@ -24108,15 +24658,14 @@ public sealed class Arrays permits Arrays.f {
          *
          * @param <T> the component type of the array elements.
          * @param a the three-dimensional array to flatten (must not be {@code null}).
-         * @return a one-dimensional array containing all elements in order, newly allocated unless it is empty (an empty
-         *         result may be a shared zero-length array, for example when the component type is {@code Object},
-         *         {@code String}, or a primitive wrapper). Its component type is obtained by removing
+         * @return a one-dimensional array containing all elements in order, or a shared zero-length array if
+         *         the input contains no elements. Its component type is obtained by removing
          *         three array dimensions from the runtime type of {@code a}; any additional dimensions belonging to
          *         {@code T} remain intact. This type may be narrower
          *         than {@code T}; storing an incompatible value in the result throws {@link ArrayStoreException}.
          * @throws IllegalArgumentException if {@code a} is {@code null}.
          * @throws ArithmeticException if the logical element count exceeds {@code Integer.MAX_VALUE}.
-         * @see Arrays.ff#flatten(Object[][]) for two-dimensional arrays
+         * @see Arrays.ff#flatten(Object[][])
          */
         public static <T> T[] flatten(final T[][][] a) throws IllegalArgumentException, ArithmeticException {
             N.checkArgNotNull(a, cs.a);
@@ -24124,7 +24673,7 @@ public sealed class Arrays permits Arrays.f {
             final Class<T[][]> planeArrayClass = componentType(runtimeClass(a));
             final Class<T[]> rowArrayClass = componentType(planeArrayClass);
             final Class<T> elementType = componentType(rowArrayClass);
-            return flattenPlanes(a, Arrays::flatElementCount, length -> N.newArray(elementType, length), Arrays::copyRows);
+            return flattenPlanes(a, Arrays::flatElementCount, length -> newArrayOrSharedEmpty(elementType, length), Arrays::copyRows);
         }
 
         /**
@@ -24179,7 +24728,7 @@ public sealed class Arrays permits Arrays.f {
          *         obtained by removing three dimensions from the runtime type of {@code a}; it may be wider than
          *         an individual row's component type. Copying back can partially modify the input: rows copied
          *         before the failure retain their new values, as does the assignable prefix of the failing row.
-         * @see Arrays.ff#mutateViaFlatArray(Object[][], Throwables.Consumer) for two-dimensional arrays
+         * @see Arrays.ff#mutateViaFlatArray(Object[][], Throwables.Consumer)
          */
         public static <T, E extends Exception> void mutateViaFlatArray(final T[][][] a, final Throwables.Consumer<? super T[], E> action)
                 throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException, ArrayStoreException {
@@ -24203,9 +24752,12 @@ public sealed class Arrays permits Arrays.f {
          * <p>The result stores the references returned by {@code mapper} without cloning them. The mapper receives
          * the original element objects, so any mutations it makes to those objects are visible through the input.</p>
          *
-         * <p>The result array has the same outer length as the input. {@code null} or empty inner
-         * sub-arrays at any level are mapped to empty arrays in the result; otherwise the operator
-         * is invoked for every slot, including slots whose value is {@code null}.</p>
+         * <p>The result preserves the outer length and the length of every non-null plane and row.
+         * {@code null} or empty inner sub-arrays at any level are mapped to empty arrays in the result.
+         * The element type of the result is the runtime type of {@code a} with three array dimensions removed;
+         * mapped values must be assignable to that component type. Use the overload with
+         * {@code targetElementType} for type-changing mappings. The function is invoked for every slot,
+         * including slots whose value is {@code null}.</p>
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -24231,21 +24783,46 @@ public sealed class Arrays permits Arrays.f {
          * @param <T> the type of elements in both source and result arrays.
          * @param <E> the type of exception that may be thrown by the function.
          * @param a the source three-dimensional array (must not be {@code null}).
-         * @param mapper the unary operator to apply to each element (must not be {@code null}).
+         * @param mapper the function to apply to each element (must not be {@code null}).
          * @return the mapped elements in an array with the same runtime type as {@code a}
-         * @throws IllegalArgumentException if {@code a} or {@code mapper} is {@code null}, or if a mapped value is not assignable to the
+         * @throws IllegalArgumentException if {@code mapper} or {@code a} is {@code null}, or if a mapped value is not assignable to the
          *         inferred runtime element type.
          * @throws E if the function throws an exception during mapping.
          * @throws ArrayStoreException if {@code mapper} itself throws an {@code ArrayStoreException}; incompatible returned values are
          *         translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.ff#map(Object[][], Throwables.UnaryOperator) for two-dimensional arrays
+         * @see Arrays.ff#map(Object[][], Throwables.Function)
+         */
+        public static <T, E extends Exception> T[][][] map(final T[][][] a, final Throwables.Function<? super T, ? extends T, E> mapper)
+                throws IllegalArgumentException, E, ArrayStoreException {
+            N.checkArgNotNull(mapper, cs.mapper);
+            N.checkArgNotNull(a, cs.a);
+
+            return mapUnchecked(a, mapper, componentType(runtimeClass(a)), null, null, true);
+        }
+
+        /**
+         * Maps the elements of a three-dimensional array using a {@link Throwables.UnaryOperator}, returning a new
+         * array with the same runtime type as {@code a}.
+         *
+         * <p>This overload delegates directly to {@link #map(Object[][][], Throwables.Function)} and is retained for
+         * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}.</p>
+         *
+         * @param <T> the type of elements in both source and result arrays.
+         * @param <E> the type of exception that may be thrown by the operator.
+         * @param a the source three-dimensional array (must not be {@code null}).
+         * @param mapper the unary operator to apply to each element (must not be {@code null}).
+         * @return the mapped elements in an array with the same runtime type as {@code a}
+         * @throws IllegalArgumentException if {@code mapper} or {@code a} is {@code null}, or if a mapped value is not assignable to the
+         *         inferred runtime element type.
+         * @throws E if the operator throws an exception during mapping.
+         * @throws ArrayStoreException if {@code mapper} itself throws an {@code ArrayStoreException}; incompatible returned values are
+         *         translated to {@code IllegalArgumentException} instead.
+         * @see #map(Object[][][], Throwables.Function)
+         * @see Arrays.ff#map(Object[][], Throwables.UnaryOperator)
          */
         public static <T, E extends Exception> T[][][] map(final T[][][] a, final Throwables.UnaryOperator<T, E> mapper)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(a, cs.a);
-            N.checkArgNotNull(mapper, cs.mapper);
-
-            return mapUnchecked(a, mapper, componentType(runtimeClass(a)), null, null, true);
+            return map(a, (Throwables.Function<? super T, ? extends T, E>) mapper);
         }
 
         /**
@@ -24295,7 +24872,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the function throws an exception during mapping.
          * @throws ArrayStoreException if a value returned by {@code mapper} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.ff#map(Object[][], Throwables.Function, Class) for two-dimensional arrays
+         * @see Arrays.ff#map(Object[][], Throwables.Function, Class)
          */
         public static <T, R, E extends Exception> R[][][] map(final T[][][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
@@ -24310,7 +24887,7 @@ public sealed class Arrays permits Arrays.f {
         // For map and zip, retain the empty arrays used to derive the result class. When the input
         // supplies that class directly, look up empty arrays only if the result needs them.
         private static <T, R, E extends Exception> R[][][] mapUnchecked(final T[][][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
-                final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
+                final Class<R[][]> planeArrayClass, R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
@@ -24327,6 +24904,9 @@ public sealed class Arrays permits Arrays.f {
 
                     c[i] = emptyPlane;
                 } else {
+                    if (emptyRow == null && len > 1) {
+                        emptyRow = emptyArray(targetElementType);
+                    }
                     c[i] = ff.mapUnchecked(plane, mapper, targetElementType, rowArrayClass, emptyRow, translateArrayStoreException);
                 }
             }
@@ -24371,7 +24951,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a new three-dimensional boolean array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.ff#mapToBoolean(Object[][], Throwables.ToBooleanFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToBoolean(Object[][], Throwables.ToBooleanFunction)
          */
         public static <T, E extends Exception> boolean[][][] mapToBoolean(final T[][][] a, final Throwables.ToBooleanFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -24429,7 +25009,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a new three-dimensional char array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.ff#mapToChar(Object[][], Throwables.ToCharFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToChar(Object[][], Throwables.ToCharFunction)
          */
         public static <T, E extends Exception> char[][][] mapToChar(final T[][][] a, final Throwables.ToCharFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -24488,7 +25068,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a new three-dimensional byte array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.ff#mapToByte(Object[][], Throwables.ToByteFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToByte(Object[][], Throwables.ToByteFunction)
          */
         public static <T, E extends Exception> byte[][][] mapToByte(final T[][][] a, final Throwables.ToByteFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -24547,7 +25127,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a new three-dimensional short array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.ff#mapToShort(Object[][], Throwables.ToShortFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToShort(Object[][], Throwables.ToShortFunction)
          */
         public static <T, E extends Exception> short[][][] mapToShort(final T[][][] a, final Throwables.ToShortFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -24606,7 +25186,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a new three-dimensional int array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.ff#mapToInt(Object[][], Throwables.ToIntFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToInt(Object[][], Throwables.ToIntFunction)
          */
         public static <T, E extends Exception> int[][][] mapToInt(final T[][][] a, final Throwables.ToIntFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -24665,7 +25245,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a new three-dimensional long array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.ff#mapToLong(Object[][], Throwables.ToLongFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToLong(Object[][], Throwables.ToLongFunction)
          */
         public static <T, E extends Exception> long[][][] mapToLong(final T[][][] a, final Throwables.ToLongFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -24724,7 +25304,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a new three-dimensional float array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.ff#mapToFloat(Object[][], Throwables.ToFloatFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToFloat(Object[][], Throwables.ToFloatFunction)
          */
         public static <T, E extends Exception> float[][][] mapToFloat(final T[][][] a, final Throwables.ToFloatFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -24784,7 +25364,7 @@ public sealed class Arrays permits Arrays.f {
          * @return a new three-dimensional double array, or an empty array if input is {@code null} or empty.
          * @throws IllegalArgumentException if {@code mapper} is {@code null}.
          * @throws E if the function throws an exception during mapping.
-         * @see Arrays.ff#mapToDouble(Object[][], Throwables.ToDoubleFunction) for two-dimensional arrays
+         * @see Arrays.ff#mapToDouble(Object[][], Throwables.ToDoubleFunction)
          */
         public static <T, E extends Exception> double[][][] mapToDouble(final T[][][] a, final Throwables.ToDoubleFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
@@ -24852,12 +25432,12 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} itself throws an {@code ArrayStoreException}; incompatible returned values
          *         are translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.ff#zip(Object[][], Object[][], Throwables.BiFunction) for two-dimensional arrays
+         * @see Arrays.ff#zip(Object[][], Object[][], Throwables.BiFunction)
          */
         public static <A, B, E extends Exception> A[][][] zip(final A[][][] a, final B[][][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends A, E> zipFunction) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
+            N.checkArgNotNull(a, cs.a);
 
             return zipUnchecked(a, b, zipFunction, componentType(runtimeClass(a)), null, null, true);
         }
@@ -24912,7 +25492,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code zipFunction} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.ff#zip(Object[][], Object[][], Throwables.BiFunction, Class) for two-dimensional arrays
+         * @see Arrays.ff#zip(Object[][], Object[][], Throwables.BiFunction, Class)
          */
         public static <A, B, R, E extends Exception> R[][][] zip(final A[][][] a, final B[][][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType)
@@ -24926,7 +25506,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         private static <A, B, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b,
-                final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass, final R[] emptyRow,
+                final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass, R[] emptyRow,
                 R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
@@ -24946,6 +25526,9 @@ public sealed class Arrays permits Arrays.f {
 
                     result[i] = emptyPlane;
                 } else {
+                    if (emptyRow == null && len > 1) {
+                        emptyRow = emptyArray(targetElementType);
+                    }
                     result[i] = ff.zipUnchecked(aa, bb, zipFunction, targetElementType, rowArrayClass, emptyRow, translateArrayStoreException);
                 }
             }
@@ -24957,7 +25540,8 @@ public sealed class Arrays permits Arrays.f {
          * Combines two three-dimensional arrays element-wise with default values for
          * missing elements. When arrays have different dimensions, the default values
          * are used in place of missing elements, allowing the operation to continue.
-         * Null sub-arrays at any level are treated as empty.
+         * Null sub-arrays at any level are treated as empty. Existing {@code null} elements inside non-null rows
+         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
          *
          * <p>This method is particularly useful when you want to combine arrays of
          * different sizes without truncation, filling gaps with specified defaults.</p>
@@ -24976,7 +25560,7 @@ public sealed class Arrays permits Arrays.f {
          * Integer[][][] same = Arrays.fff.zip(p, q, 0, 0, (x, y) -> x + y);
          * // same is {{{6, 8}}}
          *
-         * // edge: both null - result has length 0
+         * // edge: both arrays null with non-null defaultValueA - element type inferred from default, result has length 0
          * Integer[][][] empty = Arrays.fff.zip((Integer[][][]) null, (Integer[][][]) null,
          *         0, 0, (x, y) -> x + y);
          * // empty.length == 0
@@ -24997,8 +25581,8 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueB default value when second array element is missing.
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @return the combined planes and rows. The component type of each row is the runtime type of {@code a} with three array
-         *         dimensions removed, or the runtime class of {@code defaultValueA} if {@code a} is null. This type can be narrower
-         *         than {@code A}, for example when an enum constant declares a class body. Use the overload with
+         *         dimensions removed, or the runtime class of {@code defaultValueA} (or its declaring enum class for enum constants
+         *         with class bodies) if {@code a} is null. This type can still be narrower than {@code A} for subtype instances. Use the overload with
          *         {@code targetElementType} to allow other {@code A} values. Zero-length arrays may be shared.
          * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}, if {@code zipFunction} is
          *         {@code null}, if the type inferred from {@code defaultValueA} would make the result exceed 255 array dimensions, or if
@@ -25006,18 +25590,18 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} itself throws an {@code ArrayStoreException}; incompatible returned values
          *         are translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.ff#zip(Object[][], Object[][], Object, Object, Throwables.BiFunction) for two-dimensional arrays
+         * @see Arrays.ff#zip(Object[][], Object[][], Object, Object, Throwables.BiFunction)
          */
         public static <A, B, E extends Exception> A[][][] zip(final A[][][] a, final B[][][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends A, E> zipFunction) throws IllegalArgumentException, E, ArrayStoreException {
-            checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
+            checkArgsForZipTypeInference(a, defaultValueA);
 
             if (a != null) {
                 return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, componentType(runtimeClass(a)), null, null, true);
             }
 
-            final A[] emptyRow = emptyArray(runtimeClass(defaultValueA));
+            final A[] emptyRow = emptyArray(inferredElementClass(defaultValueA));
             final A[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
             return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, runtimeClass(emptyPlane), emptyRow, emptyPlane, true);
         }
@@ -25026,7 +25610,8 @@ public sealed class Arrays permits Arrays.f {
          * Combines two three-dimensional arrays element-wise into a result array of a
          * specified type, using default values for missing elements. This provides maximum
          * flexibility for combining arrays of different sizes and types.
-         * Null sub-arrays at any level are treated as empty.
+         * Null sub-arrays at any level are treated as empty. Existing {@code null} elements inside non-null rows
+         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
          *
          * <p>The result array dimensions match the maximum dimensions of the input arrays,
          * with default values filling any gaps where one array is smaller than the other.</p>
@@ -25074,7 +25659,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code zipFunction} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.ff#zip(Object[][], Object[][], Object, Object, Throwables.BiFunction, Class) for two-dimensional arrays
+         * @see Arrays.ff#zip(Object[][], Object[][], Object, Object, Throwables.BiFunction, Class)
          */
         public static <A, B, R, E extends Exception> R[][][] zip(final A[][][] a, final B[][][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType)
@@ -25088,7 +25673,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         private static <A, B, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final A defaultValueA, final B defaultValueB,
-                final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass, final R[] emptyRow,
+                final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass, R[] emptyRow,
                 R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
@@ -25109,6 +25694,9 @@ public sealed class Arrays permits Arrays.f {
 
                     result[i] = emptyPlane;
                 } else {
+                    if (emptyRow == null && len > 1) {
+                        emptyRow = emptyArray(targetElementType);
+                    }
                     result[i] = ff.zipUnchecked(pa, pb, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, emptyRow,
                             translateArrayStoreException);
                 }
@@ -25169,13 +25757,13 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} itself throws an {@code ArrayStoreException}; incompatible returned values
          *         are translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.ff#zip(Object[][], Object[][], Object[][], Throwables.TriFunction) for two-dimensional arrays
+         * @see Arrays.ff#zip(Object[][], Object[][], Object[][], Throwables.TriFunction)
          */
         public static <A, B, C, E extends Exception> A[][][] zip(final A[][][] a, final B[][][] b, final C[][][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends A, E> zipFunction)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
+            N.checkArgNotNull(a, cs.a);
 
             return zipUnchecked(a, b, c, zipFunction, componentType(runtimeClass(a)), null, null, true);
         }
@@ -25235,7 +25823,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code zipFunction} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.ff#zip(Object[][], Object[][], Object[][], Throwables.TriFunction, Class) for two-dimensional arrays
+         * @see Arrays.ff#zip(Object[][], Object[][], Object[][], Throwables.TriFunction, Class)
          */
         public static <A, B, C, R, E extends Exception> R[][][] zip(final A[][][] a, final B[][][] b, final C[][][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R> targetElementType)
@@ -25249,8 +25837,8 @@ public sealed class Arrays permits Arrays.f {
         }
 
         private static <A, B, C, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final C[][][] c,
-                final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass,
-                final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
+                final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass, R[] emptyRow,
+                R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
             final int lenA = N.len(a);
@@ -25271,6 +25859,9 @@ public sealed class Arrays permits Arrays.f {
 
                     result[i] = emptyPlane;
                 } else {
+                    if (emptyRow == null && len > 1) {
+                        emptyRow = emptyArray(targetElementType);
+                    }
                     result[i] = ff.zipUnchecked(aa, bb, cc, zipFunction, targetElementType, rowArrayClass, emptyRow, translateArrayStoreException);
                 }
             }
@@ -25282,7 +25873,8 @@ public sealed class Arrays permits Arrays.f {
          * Combines three three-dimensional arrays element-wise with default values for
          * missing elements. This allows combining arrays of different sizes without
          * truncation, using specified defaults where needed.
-         * Null sub-arrays at any level are treated as empty.
+         * Null sub-arrays at any level are treated as empty. Existing {@code null} elements inside non-null rows
+         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
          *
          * <p>The result array dimensions match the maximum dimensions of the input arrays,
          * with default values used whenever an array lacks an element at a given position.</p>
@@ -25303,7 +25895,7 @@ public sealed class Arrays permits Arrays.f {
          * Integer[][][] eq = Arrays.fff.zip(e1, e2, e3, 0, 0, 0, (x, y, z) -> x + y + z);
          * // eq is {{{9, 12}}}
          *
-         * // edge: all null - result has length 0
+         * // edge: all arrays null with non-null defaultValueA - element type inferred from default, result has length 0
          * Integer[][][] empty = Arrays.fff.zip((Integer[][][]) null, (Integer[][][]) null,
          *         (Integer[][][]) null, 0, 0, 0, (x, y, z) -> x + y + z);
          * // empty.length == 0
@@ -25326,8 +25918,8 @@ public sealed class Arrays permits Arrays.f {
          * @param defaultValueC default value when third array element is missing.
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @return the combined planes and rows. The component type of each row is the runtime type of {@code a} with three array
-         *         dimensions removed, or the runtime class of {@code defaultValueA} if {@code a} is null. This type can be narrower
-         *         than {@code A}, for example when an enum constant declares a class body. Use the overload with
+         *         dimensions removed, or the runtime class of {@code defaultValueA} (or its declaring enum class for enum constants
+         *         with class bodies) if {@code a} is null. This type can still be narrower than {@code A} for subtype instances. Use the overload with
          *         {@code targetElementType} to allow other {@code A} values. Zero-length arrays may be shared.
          * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}, if {@code zipFunction} is
          *         {@code null}, if the type inferred from {@code defaultValueA} would make the result exceed 255 array dimensions, or if
@@ -25335,19 +25927,19 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if {@code zipFunction} itself throws an {@code ArrayStoreException}; incompatible returned values
          *         are translated to {@code IllegalArgumentException} instead.
-         * @see Arrays.ff#zip(Object[][], Object[][], Object[][], Object, Object, Object, Throwables.TriFunction) for two-dimensional arrays
+         * @see Arrays.ff#zip(Object[][], Object[][], Object[][], Object, Object, Object, Throwables.TriFunction)
          */
         public static <A, B, C, E extends Exception> A[][][] zip(final A[][][] a, final B[][][] b, final C[][][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends A, E> zipFunction)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
+            checkArgsForZipTypeInference(a, defaultValueA);
 
             if (a != null) {
                 return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, componentType(runtimeClass(a)), null, null, true);
             }
 
-            final A[] emptyRow = emptyArray(runtimeClass(defaultValueA));
+            final A[] emptyRow = emptyArray(inferredElementClass(defaultValueA));
             final A[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
             return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, runtimeClass(emptyPlane), emptyRow, emptyPlane, true);
         }
@@ -25356,7 +25948,8 @@ public sealed class Arrays permits Arrays.f {
          * Combines three three-dimensional arrays element-wise into a result array of a
          * specified type, using default values for missing elements. This provides maximum
          * flexibility for combining three arrays of different sizes and types.
-         * Null sub-arrays at any level are treated as empty.
+         * Null sub-arrays at any level are treated as empty. Existing {@code null} elements inside non-null rows
+         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
          *
          * <p>The result array dimensions match the maximum dimensions of all input arrays,
          * with default values filling any gaps where arrays differ in size.</p>
@@ -25411,7 +26004,7 @@ public sealed class Arrays permits Arrays.f {
          * @throws E if the zip function throws an exception.
          * @throws ArrayStoreException if a value returned by {@code zipFunction} cannot be stored in an array with component type
          *         {@code targetElementType}.
-         * @see Arrays.ff#zip(Object[][], Object[][], Object[][], Object, Object, Object, Throwables.TriFunction, Class) for two-dimensional arrays
+         * @see Arrays.ff#zip(Object[][], Object[][], Object[][], Object, Object, Object, Throwables.TriFunction, Class)
          */
         public static <A, B, C, R, E extends Exception> R[][][] zip(final A[][][] a, final B[][][] b, final C[][][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
@@ -25426,7 +26019,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, C, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final C[][][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
-                final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
+                final Class<R[][]> planeArrayClass, R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
@@ -25449,6 +26042,9 @@ public sealed class Arrays permits Arrays.f {
 
                     result[i] = emptyPlane;
                 } else {
+                    if (emptyRow == null && len > 1) {
+                        emptyRow = emptyArray(targetElementType);
+                    }
                     result[i] = ff.zipUnchecked(pa, pb, pc, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass,
                             emptyRow, translateArrayStoreException);
                 }
@@ -25490,40 +26086,11 @@ public sealed class Arrays permits Arrays.f {
          * @param a the three-dimensional array to count elements in (can be {@code null}).
          * @return the total number of elements across all sub-arrays, or 0 if the array is {@code null} or empty.
          * @throws ArithmeticException if the total cannot be represented as a {@code long}.
-         * @see Arrays.ff#totalElementCount(Object[][]) for two-dimensional arrays
+         * @see Arrays.ff#totalElementCount(Object[][])
          */
         public static long totalElementCount(final Object[][][] a) throws ArithmeticException {
             return countPlanes(a, ff::totalElementCount);
         }
 
-        /**
-         * Generates a formatted string representation of a three-dimensional array and
-         * prints it to the console. The output is structured with appropriate indentation
-         * and line breaks to clearly show the three-dimensional structure.
-         *
-         * <p>This method is primarily intended for debugging and development purposes
-         * to visualize the contents and structure of three-dimensional arrays. Each two-dimensional slice is
-         * separated by line breaks for clarity.</p>
-         *
-         * <p>This method is intentionally package-private; callers outside this package use
-         * {@link Arrays#println(Object[][][])}, which delegates here.</p>
-         *
-         * <p><b>Usage Examples:</b></p>
-         * <pre>{@code
-         * String[][][] data = {{{"a", "b"}}, {{"c", "d"}, {"e"}}};
-         * String output = Arrays.println(data);
-         * // Prints to console and returns:
-         * // [[[a, b]],
-         * //  [[c, d],
-         * //   [e]]]
-         * }</pre>
-         *
-         * @param a the three-dimensional array to print (can be {@code null}).
-         * @return the string representation that was printed to console.
-         * @throws RuntimeException if converting a non-null array element to a string throws a runtime exception.
-         */
-        static String println(final Object[][][] a) throws RuntimeException {
-            return N.println(ArrayPrinter.format(a, 3));
-        }
     }
 }

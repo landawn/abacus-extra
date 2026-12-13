@@ -2242,12 +2242,12 @@ class ShortTupleTest {
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
             assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
 
-            // Test specific hashcodes for coverage
+            // Test specific hashcodes (seed 1, matching java.util.Arrays.hashCode)
             ShortTuple.ShortTuple1 single = ShortTuple.of((short) 5);
-            assertEquals(5, single.hashCode());
+            assertEquals(31 + 5, single.hashCode());
 
             ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 5, (short) 10);
-            assertEquals(31 * 5 + 10, pair.hashCode());
+            assertEquals(31 * (31 + 5) + 10, pair.hashCode());
         }
 
         @Test

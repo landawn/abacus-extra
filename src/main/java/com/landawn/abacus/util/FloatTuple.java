@@ -27,9 +27,9 @@ import com.landawn.abacus.util.FloatTuple.FloatTuple6;
 import com.landawn.abacus.util.FloatTuple.FloatTuple7;
 import com.landawn.abacus.util.FloatTuple.FloatTuple8;
 import com.landawn.abacus.util.FloatTuple.FloatTuple9;
+import com.landawn.abacus.util.stream.FloatStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
-import com.landawn.abacus.util.stream.FloatStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code float} values.
@@ -95,7 +95,7 @@ import com.landawn.abacus.util.stream.FloatStream;
  * @see LongTuple
  * @see DoubleTuple
  */
-@SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@SuppressWarnings("java:S116")
 @com.landawn.abacus.annotation.Immutable
 public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends PrimitiveTuple<TP>
         permits FloatTuple0, FloatTuple1, FloatTuple2, FloatTuple3, FloatTuple4, FloatTuple5, FloatTuple6, FloatTuple7, FloatTuple8, FloatTuple9 {
@@ -349,7 +349,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * tuple.contains(9.0f);                            // returns false
      *
      * // Edge: NaN element - average produces NaN
-     * Double.isNaN(FloatTuple.of(1.0f,2.0f,3.0f,4.0f,5.0f,6.0f,7.0f,Float.NaN).average().getAsDouble()); // returns true
+     * Double.isNaN(FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, Float.NaN).average().getAsDouble()); // returns true
      * }</pre>
      *
      * @param _1 the first float value
@@ -361,7 +361,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * @param _7 the seventh float value
      * @param _8 the eighth float value
      * @return a new FloatTuple.FloatTuple8 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more float values
+     * @deprecated Prefer a record or class with named components for eight {@code float} values.
      */
     @Deprecated
     public static FloatTuple8 of(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7,
@@ -384,10 +384,10 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * assert reversed._9 == 1.0f;
      *
      * // Edge: NaN propagates through sum
-     * Float.isNaN(FloatTuple.of(1.0f,2.0f,3.0f,4.0f,Float.NaN,6.0f,7.0f,8.0f,9.0f).sum()); // returns true
+     * Float.isNaN(FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, Float.NaN, 6.0f, 7.0f, 8.0f, 9.0f).sum()); // returns true
      *
      * // Edge: infinity - max is infinity
-     * FloatTuple.of(1.0f,2.0f,3.0f,4.0f,5.0f,6.0f,7.0f,8.0f,Float.POSITIVE_INFINITY).max(); // returns Float.POSITIVE_INFINITY
+     * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, Float.POSITIVE_INFINITY).max(); // returns Float.POSITIVE_INFINITY
      * }</pre>
      *
      * @param _1 the first float value
@@ -400,7 +400,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * @param _8 the eighth float value
      * @param _9 the ninth float value
      * @return a new FloatTuple.FloatTuple9 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more float values
+     * @deprecated Prefer a record or class with named components for nine {@code float} values.
      */
     @Deprecated
     public static FloatTuple9 of(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7, final float _8,
@@ -413,8 +413,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * A null or empty array yields the shared empty tuple. Later writes to the array do
      * not change the tuple.
      *
-     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code FloatTuple<?>}
-     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
+     * <p>Because the arity depends on the array length at runtime, this method returns
+     * {@code FloatTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
+     * {@code of(...)} overload when the arity is known.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -481,6 +482,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * @return the minimum float value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #max()
+     * @see #median()
      * @see #lowerMedian()
      * @see Math#min(float, float)
      */
@@ -516,6 +518,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * @return the maximum float value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #min()
+     * @see #median()
      * @see #lowerMedian()
      * @see Math#max(float, float)
      */
@@ -524,7 +527,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     /**
      * Returns the sum of all float values in this tuple.
      * <p>
-     * For an empty tuple, returns {@code 0.0f}. If any element is {@code NaN},
+     * For an empty tuple, returns {@code 0.0f}. A single-element tuple returns {@code _1} directly,
+     * preserving {@code -0.0f}. If any element is {@code NaN},
      * the result is {@code NaN}. Infinities follow standard IEEE-754 addition rules
      * (e.g. {@code +INF + -INF} produces {@code NaN}).
      * </p>
@@ -579,6 +583,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * depend on encounter order. A NaN or infinities of both signs yield NaN. Otherwise an
      * infinite value determines the sign of the infinite total.</p>
      *
+     * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * FloatTuple.of(16_777_216f, 1f).sumToDouble();   // returns 16777217.0
      * FloatTuple.of(16_777_216f, 1f).sum();           // returns 16777216.0f
@@ -596,7 +601,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * Returns the arithmetic mean of all float values in this tuple.
      * <p>
      * The computation uses {@code double} precision, and the returned {@code OptionalDouble} is empty
-     * if this tuple has no elements. If any element is {@code NaN}, the mean is {@code NaN}.
+     * if this tuple has no elements. A single-element tuple widens {@code _1} directly, preserving
+     * {@code -0.0}. If any element is {@code NaN}, the mean is {@code NaN}.
      * Infinities follow standard IEEE-754 rules.
      * </p>
      * <p>
@@ -894,13 +900,13 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Equal tuples have equal hash codes
-     * assert FloatTuple.of(1.0f, 2.0f).hashCode() == FloatTuple.of(1.0f, 2.0f).hashCode(); // returns true
+     * assert FloatTuple.of(1.0f, 2.0f).hashCode() == FloatTuple.of(1.0f, 2.0f).hashCode(); // passes
      *
      * // Edge: NaN hashes to a canonical non-zero value
-     * assert FloatTuple.of(Float.NaN).hashCode() == FloatTuple.of(Float.NaN).hashCode(); // returns true
+     * assert FloatTuple.of(Float.NaN).hashCode() == FloatTuple.of(Float.NaN).hashCode(); // passes
      *
      * // Edge: empty tuple has a stable hash code
-     * assert FloatTuple.of().hashCode() == FloatTuple.of().hashCode(); // returns true
+     * assert FloatTuple.of().hashCode() == FloatTuple.of().hashCode(); // passes
      * }</pre>
      *
      * @return a hash code value for this tuple
@@ -952,11 +958,21 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     @Override
     public abstract String toString();
 
-    // Carry the Neumaier correction through successively shorter overloads. Keeping both running
-    // values in primitive arguments avoids a varargs array or a mutable accumulator per tuple.
-    // Start with 0d + _1 so an all-negative-zero input sums to +0.0, as in N.sum.
-    private static double roundoff(final double sum, final double value, final double next) {
-        return Math.abs(sum) >= Math.abs(value) ? (sum - next) + value : (value - next) + sum;
+    // Mix Float.hashCode via a 32-bit bijection (Murmur3 avalanche step) so even-arity tuples do not
+    // deterministically collide with their element-wise negations under the 31-multiplier polynomial
+    // (31 * 2^31 + 2^31 == 0 mod 2^32) and small-float coordinates do not cluster after HashMap's
+    // own (h ^ (h >>> 16)) bucket spreading.
+    private static int elementHash(final float value) {
+        int h = Float.hashCode(value);
+        h ^= h >>> 16;
+        h *= 0x85ebca6b;
+        return h ^ (h >>> 13);
+    }
+
+    // Raw-bit equality matches Float.compare(a, b) == 0 for all finite/infinite values (including -0.0f != +0.0f)
+    // without NaN canonicalization or FP branch overhead; NaN payloads match via the short-circuit fallback.
+    private static boolean same(final float a, final float b) {
+        return Float.floatToRawIntBits(a) == Float.floatToRawIntBits(b) || (Float.isNaN(a) && Float.isNaN(b));
     }
 
     private static double compensatedSum(final double sum, final double correction, final float first, final float last) {
@@ -969,47 +985,47 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return total;
         }
 
-        return total - (correction - roundoff(sum, first, next) - roundoff(next, last, total));
+        return total - (correction - DoubleTuple.roundoff(sum, first, next) - DoubleTuple.roundoff(next, last, total));
     }
 
     private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3) {
         final double next = sum + value;
 
-        return compensatedSum(next, correction - roundoff(sum, value, next), _2, _3);
+        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3);
     }
 
     private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4) {
         final double next = sum + value;
 
-        return compensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4);
+        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4);
     }
 
     private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4,
             final float _5) {
         final double next = sum + value;
 
-        return compensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4, _5);
+        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4, _5);
     }
 
     private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4,
             final float _5, final float _6) {
         final double next = sum + value;
 
-        return compensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4, _5, _6);
+        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4, _5, _6);
     }
 
     private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4,
             final float _5, final float _6, final float _7) {
         final double next = sum + value;
 
-        return compensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4, _5, _6, _7);
+        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4, _5, _6, _7);
     }
 
     private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4,
             final float _5, final float _6, final float _7, final float _8) {
         final double next = sum + value;
 
-        return compensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4, _5, _6, _7, _8);
+        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4, _5, _6, _7, _8);
     }
 
     /**
@@ -1092,6 +1108,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return 0;
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return 0d;
@@ -1346,6 +1365,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return _1;
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return _1;
@@ -1452,7 +1474,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public boolean contains(final float value) {
-            return N.equals(_1, value);
+            return same(_1, value);
         }
 
         /**
@@ -1471,7 +1493,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * FloatTuple.FloatTuple1 t = FloatTuple.of(1.0f);
-         * int h = t.hashCode();   // returns Float.hashCode(1.0f)
+         * int h = t.hashCode();   // content-based hash code
          *
          * FloatTuple.FloatTuple1 same = FloatTuple.of(1.0f);
          * boolean sameHash = (t.hashCode() == same.hashCode()); // returns true
@@ -1480,14 +1502,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * boolean diffHash = (t.hashCode() != neg.hashCode()); // returns true
          *
          * FloatTuple.FloatTuple1 nanTuple = FloatTuple.of(Float.NaN);
-         * int nanHash = nanTuple.hashCode();   // returns Float.hashCode(Float.NaN)
+         * int nanHash = nanTuple.hashCode();   // canonical NaN hash code
          * }</pre>
          *
          * @return the hash code
          */
         @Override
         public int hashCode() {
-            return Float.hashCode(_1);
+            return 31 + elementHash(_1);
         }
 
         /**
@@ -1519,7 +1541,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple1 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1);
+                return same(_1, other._1);
             }
         }
 
@@ -1712,6 +1734,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return (float) sumToDouble();
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             // Starting at positive zero keeps (-0f, -0f) consistent with longer tuples.
@@ -2029,7 +2054,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return 31 * Float.hashCode(_1) + Float.hashCode(_2);
+            return 31 * (31 + elementHash(_1)) + elementHash(_2);
         }
 
         /**
@@ -2061,7 +2086,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple2 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1) && N.equals(_2, other._2);
+                return same(_1, other._1) && same(_2, other._2);
             }
         }
 
@@ -2259,6 +2284,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return (float) sumToDouble();
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return compensatedSum(0d + _1, 0d, _2, _3);
@@ -2334,7 +2362,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return N.median(_1, _2, _3);
+            return (float) FloatingMedian.of(_1, _2, _3);
         }
 
         /**
@@ -2575,8 +2603,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * Float.hashCode(_1) + Float.hashCode(_2);
-            return 31 * result + Float.hashCode(_3);
+            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            return 31 * result + elementHash(_3);
         }
 
         /**
@@ -2608,7 +2636,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple3 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1) && N.equals(_2, other._2) && N.equals(_3, other._3);
+                return same(_1, other._1) && same(_2, other._2) && same(_3, other._3);
             }
         }
 
@@ -2797,6 +2825,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return (float) sumToDouble();
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return compensatedSum(0d + _1, 0d, _2, _3, _4);
@@ -2972,24 +3003,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * boolean same = (t1.hashCode() == t2.hashCode()); // returns true
          *
          * FloatTuple.FloatTuple4 t3 = FloatTuple.of(4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diff = (t1.hashCode() == t3.hashCode());   // returns false (different order)
+         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true (different order)
          *
          * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f);
          * int h = withNaN.hashCode();   // well-defined (NaN values use the canonical NaN hash)
          *
          * FloatTuple.FloatTuple4 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f);
-         * int h2 = neg.hashCode();
-         * boolean collision = (h2 == t1.hashCode()); // returns true: unequal tuples can share a hash code
-         * boolean unequal = !neg.equals(t1);         // returns true
+         * boolean distinct = (neg.hashCode() != t1.hashCode()); // returns true
+         * boolean unequal = !neg.equals(t1);                    // returns true
          * }</pre>
          *
          * @return the hash code
          */
         @Override
         public int hashCode() {
-            int result = 31 * Float.hashCode(_1) + Float.hashCode(_2);
-            result = 31 * result + Float.hashCode(_3);
-            return 31 * result + Float.hashCode(_4);
+            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            result = 31 * result + elementHash(_3);
+            return 31 * result + elementHash(_4);
         }
 
         /**
@@ -3022,7 +3052,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple4 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1) && N.equals(_2, other._2) && N.equals(_3, other._3) && N.equals(_4, other._4);
+                return same(_1, other._1) && same(_2, other._2) && same(_3, other._3) && same(_4, other._4);
             }
         }
 
@@ -3214,6 +3244,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return (float) sumToDouble();
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return compensatedSum(0d + _1, 0d, _2, _3, _4, _5);
@@ -3393,7 +3426,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * boolean same = (t1.hashCode() == t2.hashCode()); // returns true
          *
          * FloatTuple.FloatTuple5 t3 = FloatTuple.of(5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diff = (t1.hashCode() == t3.hashCode());   // returns false
+         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true
          *
          * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f);
          * int h = withNaN.hashCode();   // well-defined (NaN values use the canonical NaN hash)
@@ -3406,10 +3439,10 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * Float.hashCode(_1) + Float.hashCode(_2);
-            result = 31 * result + Float.hashCode(_3);
-            result = 31 * result + Float.hashCode(_4);
-            return 31 * result + Float.hashCode(_5);
+            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            result = 31 * result + elementHash(_3);
+            result = 31 * result + elementHash(_4);
+            return 31 * result + elementHash(_5);
         }
 
         /**
@@ -3442,7 +3475,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple5 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1) && N.equals(_2, other._2) && N.equals(_3, other._3) && N.equals(_4, other._4) && N.equals(_5, other._5);
+                return same(_1, other._1) && same(_2, other._2) && same(_3, other._3) && same(_4, other._4) && same(_5, other._5);
             }
         }
 
@@ -3638,6 +3671,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return (float) sumToDouble();
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return compensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6);
@@ -3817,26 +3853,25 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * boolean same = (t1.hashCode() == t2.hashCode()); // returns true
          *
          * FloatTuple.FloatTuple6 t3 = FloatTuple.of(6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diff = (t1.hashCode() == t3.hashCode());   // returns false
+         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true
          *
          * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
          * int h = withNaN.hashCode();   // well-defined (NaN values use the canonical NaN hash)
          *
          * FloatTuple.FloatTuple6 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f);
-         * int h2 = neg.hashCode();
-         * boolean collision = (h2 == t1.hashCode()); // returns true: unequal tuples can share a hash code
-         * boolean unequal = !neg.equals(t1);         // returns true
+         * boolean distinct = (neg.hashCode() != t1.hashCode()); // returns true
+         * boolean unequal = !neg.equals(t1);                    // returns true
          * }</pre>
          *
          * @return the hash code
          */
         @Override
         public int hashCode() {
-            int result = 31 * Float.hashCode(_1) + Float.hashCode(_2);
-            result = 31 * result + Float.hashCode(_3);
-            result = 31 * result + Float.hashCode(_4);
-            result = 31 * result + Float.hashCode(_5);
-            return 31 * result + Float.hashCode(_6);
+            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            result = 31 * result + elementHash(_3);
+            result = 31 * result + elementHash(_4);
+            result = 31 * result + elementHash(_5);
+            return 31 * result + elementHash(_6);
         }
 
         /**
@@ -3869,8 +3904,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple6 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1) && N.equals(_2, other._2) && N.equals(_3, other._3) && N.equals(_4, other._4) && N.equals(_5, other._5)
-                        && N.equals(_6, other._6);
+                return same(_1, other._1) && same(_2, other._2) && same(_3, other._3) && same(_4, other._4) && same(_5, other._5) && same(_6, other._6);
             }
         }
 
@@ -4070,6 +4104,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return (float) sumToDouble();
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return compensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7);
@@ -4248,26 +4285,26 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * boolean sameHash = t1.hashCode() == t2.hashCode(); // returns true (equal tuples)
          *
          * FloatTuple.FloatTuple7 t3 = FloatTuple.of(7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diffHash = t1.hashCode() == t3.hashCode(); // returns false (order matters)
+         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
          *
          * FloatTuple.FloatTuple7 nanTuple = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
          * int nanHash = nanTuple.hashCode(); // well-defined (NaN values use the canonical NaN hash)
          *
          * FloatTuple.FloatTuple7 negZero = FloatTuple.of(-0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
          * FloatTuple.FloatTuple7 posZero = FloatTuple.of(0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * boolean zeroDiff = negZero.hashCode() == posZero.hashCode(); // returns false (-0.0 vs +0.0)
+         * boolean zeroDiff = negZero.hashCode() != posZero.hashCode(); // returns true (-0.0 vs +0.0)
          * }</pre>
          *
          * @return the hash code
          */
         @Override
         public int hashCode() {
-            int result = 31 * Float.hashCode(_1) + Float.hashCode(_2);
-            result = 31 * result + Float.hashCode(_3);
-            result = 31 * result + Float.hashCode(_4);
-            result = 31 * result + Float.hashCode(_5);
-            result = 31 * result + Float.hashCode(_6);
-            return 31 * result + Float.hashCode(_7);
+            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            result = 31 * result + elementHash(_3);
+            result = 31 * result + elementHash(_4);
+            result = 31 * result + elementHash(_5);
+            result = 31 * result + elementHash(_6);
+            return 31 * result + elementHash(_7);
         }
 
         /**
@@ -4301,8 +4338,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple7 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1) && N.equals(_2, other._2) && N.equals(_3, other._3) && N.equals(_4, other._4) && N.equals(_5, other._5)
-                        && N.equals(_6, other._6) && N.equals(_7, other._7);
+                return same(_1, other._1) && same(_2, other._2) && same(_3, other._3) && same(_4, other._4) && same(_5, other._5) && same(_6, other._6)
+                        && same(_7, other._7);
             }
         }
 
@@ -4514,6 +4551,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return (float) sumToDouble();
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return compensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7, _8);
@@ -4695,27 +4735,27 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * boolean sameHash = t1.hashCode() == t2.hashCode(); // returns true (equal tuples)
          *
          * FloatTuple.FloatTuple8 t3 = FloatTuple.of(8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diffHash = t1.hashCode() == t3.hashCode(); // returns false (order matters)
+         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
          *
          * FloatTuple.FloatTuple8 nanTuple = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
          * int nanHash = nanTuple.hashCode(); // well-defined (NaN values use the canonical NaN hash)
          *
          * FloatTuple.FloatTuple8 negZero = FloatTuple.of(-0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
          * FloatTuple.FloatTuple8 posZero = FloatTuple.of(0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * boolean zeroDiff = negZero.hashCode() == posZero.hashCode(); // returns false (-0.0 vs +0.0)
+         * boolean zeroDiff = negZero.hashCode() != posZero.hashCode(); // returns true (-0.0 vs +0.0)
          * }</pre>
          *
          * @return the hash code
          */
         @Override
         public int hashCode() {
-            int result = 31 * Float.hashCode(_1) + Float.hashCode(_2);
-            result = 31 * result + Float.hashCode(_3);
-            result = 31 * result + Float.hashCode(_4);
-            result = 31 * result + Float.hashCode(_5);
-            result = 31 * result + Float.hashCode(_6);
-            result = 31 * result + Float.hashCode(_7);
-            return 31 * result + Float.hashCode(_8);
+            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            result = 31 * result + elementHash(_3);
+            result = 31 * result + elementHash(_4);
+            result = 31 * result + elementHash(_5);
+            result = 31 * result + elementHash(_6);
+            result = 31 * result + elementHash(_7);
+            return 31 * result + elementHash(_8);
         }
 
         /**
@@ -4749,8 +4789,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple8 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1) && N.equals(_2, other._2) && N.equals(_3, other._3) && N.equals(_4, other._4) && N.equals(_5, other._5)
-                        && N.equals(_6, other._6) && N.equals(_7, other._7) && N.equals(_8, other._8);
+                return same(_1, other._1) && same(_2, other._2) && same(_3, other._3) && same(_4, other._4) && same(_5, other._5) && same(_6, other._6)
+                        && same(_7, other._7) && same(_8, other._8);
             }
         }
 
@@ -4967,6 +5007,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             return (float) sumToDouble();
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public double sumToDouble() {
             return compensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -5148,28 +5191,28 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * boolean sameHash = t1.hashCode() == t2.hashCode(); // returns true (equal tuples)
          *
          * FloatTuple.FloatTuple9 t3 = FloatTuple.of(9.0f, 8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diffHash = t1.hashCode() == t3.hashCode(); // returns false (order matters)
+         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
          *
          * FloatTuple.FloatTuple9 nanTuple = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
          * int nanHash = nanTuple.hashCode(); // well-defined (NaN values use the canonical NaN hash)
          *
          * FloatTuple.FloatTuple9 negZero = FloatTuple.of(-0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
          * FloatTuple.FloatTuple9 posZero = FloatTuple.of(0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * boolean zeroDiff = negZero.hashCode() == posZero.hashCode(); // returns false (-0.0 vs +0.0)
+         * boolean zeroDiff = negZero.hashCode() != posZero.hashCode(); // returns true (-0.0 vs +0.0)
          * }</pre>
          *
          * @return the hash code
          */
         @Override
         public int hashCode() {
-            int result = 31 * Float.hashCode(_1) + Float.hashCode(_2);
-            result = 31 * result + Float.hashCode(_3);
-            result = 31 * result + Float.hashCode(_4);
-            result = 31 * result + Float.hashCode(_5);
-            result = 31 * result + Float.hashCode(_6);
-            result = 31 * result + Float.hashCode(_7);
-            result = 31 * result + Float.hashCode(_8);
-            return 31 * result + Float.hashCode(_9);
+            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            result = 31 * result + elementHash(_3);
+            result = 31 * result + elementHash(_4);
+            result = 31 * result + elementHash(_5);
+            result = 31 * result + elementHash(_6);
+            result = 31 * result + elementHash(_7);
+            result = 31 * result + elementHash(_8);
+            return 31 * result + elementHash(_9);
         }
 
         /**
@@ -5203,8 +5246,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             } else if (!(obj instanceof final FloatTuple9 other)) {
                 return false;
             } else {
-                return N.equals(_1, other._1) && N.equals(_2, other._2) && N.equals(_3, other._3) && N.equals(_4, other._4) && N.equals(_5, other._5)
-                        && N.equals(_6, other._6) && N.equals(_7, other._7) && N.equals(_8, other._8) && N.equals(_9, other._9);
+                return same(_1, other._1) && same(_2, other._2) && same(_3, other._3) && same(_4, other._4) && same(_5, other._5) && same(_6, other._6)
+                        && same(_7, other._7) && same(_8, other._8) && same(_9, other._9);
             }
         }
 

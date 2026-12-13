@@ -2242,13 +2242,9 @@ class IntTupleTest {
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
         void hashCode_allNonemptyArities_combinesEachElementOnce(int arity) {
             int[] values = { Integer.MIN_VALUE, 7, Integer.MAX_VALUE, -23, 0, 42, 419, -101, 0x76543210 };
-            int expected = 0;
+            int[] slice = java.util.Arrays.copyOf(values, arity);
 
-            for (int i = 0; i < arity; i++) {
-                expected = 31 * expected + Integer.hashCode(values[i]);
-            }
-
-            assertEquals(expected, IntTuple.from(java.util.Arrays.copyOf(values, arity)).hashCode());
+            assertEquals(java.util.Arrays.hashCode(slice), IntTuple.from(slice).hashCode());
         }
 
         @Test
@@ -2358,12 +2354,12 @@ class IntTupleTest {
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
             assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
 
-            // Test specific hashcodes for coverage
+            // Test specific hashcodes (seed 1, matching java.util.Arrays.hashCode)
             IntTuple.IntTuple1 single = IntTuple.of(10);
-            assertEquals(10, single.hashCode());
+            assertEquals(31 + 10, single.hashCode());
 
             IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
-            assertEquals(31 * 10 + 20, pair.hashCode());
+            assertEquals(31 * (31 + 10) + 20, pair.hashCode());
         }
 
         @Test

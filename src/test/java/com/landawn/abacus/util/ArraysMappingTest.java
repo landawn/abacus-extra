@@ -433,6 +433,41 @@ class ArraysMappingTest {
             assertSame(value, explicit[0][0][0]);
             assertSame(value, explicit[0][1][0]);
         }
+
+        @Test
+        void inferredObjectMapAcceptsGeneralPecsFunctionAndUnaryOperatorCompatibilityOverload() throws NoSuchMethodException {
+            // Verify both JVM method descriptors exist for binary compatibility with 3.9.4 clients and PECS callers.
+            assertEquals(Object[][].class, Arrays.ff.class.getMethod("map", Object[][].class, Throwables.UnaryOperator.class).getReturnType());
+            assertEquals(Object[][].class, Arrays.ff.class.getMethod("map", Object[][].class, Throwables.Function.class).getReturnType());
+            assertEquals(Object[][][].class, Arrays.fff.class.getMethod("map", Object[][][].class, Throwables.UnaryOperator.class).getReturnType());
+            assertEquals(Object[][][].class, Arrays.fff.class.getMethod("map", Object[][][].class, Throwables.Function.class).getReturnType());
+
+            final Throwables.Function<Number, Integer, RuntimeException> toInt = n -> n.intValue() * 2;
+            final Number[][] grid = { { 1, 2.5 }, null, {} };
+            final Number[][] mappedGrid = Arrays.ff.map(grid, toInt);
+            assertEquals(Number[][].class, mappedGrid.getClass());
+            assertArrayEquals(new Number[][] { { 2, 4 }, {}, {} }, mappedGrid);
+
+            final Number[][][] cube = { { { 3L, 4.9 }, null }, null, {} };
+            final Number[][][] mappedCube = Arrays.fff.map(cube, toInt);
+            assertEquals(Number[][][].class, mappedCube.getClass());
+            assertArrayEquals(new Number[][][] { { { 6, 8 }, {} }, {}, {} }, mappedCube);
+
+            // Explicit UnaryOperator compatibility delegate behaves identically.
+            final Throwables.UnaryOperator<Integer, RuntimeException> inc = n -> n + 1;
+            assertArrayEquals(new Integer[][] { { 2, 3 } }, Arrays.ff.map(new Integer[][] { { 1, 2 } }, inc));
+            assertArrayEquals(new Integer[][][] { { { 4 } } }, Arrays.fff.map(new Integer[][][] { { { 3 } } }, inc));
+
+            // Null mapper is rejected before null input array on both overloads.
+            final Throwables.Function<Number, Number, RuntimeException> nullFn = null;
+            final Throwables.UnaryOperator<Number, RuntimeException> nullOp = null;
+            assertEquals("'mapper' cannot be null", assertThrows(IllegalArgumentException.class, () -> Arrays.ff.map((Number[][]) null, nullFn)).getMessage());
+            assertEquals("'mapper' cannot be null", assertThrows(IllegalArgumentException.class, () -> Arrays.ff.map((Number[][]) null, nullOp)).getMessage());
+            assertEquals("'mapper' cannot be null",
+                    assertThrows(IllegalArgumentException.class, () -> Arrays.fff.map((Number[][][]) null, nullFn)).getMessage());
+            assertEquals("'mapper' cannot be null",
+                    assertThrows(IllegalArgumentException.class, () -> Arrays.fff.map((Number[][][]) null, nullOp)).getMessage());
+        }
     }
 
     @Nested

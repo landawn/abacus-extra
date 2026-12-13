@@ -27,9 +27,9 @@ import com.landawn.abacus.util.IntTuple.IntTuple6;
 import com.landawn.abacus.util.IntTuple.IntTuple7;
 import com.landawn.abacus.util.IntTuple.IntTuple8;
 import com.landawn.abacus.util.IntTuple.IntTuple9;
+import com.landawn.abacus.util.stream.IntStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
-import com.landawn.abacus.util.stream.IntStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code int} values.
@@ -86,7 +86,7 @@ import com.landawn.abacus.util.stream.IntStream;
  * @see FloatTuple
  * @see DoubleTuple
  */
-@SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@SuppressWarnings("java:S116")
 @com.landawn.abacus.annotation.Immutable
 public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends PrimitiveTuple<TP>
         permits IntTuple0, IntTuple1, IntTuple2, IntTuple3, IntTuple4, IntTuple5, IntTuple6, IntTuple7, IntTuple8, IntTuple9 {
@@ -339,7 +339,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @param _7 the seventh int value
      * @param _8 the eighth int value
      * @return a new IntTuple.IntTuple8 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more int values
+     * @deprecated Prefer a record or class with named components for eight {@code int} values.
      */
     @Deprecated
     public static IntTuple8 of(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7, final int _8) {
@@ -374,7 +374,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @param _8 the eighth int value
      * @param _9 the ninth int value
      * @return a new IntTuple.IntTuple9 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more int values
+     * @deprecated Prefer a record or class with named components for nine {@code int} values.
      */
     @Deprecated
     public static IntTuple9 of(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7, final int _8, final int _9) {
@@ -386,8 +386,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * A null or empty array yields the shared empty tuple. Later writes to the array do
      * not change the tuple.
      *
-     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code IntTuple<?>}
-     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
+     * <p>Because the arity depends on the array length at runtime, this method returns
+     * {@code IntTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
+     * {@code of(...)} overload when the arity is known.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -562,6 +563,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      *
      * @return the arithmetic mean of all int values in this tuple as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if this tuple is empty
      * @see #sum()
+     * @see #sumToLong()
      */
     public abstract OptionalDouble average();
 
@@ -837,7 +839,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     public abstract int hashCode();
 
     /**
-     * Returns whether {@code obj} is a {@code IntTuple} of the same arity with equal
+     * Returns whether {@code obj} is an {@code IntTuple} of the same arity with equal
      * elements in the same order. Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
@@ -957,6 +959,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return 0;
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return 0L;
@@ -1204,6 +1209,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return _1;
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return _1;
@@ -1311,17 +1319,17 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * IntTuple.of(7).hashCode();                    // returns 7
-         * IntTuple.of(0).hashCode();                    // returns 0
-         * IntTuple.of(-3).hashCode();                   // returns -3
-         * IntTuple.of(Integer.MAX_VALUE).hashCode();    // returns Integer.MAX_VALUE
+         * IntTuple.of(7).hashCode();                    // returns 38
+         * IntTuple.of(0).hashCode();                    // returns 31
+         * IntTuple.of(-3).hashCode();                   // returns 28
+         * IntTuple.of(Integer.MAX_VALUE).hashCode();    // returns -2147483618
          * }</pre>
          *
-         * @return {@code _1} (the {@code int} value itself, which is its own hash code)
+         * @return {@code 31 + _1}, consistent with {@link java.util.Arrays#hashCode(int[])}
          */
         @Override
         public int hashCode() {
-            return _1;
+            return 31 + _1;
         }
 
         /**
@@ -1493,6 +1501,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.addExact(_1, _2);
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return (long) _1 + _2;
@@ -1513,7 +1524,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(median());
+            return OptionalDouble.of(sumToLong() / 2d);
         }
 
         /**
@@ -1547,7 +1558,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * IntTuple.of(-5, -1).lowerMedian();   // returns -5
          * }</pre>
          *
-         * @return {@code min(_1, _2)}
+         * @return the smaller of {@code _1} and {@code _2}
          * @see #median()
          */
         @Override
@@ -1746,7 +1757,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * IntTuple.of(3, 5).hashCode();     // content-based; equal tuples share the same hash
-         * IntTuple.of(0, 0).hashCode();     // returns 0
+         * IntTuple.of(0, 0).hashCode();     // returns 961
          * IntTuple.of(-1, 0).hashCode();    // content-based; differs from of(0, -1)
          * IntTuple.of(0, 1).hashCode();     // order matters relative to of(1, 0)
          * }</pre>
@@ -1755,7 +1766,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return 31 * _1 + _2;
+            return 31 * (31 + _1) + _2;
         }
 
         /**
@@ -1931,6 +1942,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.toIntExact(sumToLong());
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return (long) _1 + _2 + _3;
@@ -1994,7 +2008,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return (int) IntegralMedian.of(_1, _2, _3);
+            return IntegralMedian.of(_1, _2, _3);
         }
 
         /**
@@ -2189,7 +2203,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * IntTuple.of(1, 2, 3).hashCode();     // content-based; equal tuples share the same hash
-         * IntTuple.of(0, 0, 0).hashCode();     // returns 0
+         * IntTuple.of(0, 0, 0).hashCode();     // returns 29791
          * IntTuple.of(-1, 0, 0).hashCode();    // content-based; order and values matter
          * IntTuple.of(0, 0, 1).hashCode();     // order matters relative to of(1, 0, 0)
          * }</pre>
@@ -2198,7 +2212,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             return 31 * result + _3;
         }
 
@@ -2398,6 +2412,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.toIntExact(sumToLong());
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return (long) _1 + _2 + _3 + _4;
@@ -2463,7 +2480,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return (int) IntegralMedian.lower(_1, _2, _3, _4);
+            return IntegralMedian.lower(_1, _2, _3, _4);
         }
 
         /**
@@ -2560,15 +2577,15 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * IntTuple.IntTuple4 t2 = IntTuple.of(1, 2, 3, 4);
          * boolean same = t1.hashCode() == t2.hashCode(); // true
          *
-         * IntTuple.IntTuple4 t4 = IntTuple.of(0, 0, 0, 0);
-         * t4.hashCode(); // returns 0
+         * IntTuple.IntTuple4 t3 = IntTuple.of(0, 0, 0, 0);
+         * t3.hashCode(); // returns 923521
          * }</pre>
          *
          * @return a content-based hash code consistent with {@link #equals(Object)}
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             return 31 * result + _4;
         }
@@ -2789,6 +2806,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.toIntExact(sumToLong());
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return (long) _1 + _2 + _3 + _4 + _5;
@@ -2857,7 +2877,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return (int) IntegralMedian.of(_1, _2, _3, _4, _5);
+            return IntegralMedian.of(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -2955,15 +2975,15 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * IntTuple.IntTuple5 t2 = IntTuple.of(1, 2, 3, 4, 5);
          * boolean same = t1.hashCode() == t2.hashCode(); // true
          *
-         * IntTuple.IntTuple5 t4 = IntTuple.of(0, 0, 0, 0, 0);
-         * t4.hashCode(); // returns 0
+         * IntTuple.IntTuple5 t3 = IntTuple.of(0, 0, 0, 0, 0);
+         * t3.hashCode(); // returns 28629151
          * }</pre>
          *
          * @return a content-based hash code consistent with {@link #equals(Object)}
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             return 31 * result + _5;
@@ -3189,6 +3209,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.toIntExact(sumToLong());
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return (long) _1 + _2 + _3 + _4 + _5 + _6;
@@ -3251,7 +3274,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return (int) IntegralMedian.lower(_1, _2, _3, _4, _5, _6);
+            return IntegralMedian.lower(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3350,15 +3373,15 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * IntTuple.IntTuple6 t2 = IntTuple.of(1, 2, 3, 4, 5, 6);
          * boolean same = t1.hashCode() == t2.hashCode(); // true
          *
-         * IntTuple.IntTuple6 t4 = IntTuple.of(0, 0, 0, 0, 0, 0);
-         * t4.hashCode(); // returns 0
+         * IntTuple.IntTuple6 t3 = IntTuple.of(0, 0, 0, 0, 0, 0);
+         * t3.hashCode(); // returns 887503681
          * }</pre>
          *
          * @return a content-based hash code consistent with {@link #equals(Object)}
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -3590,6 +3613,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.toIntExact(sumToLong());
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7;
@@ -3652,7 +3678,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return (int) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7);
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -3759,14 +3785,14 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * // t1.hashCode() != t3.hashCode() (different element order)
          *
          * IntTuple.IntTuple7 zeros = IntTuple.of(0, 0, 0, 0, 0, 0, 0);
-         * // zeros.hashCode() == 0
+         * // zeros.hashCode() == 1742810335
          * }</pre>
          *
          * @return a content-based hash code consistent with {@link #equals(Object)}
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4001,6 +4027,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.toIntExact(sumToLong());
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8;
@@ -4063,7 +4092,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return (int) IntegralMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
+            return IntegralMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -4171,14 +4200,14 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * // t1.hashCode() != t3.hashCode() (different element order)
          *
          * IntTuple.IntTuple8 zeros = IntTuple.of(0, 0, 0, 0, 0, 0, 0, 0);
-         * // zeros.hashCode() == 0
+         * // zeros.hashCode() == -1807454463
          * }</pre>
          *
          * @return a content-based hash code consistent with {@link #equals(Object)}
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4419,6 +4448,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             return Math.toIntExact(sumToLong());
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public long sumToLong() {
             return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9;
@@ -4481,7 +4513,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return (int) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -4590,14 +4622,14 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * // t1.hashCode() != t3.hashCode() (different element order)
          *
          * IntTuple.IntTuple9 zeros = IntTuple.of(0, 0, 0, 0, 0, 0, 0, 0, 0);
-         * // zeros.hashCode() == 0
+         * // zeros.hashCode() == -196513505
          * }</pre>
          *
          * @return a content-based hash code consistent with {@link #equals(Object)}
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;

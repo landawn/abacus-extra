@@ -27,9 +27,9 @@ import com.landawn.abacus.util.CharTuple.CharTuple6;
 import com.landawn.abacus.util.CharTuple.CharTuple7;
 import com.landawn.abacus.util.CharTuple.CharTuple8;
 import com.landawn.abacus.util.CharTuple.CharTuple9;
+import com.landawn.abacus.util.stream.CharStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
-import com.landawn.abacus.util.stream.CharStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code char} values.
@@ -84,7 +84,7 @@ import com.landawn.abacus.util.stream.CharStream;
  * @see FloatTuple
  * @see DoubleTuple
  */
-@SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@SuppressWarnings("java:S116")
 @com.landawn.abacus.annotation.Immutable
 public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends PrimitiveTuple<TP>
         permits CharTuple0, CharTuple1, CharTuple2, CharTuple3, CharTuple4, CharTuple5, CharTuple6, CharTuple7, CharTuple8, CharTuple9 {
@@ -313,7 +313,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @param _7 the seventh char value
      * @param _8 the eighth char value
      * @return a new CharTuple.CharTuple8 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more char values
+     * @deprecated Prefer a record or class with named components for eight {@code char} values.
      */
     @Deprecated
     public static CharTuple8 of(final char _1, final char _2, final char _3, final char _4, final char _5, final char _6, final char _7, final char _8) {
@@ -345,7 +345,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @param _8 the eighth char value
      * @param _9 the ninth char value
      * @return a new CharTuple.CharTuple9 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more char values
+     * @deprecated Prefer a record or class with named components for nine {@code char} values.
      */
     @Deprecated
     public static CharTuple9 of(final char _1, final char _2, final char _3, final char _4, final char _5, final char _6, final char _7, final char _8,
@@ -358,8 +358,9 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * A null or empty array yields the shared empty tuple. Later writes to the array do
      * not change the tuple.
      *
-     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code CharTuple<?>}
-     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
+     * <p>Because the arity depends on the array length at runtime, this method returns
+     * {@code CharTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
+     * {@code of(...)} overload when the arity is known.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -425,6 +426,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @return the minimum char value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #max()
+     * @see #median()
      * @see #lowerMedian()
      */
     public abstract char min() throws NoSuchElementException;
@@ -458,6 +460,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @return the maximum char value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #min()
+     * @see #median()
      * @see #lowerMedian()
      */
     public abstract char max() throws NoSuchElementException;
@@ -801,9 +804,9 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * Returns an order-sensitive hash code. For a non-empty tuple, start with zero and
-     * apply {@code hash = 31 * hash + value} to each unsigned code unit in order using
-     * {@code int} arithmetic. The empty tuple has hash code {@code 1}.
+     * Returns an order-sensitive hash code consistent with {@link java.util.Arrays#hashCode(char[])}.
+     * Starting from seed {@code 1}, each unsigned code unit is combined in order via
+     * {@code hash = 31 * hash + value} using {@code int} arithmetic. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1338,7 +1341,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * CharTuple.CharTuple1 tuple = CharTuple.of('A');   // 'A' = 65
-         * int hash = tuple.hashCode();                      // 65
+         * int hash = tuple.hashCode();                      // 96
          *
          * // Equal tuples have equal hash codes
          * CharTuple.CharTuple1 t1 = CharTuple.of('Z');
@@ -1351,11 +1354,11 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * boolean diffHash = (t3.hashCode() != t4.hashCode()); // true
          * }</pre>
          *
-         * @return the {@code int} value of the single char element
+         * @return {@code 31 + _1}, consistent with {@link java.util.Arrays#hashCode(char[])}
          */
         @Override
         public int hashCode() {
-            return _1;
+            return 31 + _1;
         }
 
         /**
@@ -1662,7 +1665,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * char medianBoundary = boundary.lowerMedian();   // 'A'
          * }</pre>
          *
-         * @return {@code min(_1, _2)} in unsigned code-unit order
+         * @return the smaller of {@code _1} and {@code _2} in unsigned code-unit order
          */
         @Override
         public char lowerMedian() {
@@ -1889,7 +1892,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * CharTuple.CharTuple2 t1 = CharTuple.of('A', 'B');   // 'A'=65, 'B'=66
-         * int hash = t1.hashCode();                           // 31 * 65 + 66 = 2081
+         * int hash = t1.hashCode();                           // 3042
          *
          * // Equal tuples have equal hash codes
          * CharTuple.CharTuple2 t2 = CharTuple.of('A', 'B');
@@ -1904,7 +1907,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return 31 * _1 + _2;
+            return 31 * (31 + _1) + _2;
         }
 
         /**
@@ -2439,7 +2442,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * CharTuple.CharTuple3 t1 = CharTuple.of('A', 'B', 'C');   // 'A'=65, 'B'=66, 'C'=67
-         * int hash = t1.hashCode();                                // (31 * (31 * 65 + 66)) + 67 = 64578
+         * int hash = t1.hashCode();                                // 94369
          *
          * // Equal tuples have equal hash codes
          * CharTuple.CharTuple3 t2 = CharTuple.of('A', 'B', 'C');
@@ -2454,7 +2457,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             return 31 * result + _3;
         }
 
@@ -2747,6 +2750,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the lower-middle char value when the four elements are sorted
          * @see #min()
          * @see #max()
+         * @see #median()
          */
         @Override
         public char lowerMedian() {
@@ -2856,15 +2860,15 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: equal tuples produce equal hashCodes
          * CharTuple.CharTuple4 t1 = CharTuple.of('A', 'B', 'C', 'D');
          * CharTuple.CharTuple4 t2 = CharTuple.of('A', 'B', 'C', 'D');
-         * int h1 = t1.hashCode();              // returns 2001986
-         * int h2 = t2.hashCode();              // returns 2001986
+         * int h1 = t1.hashCode();              // returns 2925507
+         * int h2 = t2.hashCode();              // returns 2925507
          *
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
          * // Edge: different element order produces different hashCode
          * CharTuple.CharTuple4 t3 = CharTuple.of('D', 'C', 'B', 'A');
-         * int h3 = t3.hashCode();              // returns 2092286
+         * int h3 = t3.hashCode();              // returns 3015807
          *
          * // Edge: all same elements - hashCode is well-defined
          * CharTuple.CharTuple4 t4 = CharTuple.of('A', 'A', 'A', 'A');
@@ -2876,7 +2880,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             return 31 * result + _4;
         }
@@ -3173,6 +3177,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the middle char value when the five elements are sorted
          * @see #min()
          * @see #max()
+         * @see #median()
          */
         @Override
         public char lowerMedian() {
@@ -3283,15 +3288,15 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: equal tuples produce equal hashCodes
          * CharTuple.CharTuple5 t1 = CharTuple.of('A', 'B', 'C', 'D', 'E');
          * CharTuple.CharTuple5 t2 = CharTuple.of('A', 'B', 'C', 'D', 'E');
-         * int h1 = t1.hashCode();              // returns 62061635
-         * int h2 = t2.hashCode();              // returns 62061635
+         * int h1 = t1.hashCode();              // returns 90690786
+         * int h2 = t2.hashCode();              // returns 90690786
          *
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
          * // Edge: different element order produces different hashCode
          * CharTuple.CharTuple5 t3 = CharTuple.of('E', 'D', 'C', 'B', 'A');
-         * int h3 = t3.hashCode();              // returns 65815235
+         * int h3 = t3.hashCode();              // returns 94444386
          *
          * // Edge: all same elements - hashCode is well-defined
          * CharTuple.CharTuple5 t4 = CharTuple.of('A', 'A', 'A', 'A', 'A');
@@ -3302,7 +3307,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             return 31 * result + _5;
@@ -3604,6 +3609,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the lower-median char value when the six elements are sorted
          * @see #min()
          * @see #max()
+         * @see #median()
          */
         @Override
         public char lowerMedian() {
@@ -3715,15 +3721,15 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: equal tuples produce equal hashCodes
          * CharTuple.CharTuple6 t1 = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F');
          * CharTuple.CharTuple6 t2 = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F');
-         * int h1 = t1.hashCode();              // returns 1923910755
-         * int h2 = t2.hashCode();              // returns 1923910755
+         * int h1 = t1.hashCode();              // returns -1483552860
+         * int h2 = t2.hashCode();              // returns -1483552860
          *
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
          * // Edge: different element order produces different hashCode
          * CharTuple.CharTuple6 t3 = CharTuple.of('F', 'E', 'D', 'C', 'B', 'A');
-         * int h3 = t3.hashCode();              // returns 2069855805
+         * int h3 = t3.hashCode();              // returns -1337607810
          *
          * // Edge: all same elements - hashCode is well-defined
          * CharTuple.CharTuple6 t4 = CharTuple.of('A', 'A', 'A', 'A', 'A', 'A');
@@ -3734,7 +3740,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4041,6 +4047,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the lower-median char value when the seven elements are sorted
          * @see #min()
          * @see #max()
+         * @see #median()
          */
         @Override
         public char lowerMedian() {
@@ -4154,15 +4161,15 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: equal tuples produce equal hashCodes
          * CharTuple.CharTuple7 t1 = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G');
          * CharTuple.CharTuple7 t2 = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G');
-         * int h1 = t1.hashCode();              // returns -488308668
-         * int h2 = t2.hashCode();              // returns -488308668
+         * int h1 = t1.hashCode();              // returns 1254501667
+         * int h2 = t2.hashCode();              // returns 1254501667
          *
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
          * // Edge: different element order produces different hashCode
          * CharTuple.CharTuple7 t3 = CharTuple.of('G', 'F', 'E', 'D', 'C', 'B', 'A');
-         * int h3 = t3.hashCode();              // returns 658107716
+         * int h3 = t3.hashCode();              // returns -1894049245
          *
          * // Edge: all same elements - hashCode is well-defined
          * CharTuple.CharTuple7 t4 = CharTuple.of('A', 'A', 'A', 'A', 'A', 'A', 'A');
@@ -4173,7 +4180,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4487,6 +4494,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the lower-median char value when the eight elements are sorted
          * @see #min()
          * @see #max()
+         * @see #median()
          */
         @Override
         public char lowerMedian() {
@@ -4601,15 +4609,15 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: equal tuples produce equal hashCodes
          * CharTuple.CharTuple8 t1 = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H');
          * CharTuple.CharTuple8 t2 = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H');
-         * int h1 = t1.hashCode();              // returns 2042300548
-         * int h2 = t2.hashCode();              // returns 2042300548
+         * int h1 = t1.hashCode();              // returns 234846085
+         * int h2 = t2.hashCode();              // returns 234846085
          *
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
          * // Edge: different element order produces different hashCode
          * CharTuple.CharTuple8 t3 = CharTuple.of('H', 'G', 'F', 'E', 'D', 'C', 'B', 'A');
-         * int h3 = t3.hashCode();              // returns 1586400252
+         * int h3 = t3.hashCode();              // returns -221054211
          *
          * // Edge: all same elements - hashCode is well-defined
          * CharTuple.CharTuple8 t4 = CharTuple.of('A', 'A', 'A', 'A', 'A', 'A', 'A', 'A');
@@ -4620,7 +4628,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4940,6 +4948,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the lower-median char value when the nine elements are sorted
          * @see #min()
          * @see #max()
+         * @see #median()
          */
         @Override
         public char lowerMedian() {
@@ -5055,15 +5064,15 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: equal tuples produce equal hashCodes
          * CharTuple.CharTuple9 t1 = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I');
          * CharTuple.CharTuple9 t2 = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I');
-         * int h1 = t1.hashCode();              // returns -1113192379
-         * int h2 = t2.hashCode();              // returns -1113192379
+         * int h1 = t1.hashCode();              // returns -1309705884
+         * int h2 = t2.hashCode();              // returns -1309705884
          *
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
          * // Edge: different element order produces different hashCode
          * CharTuple.CharTuple9 t3 = CharTuple.of('I', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A');
-         * int h3 = t3.hashCode();              // returns -1508756667
+         * int h3 = t3.hashCode();              // returns -1705270172
          *
          * // Edge: all same elements - hashCode is well-defined
          * CharTuple.CharTuple9 t4 = CharTuple.of('A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A');
@@ -5074,7 +5083,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;

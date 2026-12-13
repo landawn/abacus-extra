@@ -27,9 +27,9 @@ import com.landawn.abacus.util.LongTuple.LongTuple6;
 import com.landawn.abacus.util.LongTuple.LongTuple7;
 import com.landawn.abacus.util.LongTuple.LongTuple8;
 import com.landawn.abacus.util.LongTuple.LongTuple9;
+import com.landawn.abacus.util.stream.LongStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
-import com.landawn.abacus.util.stream.LongStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code long} values.
@@ -86,7 +86,7 @@ import com.landawn.abacus.util.stream.LongStream;
  * @see FloatTuple
  * @see DoubleTuple
  */
-@SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@SuppressWarnings("java:S116")
 @com.landawn.abacus.annotation.Immutable
 public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends PrimitiveTuple<TP>
         permits LongTuple0, LongTuple1, LongTuple2, LongTuple3, LongTuple4, LongTuple5, LongTuple6, LongTuple7, LongTuple8, LongTuple9 {
@@ -345,7 +345,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * @param _7 the seventh long value
      * @param _8 the eighth long value
      * @return a new LongTuple.LongTuple8 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more long values
+     * @deprecated Prefer a record or class with named components for eight {@code long} values.
      */
     @Deprecated
     public static LongTuple8 of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8) {
@@ -382,7 +382,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * @param _8 the eighth long value
      * @param _9 the ninth long value
      * @return a new LongTuple.LongTuple9 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more long values
+     * @deprecated Prefer a record or class with named components for nine {@code long} values.
      */
     @Deprecated
     public static LongTuple9 of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8,
@@ -395,8 +395,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * A null or empty array yields the shared empty tuple. Later writes to the array do
      * not change the tuple.
      *
-     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code LongTuple<?>}
-     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
+     * <p>Because the arity depends on the array length at runtime, this method returns
+     * {@code LongTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
+     * {@code of(...)} overload when the arity is known.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -460,6 +461,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * @return the minimum long value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #max()
+     * @see #median()
      * @see #lowerMedian()
      */
     public abstract long min() throws NoSuchElementException;
@@ -491,6 +493,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * @return the maximum long value in this tuple
      * @throws NoSuchElementException if the tuple is empty
      * @see #min()
+     * @see #median()
      * @see #lowerMedian()
      */
     public abstract long max() throws NoSuchElementException;
@@ -1345,21 +1348,21 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * <pre>{@code
          * LongTuple.LongTuple1 a = LongTuple.of(10L);
          * LongTuple.LongTuple1 b = LongTuple.of(10L);
-         * int ha = a.hashCode();   // == Long.hashCode(10L)
+         * int ha = a.hashCode();   // == 31 + Long.hashCode(10L)
          * int hb = b.hashCode();   // == ha (equal tuples have equal hash codes)
          *
          * LongTuple.LongTuple1 neg = LongTuple.of(-1L);
-         * int hn = neg.hashCode();   // == Long.hashCode(-1L)
+         * int hn = neg.hashCode();   // == 31 + Long.hashCode(-1L)
          *
          * LongTuple.LongTuple1 zero = LongTuple.of(0L);
-         * int hz = zero.hashCode();   // == Long.hashCode(0L)
+         * int hz = zero.hashCode();   // == 31 + Long.hashCode(0L)
          * }</pre>
          *
-         * @return the hash code of the single element
+         * @return {@code 31 + Long.hashCode(_1)}, consistent with {@link java.util.Arrays#hashCode(long[])}
          */
         @Override
         public int hashCode() {
-            return Long.hashCode(_1);
+            return 31 + Long.hashCode(_1);
         }
 
         /**
@@ -1601,8 +1604,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * Returns the statistical median of this pair: the arithmetic mean of both elements as a
          * {@code double}, computed without intermediate {@code long} overflow. The two values are summed
          * exactly before the single rounding to {@code double}, so the result is correctly rounded.
-         * Note that means with magnitude above {@code 2^53} cannot be represented with unit precision in
-         * {@code double}; use {@link #lowerMedian()} when exact {@code long} selection is required.
+         * Note that half-integer midpoints above {@code 2^52} and integer values above {@code 2^53}
+         * in magnitude may not be represented exactly in {@code double}; use {@link #lowerMedian()}
+         * when exact {@code long} selection is required.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1854,7 +1858,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * <pre>{@code
          * LongTuple.LongTuple2 a = LongTuple.of(3L, 4L);
          * LongTuple.LongTuple2 b = LongTuple.of(3L, 4L);
-         * int ha = a.hashCode();   // == 31 * Long.hashCode(3L) + Long.hashCode(4L)
+         * int ha = a.hashCode();   // == 31 * (31 + Long.hashCode(3L)) + Long.hashCode(4L)
          * int hb = b.hashCode();   // == ha (equal tuples have equal hash codes)
          *
          * // order matters: (3, 4) and (4, 3) have different hash codes
@@ -1862,14 +1866,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * int hc = c.hashCode();   // != ha
          *
          * LongTuple.LongTuple2 neg = LongTuple.of(-1L, -2L);
-         * int hn = neg.hashCode();   // == 31 * Long.hashCode(-1L) + Long.hashCode(-2L)
+         * int hn = neg.hashCode();   // == 31 * (31 + Long.hashCode(-1L)) + Long.hashCode(-2L)
          * }</pre>
          *
          * @return a content-based hash code consistent with {@link #equals(Object)}
          */
         @Override
         public int hashCode() {
-            return 31 * Long.hashCode(_1) + Long.hashCode(_2);
+            return 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
         }
 
         /**
@@ -2372,7 +2376,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * <pre>{@code
          * LongTuple.LongTuple3 a = LongTuple.of(1L, 2L, 3L);
          * LongTuple.LongTuple3 b = LongTuple.of(1L, 2L, 3L);
-         * int ha = a.hashCode();   // == (31 * (31 * Long.hashCode(1L) + Long.hashCode(2L))) + Long.hashCode(3L)
+         * int ha = a.hashCode();   // == 31 * (31 * (31 + Long.hashCode(1L)) + Long.hashCode(2L)) + Long.hashCode(3L)
          * int hb = b.hashCode();   // == ha (equal tuples have equal hash codes)
          *
          * // order matters: (1, 2, 3) and (3, 2, 1) have different hash codes
@@ -2387,7 +2391,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * Long.hashCode(_1) + Long.hashCode(_2);
+            int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
             return 31 * result + Long.hashCode(_3);
         }
 
@@ -2634,9 +2638,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         /**
          * Returns the statistical median of this quadruple: the arithmetic mean of the two middle
          * elements when sorted, as a {@code double}, computed without intermediate {@code long}
-         * overflow and rounded once. Note that means with magnitude above {@code 2^53} cannot be
-         * represented with unit precision in {@code double}; use {@link #lowerMedian()} when exact
-         * {@code long} selection is required.
+         * overflow and rounded once. Note that half-integer midpoints above {@code 2^52} and integer
+         * values above {@code 2^53} in magnitude may not be represented exactly in {@code double}; use
+         * {@link #lowerMedian()} when exact {@code long} selection is required.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -2785,7 +2789,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * Long.hashCode(_1) + Long.hashCode(_2);
+            int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
             result = 31 * result + Long.hashCode(_3);
             return 31 * result + Long.hashCode(_4);
         }
@@ -3194,7 +3198,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * Long.hashCode(_1) + Long.hashCode(_2);
+            int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
             result = 31 * result + Long.hashCode(_3);
             result = 31 * result + Long.hashCode(_4);
             return 31 * result + Long.hashCode(_5);
@@ -3453,7 +3457,10 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the statistical median of this 6-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle values when the six elements are sorted.
+         * the arithmetic mean of the two middle values when the six elements are sorted,
+         * computed without intermediate {@code long} overflow and rounded once. Half-integer midpoints
+         * above {@code 2^52} and integer values above {@code 2^53} in magnitude may not be represented
+         * exactly in {@code double}; use {@link #lowerMedian()} when exact {@code long} selection is required.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -3600,7 +3607,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * Long.hashCode(_1) + Long.hashCode(_2);
+            int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
             result = 31 * result + Long.hashCode(_3);
             result = 31 * result + Long.hashCode(_4);
             result = 31 * result + Long.hashCode(_5);
@@ -3852,7 +3859,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the statistical median of this 7-element tuple as a {@code double}:
-         * the middle value when the seven elements are sorted.
+         * the middle value when the seven elements are sorted. Note that {@code long} values with
+         * magnitude above {@code 2^53} may lose precision when converted to {@code double}; use
+         * {@link #lowerMedian()} for the exact {@code long} value.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -3966,16 +3975,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * <pre>{@code
          * LongTuple.LongTuple7 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
          * LongTuple.LongTuple7 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * assert t1.hashCode() == t2.hashCode(); // returns true  (equal tuples have equal hash codes)
-         * LongTuple.LongTuple7 t4 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * assert t4.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // returns true
+         * assert t1.hashCode() == t2.hashCode(); // passes (equal tuples have equal hash codes)
+         * LongTuple.LongTuple7 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L);
+         * assert t3.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // passes
          * }</pre>
          *
          * @return a hash code based on all seven elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * Long.hashCode(_1) + Long.hashCode(_2);
+            int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
             result = 31 * result + Long.hashCode(_3);
             result = 31 * result + Long.hashCode(_4);
             result = 31 * result + Long.hashCode(_5);
@@ -4227,7 +4236,10 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the statistical median of this 8-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle values when the eight elements are sorted.
+         * the arithmetic mean of the two middle values when the eight elements are sorted,
+         * computed without intermediate {@code long} overflow and rounded once. Half-integer midpoints
+         * above {@code 2^52} and integer values above {@code 2^53} in magnitude may not be represented
+         * exactly in {@code double}; use {@link #lowerMedian()} when exact {@code long} selection is required.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -4342,16 +4354,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * <pre>{@code
          * LongTuple.LongTuple8 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
          * LongTuple.LongTuple8 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * assert t1.hashCode() == t2.hashCode(); // returns true  (equal tuples have equal hash codes)
-         * LongTuple.LongTuple8 t4 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * assert t4.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // returns true
+         * assert t1.hashCode() == t2.hashCode(); // passes (equal tuples have equal hash codes)
+         * LongTuple.LongTuple8 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
+         * assert t3.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // passes
          * }</pre>
          *
          * @return a hash code based on all eight elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * Long.hashCode(_1) + Long.hashCode(_2);
+            int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
             result = 31 * result + Long.hashCode(_3);
             result = 31 * result + Long.hashCode(_4);
             result = 31 * result + Long.hashCode(_5);
@@ -4609,7 +4621,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the statistical median of this 9-element tuple as a {@code double}:
-         * the middle value when the nine elements are sorted.
+         * the middle value when the nine elements are sorted. Note that {@code long} values with
+         * magnitude above {@code 2^53} may lose precision when converted to {@code double}; use
+         * {@link #lowerMedian()} for the exact {@code long} value.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -4725,16 +4739,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * <pre>{@code
          * LongTuple.LongTuple9 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
          * LongTuple.LongTuple9 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * assert t1.hashCode() == t2.hashCode(); // returns true  (equal tuples have equal hash codes)
-         * LongTuple.LongTuple9 t4 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * assert t4.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // returns true
+         * assert t1.hashCode() == t2.hashCode(); // passes (equal tuples have equal hash codes)
+         * LongTuple.LongTuple9 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
+         * assert t3.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // passes
          * }</pre>
          *
          * @return a hash code based on all nine elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * Long.hashCode(_1) + Long.hashCode(_2);
+            int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
             result = 31 * result + Long.hashCode(_3);
             result = 31 * result + Long.hashCode(_4);
             result = 31 * result + Long.hashCode(_5);

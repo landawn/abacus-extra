@@ -4295,6 +4295,33 @@ class PointsTest {
             assertEquals(2.5, point.y(), 0.001);
             assertEquals(nested, point.value());
         }
+
+        @Test
+        void primitivePointRecordsImplementImmutableAndObjectPointAccessorsCarryMayReturnNull() throws NoSuchMethodException {
+            int primitiveRecords = 0;
+            int objectRecords = 0;
+
+            for (final Class<?> namespace : new Class<?>[] { D2.class, D3.class }) {
+                for (final Class<?> nested : namespace.getDeclaredClasses()) {
+                    if (!nested.isRecord()) {
+                        continue;
+                    }
+
+                    if (nested.getSimpleName().endsWith("ObjPoint")) {
+                        objectRecords++;
+                        assertFalse(Immutable.class.isAssignableFrom(nested), () -> nested.getName() + " should not implement Immutable");
+                        assertTrue(nested.getMethod("value").isAnnotationPresent(com.landawn.abacus.annotation.MayReturnNull.class),
+                                () -> nested.getName() + ".value() should be annotated with @MayReturnNull");
+                    } else {
+                        primitiveRecords++;
+                        assertTrue(Immutable.class.isAssignableFrom(nested), () -> nested.getName() + " should implement Immutable");
+                    }
+                }
+            }
+
+            assertEquals(32, primitiveRecords);
+            assertEquals(8, objectRecords);
+        }
     }
 
     @Nested

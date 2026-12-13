@@ -20,7 +20,7 @@ final class ArrayPrinter {
     private ArrayPrinter() {
     }
 
-    static String format(final Object[] array, final int dimensions) {
+    static String format1D(final Object[] array) {
         if (array == null) {
             return "null";
         } else if (array.length == 0) {
@@ -30,34 +30,72 @@ final class ArrayPrinter {
         final StringBuilder sb = Objectory.createStringBuilder();
 
         try {
-            if (dimensions == 1) {
-                appendObjects(sb, array, null);
-            } else if (dimensions == 2) {
-                appendRows(sb, array, ",\n ", null);
-            } else {
-                sb.append('[');
-                Traversal traversal = null;
-
-                for (int i = 0; i < array.length; i++) {
-                    if (i > 0) {
-                        sb.append(",\n ");
-                    }
-
-                    traversal = appendRows(sb, (Object[]) array[i], ",\n  ", traversal);
-                }
-
-                sb.append(']');
-            }
-
+            appendObjects(sb, array, null, null, null, null);
             return sb.toString();
         } finally {
             Objectory.recycle(sb);
         }
     }
 
-    private static Traversal appendRows(final StringBuilder sb, final Object[] rows, final String separator, Traversal traversal) {
+    static String format2D(final Object[] array) {
+        if (array == null) {
+            return "null";
+        } else if (array.length == 0) {
+            return "[]";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            appendRows(sb, array, ",\n ", array, null, null);
+            return sb.toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    static String format3D(final Object[][] array) {
+        if (array == null) {
+            return "null";
+        } else if (array.length == 0) {
+            return "[]";
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            sb.append('[');
+            Traversal traversal = null;
+
+            for (int i = 0; i < array.length; i++) {
+                if (i > 0) {
+                    sb.append(",\n ");
+                }
+
+                final Object[] plane = array[i];
+
+                // Catch covariant self-references (e.g., cube[0] = cube) immediately at the plane level.
+                if (plane == array) {
+                    sb.append("[...]");
+                } else {
+                    traversal = appendRows(sb, plane, ",\n  ", array, plane, traversal);
+                }
+            }
+
+            sb.append(']');
+            return sb.toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    private static Traversal appendRows(final StringBuilder sb, final Object[] rows, final String separator, final Object[] outer, final Object[] plane,
+            Traversal traversal) {
         if (rows == null) {
             sb.append("null");
+            return traversal;
+        } else if (rows.length == 0) {
+            sb.append("[]");
             return traversal;
         }
 
@@ -71,24 +109,37 @@ final class ArrayPrinter {
             final Object current = rows[i];
 
             if (current instanceof Object[] row) {
-                // Structural rows supply indentation only. Each array-valued element starts its own cycle check.
-                sb.append('[');
+                // Track structural ancestors (outer array, plane, and row) by reference so cycles
+                // back to enclosing levels terminate immediately without allocating Traversal on acyclic inputs.
+                if (row == outer || row == plane) {
+                    sb.append("[...]");
+                } else if (row.length == 0) {
+                    sb.append("[]");
+                } else {
+                    sb.append('[');
 
-                for (int j = 0; j < row.length; j++) {
-                    if (j > 0) {
-                        sb.append(", ");
+                    for (int j = 0; j < row.length; j++) {
+                        if (j > 0) {
+                            sb.append(", ");
+                        }
+
+                        final Object value = row[j];
+
+                        if (value instanceof Object[] nested) {
+                            if (nested.length == 0) {
+                                sb.append("[]");
+                            } else if (nested == row || nested == outer || nested == plane) {
+                                sb.append("[...]");
+                            } else {
+                                traversal = appendObjects(sb, nested, outer, plane, row, traversal);
+                            }
+                        } else {
+                            appendValue(sb, value);
+                        }
                     }
 
-                    final Object value = row[j];
-
-                    if (value instanceof Object[] nested) {
-                        traversal = appendObjects(sb, nested, traversal);
-                    } else {
-                        appendValue(sb, value);
-                    }
+                    sb.append(']');
                 }
-
-                sb.append(']');
             } else {
                 appendValue(sb, current);
             }
@@ -156,7 +207,8 @@ final class ArrayPrinter {
     }
 
     // Return the lazily allocated stack so flat inputs need no traversal state.
-    private static Traversal appendObjects(final StringBuilder sb, Object[] array, Traversal traversal) {
+    private static Traversal appendObjects(final StringBuilder sb, Object[] array, final Object[] ancestor0, final Object[] ancestor1, final Object[] ancestor2,
+            Traversal traversal) {
         int depth = 0;
         int index = 0;
         sb.append('[');
@@ -185,7 +237,7 @@ final class ArrayPrinter {
                 appendValue(sb, value);
             } else if (child.length == 0) {
                 sb.append("[]");
-            } else if (child == array || (depth > 0 && traversal.contains(child, depth))) {
+            } else if (child == array || child == ancestor0 || child == ancestor1 || child == ancestor2 || (depth > 0 && traversal.contains(child, depth))) {
                 sb.append("[...]");
             } else {
                 if (traversal == null) {
@@ -200,10 +252,11 @@ final class ArrayPrinter {
         }
     }
 
-    // Unbox known wrappers so StringBuilder can format them without a temporary string per element.
+    // Unbox known wrappers and append String directly so StringBuilder avoids redundant toString/String.valueOf dispatch.
     // Other values, including custom Number and CharSequence types, keep their own toString behavior.
     private static void appendScalar(final StringBuilder sb, final Object value) {
         switch (value) {
+            case String s -> sb.append(s);
             case Integer n -> sb.append(n.intValue());
             case Long n -> sb.append(n.longValue());
             case Double n -> sb.append(n.doubleValue());
@@ -227,75 +280,67 @@ final class ArrayPrinter {
 
         switch (value) {
             case boolean[] row -> {
-                for (int i = 0; i < row.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
+                if (row.length > 0) {
+                    sb.append(row[0]);
+                    for (int i = 1; i < row.length; i++) {
+                        sb.append(", ").append(row[i]);
                     }
-
-                    sb.append(row[i]);
                 }
             }
             case char[] row -> {
-                for (int i = 0; i < row.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
+                if (row.length > 0) {
+                    sb.append(row[0]);
+                    for (int i = 1; i < row.length; i++) {
+                        sb.append(", ").append(row[i]);
                     }
-
-                    sb.append(row[i]);
                 }
             }
             case byte[] row -> {
-                for (int i = 0; i < row.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
+                if (row.length > 0) {
+                    sb.append(row[0]);
+                    for (int i = 1; i < row.length; i++) {
+                        sb.append(", ").append(row[i]);
                     }
-
-                    sb.append(row[i]);
                 }
             }
             case short[] row -> {
-                for (int i = 0; i < row.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
+                if (row.length > 0) {
+                    sb.append(row[0]);
+                    for (int i = 1; i < row.length; i++) {
+                        sb.append(", ").append(row[i]);
                     }
-
-                    sb.append(row[i]);
                 }
             }
             case int[] row -> {
-                for (int i = 0; i < row.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
+                if (row.length > 0) {
+                    sb.append(row[0]);
+                    for (int i = 1; i < row.length; i++) {
+                        sb.append(", ").append(row[i]);
                     }
-
-                    sb.append(row[i]);
                 }
             }
             case long[] row -> {
-                for (int i = 0; i < row.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
+                if (row.length > 0) {
+                    sb.append(row[0]);
+                    for (int i = 1; i < row.length; i++) {
+                        sb.append(", ").append(row[i]);
                     }
-
-                    sb.append(row[i]);
                 }
             }
             case float[] row -> {
-                for (int i = 0; i < row.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
+                if (row.length > 0) {
+                    sb.append(row[0]);
+                    for (int i = 1; i < row.length; i++) {
+                        sb.append(", ").append(row[i]);
                     }
-
-                    sb.append(row[i]);
                 }
             }
             case double[] row -> {
-                for (int i = 0; i < row.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
+                if (row.length > 0) {
+                    sb.append(row[0]);
+                    for (int i = 1; i < row.length; i++) {
+                        sb.append(", ").append(row[i]);
                     }
-
-                    sb.append(row[i]);
                 }
             }
             default -> throw new AssertionError("Expected a primitive array");

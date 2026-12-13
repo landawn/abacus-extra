@@ -27,9 +27,9 @@ import com.landawn.abacus.util.ByteTuple.ByteTuple6;
 import com.landawn.abacus.util.ByteTuple.ByteTuple7;
 import com.landawn.abacus.util.ByteTuple.ByteTuple8;
 import com.landawn.abacus.util.ByteTuple.ByteTuple9;
+import com.landawn.abacus.util.stream.ByteStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
-import com.landawn.abacus.util.stream.ByteStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code byte} values.
@@ -84,7 +84,7 @@ import com.landawn.abacus.util.stream.ByteStream;
  * @see FloatTuple
  * @see DoubleTuple
  */
-@SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@SuppressWarnings("java:S116")
 @com.landawn.abacus.annotation.Immutable
 public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends PrimitiveTuple<TP>
         permits ByteTuple0, ByteTuple1, ByteTuple2, ByteTuple3, ByteTuple4, ByteTuple5, ByteTuple6, ByteTuple7, ByteTuple8, ByteTuple9 {
@@ -380,7 +380,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      * @param _7 the seventh byte value
      * @param _8 the eighth byte value
      * @return a new ByteTuple.ByteTuple8 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more byte values
+     * @deprecated Prefer a record or class with named components for eight {@code byte} values.
      */
     @Deprecated
     public static ByteTuple8 of(final byte _1, final byte _2, final byte _3, final byte _4, final byte _5, final byte _6, final byte _7, final byte _8) {
@@ -423,7 +423,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      * @param _8 the eighth byte value
      * @param _9 the ninth byte value
      * @return a new ByteTuple.ByteTuple9 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more byte values
+     * @deprecated Prefer a record or class with named components for nine {@code byte} values.
      */
     @Deprecated
     public static ByteTuple9 of(final byte _1, final byte _2, final byte _3, final byte _4, final byte _5, final byte _6, final byte _7, final byte _8,
@@ -436,8 +436,9 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      * A null or empty array yields the shared empty tuple. Later writes to the array do
      * not change the tuple.
      *
-     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code ByteTuple<?>}
-     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
+     * <p>Because the arity depends on the array length at runtime, this method returns
+     * {@code ByteTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
+     * {@code of(...)} overload when the arity is known.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -889,9 +890,9 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * Returns an order-sensitive hash code. For a non-empty tuple, start with zero and
-     * apply {@code hash = 31 * hash + value} to each signed element in order using
-     * {@code int} arithmetic. The empty tuple has hash code {@code 1}.
+     * Returns an order-sensitive hash code consistent with {@link java.util.Arrays#hashCode(byte[])}.
+     * Starting from seed {@code 1}, each signed element is combined in order via
+     * {@code hash = 31 * hash + value} using {@code int} arithmetic. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1422,19 +1423,19 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ByteTuple.of((byte) 10).hashCode();    // returns 10
-         * ByteTuple.of((byte) -1).hashCode();    // returns -1
+         * ByteTuple.of((byte) 10).hashCode();    // returns 41
+         * ByteTuple.of((byte) -1).hashCode();    // returns 30
          *
          * // boundary values
-         * ByteTuple.of(Byte.MIN_VALUE).hashCode();   // returns -128
-         * ByteTuple.of(Byte.MAX_VALUE).hashCode();   // returns 127
+         * ByteTuple.of(Byte.MIN_VALUE).hashCode();   // returns -97
+         * ByteTuple.of(Byte.MAX_VALUE).hashCode();   // returns 158
          * }</pre>
          *
-         * @return the single byte element widened to an {@code int} (sign-extended)
+         * @return {@code 31 + _1}, consistent with {@link java.util.Arrays#hashCode(byte[])}
          */
         @Override
         public int hashCode() {
-            return _1;
+            return 31 + _1;
         }
 
         /**
@@ -1931,20 +1932,20 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // hashCode = 31 * _1 + _2
-         * ByteTuple.of((byte) 10, (byte) 20).hashCode();   // returns 31 * 10 + 20 = 330
-         * ByteTuple.of((byte) 0, (byte) 0).hashCode();     // returns 0
+         * // hashCode = 31 * (31 + _1) + _2
+         * ByteTuple.of((byte) 10, (byte) 20).hashCode();   // returns 1291
+         * ByteTuple.of((byte) 0, (byte) 0).hashCode();     // returns 961
          *
          * // order matters: different order yields different hash
-         * ByteTuple.of((byte) 3, (byte) 7).hashCode();     // returns 31 * 3 + 7 = 100
-         * ByteTuple.of((byte) 7, (byte) 3).hashCode();     // returns 31 * 7 + 3 = 220
+         * ByteTuple.of((byte) 3, (byte) 7).hashCode();     // returns 1061
+         * ByteTuple.of((byte) 7, (byte) 3).hashCode();     // returns 1181
          * }</pre>
          *
          * @return a hash code value calculated from both elements
          */
         @Override
         public int hashCode() {
-            return 31 * _1 + _2;
+            return 31 * (31 + _1) + _2;
         }
 
         /**
@@ -2448,20 +2449,20 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // hashCode = (31 * (31 * _1 + _2)) + _3
-         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3).hashCode();   // returns (31 * (31 * 1 + 2)) + 3 = 1026
-         * ByteTuple.of((byte) 0, (byte) 0, (byte) 0).hashCode();   // returns 0
+         * // hashCode = 31 * (31 * (31 + _1) + _2) + _3
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3).hashCode();   // returns 30817
+         * ByteTuple.of((byte) 0, (byte) 0, (byte) 0).hashCode();   // returns 29791
          *
          * // different order yields different hash
-         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3).hashCode();   // returns 1026
-         * ByteTuple.of((byte) 3, (byte) 2, (byte) 1).hashCode();   // returns (31 * (31 * 3 + 2)) + 1 = 2946
+         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3).hashCode();   // returns 30817
+         * ByteTuple.of((byte) 3, (byte) 2, (byte) 1).hashCode();   // returns 32737
          * }</pre>
          *
          * @return a hash code value calculated from all three elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             return 31 * result + _3;
         }
 
@@ -2829,14 +2830,14 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * boolean sameHash = (t1.hashCode() == t2.hashCode()); // returns true
          *
          * ByteTuple.ByteTuple4 t3 = ByteTuple.of((byte) 4, (byte) 3, (byte) 2, (byte) 1);
-         * boolean diffHash = (t1.hashCode() == t3.hashCode());   // returns false (order matters)
+         * boolean diffHash = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
          * }</pre>
          *
          * @return a hash code value calculated from all four elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             return 31 * result + _4;
         }
@@ -3214,14 +3215,14 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * boolean sameHash = (t1.hashCode() == t2.hashCode()); // returns true
          *
          * ByteTuple.ByteTuple5 t3 = ByteTuple.of((byte) 5, (byte) 4, (byte) 3, (byte) 2, (byte) 1);
-         * boolean diffHash = (t1.hashCode() == t3.hashCode());   // returns false (order matters)
+         * boolean diffHash = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
          * }</pre>
          *
          * @return a hash code value calculated from all five elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             return 31 * result + _5;
@@ -3605,14 +3606,14 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * boolean sameHash = (t1.hashCode() == t2.hashCode()); // returns true
          *
          * ByteTuple.ByteTuple6 t3 = ByteTuple.of((byte) 6, (byte) 5, (byte) 4, (byte) 3, (byte) 2, (byte) 1);
-         * boolean diffHash = (t1.hashCode() == t3.hashCode());   // returns false (order matters)
+         * boolean diffHash = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
          * }</pre>
          *
          * @return a hash code value calculated from all six elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4020,7 +4021,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * // different element order typically produces a different hash code
          * ByteTuple.ByteTuple7 t3 = ByteTuple.of((byte) 7, (byte) 6, (byte) 5, (byte) 4, (byte) 3, (byte) 2, (byte) 1);
-         * boolean diffHash = t1.hashCode() == t3.hashCode();   // returns false
+         * boolean diffHash = t1.hashCode() != t3.hashCode();   // returns true
          *
          * // negative values produce a well-defined int hash code
          * ByteTuple.ByteTuple7 tNeg = ByteTuple.of((byte) -1, (byte) -2, (byte) -3, (byte) -4, (byte) -5, (byte) -6, (byte) -7);
@@ -4031,7 +4032,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4459,7 +4460,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * // different element order typically produces a different hash code
          * ByteTuple.ByteTuple8 t3 = ByteTuple.of((byte) 8, (byte) 7, (byte) 6, (byte) 5, (byte) 4, (byte) 3, (byte) 2, (byte) 1);
-         * boolean diffHash = t1.hashCode() == t3.hashCode();   // returns false
+         * boolean diffHash = t1.hashCode() != t3.hashCode();   // returns true
          *
          * // negative values produce a well-defined int hash code, distinct from positive counterpart
          * ByteTuple.ByteTuple8 tNeg = ByteTuple.of((byte) -1, (byte) -2, (byte) -3, (byte) -4, (byte) -5, (byte) -6, (byte) -7, (byte) -8);
@@ -4470,7 +4471,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4911,7 +4912,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          *
          * // different element order typically produces a different hash code
          * ByteTuple.ByteTuple9 t3 = ByteTuple.of((byte) 9, (byte) 8, (byte) 7, (byte) 6, (byte) 5, (byte) 4, (byte) 3, (byte) 2, (byte) 1);
-         * boolean diffHash = t1.hashCode() == t3.hashCode();   // returns false
+         * boolean diffHash = t1.hashCode() != t3.hashCode();   // returns true
          *
          * // negative values produce a well-defined int hash code, distinct from positive counterpart
          * ByteTuple.ByteTuple9 tNeg = ByteTuple.of((byte) -1, (byte) -2, (byte) -3, (byte) -4, (byte) -5,
@@ -4923,7 +4924,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;

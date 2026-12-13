@@ -27,9 +27,9 @@ import com.landawn.abacus.util.ShortTuple.ShortTuple6;
 import com.landawn.abacus.util.ShortTuple.ShortTuple7;
 import com.landawn.abacus.util.ShortTuple.ShortTuple8;
 import com.landawn.abacus.util.ShortTuple.ShortTuple9;
+import com.landawn.abacus.util.stream.ShortStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
-import com.landawn.abacus.util.stream.ShortStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code short} values.
@@ -84,7 +84,7 @@ import com.landawn.abacus.util.stream.ShortStream;
  * @see FloatTuple
  * @see DoubleTuple
  */
-@SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@SuppressWarnings("java:S116")
 @com.landawn.abacus.annotation.Immutable
 public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends PrimitiveTuple<TP>
         permits ShortTuple0, ShortTuple1, ShortTuple2, ShortTuple3, ShortTuple4, ShortTuple5, ShortTuple6, ShortTuple7, ShortTuple8, ShortTuple9 {
@@ -359,7 +359,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @param _7 the seventh short value
      * @param _8 the eighth short value
      * @return a new ShortTuple.ShortTuple8 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more short values
+     * @deprecated Prefer a record or class with named components for eight {@code short} values.
      */
     @Deprecated
     public static ShortTuple8 of(final short _1, final short _2, final short _3, final short _4, final short _5, final short _6, final short _7,
@@ -400,7 +400,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @param _8 the eighth short value
      * @param _9 the ninth short value
      * @return a new ShortTuple.ShortTuple9 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more short values
+     * @deprecated Prefer a record or class with named components for nine {@code short} values.
      */
     @Deprecated
     public static ShortTuple9 of(final short _1, final short _2, final short _3, final short _4, final short _5, final short _6, final short _7, final short _8,
@@ -413,8 +413,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * A null or empty array yields the shared empty tuple. Later writes to the array do
      * not change the tuple.
      *
-     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code ShortTuple<?>}
-     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
+     * <p>Because the arity depends on the array length at runtime, this method returns
+     * {@code ShortTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
+     * {@code of(...)} overload when the arity is known.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -857,9 +858,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * Returns an order-sensitive hash code. For a non-empty tuple, start with zero and
-     * apply {@code hash = 31 * hash + value} to each signed element in order using
-     * {@code int} arithmetic. The empty tuple has hash code {@code 1}.
+     * Returns an order-sensitive hash code consistent with {@link java.util.Arrays#hashCode(short[])}.
+     * Starting from seed {@code 1}, each signed element is combined in order via
+     * {@code hash = 31 * hash + value} using {@code int} arithmetic. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -873,7 +874,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      *
      * // Edge: single-element tuple
      * ShortTuple.ShortTuple1 t1 = ShortTuple.of((short) 0);
-     * t1.hashCode();                     // returns 0
+     * t1.hashCode();                     // returns 31
      * }</pre>
      *
      * @return a hash code value for this tuple
@@ -1393,13 +1394,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 7);
-         * int h = t.hashCode();   // returns 7
+         * int h = t.hashCode();   // returns 38
          *
          * ShortTuple.ShortTuple1 neg = ShortTuple.of((short) -3);
-         * int nh = neg.hashCode();   // returns -3
+         * int nh = neg.hashCode();   // returns 28
          *
          * ShortTuple.ShortTuple1 zero = ShortTuple.of((short) 0);
-         * int zh = zero.hashCode();   // returns 0
+         * int zh = zero.hashCode();   // returns 31
          *
          * // Equal tuples have equal hash codes
          * ShortTuple.ShortTuple1 a = ShortTuple.of((short) 10);
@@ -1407,11 +1408,11 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * // a.hashCode() == b.hashCode()  -> true
          * }</pre>
          *
-         * @return the single short element widened to an {@code int} (sign-extended)
+         * @return {@code 31 + _1}, consistent with {@link java.util.Arrays#hashCode(short[])}
          */
         @Override
         public int hashCode() {
-            return _1;
+            return 31 + _1;
         }
 
         /**
@@ -1925,23 +1926,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 1, (short) 2);
-         * int h = t.hashCode();   // returns 31 * 1 + 2 == 33
+         * int h = t.hashCode();   // returns 994
          *
          * ShortTuple.ShortTuple2 same = ShortTuple.of((short) 1, (short) 2);
          * // t.hashCode() == same.hashCode()  -> true
          *
          * ShortTuple.ShortTuple2 diff = ShortTuple.of((short) 2, (short) 1);
-         * // t.hashCode() != diff.hashCode()  -> likely true (order matters)
+         * // t.hashCode() != diff.hashCode()  -> true (order matters)
          *
          * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -1, (short) -2);
-         * int nh = neg.hashCode();   // returns 31 * (-1) + (-2) == -33
+         * int nh = neg.hashCode();   // returns 928
          * }</pre>
          *
          * @return a hash code value calculated from both elements
          */
         @Override
         public int hashCode() {
-            return 31 * _1 + _2;
+            return 31 * (31 + _1) + _2;
         }
 
         /**
@@ -2452,23 +2453,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * int h = t.hashCode();   // returns (31 * (31 * 1 + 2)) + 3 == 1026
+         * int h = t.hashCode();   // returns 30817
          *
          * ShortTuple.ShortTuple3 same = ShortTuple.of((short) 1, (short) 2, (short) 3);
          * // t.hashCode() == same.hashCode()  -> true
          *
          * ShortTuple.ShortTuple3 diff = ShortTuple.of((short) 3, (short) 2, (short) 1);
-         * // t.hashCode() != diff.hashCode()  -> likely true (order matters)
+         * // t.hashCode() != diff.hashCode()  -> true (order matters)
          *
          * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * int nh = neg.hashCode();   // returns (31 * (31 * (-1) + (-2))) + (-3) == -1026
+         * int nh = neg.hashCode();   // returns 28765
          * }</pre>
          *
          * @return a hash code value calculated from all three elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             return 31 * result + _3;
         }
 
@@ -2821,14 +2822,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * ShortTuple.ShortTuple4 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
          * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
          * boolean same = t1.hashCode() == t2.hashCode(); // true
-         *
          * }</pre>
          *
          * @return a hash code value calculated from all four elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             return 31 * result + _4;
         }
@@ -3181,14 +3181,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * ShortTuple.ShortTuple5 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
          * ShortTuple.ShortTuple5 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
          * boolean same = t1.hashCode() == t2.hashCode(); // true
-         *
          * }</pre>
          *
          * @return a hash code value calculated from all five elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             return 31 * result + _5;
@@ -3547,14 +3546,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * ShortTuple.ShortTuple6 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
          * ShortTuple.ShortTuple6 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
          * boolean same = t1.hashCode() == t2.hashCode(); // true
-         *
          * }</pre>
          *
          * @return a hash code value calculated from all six elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -3848,7 +3846,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * ShortTuple.ShortTuple7 r2 = t2.reversed();   // returns (5, 4, 3, 2, 1, 0, -1)
          *
          * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)3, (short)3, (short)3, (short)3, (short)3, (short)3, (short)3);
-         * ShortTuple.ShortTuple7 r3 = t3.reversed();   // returns (3, 3, 3, 3, 3, 3, 3) (identical, all same)
+         * ShortTuple.ShortTuple7 r3 = t3.reversed();   // returns (3, 3, 3, 3, 3, 3, 3) (equal to original)
          *
          * ShortTuple.ShortTuple7 t4 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, Short.MAX_VALUE);
          * ShortTuple.ShortTuple7 r4 = t4.reversed();   // r4._1 == Short.MAX_VALUE, r4._7 == Short.MIN_VALUE
@@ -3929,17 +3927,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * boolean same = t1.hashCode() == t2.hashCode(); // true
          *
          * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean diff = (t1.hashCode() == t3.hashCode());   // returns false (order matters)
+         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
          *
          * ShortTuple.ShortTuple7 t4 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int h = t4.hashCode();   // returns 0 (all-zero tuple)
+         * int h = t4.hashCode();   // returns 1742810335 (all-zero tuple)
          * }</pre>
          *
          * @return a hash code value calculated from all seven elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4248,7 +4246,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * ShortTuple.ShortTuple8 r2 = t2.reversed();   // returns (6, 5, 4, 3, 2, 1, 0, -1)
          *
          * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)3, (short)3, (short)3, (short)3, (short)3, (short)3, (short)3, (short)3);
-         * ShortTuple.ShortTuple8 r3 = t3.reversed();   // returns (3, 3, 3, 3, 3, 3, 3, 3) (identical, all same)
+         * ShortTuple.ShortTuple8 r3 = t3.reversed();   // returns (3, 3, 3, 3, 3, 3, 3, 3) (equal to original)
          *
          * ShortTuple.ShortTuple8 t4 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, Short.MAX_VALUE);
          * ShortTuple.ShortTuple8 r4 = t4.reversed();   // r4._1 == Short.MAX_VALUE, r4._8 == Short.MIN_VALUE
@@ -4330,17 +4328,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * boolean same = t1.hashCode() == t2.hashCode(); // true
          *
          * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)8, (short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean diff = (t1.hashCode() == t3.hashCode());   // returns false (order matters)
+         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
          *
          * ShortTuple.ShortTuple8 t4 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int h = t4.hashCode();   // returns 0 (all-zero tuple)
+         * int h = t4.hashCode();   // returns -1807454463 (all-zero tuple)
          * }</pre>
          *
          * @return a hash code value calculated from all eight elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;
@@ -4656,7 +4654,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * ShortTuple.ShortTuple9 r2 = t2.reversed();   // returns (7, 6, 5, 4, 3, 2, 1, 0, -1)
          *
          * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * ShortTuple.ShortTuple9 r3 = t3.reversed();   // returns (0, 0, 0, 0, 0, 0, 0, 0, 0) (identical, all zero)
+         * ShortTuple.ShortTuple9 r3 = t3.reversed();   // returns (0, 0, 0, 0, 0, 0, 0, 0, 0) (equal to original)
          *
          * ShortTuple.ShortTuple9 t4 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, Short.MAX_VALUE);
          * ShortTuple.ShortTuple9 r4 = t4.reversed();   // r4._1 == Short.MAX_VALUE, r4._9 == Short.MIN_VALUE
@@ -4739,17 +4737,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * boolean same = t1.hashCode() == t2.hashCode(); // true
          *
          * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)9, (short)8, (short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean diff = (t1.hashCode() == t3.hashCode());   // returns false (order matters)
+         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
          *
          * ShortTuple.ShortTuple9 t4 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int h = t4.hashCode();   // returns 0 (all-zero tuple)
+         * int h = t4.hashCode();   // returns -196513505 (all-zero tuple)
          * }</pre>
          *
          * @return a hash code value calculated from all nine elements
          */
         @Override
         public int hashCode() {
-            int result = 31 * _1 + _2;
+            int result = 31 * (31 + _1) + _2;
             result = 31 * result + _3;
             result = 31 * result + _4;
             result = 31 * result + _5;

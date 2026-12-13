@@ -59,7 +59,22 @@ class PrimitiveTupleTest {
 
             for (final PrimitiveTuple<?> empty : List.<PrimitiveTuple<?>> of(booleans, bytes, chars, shorts, ints, longs, floats, doubles)) {
                 assertEquals(0, empty.arity());
+                assertTrue(empty.isEmpty());
                 assertEquals("()", empty.toString());
+            }
+        }
+
+        @Test
+        void isEmptyMatchesZeroArityAcrossAllTupleFamilies() {
+            for (final PrimitiveTuple<?> empty : List.<PrimitiveTuple<?>> of(BooleanTuple.of(), ByteTuple.of(), CharTuple.of(), ShortTuple.of(), IntTuple.of(),
+                    LongTuple.of(), FloatTuple.of(), DoubleTuple.of())) {
+                assertTrue(empty.isEmpty());
+            }
+
+            for (final PrimitiveTuple<?> nonEmpty : List.<PrimitiveTuple<?>> of(BooleanTuple.of(true), ByteTuple.of((byte) 1), CharTuple.of('a'),
+                    ShortTuple.of((short) 1), IntTuple.of(1), LongTuple.of(1L), FloatTuple.of(1.0f), DoubleTuple.of(1.0d), IntTuple.of(1, 2),
+                    DoubleTuple.of(1.0, 2.0, 3.0))) {
+                assertFalse(nonEmpty.isEmpty());
             }
         }
 

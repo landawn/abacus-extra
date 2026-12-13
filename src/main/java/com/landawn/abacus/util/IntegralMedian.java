@@ -16,131 +16,300 @@ package com.landawn.abacus.util;
 
 /**
  * Selects the middle values of fixed-arity integral tuples without sorting a temporary array.
- * Widening to long preserves the order and value of every integral input. Floating-point
- * tuples use a separate comparison strategy for NaN and signed zero.
+ * Both {@code int} and {@code long} overloads are provided so narrower primitive tuples
+ * ({@code byte}, {@code char}, {@code short}, {@code int}) avoid unnecessary widening to {@code long}.
+ * Floating-point tuples use {@link FloatingMedian} for {@code NaN} and signed-zero ordering.
  *
- * <p>Each even arity selects two middle values in either order. Separate helpers return
- * the two candidates without allocating a pair or narrowing either long. Inserting one
- * extra element leaves the median between those two values, so for odd arities it suffices
- * to take the median of the two candidates and that extra element.</p>
+ * <p>Each even arity computes the pair minima and maxima in a single pass and reduces them to the
+ * two middle candidates without allocating a pair. Inserting one extra element leaves the median
+ * between those two candidates, so odd arities take the median of the two candidates and the extra
+ * element.</p>
  */
 final class IntegralMedian {
     private IntegralMedian() {
     }
 
-    static long of(final long a, final long b, final long c) {
-        return Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+    static int of(final int _1, final int _2, final int _3) {
+        return Math.max(Math.min(_1, _2), Math.min(Math.max(_1, _2), _3));
+    }
+
+    static long of(final long _1, final long _2, final long _3) {
+        return Math.max(Math.min(_1, _2), Math.min(Math.max(_1, _2), _3));
     }
 
     static double of(final int _1, final int _2, final int _3, final int _4) {
-        // Both candidates are widened ints, so their sum fits in a long.
-        return (firstMiddle(_1, _2, _3, _4) + secondMiddle(_1, _2, _3, _4)) / 2d;
+        final int lo1 = Math.min(_1, _2);
+        final int hi1 = Math.max(_1, _2);
+        final int lo2 = Math.min(_3, _4);
+        final int hi2 = Math.max(_3, _4);
+        // Both candidates are widened ints, so their sum fits in a long without overflow.
+        return ((long) Math.max(lo1, lo2) + Math.min(hi1, hi2)) / 2d;
     }
 
     static double of(final long _1, final long _2, final long _3, final long _4) {
-        return IntegralMean.ofPair(firstMiddle(_1, _2, _3, _4), secondMiddle(_1, _2, _3, _4));
+        final long lo1 = Math.min(_1, _2);
+        final long hi1 = Math.max(_1, _2);
+        final long lo2 = Math.min(_3, _4);
+        final long hi2 = Math.max(_3, _4);
+        return IntegralMean.ofPair(Math.max(lo1, lo2), Math.min(hi1, hi2));
+    }
+
+    static int lower(final int _1, final int _2, final int _3, final int _4) {
+        final int lo1 = Math.min(_1, _2);
+        final int hi1 = Math.max(_1, _2);
+        final int lo2 = Math.min(_3, _4);
+        final int hi2 = Math.max(_3, _4);
+        return Math.min(Math.max(lo1, lo2), Math.min(hi1, hi2));
     }
 
     static long lower(final long _1, final long _2, final long _3, final long _4) {
-        return Math.min(firstMiddle(_1, _2, _3, _4), secondMiddle(_1, _2, _3, _4));
+        final long lo1 = Math.min(_1, _2);
+        final long hi1 = Math.max(_1, _2);
+        final long lo2 = Math.min(_3, _4);
+        final long hi2 = Math.max(_3, _4);
+        return Math.min(Math.max(lo1, lo2), Math.min(hi1, hi2));
+    }
+
+    static int of(final int _1, final int _2, final int _3, final int _4, final int _5) {
+        final int lo1 = Math.min(_1, _2);
+        final int hi1 = Math.max(_1, _2);
+        final int lo2 = Math.min(_3, _4);
+        final int hi2 = Math.max(_3, _4);
+        return of(Math.max(lo1, lo2), Math.min(hi1, hi2), _5);
     }
 
     static long of(final long _1, final long _2, final long _3, final long _4, final long _5) {
-        return of(firstMiddle(_1, _2, _3, _4), secondMiddle(_1, _2, _3, _4), _5);
+        final long lo1 = Math.min(_1, _2);
+        final long hi1 = Math.max(_1, _2);
+        final long lo2 = Math.min(_3, _4);
+        final long hi2 = Math.max(_3, _4);
+        return of(Math.max(lo1, lo2), Math.min(hi1, hi2), _5);
     }
 
-    // Drop the smaller minimum and larger maximum of two pairs.
-    private static long firstMiddle(final long _1, final long _2, final long _3, final long _4) {
-        return Math.max(Math.min(_1, _2), Math.min(_3, _4));
-    }
-
-    private static long secondMiddle(final long _1, final long _2, final long _3, final long _4) {
-        return Math.min(Math.max(_1, _2), Math.max(_3, _4));
-    }
-
+    // For 6 elements split into 3 sorted pairs (lo_i <= hi_i), discarding the smallest minimum
+    // and largest maximum leaves the 2 largest minima and 2 smallest maxima. Computing all pair
+    // splits and the 2-of-3 order statistics in one pass avoids repeating pair min/max work.
     static double of(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6) {
-        // Both candidates are widened ints, so their sum fits in a long.
-        return (firstMiddle(_1, _2, _3, _4, _5, _6) + secondMiddle(_1, _2, _3, _4, _5, _6)) / 2d;
+        final int lo1 = Math.min(_1, _2);
+        final int hi1 = Math.max(_1, _2);
+        final int lo2 = Math.min(_3, _4);
+        final int hi2 = Math.max(_3, _4);
+        final int lo3 = Math.min(_5, _6);
+        final int hi3 = Math.max(_5, _6);
+
+        final int lo12Min = Math.min(lo1, lo2);
+        final int lo12Max = Math.max(lo1, lo2);
+        final int largestLo = Math.max(lo12Max, lo3);
+        final int secondLargestLo = Math.max(lo12Min, Math.min(lo12Max, lo3));
+
+        final int hi12Min = Math.min(hi1, hi2);
+        final int hi12Max = Math.max(hi1, hi2);
+        final int smallestHi = Math.min(hi12Min, hi3);
+        final int secondSmallestHi = Math.min(hi12Max, Math.max(hi12Min, hi3));
+
+        // Both candidates are widened ints, so their sum fits in a long without overflow.
+        return ((long) Math.max(secondLargestLo, smallestHi) + Math.min(secondSmallestHi, largestLo)) / 2d;
     }
 
     static double of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6) {
-        return IntegralMean.ofPair(firstMiddle(_1, _2, _3, _4, _5, _6), secondMiddle(_1, _2, _3, _4, _5, _6));
+        final long lo1 = Math.min(_1, _2);
+        final long hi1 = Math.max(_1, _2);
+        final long lo2 = Math.min(_3, _4);
+        final long hi2 = Math.max(_3, _4);
+        final long lo3 = Math.min(_5, _6);
+        final long hi3 = Math.max(_5, _6);
+
+        final long lo12Min = Math.min(lo1, lo2);
+        final long lo12Max = Math.max(lo1, lo2);
+        final long largestLo = Math.max(lo12Max, lo3);
+        final long secondLargestLo = Math.max(lo12Min, Math.min(lo12Max, lo3));
+
+        final long hi12Min = Math.min(hi1, hi2);
+        final long hi12Max = Math.max(hi1, hi2);
+        final long smallestHi = Math.min(hi12Min, hi3);
+        final long secondSmallestHi = Math.min(hi12Max, Math.max(hi12Min, hi3));
+
+        return IntegralMean.ofPair(Math.max(secondLargestLo, smallestHi), Math.min(secondSmallestHi, largestLo));
+    }
+
+    static int lower(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6) {
+        return select6(_1, _2, _3, _4, _5, _6, 0, false);
     }
 
     static long lower(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6) {
-        return Math.min(firstMiddle(_1, _2, _3, _4, _5, _6), secondMiddle(_1, _2, _3, _4, _5, _6));
+        return select6(_1, _2, _3, _4, _5, _6, 0L, false);
+    }
+
+    static int of(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7) {
+        return select6(_1, _2, _3, _4, _5, _6, _7, true);
     }
 
     static long of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7) {
-        return of(firstMiddle(_1, _2, _3, _4, _5, _6), secondMiddle(_1, _2, _3, _4, _5, _6), _7);
+        return select6(_1, _2, _3, _4, _5, _6, _7, true);
     }
 
-    // Drop the smallest minimum and largest maximum of three pairs. This leaves
-    // the two largest minima and two smallest maxima, each forming a sorted pair.
-    // As for four inputs, take the larger low and the smaller high of these pairs.
-    private static long firstMiddle(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6) {
+    private static int select6(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int extra, final boolean withExtra) {
+        final int lo1 = Math.min(_1, _2);
+        final int hi1 = Math.max(_1, _2);
+        final int lo2 = Math.min(_3, _4);
+        final int hi2 = Math.max(_3, _4);
+        final int lo3 = Math.min(_5, _6);
+        final int hi3 = Math.max(_5, _6);
+
+        final int lo12Min = Math.min(lo1, lo2);
+        final int lo12Max = Math.max(lo1, lo2);
+        final int largestLo = Math.max(lo12Max, lo3);
+        final int secondLargestLo = Math.max(lo12Min, Math.min(lo12Max, lo3));
+
+        final int hi12Min = Math.min(hi1, hi2);
+        final int hi12Max = Math.max(hi1, hi2);
+        final int smallestHi = Math.min(hi12Min, hi3);
+        final int secondSmallestHi = Math.min(hi12Max, Math.max(hi12Min, hi3));
+
+        final int first = Math.max(secondLargestLo, smallestHi);
+        final int second = Math.min(secondSmallestHi, largestLo);
+        return withExtra ? of(first, second, extra) : Math.min(first, second);
+    }
+
+    private static long select6(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long extra,
+            final boolean withExtra) {
         final long lo1 = Math.min(_1, _2);
-        final long lo2 = Math.min(_3, _4);
-        final long lo3 = Math.min(_5, _6);
-        final long secondLargestLo = of(lo1, lo2, lo3);
-        final long smallestHi = Math.min(Math.min(Math.max(_1, _2), Math.max(_3, _4)), Math.max(_5, _6));
-
-        return Math.max(secondLargestLo, smallestHi);
-    }
-
-    private static long secondMiddle(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6) {
         final long hi1 = Math.max(_1, _2);
+        final long lo2 = Math.min(_3, _4);
         final long hi2 = Math.max(_3, _4);
+        final long lo3 = Math.min(_5, _6);
         final long hi3 = Math.max(_5, _6);
-        final long secondSmallestHi = of(hi1, hi2, hi3);
-        final long largestLo = Math.max(Math.max(Math.min(_1, _2), Math.min(_3, _4)), Math.min(_5, _6));
 
-        return Math.min(secondSmallestHi, largestLo);
+        final long lo12Min = Math.min(lo1, lo2);
+        final long lo12Max = Math.max(lo1, lo2);
+        final long largestLo = Math.max(lo12Max, lo3);
+        final long secondLargestLo = Math.max(lo12Min, Math.min(lo12Max, lo3));
+
+        final long hi12Min = Math.min(hi1, hi2);
+        final long hi12Max = Math.max(hi1, hi2);
+        final long smallestHi = Math.min(hi12Min, hi3);
+        final long secondSmallestHi = Math.min(hi12Max, Math.max(hi12Min, hi3));
+
+        final long first = Math.max(secondLargestLo, smallestHi);
+        final long second = Math.min(secondSmallestHi, largestLo);
+        return withExtra ? of(first, second, extra) : Math.min(first, second);
     }
 
+    // For 8 elements split into 4 sorted pairs (lo_i <= hi_i), discarding the 2 smallest minima
+    // and 2 largest maxima leaves the 2 largest minima and 2 smallest maxima, computed once via
+    // a 4-element tournament on lows and highs.
     static double of(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7, final int _8) {
-        // Both candidates are widened ints, so their sum fits in a long.
-        return (firstMiddle(_1, _2, _3, _4, _5, _6, _7, _8) + secondMiddle(_1, _2, _3, _4, _5, _6, _7, _8)) / 2d;
+        final int lo1 = Math.min(_1, _2);
+        final int hi1 = Math.max(_1, _2);
+        final int lo2 = Math.min(_3, _4);
+        final int hi2 = Math.max(_3, _4);
+        final int lo3 = Math.min(_5, _6);
+        final int hi3 = Math.max(_5, _6);
+        final int lo4 = Math.min(_7, _8);
+        final int hi4 = Math.max(_7, _8);
+
+        final int lo12Max = Math.max(lo1, lo2);
+        final int lo34Max = Math.max(lo3, lo4);
+        final int largestLo = Math.max(lo12Max, lo34Max);
+        final int secondLargestLo = Math.max(Math.min(lo12Max, lo34Max), Math.max(Math.min(lo1, lo2), Math.min(lo3, lo4)));
+
+        final int hi12Min = Math.min(hi1, hi2);
+        final int hi34Min = Math.min(hi3, hi4);
+        final int smallestHi = Math.min(hi12Min, hi34Min);
+        final int secondSmallestHi = Math.min(Math.max(hi12Min, hi34Min), Math.min(Math.max(hi1, hi2), Math.max(hi3, hi4)));
+
+        // Both candidates are widened ints, so their sum fits in a long without overflow.
+        return ((long) Math.max(secondLargestLo, smallestHi) + Math.min(secondSmallestHi, largestLo)) / 2d;
     }
 
     static double of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8) {
-        return IntegralMean.ofPair(firstMiddle(_1, _2, _3, _4, _5, _6, _7, _8), secondMiddle(_1, _2, _3, _4, _5, _6, _7, _8));
+        final long lo1 = Math.min(_1, _2);
+        final long hi1 = Math.max(_1, _2);
+        final long lo2 = Math.min(_3, _4);
+        final long hi2 = Math.max(_3, _4);
+        final long lo3 = Math.min(_5, _6);
+        final long hi3 = Math.max(_5, _6);
+        final long lo4 = Math.min(_7, _8);
+        final long hi4 = Math.max(_7, _8);
+
+        final long lo12Max = Math.max(lo1, lo2);
+        final long lo34Max = Math.max(lo3, lo4);
+        final long largestLo = Math.max(lo12Max, lo34Max);
+        final long secondLargestLo = Math.max(Math.min(lo12Max, lo34Max), Math.max(Math.min(lo1, lo2), Math.min(lo3, lo4)));
+
+        final long hi12Min = Math.min(hi1, hi2);
+        final long hi34Min = Math.min(hi3, hi4);
+        final long smallestHi = Math.min(hi12Min, hi34Min);
+        final long secondSmallestHi = Math.min(Math.max(hi12Min, hi34Min), Math.min(Math.max(hi1, hi2), Math.max(hi3, hi4)));
+
+        return IntegralMean.ofPair(Math.max(secondLargestLo, smallestHi), Math.min(secondSmallestHi, largestLo));
+    }
+
+    static int lower(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7, final int _8) {
+        return select8(_1, _2, _3, _4, _5, _6, _7, _8, 0, false);
     }
 
     static long lower(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8) {
-        return Math.min(firstMiddle(_1, _2, _3, _4, _5, _6, _7, _8), secondMiddle(_1, _2, _3, _4, _5, _6, _7, _8));
+        return select8(_1, _2, _3, _4, _5, _6, _7, _8, 0L, false);
+    }
+
+    static int of(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7, final int _8, final int _9) {
+        return select8(_1, _2, _3, _4, _5, _6, _7, _8, _9, true);
     }
 
     static long of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8, final long _9) {
-        return of(firstMiddle(_1, _2, _3, _4, _5, _6, _7, _8), secondMiddle(_1, _2, _3, _4, _5, _6, _7, _8), _9);
+        return select8(_1, _2, _3, _4, _5, _6, _7, _8, _9, true);
     }
 
-    // The second-smallest pair minimum has at most two elements strictly below it.
-    // Discard the two smallest minima and, symmetrically, the two largest maxima.
-    // This leaves the same two sorted pairs as in the six-element case.
-    private static long firstMiddle(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8) {
+    private static int select8(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7, final int _8, final int extra,
+            final boolean withExtra) {
+        final int lo1 = Math.min(_1, _2);
+        final int hi1 = Math.max(_1, _2);
+        final int lo2 = Math.min(_3, _4);
+        final int hi2 = Math.max(_3, _4);
+        final int lo3 = Math.min(_5, _6);
+        final int hi3 = Math.max(_5, _6);
+        final int lo4 = Math.min(_7, _8);
+        final int hi4 = Math.max(_7, _8);
+
+        final int lo12Max = Math.max(lo1, lo2);
+        final int lo34Max = Math.max(lo3, lo4);
+        final int largestLo = Math.max(lo12Max, lo34Max);
+        final int secondLargestLo = Math.max(Math.min(lo12Max, lo34Max), Math.max(Math.min(lo1, lo2), Math.min(lo3, lo4)));
+
+        final int hi12Min = Math.min(hi1, hi2);
+        final int hi34Min = Math.min(hi3, hi4);
+        final int smallestHi = Math.min(hi12Min, hi34Min);
+        final int secondSmallestHi = Math.min(Math.max(hi12Min, hi34Min), Math.min(Math.max(hi1, hi2), Math.max(hi3, hi4)));
+
+        final int first = Math.max(secondLargestLo, smallestHi);
+        final int second = Math.min(secondSmallestHi, largestLo);
+        return withExtra ? of(first, second, extra) : Math.min(first, second);
+    }
+
+    private static long select8(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8,
+            final long extra, final boolean withExtra) {
         final long lo1 = Math.min(_1, _2);
-        final long lo2 = Math.min(_3, _4);
-        final long lo3 = Math.min(_5, _6);
-        final long lo4 = Math.min(_7, _8);
-        final long first = Math.max(lo1, lo2);
-        final long second = Math.max(lo3, lo4);
-        final long secondLargestLo = Math.max(Math.min(first, second), Math.max(Math.min(lo1, lo2), Math.min(lo3, lo4)));
-        final long smallestHi = Math.min(Math.min(Math.max(_1, _2), Math.max(_3, _4)), Math.min(Math.max(_5, _6), Math.max(_7, _8)));
-
-        return Math.max(secondLargestLo, smallestHi);
-    }
-
-    private static long secondMiddle(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8) {
         final long hi1 = Math.max(_1, _2);
+        final long lo2 = Math.min(_3, _4);
         final long hi2 = Math.max(_3, _4);
+        final long lo3 = Math.min(_5, _6);
         final long hi3 = Math.max(_5, _6);
+        final long lo4 = Math.min(_7, _8);
         final long hi4 = Math.max(_7, _8);
-        final long first = Math.min(hi1, hi2);
-        final long second = Math.min(hi3, hi4);
-        final long secondSmallestHi = Math.min(Math.max(first, second), Math.min(Math.max(hi1, hi2), Math.max(hi3, hi4)));
-        final long largestLo = Math.max(Math.max(Math.min(_1, _2), Math.min(_3, _4)), Math.max(Math.min(_5, _6), Math.min(_7, _8)));
 
-        return Math.min(secondSmallestHi, largestLo);
+        final long lo12Max = Math.max(lo1, lo2);
+        final long lo34Max = Math.max(lo3, lo4);
+        final long largestLo = Math.max(lo12Max, lo34Max);
+        final long secondLargestLo = Math.max(Math.min(lo12Max, lo34Max), Math.max(Math.min(lo1, lo2), Math.min(lo3, lo4)));
+
+        final long hi12Min = Math.min(hi1, hi2);
+        final long hi34Min = Math.min(hi3, hi4);
+        final long smallestHi = Math.min(hi12Min, hi34Min);
+        final long secondSmallestHi = Math.min(Math.max(hi12Min, hi34Min), Math.min(Math.max(hi1, hi2), Math.max(hi3, hi4)));
+
+        final long first = Math.max(secondLargestLo, smallestHi);
+        final long second = Math.min(secondSmallestHi, largestLo);
+        return withExtra ? of(first, second, extra) : Math.min(first, second);
     }
 }

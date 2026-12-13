@@ -16,6 +16,8 @@
 
 package com.landawn.abacus.util;
 
+import com.landawn.abacus.annotation.MayReturnNull;
+
 /**
  * Two- and three-dimensional coordinates paired with a value.
  *
@@ -110,7 +112,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.ByteBytePoint
          */
-        public record ByteBytePoint(byte x, byte y, byte value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record ByteBytePoint(byte x, byte y, byte value) implements Immutable {
 
             /**
              * Creates a new ByteBytePoint with the specified coordinates and value.
@@ -145,7 +148,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the byte value associated with this point
+             * @param value the byte value associated with the point
              * @return a new ByteBytePoint instance with the specified coordinates and value, never {@code null}
              */
             public static ByteBytePoint of(final byte x, final byte y, final byte value) {
@@ -165,7 +168,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.ByteIntPoint
          */
-        public record ByteIntPoint(byte x, byte y, int value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record ByteIntPoint(byte x, byte y, int value) implements Immutable {
 
             /**
              * Creates a new ByteIntPoint with the specified coordinates and value.
@@ -201,7 +205,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the integer value associated with this point
+             * @param value the integer value associated with the point
              * @return a new ByteIntPoint instance with the specified coordinates and value, never {@code null}
              */
             public static ByteIntPoint of(final byte x, final byte y, final int value) {
@@ -221,7 +225,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.ByteLongPoint
          */
-        public record ByteLongPoint(byte x, byte y, long value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record ByteLongPoint(byte x, byte y, long value) implements Immutable {
 
             /**
              * Creates a new ByteLongPoint with the specified coordinates and value.
@@ -257,7 +262,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the long value associated with this point
+             * @param value the long value associated with the point
              * @return a new ByteLongPoint instance with the specified coordinates and value, never {@code null}
              */
             public static ByteLongPoint of(final byte x, final byte y, final long value) {
@@ -272,15 +277,16 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for the {@code double} value.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
          * @see Points.D3.ByteDoublePoint
          */
-        public record ByteDoublePoint(byte x, byte y, double value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record ByteDoublePoint(byte x, byte y, double value) implements Immutable {
 
             /**
              * Creates a new ByteDoublePoint with the specified coordinates and value.
@@ -316,7 +322,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the double value associated with this point
+             * @param value the double value associated with the point
              * @return a new ByteDoublePoint instance with the specified coordinates and value, never {@code null}
              */
             public static ByteDoublePoint of(final byte x, final byte y, final double value) {
@@ -337,7 +343,7 @@ public final class Points {
          * @param value the value associated with this point, possibly {@code null}
          * @see Points.D3.ByteObjPoint
          */
-        public record ByteObjPoint<T>(byte x, byte y, T value) {
+        public record ByteObjPoint<T>(byte x, byte y, @MayReturnNull T value) {
 
             /**
              * Creates a new ByteObjPoint with the specified coordinates and value reference.
@@ -370,10 +376,10 @@ public final class Points {
              * assert p4.value().length == 3;
              * }</pre>
              *
-             * @param <T> the type of the value associated with this point
+             * @param <T> the type of the value associated with the point
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the object value associated with this point, may be {@code null}
+             * @param value the object value associated with the point, may be {@code null}
              * @return a new ByteObjPoint instance with the specified coordinates and value, never {@code null}
              */
             public static <T> ByteObjPoint<T> of(final byte x, final byte y, final T value) {
@@ -393,7 +399,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.IntBytePoint
          */
-        public record IntBytePoint(int x, int y, byte value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record IntBytePoint(int x, int y, byte value) implements Immutable {
 
             /**
              * Creates a new IntBytePoint with the specified coordinates and value.
@@ -428,7 +435,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the byte value associated with this point
+             * @param value the byte value associated with the point
              * @return a new IntBytePoint instance with the specified coordinates and value, never {@code null}
              */
             public static IntBytePoint of(final int x, final int y, final byte value) {
@@ -448,7 +455,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.IntIntPoint
          */
-        public record IntIntPoint(int x, int y, int value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record IntIntPoint(int x, int y, int value) implements Immutable {
 
             /**
              * Creates a new IntIntPoint with the specified coordinates and value.
@@ -483,7 +491,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the integer value associated with this point
+             * @param value the integer value associated with the point
              * @return a new IntIntPoint instance with the specified coordinates and value, never {@code null}
              */
             public static IntIntPoint of(final int x, final int y, final int value) {
@@ -503,7 +511,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.IntLongPoint
          */
-        public record IntLongPoint(int x, int y, long value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record IntLongPoint(int x, int y, long value) implements Immutable {
 
             /**
              * Creates a new IntLongPoint with the specified coordinates and value.
@@ -539,7 +548,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the long value associated with this point
+             * @param value the long value associated with the point
              * @return a new IntLongPoint instance with the specified coordinates and value, never {@code null}
              */
             public static IntLongPoint of(final int x, final int y, final long value) {
@@ -554,15 +563,16 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for the {@code double} value.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
          * @see Points.D3.IntDoublePoint
          */
-        public record IntDoublePoint(int x, int y, double value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record IntDoublePoint(int x, int y, double value) implements Immutable {
 
             /**
              * Creates a new IntDoublePoint with the specified coordinates and value.
@@ -598,7 +608,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the double value associated with this point
+             * @param value the double value associated with the point
              * @return a new IntDoublePoint instance with the specified coordinates and value, never {@code null}
              */
             public static IntDoublePoint of(final int x, final int y, final double value) {
@@ -619,7 +629,7 @@ public final class Points {
          * @param value the value associated with this point, possibly {@code null}
          * @see Points.D3.IntObjPoint
          */
-        public record IntObjPoint<T>(int x, int y, T value) {
+        public record IntObjPoint<T>(int x, int y, @MayReturnNull T value) {
 
             /**
              * Creates a new IntObjPoint with the specified coordinates and value reference.
@@ -652,10 +662,10 @@ public final class Points {
              * assert p4.value().length == 3;
              * }</pre>
              *
-             * @param <T> the type of the value associated with this point
+             * @param <T> the type of the value associated with the point
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the object value associated with this point, may be {@code null}
+             * @param value the object value associated with the point, may be {@code null}
              * @return a new IntObjPoint instance with the specified coordinates and value, never {@code null}
              */
             public static <T> IntObjPoint<T> of(final int x, final int y, final T value) {
@@ -675,7 +685,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.LongBytePoint
          */
-        public record LongBytePoint(long x, long y, byte value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record LongBytePoint(long x, long y, byte value) implements Immutable {
 
             /**
              * Creates a new LongBytePoint with the specified coordinates and value.
@@ -710,7 +721,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the byte value associated with this point
+             * @param value the byte value associated with the point
              * @return a new LongBytePoint instance with the specified coordinates and value, never {@code null}
              */
             public static LongBytePoint of(final long x, final long y, final byte value) {
@@ -730,7 +741,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.LongIntPoint
          */
-        public record LongIntPoint(long x, long y, int value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record LongIntPoint(long x, long y, int value) implements Immutable {
 
             /**
              * Creates a new LongIntPoint with the specified coordinates and value.
@@ -766,7 +778,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the integer value associated with this point
+             * @param value the integer value associated with the point
              * @return a new LongIntPoint instance with the specified coordinates and value, never {@code null}
              */
             public static LongIntPoint of(final long x, final long y, final int value) {
@@ -785,7 +797,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D3.LongLongPoint
          */
-        public record LongLongPoint(long x, long y, long value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record LongLongPoint(long x, long y, long value) implements Immutable {
 
             /**
              * Creates a new LongLongPoint with the specified coordinates and value.
@@ -821,7 +834,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the long value associated with this point
+             * @param value the long value associated with the point
              * @return a new LongLongPoint instance with the specified coordinates and value, never {@code null}
              */
             public static LongLongPoint of(final long x, final long y, final long value) {
@@ -836,15 +849,16 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for the {@code double} value.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
          * @see Points.D3.LongDoublePoint
          */
-        public record LongDoublePoint(long x, long y, double value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record LongDoublePoint(long x, long y, double value) implements Immutable {
 
             /**
              * Creates a new LongDoublePoint with the specified coordinates and value.
@@ -880,7 +894,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the double value associated with this point
+             * @param value the double value associated with the point
              * @return a new LongDoublePoint instance with the specified coordinates and value, never {@code null}
              */
             public static LongDoublePoint of(final long x, final long y, final double value) {
@@ -901,7 +915,7 @@ public final class Points {
          * @param value the value associated with this point, possibly {@code null}
          * @see Points.D3.LongObjPoint
          */
-        public record LongObjPoint<T>(long x, long y, T value) {
+        public record LongObjPoint<T>(long x, long y, @MayReturnNull T value) {
 
             /**
              * Creates a new LongObjPoint with the specified coordinates and value reference.
@@ -934,10 +948,10 @@ public final class Points {
              * assert p4.value().length == 2;
              * }</pre>
              *
-             * @param <T> the type of the value associated with this point
+             * @param <T> the type of the value associated with the point
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the object value associated with this point, may be {@code null}
+             * @param value the object value associated with the point, may be {@code null}
              * @return a new LongObjPoint instance with the specified coordinates and value, never {@code null}
              */
             public static <T> LongObjPoint<T> of(final long x, final long y, final T value) {
@@ -952,15 +966,16 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
          * @see Points.D3.DoubleBytePoint
          */
-        public record DoubleBytePoint(double x, double y, byte value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record DoubleBytePoint(double x, double y, byte value) implements Immutable {
 
             /**
              * Creates a new DoubleBytePoint with the specified coordinates and value.
@@ -995,7 +1010,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the byte value associated with this point
+             * @param value the byte value associated with the point
              * @return a new DoubleBytePoint instance with the specified coordinates and value, never {@code null}
              */
             public static DoubleBytePoint of(final double x, final double y, final byte value) {
@@ -1010,15 +1025,16 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
          * @see Points.D3.DoubleIntPoint
          */
-        public record DoubleIntPoint(double x, double y, int value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record DoubleIntPoint(double x, double y, int value) implements Immutable {
 
             /**
              * Creates a new DoubleIntPoint with the specified coordinates and value.
@@ -1054,7 +1070,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the integer value associated with this point
+             * @param value the integer value associated with the point
              * @return a new DoubleIntPoint instance with the specified coordinates and value, never {@code null}
              */
             public static DoubleIntPoint of(final double x, final double y, final int value) {
@@ -1069,15 +1085,16 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
          * @see Points.D3.DoubleLongPoint
          */
-        public record DoubleLongPoint(double x, double y, long value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record DoubleLongPoint(double x, double y, long value) implements Immutable {
 
             /**
              * Creates a new DoubleLongPoint with the specified coordinates and value.
@@ -1113,7 +1130,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the long value associated with this point
+             * @param value the long value associated with the point
              * @return a new DoubleLongPoint instance with the specified coordinates and value, never {@code null}
              */
             public static DoubleLongPoint of(final double x, final double y, final long value) {
@@ -1127,15 +1144,16 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
          * @param value the value associated with this point
          * @see Points.D3.DoubleDoublePoint
          */
-        public record DoubleDoublePoint(double x, double y, double value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record DoubleDoublePoint(double x, double y, double value) implements Immutable {
 
             /**
              * Creates a new DoubleDoublePoint with the specified coordinates and value.
@@ -1171,7 +1189,7 @@ public final class Points {
              *
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the double value associated with this point
+             * @param value the double value associated with the point
              * @return a new DoubleDoublePoint instance with the specified coordinates and value, never {@code null}
              */
             public static DoubleDoublePoint of(final double x, final double y, final double value) {
@@ -1186,8 +1204,8 @@ public final class Points {
          * Mutating a payload can change the point's equality and hash code. Safe concurrent
          * use depends on the payload's thread safety.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
@@ -1195,7 +1213,7 @@ public final class Points {
          * @param value the value associated with this point, possibly {@code null}
          * @see Points.D3.DoubleObjPoint
          */
-        public record DoubleObjPoint<T>(double x, double y, T value) {
+        public record DoubleObjPoint<T>(double x, double y, @MayReturnNull T value) {
 
             /**
              * Creates a new DoubleObjPoint with the specified coordinates and value reference.
@@ -1228,10 +1246,10 @@ public final class Points {
              * assert p4.value().length == 2;
              * }</pre>
              *
-             * @param <T> the type of the value associated with this point
+             * @param <T> the type of the value associated with the point
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
-             * @param value the object value associated with this point, may be {@code null}
+             * @param value the object value associated with the point, may be {@code null}
              * @return a new DoubleObjPoint instance with the specified coordinates and value, never {@code null}
              */
             public static <T> DoubleObjPoint<T> of(final double x, final double y, final T value) {
@@ -1269,7 +1287,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.ByteBytePoint
          */
-        public record ByteBytePoint(byte x, byte y, byte z, byte value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record ByteBytePoint(byte x, byte y, byte z, byte value) implements Immutable {
 
             /**
              * Creates a new ByteBytePoint with the specified coordinates and value.
@@ -1304,7 +1323,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the byte value associated with this point
+             * @param value the byte value associated with the point
              * @return a new ByteBytePoint instance with the specified coordinates and value, never {@code null}
              */
             public static ByteBytePoint of(final byte x, final byte y, final byte z, final byte value) {
@@ -1325,7 +1344,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.ByteIntPoint
          */
-        public record ByteIntPoint(byte x, byte y, byte z, int value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record ByteIntPoint(byte x, byte y, byte z, int value) implements Immutable {
 
             /**
              * Creates a new ByteIntPoint with the specified coordinates and value.
@@ -1363,7 +1383,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the integer value associated with this point
+             * @param value the integer value associated with the point
              * @return a new ByteIntPoint instance with the specified coordinates and value, never {@code null}
              */
             public static ByteIntPoint of(final byte x, final byte y, final byte z, final int value) {
@@ -1384,7 +1404,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.ByteLongPoint
          */
-        public record ByteLongPoint(byte x, byte y, byte z, long value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record ByteLongPoint(byte x, byte y, byte z, long value) implements Immutable {
 
             /**
              * Creates a new ByteLongPoint with the specified coordinates and value.
@@ -1421,7 +1442,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the long value associated with this point
+             * @param value the long value associated with the point
              * @return a new ByteLongPoint instance with the specified coordinates and value, never {@code null}
              */
             public static ByteLongPoint of(final byte x, final byte y, final byte z, final long value) {
@@ -1436,8 +1457,8 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for the {@code double} value.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
@@ -1445,7 +1466,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.ByteDoublePoint
          */
-        public record ByteDoublePoint(byte x, byte y, byte z, double value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record ByteDoublePoint(byte x, byte y, byte z, double value) implements Immutable {
 
             /**
              * Creates a new ByteDoublePoint with the specified coordinates and value.
@@ -1481,7 +1503,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the double value associated with this point
+             * @param value the double value associated with the point
              * @return a new ByteDoublePoint instance with the specified coordinates and value, never {@code null}
              */
             public static ByteDoublePoint of(final byte x, final byte y, final byte z, final double value) {
@@ -1503,7 +1525,7 @@ public final class Points {
          * @param value the value associated with this point, possibly {@code null}
          * @see Points.D2.ByteObjPoint
          */
-        public record ByteObjPoint<T>(byte x, byte y, byte z, T value) {
+        public record ByteObjPoint<T>(byte x, byte y, byte z, @MayReturnNull T value) {
 
             /**
              * Creates a new ByteObjPoint with the specified coordinates and value reference.
@@ -1534,11 +1556,11 @@ public final class Points {
              * p4.value();  // returns ""
              * }</pre>
              *
-             * @param <T> the type of the value associated with this point
+             * @param <T> the type of the value associated with the point
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the object value associated with this point, may be {@code null}
+             * @param value the object value associated with the point, may be {@code null}
              * @return a new ByteObjPoint instance with the specified coordinates and value, never {@code null}
              */
             public static <T> ByteObjPoint<T> of(final byte x, final byte y, final byte z, final T value) {
@@ -1559,7 +1581,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.IntBytePoint
          */
-        public record IntBytePoint(int x, int y, int z, byte value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record IntBytePoint(int x, int y, int z, byte value) implements Immutable {
 
             /**
              * Creates a new IntBytePoint with the specified coordinates and value.
@@ -1596,7 +1619,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the byte value associated with this point
+             * @param value the byte value associated with the point
              * @return a new IntBytePoint instance with the specified coordinates and value, never {@code null}
              */
             public static IntBytePoint of(final int x, final int y, final int z, final byte value) {
@@ -1617,7 +1640,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.IntIntPoint
          */
-        public record IntIntPoint(int x, int y, int z, int value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record IntIntPoint(int x, int y, int z, int value) implements Immutable {
 
             /**
              * Creates a new IntIntPoint with the specified coordinates and value.
@@ -1655,7 +1679,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the integer value associated with this point
+             * @param value the integer value associated with the point
              * @return a new IntIntPoint instance with the specified coordinates and value, never {@code null}
              */
             public static IntIntPoint of(final int x, final int y, final int z, final int value) {
@@ -1676,7 +1700,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.IntLongPoint
          */
-        public record IntLongPoint(int x, int y, int z, long value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record IntLongPoint(int x, int y, int z, long value) implements Immutable {
 
             /**
              * Creates a new IntLongPoint with the specified coordinates and value.
@@ -1714,7 +1739,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the long value associated with this point
+             * @param value the long value associated with the point
              * @return a new IntLongPoint instance with the specified coordinates and value, never {@code null}
              */
             public static IntLongPoint of(final int x, final int y, final int z, final long value) {
@@ -1729,8 +1754,8 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for the {@code double} value.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
@@ -1738,7 +1763,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.IntDoublePoint
          */
-        public record IntDoublePoint(int x, int y, int z, double value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record IntDoublePoint(int x, int y, int z, double value) implements Immutable {
 
             /**
              * Creates a new IntDoublePoint with the specified coordinates and value.
@@ -1774,7 +1800,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the double value associated with this point
+             * @param value the double value associated with the point
              * @return a new IntDoublePoint instance with the specified coordinates and value, never {@code null}
              */
             public static IntDoublePoint of(final int x, final int y, final int z, final double value) {
@@ -1796,7 +1822,7 @@ public final class Points {
          * @param value the value associated with this point, possibly {@code null}
          * @see Points.D2.IntObjPoint
          */
-        public record IntObjPoint<T>(int x, int y, int z, T value) {
+        public record IntObjPoint<T>(int x, int y, int z, @MayReturnNull T value) {
 
             /**
              * Creates a new IntObjPoint with the specified coordinates and value reference.
@@ -1827,11 +1853,11 @@ public final class Points {
              * p4.value();  // returns ""
              * }</pre>
              *
-             * @param <T> the type of the value associated with this point
+             * @param <T> the type of the value associated with the point
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the object value associated with this point, may be {@code null}
+             * @param value the object value associated with the point, may be {@code null}
              * @return a new IntObjPoint instance with the specified coordinates and value, never {@code null}
              */
             public static <T> IntObjPoint<T> of(final int x, final int y, final int z, final T value) {
@@ -1852,7 +1878,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.LongBytePoint
          */
-        public record LongBytePoint(long x, long y, long z, byte value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record LongBytePoint(long x, long y, long z, byte value) implements Immutable {
 
             /**
              * Creates a new LongBytePoint with the specified coordinates and value.
@@ -1889,7 +1916,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the byte value associated with this point
+             * @param value the byte value associated with the point
              * @return a new LongBytePoint instance with the specified coordinates and value, never {@code null}
              */
             public static LongBytePoint of(final long x, final long y, final long z, final byte value) {
@@ -1910,7 +1937,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.LongIntPoint
          */
-        public record LongIntPoint(long x, long y, long z, int value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record LongIntPoint(long x, long y, long z, int value) implements Immutable {
 
             /**
              * Creates a new LongIntPoint with the specified coordinates and value.
@@ -1948,7 +1976,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the integer value associated with this point
+             * @param value the integer value associated with the point
              * @return a new LongIntPoint instance with the specified coordinates and value, never {@code null}
              */
             public static LongIntPoint of(final long x, final long y, final long z, final int value) {
@@ -1968,7 +1996,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.LongLongPoint
          */
-        public record LongLongPoint(long x, long y, long z, long value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record LongLongPoint(long x, long y, long z, long value) implements Immutable {
 
             /**
              * Creates a new LongLongPoint with the specified coordinates and value.
@@ -1993,7 +2022,7 @@ public final class Points {
              * Points.D3.LongLongPoint p3 = Points.D3.LongLongPoint.of(0L, 0L, 0L, 0L);
              * p3.value();  // returns 0L
              *
-             * // Edge: Long boundary values for all fields
+             * // Edge: Long boundary values
              * Points.D3.LongLongPoint p4 = Points.D3.LongLongPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Long.MIN_VALUE);
              * p4.x();      // returns -9223372036854775808L
              * p4.y();      // returns 9223372036854775807L
@@ -2006,7 +2035,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the long value associated with this point
+             * @param value the long value associated with the point
              * @return a new LongLongPoint instance with the specified coordinates and value, never {@code null}
              */
             public static LongLongPoint of(final long x, final long y, final long z, final long value) {
@@ -2021,8 +2050,8 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for the {@code double} value.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
@@ -2030,7 +2059,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.LongDoublePoint
          */
-        public record LongDoublePoint(long x, long y, long z, double value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record LongDoublePoint(long x, long y, long z, double value) implements Immutable {
 
             /**
              * Creates a new LongDoublePoint with the specified coordinates and value.
@@ -2066,7 +2096,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the double value associated with this point
+             * @param value the double value associated with the point
              * @return a new LongDoublePoint instance with the specified coordinates and value, never {@code null}
              */
             public static LongDoublePoint of(final long x, final long y, final long z, final double value) {
@@ -2088,7 +2118,7 @@ public final class Points {
          * @param value the value associated with this point, possibly {@code null}
          * @see Points.D2.LongObjPoint
          */
-        public record LongObjPoint<T>(long x, long y, long z, T value) {
+        public record LongObjPoint<T>(long x, long y, long z, @MayReturnNull T value) {
 
             /**
              * Creates a new LongObjPoint with the specified coordinates and value reference.
@@ -2119,11 +2149,11 @@ public final class Points {
              * p4.value();  // returns ""
              * }</pre>
              *
-             * @param <T> the type of the value associated with this point
+             * @param <T> the type of the value associated with the point
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the object value associated with this point, may be {@code null}
+             * @param value the object value associated with the point, may be {@code null}
              * @return a new LongObjPoint instance with the specified coordinates and value, never {@code null}
              */
             public static <T> LongObjPoint<T> of(final long x, final long y, final long z, final T value) {
@@ -2138,8 +2168,8 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
@@ -2147,7 +2177,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.DoubleBytePoint
          */
-        public record DoubleBytePoint(double x, double y, double z, byte value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record DoubleBytePoint(double x, double y, double z, byte value) implements Immutable {
 
             /**
              * Creates a new DoubleBytePoint with the specified coordinates and value.
@@ -2183,7 +2214,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the byte value associated with this point
+             * @param value the byte value associated with the point
              * @return a new DoubleBytePoint instance with the specified coordinates and value, never {@code null}
              */
             public static DoubleBytePoint of(final double x, final double y, final double z, final byte value) {
@@ -2198,8 +2229,8 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
@@ -2207,7 +2238,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.DoubleIntPoint
          */
-        public record DoubleIntPoint(double x, double y, double z, int value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record DoubleIntPoint(double x, double y, double z, int value) implements Immutable {
 
             /**
              * Creates a new DoubleIntPoint with the specified coordinates and value.
@@ -2244,7 +2276,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the integer value associated with this point
+             * @param value the integer value associated with the point
              * @return a new DoubleIntPoint instance with the specified coordinates and value, never {@code null}
              */
             public static DoubleIntPoint of(final double x, final double y, final double z, final int value) {
@@ -2259,8 +2291,8 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
@@ -2268,7 +2300,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.DoubleLongPoint
          */
-        public record DoubleLongPoint(double x, double y, double z, long value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record DoubleLongPoint(double x, double y, double z, long value) implements Immutable {
 
             /**
              * Creates a new DoubleLongPoint with the specified coordinates and value.
@@ -2305,7 +2338,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the long value associated with this point
+             * @param value the long value associated with the point
              * @return a new DoubleLongPoint instance with the specified coordinates and value, never {@code null}
              */
             public static DoubleLongPoint of(final double x, final double y, final double z, final long value) {
@@ -2319,8 +2352,8 @@ public final class Points {
          *
          * <p>All instances are immutable and thread-safe.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param x the x-coordinate of this point
          * @param y the y-coordinate of this point
@@ -2328,7 +2361,8 @@ public final class Points {
          * @param value the value associated with this point
          * @see Points.D2.DoubleDoublePoint
          */
-        public record DoubleDoublePoint(double x, double y, double z, double value) {
+        @com.landawn.abacus.annotation.Immutable
+        public record DoubleDoublePoint(double x, double y, double z, double value) implements Immutable {
 
             /**
              * Creates a new DoubleDoublePoint with the specified coordinates and value.
@@ -2365,7 +2399,7 @@ public final class Points {
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the double value associated with this point
+             * @param value the double value associated with the point
              * @return a new DoubleDoublePoint instance with the specified coordinates and value, never {@code null}
              */
             public static DoubleDoublePoint of(final double x, final double y, final double z, final double value) {
@@ -2380,8 +2414,8 @@ public final class Points {
          * Mutating a payload can change the point's equality and hash code. Safe concurrent
          * use depends on the payload's thread safety.</p>
          *
-         * <p>Equality uses {@link Double#compare(double, double)} for double components.
-         * All NaN values compare equal, and the two signed zeros are distinct.</p>
+         * <p>Equality uses {@link Double#compare(double, double)} for {@code double} components.
+         * All {@code NaN} values compare equal, and the two signed zeros are distinct.</p>
          *
          * @param <T> the type of the value object associated with this point
          * @param x the x-coordinate of this point
@@ -2390,7 +2424,7 @@ public final class Points {
          * @param value the value associated with this point, possibly {@code null}
          * @see Points.D2.DoubleObjPoint
          */
-        public record DoubleObjPoint<T>(double x, double y, double z, T value) {
+        public record DoubleObjPoint<T>(double x, double y, double z, @MayReturnNull T value) {
 
             /**
              * Creates a new DoubleObjPoint with the specified coordinates and value reference.
@@ -2410,7 +2444,7 @@ public final class Points {
              * p2.x();      // returns -3.14159
              * p2.value();  // returns 99
              *
-             * // Edge: double coordinates and null value (records permit null components)
+             * // Edge: special double coordinates and null value (records permit null components)
              * Points.D3.DoubleObjPoint<String> p3 = Points.D3.DoubleObjPoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN, null);
              * p3.value();            // returns null
              * Double.isNaN(p3.z());  // returns true
@@ -2420,11 +2454,11 @@ public final class Points {
              * p4.value();  // returns ""
              * }</pre>
              *
-             * @param <T> the type of the value associated with this point
+             * @param <T> the type of the value associated with the point
              * @param x the x-coordinate of the point
              * @param y the y-coordinate of the point
              * @param z the z-coordinate of the point
-             * @param value the object value associated with this point, may be {@code null}
+             * @param value the object value associated with the point, may be {@code null}
              * @return a new DoubleObjPoint instance with the specified coordinates and value, never {@code null}
              */
             public static <T> DoubleObjPoint<T> of(final double x, final double y, final double z, final T value) {

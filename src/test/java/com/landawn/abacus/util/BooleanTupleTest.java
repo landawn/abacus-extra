@@ -642,7 +642,7 @@ class BooleanTupleTest {
             BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
             BooleanTuple3 reversed = tuple.reversed();
             assertNotNull(reversed);
-            assertNotSame(tuple, reversed);
+            assertSame(tuple, reversed);
             assertEquals(true, reversed._1);
             assertEquals(false, reversed._2);
             assertEquals(true, reversed._3);
@@ -1848,25 +1848,15 @@ class BooleanTupleTest {
 
         @Test
         void hashCodeSeedConsistency() {
-            // Tuple1 uses seed=0: hashCode = elementHash
-            assertEquals(1231, BooleanTuple.of(true).hashCode());
-            assertEquals(1237, BooleanTuple.of(false).hashCode());
-
-            // Tuple2 uses seed=0: hashCode = 31 * h1 + h2 (consistent with Tuple1 and IntTuple2 pattern)
-            assertEquals(31 * 1231 + 1237, BooleanTuple.of(true, false).hashCode());
-            assertEquals(31 * 1237 + 1231, BooleanTuple.of(false, true).hashCode());
-
-            // Tuple3 uses seed=0: hashCode = 31 * (31 * h1 + h2) + h3
-            assertEquals(31 * (31 * 1231 + 1237) + 1231, BooleanTuple.of(true, false, true).hashCode());
-
-            // Tuple4 uses seed=0
-            assertEquals(31 * (31 * (31 * 1231 + 1237) + 1231) + 1237, BooleanTuple.of(true, false, true, false).hashCode());
-
-            // Tuple5 uses seed=0
-            assertEquals(31 * (31 * (31 * (31 * 1231 + 1237) + 1231) + 1237) + 1231, BooleanTuple.of(true, false, true, false, true).hashCode());
-
-            // Same-value different-arity should produce different hashes (extra 0-value element changes hash)
-            // except when arity differs and both have same elements up to different lengths
+            // All arities start at seed 1, matching BooleanTuple0 (1) and java.util.Arrays.hashCode(boolean[]).
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { true }), BooleanTuple.of(true).hashCode());
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { false }), BooleanTuple.of(false).hashCode());
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { true, false }), BooleanTuple.of(true, false).hashCode());
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { false, true }), BooleanTuple.of(false, true).hashCode());
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { true, false, true }), BooleanTuple.of(true, false, true).hashCode());
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { true, false, true, false }), BooleanTuple.of(true, false, true, false).hashCode());
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { true, false, true, false, true }),
+                    BooleanTuple.of(true, false, true, false, true).hashCode());
         }
 
         @Test
@@ -1890,14 +1880,14 @@ class BooleanTupleTest {
             BooleanTuple1 tuple3 = BooleanTuple.of(false);
 
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
-            assertEquals(1231, tuple1.hashCode());
-            assertEquals(1237, tuple3.hashCode());
+            assertEquals(31 + 1231, tuple1.hashCode());
+            assertEquals(31 + 1237, tuple3.hashCode());
         }
 
         @Test
         void tuple1_hashCode_false() {
             BooleanTuple1 tuple = BooleanTuple.of(false);
-            assertEquals(1237, tuple.hashCode());
+            assertEquals(31 + 1237, tuple.hashCode());
         }
 
         @Test
@@ -1905,7 +1895,7 @@ class BooleanTupleTest {
             BooleanTuple1 tuple1 = BooleanTuple.of(true);
             BooleanTuple1 tuple2 = BooleanTuple.of(true);
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
-            assertEquals(1231, tuple1.hashCode());
+            assertEquals(31 + 1231, tuple1.hashCode());
         }
 
         @Test
@@ -1948,13 +1938,13 @@ class BooleanTupleTest {
         void equals_allArities_obeysValueContract(int arity) {
             boolean[] values = new boolean[arity];
             BooleanTuple<?> tuple = BooleanTuple.from(values);
-            // A separately constructed empty value verifies equality independently of the factory singleton.
-            BooleanTuple<?> equal = arity == 0 ? new BooleanTuple.BooleanTuple0() : BooleanTuple.from(values.clone());
+            // Separately constructed all-false instances verify equality independently of the flyweight singletons for arities 0..3.
+            BooleanTuple<?> equal = newAllFalseDistinctInstance(arity, values);
             assertNotSame(tuple, equal);
             assertTrue(tuple.equals(tuple));
             assertTrue(tuple.equals(equal));
             assertTrue(equal.equals(tuple));
-            BooleanTuple<?> third = arity == 0 ? new BooleanTuple.BooleanTuple0() : BooleanTuple.from(values.clone());
+            BooleanTuple<?> third = newAllFalseDistinctInstance(arity, values);
             assertNotSame(equal, third);
             assertTrue(equal.equals(third));
             assertTrue(tuple.equals(third), "equality must be transitive");
@@ -1977,6 +1967,16 @@ class BooleanTupleTest {
                     assertFalse(differentArity.equals(tuple), "reverse comparison with arity " + otherArity);
                 }
             }
+        }
+
+        private BooleanTuple<?> newAllFalseDistinctInstance(final int arity, final boolean[] values) {
+            return switch (arity) {
+                case 0 -> new BooleanTuple.BooleanTuple0();
+                case 1 -> new BooleanTuple.BooleanTuple1();
+                case 2 -> new BooleanTuple.BooleanTuple2();
+                case 3 -> new BooleanTuple.BooleanTuple3();
+                default -> BooleanTuple.from(values.clone());
+            };
         }
 
         @ParameterizedTest(name = "{0}")
@@ -2611,15 +2611,35 @@ class BooleanTupleTest {
 
         @Test
         void hashCode_foldsEveryBooleanInTupleOrder() {
-            for (int arity = 1; arity <= 9; arity++) {
+            for (int arity = 0; arity <= 9; arity++) {
                 boolean[] values = new boolean[arity];
                 for (int mask = 0; mask < 1 << arity; mask++) {
-                    int expected = 0;
                     for (int i = 0; i < arity; i++) {
                         values[i] = (mask & (1 << i)) != 0;
-                        expected = 31 * expected + Boolean.hashCode(values[i]);
                     }
-                    assertEquals(expected, BooleanTuple.from(values).hashCode());
+                    assertEquals(java.util.Arrays.hashCode(values), BooleanTuple.from(values).hashCode());
+                }
+            }
+        }
+
+        @Test
+        void smallAritiesReturnFlyweightSingletonsAndTuple4CachesToString() {
+            for (final boolean a : new boolean[] { false, true }) {
+                assertSame(BooleanTuple.of(a), BooleanTuple.of(a));
+                assertSame(BooleanTuple.of(a), BooleanTuple.of(a).reversed());
+                for (final boolean b : new boolean[] { false, true }) {
+                    assertSame(BooleanTuple.of(a, b), BooleanTuple.of(a, b));
+                    assertSame(BooleanTuple.of(b, a), BooleanTuple.of(a, b).reversed());
+                    for (final boolean c : new boolean[] { false, true }) {
+                        assertSame(BooleanTuple.of(a, b, c), BooleanTuple.of(a, b, c));
+                        assertSame(BooleanTuple.of(c, b, a), BooleanTuple.of(a, b, c).reversed());
+                        for (final boolean d : new boolean[] { false, true }) {
+                            final BooleanTuple4 t4 = BooleanTuple.of(a, b, c, d);
+                            final String expected = "(" + a + ", " + b + ", " + c + ", " + d + ")";
+                            assertEquals(expected, t4.toString());
+                            assertSame(t4.toString(), BooleanTuple.of(a, b, c, d).toString());
+                        }
+                    }
                 }
             }
         }

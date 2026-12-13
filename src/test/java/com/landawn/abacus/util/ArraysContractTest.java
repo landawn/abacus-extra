@@ -52,7 +52,7 @@ class ArraysContractTest {
             final String returned;
             try (PrintStream redirect = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
                 System.setOut(redirect);
-                returned = fff.println(tagged);
+                returned = Arrays.println(tagged);
             } finally {
                 System.setOut(originalOut);
             }

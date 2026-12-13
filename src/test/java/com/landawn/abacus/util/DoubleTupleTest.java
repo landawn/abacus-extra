@@ -2752,13 +2752,87 @@ class DoubleTupleTest {
         void hashCode_allNonemptyArities_combinesEachElementOnce(int arity) {
             double[] values = { -0d, Double.longBitsToDouble(0x7ff8000000000001L), Double.MIN_VALUE, Double.MAX_VALUE, 0d, 7d, -23d, Double.POSITIVE_INFINITY,
                     -1.5d };
-            int expected = 0;
+            int expected = 1;
 
             for (int i = 0; i < arity; i++) {
-                expected = 31 * expected + Double.hashCode(values[i]);
+                expected = 31 * expected + mixDoubleHash(values[i]);
             }
 
             assertEquals(expected, DoubleTuple.from(java.util.Arrays.copyOf(values, arity)).hashCode());
+        }
+
+        private int mixDoubleHash(final double value) {
+            int h = Double.hashCode(value);
+            h ^= h >>> 16;
+            h *= 0x85ebca6b;
+            return h ^ (h >>> 13);
+        }
+
+        @Test
+        void hashCode_signChangesAvoidSystematicCollisionsForEvenArities() {
+            assertNotEquals(DoubleTuple.of(1.0, 2.0).hashCode(), DoubleTuple.of(-1.0, -2.0).hashCode());
+            assertNotEquals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0).hashCode(), DoubleTuple.of(-1.0, -2.0, -3.0, -4.0).hashCode());
+            assertNotEquals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).hashCode(), DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0).hashCode());
+            assertNotEquals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).hashCode(),
+                    DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0).hashCode());
+            assertNotEquals(DoubleTuple.of(0.0, 0.0).hashCode(), DoubleTuple.of(-0.0, -0.0).hashCode());
+        }
+
+        @Test
+        void hashCode_hashMapBucketDistributionAvoidsClusteringOnCoordinateGrids() {
+            // Simulates HashMap's (h ^ (h >>> 16)) & (cap - 1) spreading across 2,048 buckets.
+            // A pure (h ^ (h >>> 16)) element mixer would cancel with HashMap spreading and collapse to ~75 buckets.
+            final int capacity = 2048;
+            final int[] positiveBuckets = new int[capacity];
+            final int[] signedBuckets = new int[capacity];
+
+            for (int x = 0; x < 32; x++) {
+                for (int y = 0; y < 32; y++) {
+                    final int hPos = DoubleTuple.of((double) x, (double) y).hashCode();
+                    positiveBuckets[(hPos ^ (hPos >>> 16)) & (capacity - 1)]++;
+
+                    final int hSigned = DoubleTuple.of((double) (x - 16), (double) (y - 16)).hashCode();
+                    signedBuckets[(hSigned ^ (hSigned >>> 16)) & (capacity - 1)]++;
+                }
+            }
+
+            assertGoodBucketDistribution(positiveBuckets, 700, 10);
+            assertGoodBucketDistribution(signedBuckets, 700, 10);
+
+            final int[] singleBuckets = new int[capacity];
+            for (int x = 0; x < 1024; x++) {
+                final int h = DoubleTuple.of((double) x).hashCode();
+                singleBuckets[(h ^ (h >>> 16)) & (capacity - 1)]++;
+            }
+            assertGoodBucketDistribution(singleBuckets, 700, 10);
+
+            final int[] tripleBuckets = new int[capacity];
+            for (int x = 0; x < 10; x++) {
+                for (int y = 0; y < 10; y++) {
+                    for (int z = 0; z < 10; z++) {
+                        final int h = DoubleTuple.of((double) x, (double) y, (double) z).hashCode();
+                        tripleBuckets[(h ^ (h >>> 16)) & (capacity - 1)]++;
+                    }
+                }
+            }
+            assertGoodBucketDistribution(tripleBuckets, 700, 10);
+        }
+
+        private void assertGoodBucketDistribution(final int[] buckets, final int minOccupied, final int maxBucketSize) {
+            int occupied = 0;
+            int largest = 0;
+            for (final int count : buckets) {
+                if (count > 0) {
+                    occupied++;
+                    if (count > largest) {
+                        largest = count;
+                    }
+                }
+            }
+            final int actualOccupied = occupied;
+            final int actualLargest = largest;
+            assertTrue(actualOccupied >= minOccupied, () -> "Expected >= " + minOccupied + " occupied buckets, got " + actualOccupied);
+            assertTrue(actualLargest <= maxBucketSize, () -> "Expected largest bucket <= " + maxBucketSize + ", got " + actualLargest);
         }
 
         @Test

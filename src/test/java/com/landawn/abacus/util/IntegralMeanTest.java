@@ -131,6 +131,22 @@ class IntegralMeanTest {
         }
     }
 
+    @Test
+    void ofPartsHandlesExactAndInexactOverflowTotalsAcrossAllTailRemainders() {
+        // Exercises both tail == 0 (exact divisible and non-divisible) and tail != 0 branches when total overflows long.
+        for (int count = 3; count <= 9; count++) {
+            final int divisor = count;
+            for (final long sign : new long[] { 1L, -1L }) {
+                final long scaledBase = sign * ((Long.MAX_VALUE >> 4) + 17L);
+                for (int tail = 0; tail < 16; tail++) {
+                    final BigDecimal total = BigDecimal.valueOf(scaledBase).multiply(BigDecimal.valueOf(16)).add(BigDecimal.valueOf(tail));
+                    final double expected = total.divide(BigDecimal.valueOf(divisor), 64, RoundingMode.HALF_EVEN).doubleValue();
+                    assertEquals(expected, IntegralMean.ofParts(scaledBase, tail, divisor), () -> total + " / " + divisor);
+                }
+            }
+        }
+    }
+
     private static void check(final long total, final int count) {
         // Any exact halfway quotient reduces to a power-of-two denominator at most 2^30.
         // Retain all its fractional digits and ample guard digits for nonterminating quotients.

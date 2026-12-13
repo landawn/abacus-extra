@@ -264,6 +264,36 @@ class NumericTupleContractTest {
 
             assertEquals(0d, DoubleTuple.of(Double.MAX_VALUE, 1d, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE, -1d).sum());
         }
+
+        @Test
+        void floatSumToDoubleMatchesWidenedDoubleSumAcrossAllArities() {
+            assertEquals(Double.doubleToRawLongBits(0.0d), Double.doubleToRawLongBits(FloatTuple.of().sumToDouble()));
+            assertEquals(Double.doubleToRawLongBits(-0.0d), Double.doubleToRawLongBits(FloatTuple.of(-0.0f).sumToDouble()));
+            assertEquals(Double.doubleToRawLongBits(0.0d), Double.doubleToRawLongBits(FloatTuple.of(-0.0f, -0.0f).sumToDouble()));
+
+            final float[] pool = { Float.MAX_VALUE, -Float.MAX_VALUE, 1.0e20f, 1.0f, -1.0e20f, Float.MIN_VALUE, -0.0f, 0.0f, Float.POSITIVE_INFINITY,
+                    Float.NEGATIVE_INFINITY, Float.NaN };
+            final Random random = new Random(0xF10A750AL);
+
+            for (int arity = 1; arity <= 9; arity++) {
+                // Float.MAX_VALUE repeated avoids float overflow in sumToDouble().
+                final float[] maxed = new float[arity];
+                Arrays.fill(maxed, Float.MAX_VALUE);
+                assertEquals((double) Float.MAX_VALUE * arity, FloatTuple.from(maxed).sumToDouble(), "arity " + arity);
+
+                for (int trial = 0; trial < 40; trial++) {
+                    final float[] floats = new float[arity];
+                    final double[] doubles = new double[arity];
+                    for (int i = 0; i < arity; i++) {
+                        floats[i] = trial % 2 == 0 ? pool[random.nextInt(pool.length)] : (random.nextFloat() - 0.5f) * 1.0e30f;
+                        doubles[i] = floats[i];
+                    }
+                    final double expected = DoubleTuple.from(doubles).sum();
+                    final double actual = FloatTuple.from(floats).sumToDouble();
+                    assertEquals(Double.doubleToLongBits(expected), Double.doubleToLongBits(actual), Arrays.toString(floats));
+                }
+            }
+        }
     }
 
     @Nested
@@ -716,11 +746,23 @@ class NumericTupleContractTest {
 
         @Test
         void unequalPermutationsCanHaveTheSameHashCode() {
+            // Mixed element hashing distinguishes signed-zero permutations and element-wise sign flips.
             final DoubleTuple.DoubleTuple3 first = DoubleTuple.of(0.0, -0.0, 1.0);
             final DoubleTuple.DoubleTuple3 second = DoubleTuple.of(-0.0, 0.0, 1.0);
             assertNotEquals(first, second);
-            assertEquals(first.hashCode(), second.hashCode());
+            assertNotEquals(first.hashCode(), second.hashCode());
+            assertNotEquals(DoubleTuple.of(1.0, 2.0).hashCode(), DoubleTuple.of(-1.0, -2.0).hashCode());
+            assertNotEquals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0).hashCode(), DoubleTuple.of(-1.0, -2.0, -3.0, -4.0).hashCode());
 
+            // Seed 1 distinguishes leading zeros (and -1L) across different arities.
+            assertNotEquals(IntTuple.of(0).hashCode(), IntTuple.of(0, 0).hashCode());
+            assertNotEquals(IntTuple.of(5).hashCode(), IntTuple.of(0, 5).hashCode());
+            assertNotEquals(LongTuple.of(0L).hashCode(), LongTuple.of(0L, 0L).hashCode());
+            assertNotEquals(LongTuple.of(-1L).hashCode(), LongTuple.of(-1L, -1L).hashCode());
+            assertNotEquals(FloatTuple.of(0.0f).hashCode(), FloatTuple.of(0.0f, 0.0f).hashCode());
+            assertNotEquals(DoubleTuple.of(0.0).hashCode(), DoubleTuple.of(0.0, 0.0).hashCode());
+
+            // Long.hashCode(0L) == Long.hashCode(-1L) == 0, matching java.util.Arrays.hashCode(long[]).
             final LongTuple.LongTuple3 longs = LongTuple.of(0L, -1L, 1L);
             final LongTuple.LongTuple3 permutedLongs = LongTuple.of(-1L, 0L, 1L);
             assertNotEquals(longs, permutedLongs);

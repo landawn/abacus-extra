@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Nested;
@@ -1171,6 +1172,44 @@ class ArraysConversionTest {
 
             assertArrayEquals(new int[] { 1, 2, 3 }, result);
         }
+
+        @Test
+        void toInt_long1D_narrowsValuesAndSharesEmptyForNullOrEmpty() {
+            assertSame(Arrays.toInt((long[]) null), Arrays.toInt(new long[0]));
+            assertEquals(0, Arrays.toInt((long[]) null).length);
+
+            final long[] source = { Long.MIN_VALUE, Integer.MIN_VALUE - 1L, Integer.MIN_VALUE, -1L, 0L, 42L, Integer.MAX_VALUE, Integer.MAX_VALUE + 1L,
+                    Long.MAX_VALUE };
+            assertArrayEquals(new int[] { 0, Integer.MAX_VALUE, Integer.MIN_VALUE, -1, 0, 42, Integer.MAX_VALUE, Integer.MIN_VALUE, -1 }, Arrays.toInt(source));
+        }
+
+        @Test
+        void toInt_long2D_preservesJaggedStructureAndNulls() {
+            assertSame(Arrays.toInt((long[][]) null), Arrays.toInt(new long[0][]));
+            assertEquals(0, Arrays.toInt((long[][]) null).length);
+
+            final long[][] source = { { 1L, Integer.MAX_VALUE + 1L }, null, {}, { -5L } };
+            final int[][] result = Arrays.toInt(source);
+            assertEquals(4, result.length);
+            assertArrayEquals(new int[] { 1, Integer.MIN_VALUE }, result[0]);
+            assertArrayEquals(new int[0], result[1]);
+            assertArrayEquals(new int[0], result[2]);
+            assertArrayEquals(new int[] { -5 }, result[3]);
+        }
+
+        @Test
+        void toInt_long3D_preservesJaggedStructureAndNulls() {
+            assertSame(Arrays.toInt((long[][][]) null), Arrays.toInt(new long[0][][]));
+            assertEquals(0, Arrays.toInt((long[][][]) null).length);
+
+            final long[][][] source = { { { 10L, -20L }, null }, null, {}, { { Long.MAX_VALUE } } };
+            final int[][][] result = Arrays.toInt(source);
+            assertEquals(4, result.length);
+            assertArrayEquals(new int[][] { { 10, -20 }, {} }, result[0]);
+            assertEquals(0, result[1].length);
+            assertEquals(0, result[2].length);
+            assertArrayEquals(new int[][] { { -1 } }, result[3]);
+        }
     }
 
     @Nested
@@ -2014,6 +2053,69 @@ class ArraysConversionTest {
             float[] result = Arrays.toFloat(a);
 
             assertArrayEquals(new float[] { 10.0f, 20.0f, 30.0f }, result, 0.0001f);
+        }
+
+        @Test
+        void toFloat_double1D_narrowsValuesAndPreservesSpecialValues() {
+            assertSame(Arrays.toFloat((double[]) null), Arrays.toFloat(new double[0]));
+            assertEquals(0, Arrays.toFloat((double[]) null).length);
+
+            final double[] source = { Double.NEGATIVE_INFINITY, -Double.MAX_VALUE, -1.5, -0.0, 0.0, Double.MIN_VALUE, 2.25, Double.MAX_VALUE,
+                    Double.POSITIVE_INFINITY, Double.NaN };
+            final float[] result = Arrays.toFloat(source);
+
+            assertEquals(source.length, result.length);
+            assertEquals(Float.NEGATIVE_INFINITY, result[0]);
+            assertEquals(Float.NEGATIVE_INFINITY, result[1]);
+            assertEquals(-1.5f, result[2], 0.0f);
+            assertEquals(Float.floatToRawIntBits(-0.0f), Float.floatToRawIntBits(result[3]));
+            assertEquals(Float.floatToRawIntBits(0.0f), Float.floatToRawIntBits(result[4]));
+            assertEquals(Float.floatToRawIntBits(0.0f), Float.floatToRawIntBits(result[5]));
+            assertEquals(2.25f, result[6], 0.0f);
+            assertEquals(Float.POSITIVE_INFINITY, result[7]);
+            assertEquals(Float.POSITIVE_INFINITY, result[8]);
+            assertTrue(Float.isNaN(result[9]));
+
+            // IEEE-754 round-to-nearest-even boundary above Float.MAX_VALUE:
+            // Math.nextUp((double) Float.MAX_VALUE) still rounds back to Float.MAX_VALUE;
+            // overflow to signed Infinity starts at Float.MAX_VALUE + 0.5 * Math.ulp(Float.MAX_VALUE).
+            final double maxFloat = Float.MAX_VALUE;
+            final double halfUlpAboveMax = maxFloat + 0.5d * Math.ulp(Float.MAX_VALUE);
+            final float[] boundary = Arrays.toFloat(new double[] { Math.nextUp(maxFloat), Math.nextDown(halfUlpAboveMax), halfUlpAboveMax,
+                    -Math.nextUp(maxFloat), -Math.nextDown(halfUlpAboveMax), -halfUlpAboveMax });
+            assertArrayEquals(
+                    new float[] { Float.MAX_VALUE, Float.MAX_VALUE, Float.POSITIVE_INFINITY, -Float.MAX_VALUE, -Float.MAX_VALUE, Float.NEGATIVE_INFINITY },
+                    boundary, 0.0f);
+        }
+
+        @Test
+        void toFloat_double2D_preservesJaggedStructureAndNulls() {
+            assertSame(Arrays.toFloat((double[][]) null), Arrays.toFloat(new double[0][]));
+            assertEquals(0, Arrays.toFloat((double[][]) null).length);
+
+            final double[][] source = { { 1.5, -2.5 }, null, {}, { Double.POSITIVE_INFINITY } };
+            final float[][] result = Arrays.toFloat(source);
+            assertEquals(4, result.length);
+            assertArrayEquals(new float[] { 1.5f, -2.5f }, result[0], 0.0f);
+            assertArrayEquals(new float[0], result[1], 0.0f);
+            assertArrayEquals(new float[0], result[2], 0.0f);
+            assertArrayEquals(new float[] { Float.POSITIVE_INFINITY }, result[3], 0.0f);
+        }
+
+        @Test
+        void toFloat_double3D_preservesJaggedStructureAndNulls() {
+            assertSame(Arrays.toFloat((double[][][]) null), Arrays.toFloat(new double[0][][]));
+            assertEquals(0, Arrays.toFloat((double[][][]) null).length);
+
+            final double[][][] source = { { { 1.25, -0.0 }, null }, null, {}, { { Double.MAX_VALUE } } };
+            final float[][][] result = Arrays.toFloat(source);
+            assertEquals(4, result.length);
+            assertArrayEquals(new float[] { 1.25f, -0.0f }, result[0][0], 0.0f);
+            assertEquals(Float.floatToRawIntBits(-0.0f), Float.floatToRawIntBits(result[0][0][1]));
+            assertEquals(0, result[0][1].length);
+            assertEquals(0, result[1].length);
+            assertEquals(0, result[2].length);
+            assertArrayEquals(new float[] { Float.POSITIVE_INFINITY }, result[3][0], 0.0f);
         }
     }
 

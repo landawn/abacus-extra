@@ -213,16 +213,72 @@ class ArraysPrintlnTest {
         }
 
         @Test
-        void nestedObjectPrintingStartsCycleDetectionAtEachElement() {
-            // As documented, a reference back to the element's own row or to the printed array expands once more.
+        void nestedObjectPrintingDetectsAncestorCyclesImmediately() {
+            // Cycle detection tracks active ancestors from the outermost array, matching 1D behavior.
             final Object[] row = { 1, null };
             row[1] = row;
-            assertEquals("[[1, [1, [...]]]]", Arrays.println(new Object[][] { row }));
-            assertEquals("[[[1, [1, [...]]]]]", Arrays.println(new Object[][][] { { row } }));
+            assertEquals("[[1, [...]]]", Arrays.println(new Object[][] { row }));
+            assertEquals("[[[1, [...]]]]", Arrays.println(new Object[][][] { { row } }));
 
             final Object[][] matrix = { { 1, null } };
             matrix[0][1] = matrix;
-            assertEquals("[[1, [[1, [...]]]]]", Arrays.println(matrix));
+            assertEquals("[[1, [...]]]", Arrays.println(matrix));
+
+            final Object[][][] cube = { { { 1, null } } };
+            cube[0][0][1] = cube;
+            assertEquals("[[[1, [...]]]]", Arrays.println(cube));
+
+            // Covariant self-referential outer arrays: selfRow[0] == selfRow and selfPlane[0] == selfPlane.
+            final Object[][] selfRow = new Object[1][];
+            selfRow[0] = selfRow;
+            assertEquals("[[...]]", Arrays.println(selfRow));
+
+            final Object[][][] selfPlane = new Object[1][][];
+            selfPlane[0] = selfPlane;
+            assertEquals("[[...]]", Arrays.println(selfPlane));
+
+            // 3D row == plane (plane != outer) and nested == plane (plane != outer, plane != row).
+            final Object[][] selfRowPlane = new Object[1][];
+            selfRowPlane[0] = selfRowPlane;
+            assertEquals("[[[...]]]", Arrays.println(new Object[][][] { selfRowPlane }));
+
+            final Object[][] planeCycle = { { 1, null } };
+            planeCycle[0][1] = planeCycle;
+            assertEquals("[[[1, [...]]]]", Arrays.println(new Object[][][] { planeCycle }));
+
+            // Deep nested arrays inside appendObjects referencing outer (ancestor0), plane (ancestor1), and row (ancestor2).
+            final Object[] deep2Outer = { null };
+            final Object[][] mat2Outer = { { deep2Outer } };
+            deep2Outer[0] = mat2Outer;
+            assertEquals("[[[[...]]]]", Arrays.println(mat2Outer));
+
+            final Object[] deep2Row = { null };
+            final Object[] row2 = { deep2Row };
+            deep2Row[0] = row2;
+            assertEquals("[[[[...]]]]", Arrays.println(new Object[][] { row2 }));
+
+            final Object[] deep3 = { null, null, null };
+            final Object[] row3 = { deep3 };
+            final Object[][] plane3 = { row3 };
+            final Object[][][] cube3 = { plane3 };
+            deep3[0] = cube3;
+            deep3[1] = plane3;
+            deep3[2] = row3;
+            assertEquals("[[[[[...], [...], [...]]]]]", Arrays.println(cube3));
+
+            // Deeper nested cycle inside appendObjects (depth > 0) referring back to both inner and enclosing ancestors.
+            final Object[] leaf = { null, null };
+            final Object[] mid = { leaf };
+            final Object[][] matDeep = { { mid } };
+            leaf[0] = mid;
+            leaf[1] = matDeep;
+            assertEquals("[[[[[...], [...]]]]]", Arrays.println(matDeep));
+
+            // Shared (non-cyclic) sibling rows and planes still expand on every branch.
+            final Object[] sharedRow = { "x", new int[0], new int[] { 7, 8 } };
+            assertEquals("[[x, [], [7, 8]],\n [x, [], [7, 8]]]", Arrays.println(new Object[][] { sharedRow, sharedRow }));
+            final Object[][] sharedPlane = { sharedRow };
+            assertEquals("[[[x, [], [7, 8]]],\n [[x, [], [7, 8]]]]", Arrays.println(new Object[][][] { sharedPlane, sharedPlane }));
         }
 
         @Test
@@ -322,12 +378,9 @@ class ArraysPrintlnTest {
         }
 
         @Test
-        void objectArrayPrintlnHelpersArePackagePrivate() throws Exception {
-            final java.lang.reflect.Method ffPrintln = ff.class.getDeclaredMethod("println", Object[][].class);
-            final java.lang.reflect.Method fffPrintln = fff.class.getDeclaredMethod("println", Object[][][].class);
-
-            assertFalse(java.lang.reflect.Modifier.isPublic(ffPrintln.getModifiers()));
-            assertFalse(java.lang.reflect.Modifier.isPublic(fffPrintln.getModifiers()));
+        void nestedClassesDoNotDeclarePrintlnHelpers() {
+            assertThrows(NoSuchMethodException.class, () -> ff.class.getDeclaredMethod("println", Object[][].class));
+            assertThrows(NoSuchMethodException.class, () -> fff.class.getDeclaredMethod("println", Object[][][].class));
         }
 
         @Test
@@ -374,37 +427,27 @@ class ArraysPrintlnTest {
         void println() {
             // Test with normal array
             String[][][] data = { { { "a", "b" } }, { { "c", "d" }, { "e" } } };
-            String output = fff.println(data);
-            assertTrue(output.contains("a"));
-            assertTrue(output.contains("b"));
-            assertTrue(output.contains("c"));
-            assertTrue(output.contains("d"));
-            assertTrue(output.contains("e"));
+            String output = Arrays.println(data);
+            assertEquals("[[[a, b]],\n [[c, d],\n  [e]]]", output);
 
             // Test with null array
-            String nullOutput = fff.println(null);
-            assertEquals("null", nullOutput.trim());
+            String nullOutput = Arrays.println((Object[][][]) null);
+            assertEquals("null", nullOutput);
 
             // Test with empty array
             String[][][] emptyArray = new String[0][][];
-            String emptyOutput = fff.println(emptyArray);
-            assertEquals("[]", emptyOutput.trim());
+            String emptyOutput = Arrays.println(emptyArray);
+            assertEquals("[]", emptyOutput);
 
             // Test with null sub-arrays
             Integer[][][] mixedArray = { { { 1, 2 } }, null, { { 3, 4 } } };
-            String mixedOutput = fff.println(mixedArray);
-            assertTrue(mixedOutput.contains("1"));
-            assertTrue(mixedOutput.contains("2"));
-            assertTrue(mixedOutput.contains("null"));
-            assertTrue(mixedOutput.contains("3"));
-            assertTrue(mixedOutput.contains("4"));
+            String mixedOutput = Arrays.println(mixedArray);
+            assertEquals("[[[1, 2]],\n null,\n [[3, 4]]]", mixedOutput);
 
             // Test with empty sub-arrays
             Integer[][][] emptySubArrays = { { { 1 } }, { {} }, { { 2 } } };
-            String emptySubOutput = fff.println(emptySubArrays);
-            assertTrue(emptySubOutput.contains("1"));
-            assertTrue(emptySubOutput.contains("[]"));
-            assertTrue(emptySubOutput.contains("2"));
+            String emptySubOutput = Arrays.println(emptySubArrays);
+            assertEquals("[[[1]],\n [[]],\n [[2]]]", emptySubOutput);
         }
 
         @Test

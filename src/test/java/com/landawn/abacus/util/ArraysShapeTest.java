@@ -1887,7 +1887,7 @@ class ArraysShapeTest {
         }
 
         @Test
-        void flatten_primitiveReturnsSharedEmptyOnlyForNullOrEmptyInput() {
+        void flatten_primitiveReturnsSharedEmptyForAnyEmptyResult() {
             assertSame(Arrays.flatten((boolean[][]) null), Arrays.flatten(new boolean[0][]));
             assertSame(Arrays.flatten((char[][]) null), Arrays.flatten(new char[0][]));
             assertSame(Arrays.flatten((byte[][]) null), Arrays.flatten(new byte[0][]));
@@ -1898,12 +1898,12 @@ class ArraysShapeTest {
             assertSame(Arrays.flatten((double[][]) null), Arrays.flatten(new double[0][]));
             assertSame(Arrays.flatten((int[][][]) null), Arrays.flatten(new int[0][][]));
 
-            // a non-empty outer array always yields a newly allocated result, even when it has no elements
+            // Zero-element results consistently reuse the shared empty primitive array across 2D and 3D inputs.
             assertEquals(0, Arrays.flatten(new int[][] { null, {} }).length);
-            assertTrue(Arrays.flatten(new int[][] { null, {} }) != Arrays.flatten((int[][]) null));
-            assertTrue(Arrays.flatten(new int[][][] { null, { null } }) != Arrays.flatten((int[][][]) null));
+            assertSame(Arrays.flatten((int[][]) null), Arrays.flatten(new int[][] { null, {} }));
+            assertSame(Arrays.flatten((int[][][]) null), Arrays.flatten(new int[][][] { null, { null, {} } }));
             final int[][] rows = { { 1, 2 }, { 3 } };
-            assertTrue(Arrays.flatten(rows) != Arrays.flatten(rows));
+            assertNotSame(Arrays.flatten(rows), Arrays.flatten(rows));
         }
 
         @Test
@@ -2128,7 +2128,7 @@ class ArraysShapeTest {
         }
 
         @Test
-        void genericEmptyFlattenPreservesRuntimeTypesAndFreshCustomArrays() {
+        void genericEmptyFlattenPreservesRuntimeTypesAndSharesEmptyArrays() {
             final Value[][] matrix = { null, new Value[0] };
             final Value[][][] cube = { null, new Value[0][], matrix };
             final Value[] flatMatrix = Arrays.ff.flatten(matrix);
@@ -2138,8 +2138,9 @@ class ArraysShapeTest {
             assertEquals(0, flatMatrix.length);
             assertEquals(0, flatCube.length);
             assertNotSame(matrix[1], flatMatrix);
-            assertNotSame(flatMatrix, Arrays.ff.flatten(matrix));
-            assertNotSame(flatCube, Arrays.fff.flatten(cube));
+            assertSame(flatMatrix, Arrays.ff.flatten(matrix));
+            assertSame(flatCube, Arrays.fff.flatten(cube));
+            assertSame(flatMatrix, flatCube);
             assertEquals(String[].class, Arrays.ff.flatten(new String[][] { null, {} }).getClass());
             assertEquals(String[].class, Arrays.fff.flatten(new String[][][] { null, { null, {} } }).getClass());
             assertThrows(IllegalArgumentException.class, () -> Arrays.ff.flatten((Object[][]) null));
@@ -2156,8 +2157,9 @@ class ArraysShapeTest {
             assertEquals(int[][].class, flatCube.getClass());
             assertEquals(0, flatMatrix.length);
             assertEquals(0, flatCube.length);
-            assertNotSame(flatMatrix, Arrays.ff.flatten(matrix));
-            assertNotSame(flatCube, Arrays.fff.flatten(cube));
+            assertSame(flatMatrix, Arrays.ff.flatten(matrix));
+            assertSame(flatCube, Arrays.fff.flatten(cube));
+            assertSame(flatMatrix, flatCube);
 
             final int[] element = { 7 };
             matrix[1] = new int[][] { element };
@@ -2196,7 +2198,8 @@ class ArraysShapeTest {
                 assertEquals(emptyRow.getClass(), result.getClass());
                 assertEquals(0, java.lang.reflect.Array.getLength(result));
                 assertNotSame(emptyRow, result);
-                assertNotSame(result, flatten.invoke(null, input));
+                assertSame(result, flatten.invoke(null, input));
+                assertSame(result, flatten.invoke(null, (Object) null));
             }
 
             final Object row = newArray(type, 1);

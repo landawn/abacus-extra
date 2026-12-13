@@ -2183,12 +2183,12 @@ class ByteTupleTest {
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
             assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
 
-            // Test specific hashcodes for coverage
+            // Test specific hashcodes (seed 1, matching java.util.Arrays.hashCode)
             ByteTuple.ByteTuple1 single = ByteTuple.of((byte) 10);
-            assertEquals(10, single.hashCode());
+            assertEquals(31 + 10, single.hashCode());
 
             ByteTuple.ByteTuple2 pair = ByteTuple.of((byte) 10, (byte) 20);
-            assertEquals(31 * 10 + 20, pair.hashCode());
+            assertEquals(31 * (31 + 10) + 20, pair.hashCode());
         }
 
         @Test
@@ -2213,13 +2213,13 @@ class ByteTupleTest {
         }
 
         @Test
-        void subclassHashCodeDiffersFromArrayBasedHash() {
-            // the non-empty overrides are self-consistent but NOT numerically equal to N.hashCode(byte[])
-            assertEquals(33, ByteTuple.of((byte) 1, (byte) 2).hashCode());
-            assertNotEquals(CommonUtil.hashCode(ByteTuple.of((byte) 1, (byte) 2).toArray()), ByteTuple.of((byte) 1, (byte) 2).hashCode());
+        void subclassHashCodeMatchesArrayBasedHash() {
+            // Non-empty overrides use seed 1, matching CommonUtil.hashCode(byte[]) and java.util.Arrays.hashCode(byte[]).
+            assertEquals(31 * (31 + 1) + 2, ByteTuple.of((byte) 1, (byte) 2).hashCode());
+            assertEquals(CommonUtil.hashCode(ByteTuple.of((byte) 1, (byte) 2).toArray()), ByteTuple.of((byte) 1, (byte) 2).hashCode());
 
-            assertEquals(5, ByteTuple.of((byte) 5).hashCode());
-            assertNotEquals(CommonUtil.hashCode(ByteTuple.of((byte) 5).toArray()), ByteTuple.of((byte) 5).hashCode());
+            assertEquals(31 + 5, ByteTuple.of((byte) 5).hashCode());
+            assertEquals(CommonUtil.hashCode(ByteTuple.of((byte) 5).toArray()), ByteTuple.of((byte) 5).hashCode());
         }
 
         @Test
@@ -2236,8 +2236,8 @@ class ByteTupleTest {
             ByteTuple1 tuple3 = ByteTuple.of((byte) 20);
 
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
-            assertEquals(10, tuple1.hashCode());
-            assertEquals(20, tuple3.hashCode());
+            assertEquals(31 + 10, tuple1.hashCode());
+            assertEquals(31 + 20, tuple3.hashCode());
         }
 
         @Test

@@ -74,7 +74,7 @@ import com.landawn.abacus.util.stream.Stream;
  * @see FloatTuple
  * @see DoubleTuple
  */
-@SuppressWarnings({ "java:S116", "java:S2160", "java:S1845" })
+@SuppressWarnings("java:S116")
 @com.landawn.abacus.annotation.Immutable
 public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends PrimitiveTuple<TP> permits BooleanTuple0, BooleanTuple1, BooleanTuple2,
         BooleanTuple3, BooleanTuple4, BooleanTuple5, BooleanTuple6, BooleanTuple7, BooleanTuple8, BooleanTuple9 {
@@ -103,7 +103,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple1 containing a single boolean value.
+     * Returns a cached {@code BooleanTuple.BooleanTuple1} containing a single boolean value.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -123,14 +123,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * }</pre>
      *
      * @param _1 the boolean value to store in the tuple
-     * @return a new BooleanTuple.BooleanTuple1 containing the specified value
+     * @return a cached {@code BooleanTuple.BooleanTuple1} containing the specified value
      */
     public static BooleanTuple1 of(final boolean _1) {
-        return new BooleanTuple1(_1);
+        return _1 ? BooleanTuple1.TRUE : BooleanTuple1.FALSE;
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple2 containing two boolean values.
+     * Returns a cached {@code BooleanTuple.BooleanTuple2} containing two boolean values.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -154,14 +154,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * @param _1 the first boolean value
      * @param _2 the second boolean value
-     * @return a new BooleanTuple.BooleanTuple2 containing the specified values
+     * @return a cached {@code BooleanTuple.BooleanTuple2} containing the specified values
      */
     public static BooleanTuple2 of(final boolean _1, final boolean _2) {
-        return new BooleanTuple2(_1, _2);
+        return BooleanTuple2.CACHE[(_1 ? 2 : 0) | (_2 ? 1 : 0)];
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple3 containing three boolean values.
+     * Returns a cached {@code BooleanTuple.BooleanTuple3} containing three boolean values.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -185,10 +185,10 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @param _1 the first boolean value
      * @param _2 the second boolean value
      * @param _3 the third boolean value
-     * @return a new BooleanTuple.BooleanTuple3 containing the specified values
+     * @return a cached {@code BooleanTuple.BooleanTuple3} containing the specified values
      */
     public static BooleanTuple3 of(final boolean _1, final boolean _2, final boolean _3) {
-        return new BooleanTuple3(_1, _2, _3);
+        return BooleanTuple3.CACHE[(_1 ? 4 : 0) | (_2 ? 2 : 0) | (_3 ? 1 : 0)];
     }
 
     /**
@@ -355,7 +355,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @param _7 the seventh boolean value
      * @param _8 the eighth boolean value
      * @return a new BooleanTuple.BooleanTuple8 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more boolean values
+     * @deprecated Prefer a record or class with named components for eight {@code boolean} values.
      */
     @Deprecated
     public static BooleanTuple8 of(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6, final boolean _7,
@@ -394,7 +394,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @param _8 the eighth boolean value
      * @param _9 the ninth boolean value
      * @return a new BooleanTuple.BooleanTuple9 containing the specified values
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more boolean values
+     * @deprecated Prefer a record or class with named components for nine {@code boolean} values.
      */
     @Deprecated
     public static BooleanTuple9 of(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6, final boolean _7,
@@ -407,8 +407,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * A null or empty array yields the shared empty tuple. Later writes to the array do
      * not change the tuple.
      *
-     * <p>Direct assignment to an arity-specific type no longer compiles. Use {@code BooleanTuple<?>}
-     * and check the arity with a pattern match, or call an {@code of(...)} overload for a known arity.</p>
+     * <p>Because the arity depends on the array length at runtime, this method returns
+     * {@code BooleanTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
+     * {@code of(...)} overload when the arity is known.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -450,6 +451,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * <p>
      * This method returns a tuple containing all elements in reversed order. The original
      * tuple remains unchanged as tuples are immutable.
+     * Empty and single-element tuples return themselves. Larger tuples return a tuple with
+     * elements in reverse order, which may be cached or newly created.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -471,8 +474,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * BooleanTuple.BooleanTuple1 singleRev = single.reversed();
      * boolean revVal = singleRev._1;                   // false
      * }</pre>
-     *
-     * <p>Empty and single-element tuples return themselves. Larger tuples return a new instance.</p>
      *
      * @return a tuple of the same arity with the elements in reverse order
      */
@@ -617,7 +618,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     public abstract <E extends Exception> void forEach(Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a sequential Stream of boxed Boolean values containing all elements of this tuple in order.
+     * Returns a sequential {@link Stream} of boxed {@code Boolean} values containing all elements of this tuple in order.
      * <p>
      * Each call boxes the values into an independent stream. An empty tuple yields an empty stream.
      * To visit the values as primitives, use {@link #forEach(Throwables.BooleanConsumer)}.
@@ -641,7 +642,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * boolean allNegated = allFalse.stream().allMatch(b -> !b); // true
      * }</pre>
      *
-     * @return a sequential Stream of boxed Boolean elements in order
+     * @return a sequential {@link Stream} of boxed {@code Boolean} elements in order
      * @see #toArray()
      * @see #toList()
      */
@@ -658,9 +659,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     /**
      * Returns a hash code value for this tuple.
      * <p>
-     * For a non-empty tuple, combine {@link Boolean#hashCode(boolean)} for each element
-     * in tuple order starting at zero, multiplying the previous result by 31 before each addition.
-     * The empty tuple has hash code 1.
+     * Computed consistently with {@link java.util.Arrays#hashCode(boolean[])}: starting from seed
+     * {@code 1}, each element combines {@link Boolean#hashCode(boolean)} in tuple order with
+     * multiplier {@code 31}. The empty tuple has hash code {@code 1}.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -870,6 +871,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      */
     public static final class BooleanTuple1 extends BooleanTuple<BooleanTuple1> {
 
+        private static final BooleanTuple1 FALSE = new BooleanTuple1(false);
+        private static final BooleanTuple1 TRUE = new BooleanTuple1(true);
+
         /** The single boolean value stored in this tuple. */
         public final boolean _1;
 
@@ -944,21 +948,21 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * BooleanTuple.BooleanTuple1 t = BooleanTuple.of(true);
-         * int h = t.hashCode();   // 1231 (same as Boolean.hashCode(true))
+         * int h = t.hashCode();   // 1262 (31 + Boolean.hashCode(true))
          *
          * BooleanTuple.BooleanTuple1 f = BooleanTuple.of(false);
-         * int hf = f.hashCode();  // 1237 (same as Boolean.hashCode(false))
+         * int hf = f.hashCode();  // 1268 (31 + Boolean.hashCode(false))
          *
          * // equal tuples have same hash code
          * BooleanTuple.BooleanTuple1 t2 = BooleanTuple.of(true);
          * boolean sameHash = (t.hashCode() == t2.hashCode()); // true
          * }</pre>
          *
-         * @return {@code 1231} if {@code _1} is {@code true}, {@code 1237} otherwise (the same values used by {@link Boolean#hashCode(boolean)})
+         * @return {@code 31 + Boolean.hashCode(_1)}, consistent with {@link java.util.Arrays#hashCode(boolean[])}
          */
         @Override
         public int hashCode() {
-            return Boolean.hashCode(_1);
+            return 31 + Boolean.hashCode(_1);
         }
 
         /**
@@ -1066,6 +1070,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      */
     public static final class BooleanTuple2 extends BooleanTuple<BooleanTuple2> {
 
+        private static final BooleanTuple2[] CACHE = { new BooleanTuple2(false, false), new BooleanTuple2(false, true), new BooleanTuple2(true, false),
+                new BooleanTuple2(true, true) };
+
         /** The first boolean value in this tuple. */
         public final boolean _1;
         /** The second boolean value in this tuple. */
@@ -1107,7 +1114,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a new tuple with the elements in reverse order.
+         * Returns a cached tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1123,11 +1130,11 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * String revAllStr = revAll.toString(); // "(true, true)"
          * }</pre>
          *
-         * @return a new BooleanTuple.BooleanTuple2 with the elements in reverse order
+         * @return a cached {@code BooleanTuple.BooleanTuple2} with the elements in reverse order
          */
         @Override
         public BooleanTuple2 reversed() {
-            return new BooleanTuple2(_2, _1);
+            return BooleanTuple.of(_2, _1);
         }
 
         /**
@@ -1225,6 +1232,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @throws E if {@code action} throws when invoked with this tuple's elements
          * @see #forEach(Throwables.BooleanConsumer)
          * @see #map(Throwables.BooleanBiFunction)
+         * @see #filter(Throwables.BooleanBiPredicate)
          * @see #accept(Throwables.Consumer)
          */
         public <E extends Exception> void accept(final Throwables.BooleanBiConsumer<E> action) throws IllegalArgumentException, E {
@@ -1334,7 +1342,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            return 31 * Boolean.hashCode(_1) + Boolean.hashCode(_2);
+            return 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
         }
 
         /**
@@ -1435,6 +1443,10 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      */
     public static final class BooleanTuple3 extends BooleanTuple<BooleanTuple3> {
 
+        private static final BooleanTuple3[] CACHE = { new BooleanTuple3(false, false, false), new BooleanTuple3(false, false, true),
+                new BooleanTuple3(false, true, false), new BooleanTuple3(false, true, true), new BooleanTuple3(true, false, false),
+                new BooleanTuple3(true, false, true), new BooleanTuple3(true, true, false), new BooleanTuple3(true, true, true) };
+
         private static final String[] TO_STRING_CACHE = { "(false, false, false)", "(false, false, true)", "(false, true, false)", "(false, true, true)",
                 "(true, false, false)", "(true, false, true)", "(true, true, false)", "(true, true, true)" };
 
@@ -1487,7 +1499,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a new tuple with the elements in reverse order.
+         * Returns a cached tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1499,19 +1511,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * BooleanTuple.BooleanTuple3 palindrome = BooleanTuple.of(true, false, true);
          * palindrome.reversed().toString();   // returns "(true, false, true)"
          *
-         * // All-same values: reverse is identical in value
+         * // All-same values: reverse is equal in value
          * BooleanTuple.BooleanTuple3 allTrue = BooleanTuple.of(true, true, true);
          * allTrue.reversed().toString();   // returns "(true, true, true)"
-         *
-         * // reversed() returns a NEW instance (not the same object)
-         * assert palindrome.reversed() != palindrome; // true
          * }</pre>
          *
-         * @return a new BooleanTuple.BooleanTuple3 with the elements in reverse order
+         * @return a cached {@code BooleanTuple.BooleanTuple3} with the elements in reverse order
          */
         @Override
         public BooleanTuple3 reversed() {
-            return new BooleanTuple3(_3, _2, _1);
+            return BooleanTuple.of(_3, _2, _1);
         }
 
         /**
@@ -1609,6 +1618,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @throws E if {@code action} throws when invoked with this tuple's elements
          * @see #forEach(Throwables.BooleanConsumer)
          * @see #map(Throwables.BooleanTriFunction)
+         * @see #filter(Throwables.BooleanTriPredicate)
          * @see #accept(Throwables.Consumer)
          */
         public <E extends Exception> void accept(final Throwables.BooleanTriConsumer<E> action) throws IllegalArgumentException, E {
@@ -1716,7 +1726,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * Boolean.hashCode(_1) + Boolean.hashCode(_2);
+            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
             return 31 * result + Boolean.hashCode(_3);
         }
 
@@ -1811,6 +1821,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple4 extends BooleanTuple<BooleanTuple4> {
+
+        private static final String[] TO_STRING_CACHE = { "(false, false, false, false)", "(false, false, false, true)", "(false, false, true, false)",
+                "(false, false, true, true)", "(false, true, false, false)", "(false, true, false, true)", "(false, true, true, false)",
+                "(false, true, true, true)", "(true, false, false, false)", "(true, false, false, true)", "(true, false, true, false)",
+                "(true, false, true, true)", "(true, true, false, false)", "(true, true, false, true)", "(true, true, true, false)",
+                "(true, true, true, true)" };
 
         /** The first boolean value in this tuple. */
         public final boolean _1;
@@ -1971,7 +1987,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * Boolean.hashCode(_1) + Boolean.hashCode(_2);
+            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
             result = 31 * result + Boolean.hashCode(_3);
             return 31 * result + Boolean.hashCode(_4);
         }
@@ -2028,7 +2044,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ")";
+            return TO_STRING_CACHE[(_1 ? 8 : 0) | (_2 ? 4 : 0) | (_3 ? 2 : 0) | (_4 ? 1 : 0)];
         }
 
         /**
@@ -2236,7 +2252,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * Boolean.hashCode(_1) + Boolean.hashCode(_2);
+            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
             result = 31 * result + Boolean.hashCode(_3);
             result = 31 * result + Boolean.hashCode(_4);
             return 31 * result + Boolean.hashCode(_5);
@@ -2525,7 +2541,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * Boolean.hashCode(_1) + Boolean.hashCode(_2);
+            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
             result = 31 * result + Boolean.hashCode(_3);
             result = 31 * result + Boolean.hashCode(_4);
             result = 31 * result + Boolean.hashCode(_5);
@@ -2825,7 +2841,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * Boolean.hashCode(_1) + Boolean.hashCode(_2);
+            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
             result = 31 * result + Boolean.hashCode(_3);
             result = 31 * result + Boolean.hashCode(_4);
             result = 31 * result + Boolean.hashCode(_5);
@@ -3134,7 +3150,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * Boolean.hashCode(_1) + Boolean.hashCode(_2);
+            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
             result = 31 * result + Boolean.hashCode(_3);
             result = 31 * result + Boolean.hashCode(_4);
             result = 31 * result + Boolean.hashCode(_5);
@@ -3450,7 +3466,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * Boolean.hashCode(_1) + Boolean.hashCode(_2);
+            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
             result = 31 * result + Boolean.hashCode(_3);
             result = 31 * result + Boolean.hashCode(_4);
             result = 31 * result + Boolean.hashCode(_5);

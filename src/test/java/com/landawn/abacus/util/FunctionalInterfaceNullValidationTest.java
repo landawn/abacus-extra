@@ -56,7 +56,7 @@ class FunctionalInterfaceNullValidationTest {
                     assertEquals("'" + parameterName + "' cannot be null", error.getMessage(), method.toGenericString());
                     validationCount++;
 
-                    if (hasArrayParameter(parameterTypes) && !requiresNonNullFirstArray(method, parameterTypes)) {
+                    if (hasArrayParameter(parameterTypes)) {
                         final Object[] nullArrayArguments = argumentsFor(parameterTypes, true);
                         nullArrayArguments[parameterIndex] = null;
 
@@ -67,7 +67,7 @@ class FunctionalInterfaceNullValidationTest {
             }
         }
 
-        assertEquals(394, validationCount, "Every public source method with a functional-interface parameter must be exercised");
+        assertEquals(396, validationCount, "Every public source method with a functional-interface parameter must be exercised");
     }
 
     private static boolean hasArrayParameter(final Class<?>[] parameterTypes) {
@@ -75,24 +75,6 @@ class FunctionalInterfaceNullValidationTest {
             if (type.isArray()) {
                 return true;
             }
-        }
-
-        return false;
-    }
-
-    private static boolean requiresNonNullFirstArray(final Method method, final Class<?>[] parameterTypes) {
-        final Class<?> declaring = method.getDeclaringClass();
-        if (declaring != Arrays.ff.class && declaring != Arrays.fff.class) {
-            return false;
-        }
-
-        if ("map".equals(method.getName())) {
-            return parameterTypes.length == 2;
-        }
-
-        if ("zip".equals(method.getName())) {
-            // Non-defaulted inferred-return-type ff.zip / fff.zip require non-null 'a' to infer element type.
-            return parameterTypes[parameterTypes.length - 1] != Class.class && (parameterTypes.length == 3 || parameterTypes.length == 4);
         }
 
         return false;

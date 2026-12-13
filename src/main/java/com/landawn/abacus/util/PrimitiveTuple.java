@@ -21,7 +21,9 @@ import com.landawn.abacus.util.u.Optional;
  * The sealed base class for immutable tuples of primitive values.
  *
  * <p>Each of the eight primitive families has a nested class for every {@link #arity() arity}
- * from zero through nine. Use a family factory such as {@link IntTuple#of(int, int) IntTuple.of(1, 2)}
+ * from zero through nine (arities eight and nine and the {@code from(...)} array factories are
+ * deprecated in favor of named record/class types and explicit {@code of(...)} factories).
+ * Use a family factory such as {@link IntTuple#of(int, int) IntTuple.of(1, 2)}
  * to create a tuple. Nonempty tuples expose their elements as public final fields such as
  * {@link IntTuple.IntTuple2#_1 _1} and {@link IntTuple.IntTuple2#_2 _2}.</p>
  *
@@ -42,12 +44,14 @@ import com.landawn.abacus.util.u.Optional;
  * even when the tuple is empty. {@link #toOptional()} always returns a present optional.
  * Pairs and triples also provide overloads that pass each primitive value as a separate argument.</p>
  *
- * <h2>Equality</h2>
+ * <h2>Equality and string representation</h2>
  * <p>Tuples are equal when they have the same primitive type, arity, and values in the same order.
  * For example, the empty {@link IntTuple} and the empty {@link LongTuple} are distinct values.
- * Floating-point tuples distinguish signed zeros and treat all NaNs as equal.</p>
+ * Floating-point tuples distinguish signed zeros and treat all NaNs as equal.
+ * {@code toString()} formats tuples as {@code "()"} when empty and {@code "(e1, e2, ...)"} otherwise.</p>
  *
- * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @param <TP> the concrete tuple type returned by {@link #reversed()}, wrapped by {@link #filter(Throwables.Predicate)}
+ *        and {@link #toOptional()}, and passed to whole-tuple callbacks
  * @see BooleanTuple
  * @see ByteTuple
  * @see CharTuple
@@ -68,13 +72,31 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
      * Returns the fixed number of elements stored by this tuple type.
      *
      * @return the number of elements in this tuple
+     * @see #isEmpty()
      */
     public abstract int arity();
 
     /**
+     * Returns {@code true} if this tuple contains no elements ({@link #arity()} is zero).
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.of().isEmpty();       // returns true
+     * IntTuple.of(1, 2).isEmpty();   // returns false
+     * }</pre>
+     *
+     * @return {@code true} if this tuple has arity zero; {@code false} otherwise
+     * @see #arity()
+     */
+    public boolean isEmpty() {
+        return arity() == 0;
+    }
+
+    /**
      * Returns a tuple of the same primitive type and arity in reverse element order.
-     * Empty and single-element tuples return themselves. Larger tuples return a new instance,
-     * even when their elements form a palindrome.
+     * Empty and single-element tuples return themselves. Larger tuples return a tuple with elements
+     * in reverse order, which may be a cached or newly created instance; callers must not rely on
+     * reference identity.
      *
      * @return the reversed tuple
      */

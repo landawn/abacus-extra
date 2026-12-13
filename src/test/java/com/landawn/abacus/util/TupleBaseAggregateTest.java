@@ -434,8 +434,8 @@ class TupleBaseAggregateTest {
             assertArrayEquals(new boolean[0], empty.toArray());
 
             assertEquals(1, empty.hashCode());
-            assertEquals(Boolean.hashCode(true), single.hashCode());
-            assertEquals(Boolean.hashCode(false), BooleanTuple.of(false).hashCode());
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { true }), single.hashCode());
+            assertEquals(java.util.Arrays.hashCode(new boolean[] { false }), BooleanTuple.of(false).hashCode());
             assertEquals(tripleCopy.hashCode(), triple.hashCode());
 
             assertTrue(triple.equals(triple));
@@ -456,7 +456,7 @@ class TupleBaseAggregateTest {
             assertNotSame(byteArr, bytePair.toArray());
             assertArrayEquals(new byte[0], byteEmpty.toArray());
             assertEquals(1, byteEmpty.hashCode());
-            assertEquals(31 * 1 - 2, bytePair.hashCode());
+            assertEquals(java.util.Arrays.hashCode(new byte[] { 1, -2 }), bytePair.hashCode());
             assertTrue(bytePair.equals(bytePair));
             assertTrue(bytePair.equals(ByteTuple.of((byte) 1, (byte) -2)));
             assertFalse(bytePair.equals(ByteTuple.of((byte) 1, (byte) 3)));
@@ -471,7 +471,7 @@ class TupleBaseAggregateTest {
             assertNotSame(charArr, charPair.toArray());
             assertArrayEquals(new char[0], charEmpty.toArray());
             assertEquals(1, charEmpty.hashCode());
-            assertEquals(31 * 'A' + 'Z', charPair.hashCode());
+            assertEquals(java.util.Arrays.hashCode(new char[] { 'A', 'Z' }), charPair.hashCode());
             assertTrue(charPair.equals(charPair));
             assertTrue(charPair.equals(CharTuple.of('A', 'Z')));
             assertFalse(charPair.equals(CharTuple.of('A', 'B')));
@@ -486,7 +486,7 @@ class TupleBaseAggregateTest {
             assertNotSame(shortArr, shortPair.toArray());
             assertArrayEquals(new short[0], shortEmpty.toArray());
             assertEquals(1, shortEmpty.hashCode());
-            assertEquals(31 * -5 + 9, shortPair.hashCode());
+            assertEquals(java.util.Arrays.hashCode(new short[] { -5, 9 }), shortPair.hashCode());
             assertTrue(shortPair.equals(shortPair));
             assertTrue(shortPair.equals(ShortTuple.of((short) -5, (short) 9)));
             assertFalse(shortPair.equals(ShortTuple.of((short) -5, (short) 0)));
@@ -501,7 +501,7 @@ class TupleBaseAggregateTest {
             assertNotSame(intArr, intPair.toArray());
             assertArrayEquals(new int[0], intEmpty.toArray());
             assertEquals(1, intEmpty.hashCode());
-            assertEquals(31 * 10 + 20, intPair.hashCode());
+            assertEquals(java.util.Arrays.hashCode(new int[] { 10, 20 }), intPair.hashCode());
             assertTrue(intPair.equals(intPair));
             assertTrue(intPair.equals(IntTuple.of(10, 20)));
             assertFalse(intPair.equals(IntTuple.of(10, 21)));
@@ -516,7 +516,7 @@ class TupleBaseAggregateTest {
             assertNotSame(longArr, longPair.toArray());
             assertArrayEquals(new long[0], longEmpty.toArray());
             assertEquals(1, longEmpty.hashCode());
-            assertEquals(31 * Long.hashCode(Long.MIN_VALUE) + Long.hashCode(Long.MAX_VALUE), longPair.hashCode());
+            assertEquals(java.util.Arrays.hashCode(new long[] { Long.MIN_VALUE, Long.MAX_VALUE }), longPair.hashCode());
             assertTrue(longPair.equals(longPair));
             assertTrue(longPair.equals(LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE)));
             assertFalse(longPair.equals(LongTuple.of(Long.MIN_VALUE, 0L)));
@@ -535,7 +535,7 @@ class TupleBaseAggregateTest {
             assertNotSame(floatArr, floatNaN.toArray());
             assertArrayEquals(new float[0], floatEmpty.toArray());
             assertEquals(1, floatEmpty.hashCode());
-            assertEquals(31 * Float.hashCode(Float.NaN) + Float.hashCode(-0.0f), floatNaN.hashCode());
+            assertEquals(31 * (31 + mixHash(Float.hashCode(Float.NaN))) + mixHash(Float.hashCode(-0.0f)), floatNaN.hashCode());
             assertEquals(floatNaN.hashCode(), floatPayloadNaN.hashCode());
             assertNotEquals(FloatTuple.of(0.0f).hashCode(), FloatTuple.of(-0.0f).hashCode());
             assertTrue(floatNaN.equals(floatNaN));
@@ -553,7 +553,7 @@ class TupleBaseAggregateTest {
             assertNotSame(doubleArr, doubleNaN.toArray());
             assertArrayEquals(new double[0], doubleEmpty.toArray());
             assertEquals(1, doubleEmpty.hashCode());
-            assertEquals(31 * Double.hashCode(Double.NaN) + Double.hashCode(-0.0), doubleNaN.hashCode());
+            assertEquals(31 * (31 + mixHash(Double.hashCode(Double.NaN))) + mixHash(Double.hashCode(-0.0)), doubleNaN.hashCode());
             assertEquals(doubleNaN.hashCode(), doublePayloadNaN.hashCode());
             assertNotEquals(DoubleTuple.of(0.0).hashCode(), DoubleTuple.of(-0.0).hashCode());
             assertTrue(doubleNaN.equals(doubleNaN));
@@ -561,6 +561,12 @@ class TupleBaseAggregateTest {
             assertFalse(doubleNaN.equals(DoubleTuple.of(Double.NaN, 0.0)));
             assertFalse(doubleNaN.equals(DoubleTuple.of(Double.NaN)));
             assertFalse(doubleNaN.equals(null));
+        }
+
+        private int mixHash(int h) {
+            h ^= h >>> 16;
+            h *= 0x85ebca6b;
+            return h ^ (h >>> 13);
         }
 
         @Test

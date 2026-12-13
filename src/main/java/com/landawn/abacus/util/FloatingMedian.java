@@ -35,6 +35,21 @@ final class FloatingMedian {
         MIDPOINT, LOWER, MEDIAN_WITH_EXTRA
     }
 
+    static double of(final double _1, final double _2, final double _3) {
+        final double lo;
+        final double hi;
+
+        if (Double.compare(_1, _2) <= 0) {
+            lo = _1;
+            hi = _2;
+        } else {
+            lo = _2;
+            hi = _1;
+        }
+
+        return larger(lo, smaller(hi, _3));
+    }
+
     static double of(final double _1, final double _2, final double _3, final double _4) {
         return middle(_1, _2, _3, _4, 0d, Selection.MIDPOINT);
     }
@@ -187,11 +202,21 @@ final class FloatingMedian {
         // The smaller of b and f has at most two strictly smaller values among the eight.
         // Discard its pair and, symmetrically, the pair with the larger of c and g.
         // Even with a ninth element, each discarded low can be placed below the median and each discarded high above it.
+        // When both discarded pairs come from the same half, the surviving 4 values are already totally ordered
+        // (e <= f <= g <= h or a <= b <= c <= d), so their two central elements are known without further pair comparisons.
         if (Double.compare(b, f) <= 0) {
-            return Double.compare(c, g) >= 0 ? fromSortedPairs(e, f, g, h, extra, selection) : fromSortedPairs(e, f, c, d, extra, selection);
+            return Double.compare(c, g) >= 0 ? fromOrderedMiddle(f, g, extra, selection) : fromSortedPairs(e, f, c, d, extra, selection);
         }
 
-        return Double.compare(c, g) >= 0 ? fromSortedPairs(a, b, g, h, extra, selection) : fromSortedPairs(a, b, c, d, extra, selection);
+        return Double.compare(c, g) >= 0 ? fromSortedPairs(a, b, g, h, extra, selection) : fromOrderedMiddle(b, c, extra, selection);
+    }
+
+    private static double fromOrderedMiddle(final double mid1, final double mid2, final double extra, final Selection selection) {
+        return switch (selection) {
+            case LOWER -> mid1;
+            case MIDPOINT -> midpoint(mid1, mid2);
+            case MEDIAN_WITH_EXTRA -> larger(mid1, smaller(mid2, extra));
+        };
     }
 
     private static double fromSortedPairs(final double lo1, final double hi1, final double lo2, final double hi2, final double extra,

@@ -22,6 +22,10 @@ final class IntegralMean {
     /**
      * Divides the exact total by a positive count, rounding only the final quotient.
      * Callers handle empty inputs before invoking this method.
+     *
+     * @param total the exact sum of all input values
+     * @param count the positive number of input values
+     * @return the nearest {@code double} to {@code total / count}, with ties rounded to even
      */
     static double of(final long total, final int count) {
         // Long.MIN_VALUE is exactly representable, but its magnitude does not fit in a signed long.
@@ -82,7 +86,8 @@ final class IntegralMean {
         // bit. Fold any fractional part into it so the conversion rounds only once.
         // Floor division keeps the fraction nonnegative for negative totals too.
         final long quotient = Math.floorDiv(scaled, count);
-        final long significand = scaled % count == 0 && tail == 0 ? quotient : quotient | 1L;
+        // Check tail first to skip the 64-bit remainder on 15/16 of overflow totals.
+        final long significand = tail == 0 && scaled % count == 0 ? quotient : quotient | 1L;
         return significand * 16d;
     }
 

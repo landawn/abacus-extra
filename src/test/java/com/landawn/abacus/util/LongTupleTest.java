@@ -2547,13 +2547,9 @@ class LongTupleTest {
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
         void hashCode_allNonemptyArities_combinesEachElementOnce(int arity) {
             long[] values = { Long.MIN_VALUE, 7L, Long.MAX_VALUE, -23L, 0L, 42L, 419L, -101L, 0x76543210fedcba98L };
-            int expected = 0;
+            long[] slice = java.util.Arrays.copyOf(values, arity);
 
-            for (int i = 0; i < arity; i++) {
-                expected = 31 * expected + Long.hashCode(values[i]);
-            }
-
-            assertEquals(expected, LongTuple.from(java.util.Arrays.copyOf(values, arity)).hashCode());
+            assertEquals(java.util.Arrays.hashCode(slice), LongTuple.from(slice).hashCode());
         }
 
         @Test
@@ -2650,12 +2646,12 @@ class LongTupleTest {
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
             assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
 
-            // Test specific hashcodes for coverage
+            // Test specific hashcodes (seed 1, matching java.util.Arrays.hashCode)
             LongTuple.LongTuple1 single = LongTuple.of(100L);
-            assertEquals(Long.hashCode(100L), single.hashCode());
+            assertEquals(31 + Long.hashCode(100L), single.hashCode());
 
             LongTuple.LongTuple2 pair = LongTuple.of(100L, 200L);
-            assertEquals(31 * Long.hashCode(100L) + Long.hashCode(200L), pair.hashCode());
+            assertEquals(31 * (31 + Long.hashCode(100L)) + Long.hashCode(200L), pair.hashCode());
         }
 
         @Test

@@ -2,6 +2,7 @@ package com.landawn.abacus.util;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -442,19 +443,24 @@ class SmallTupleContractTest {
             final byte[] bytes = { Byte.MIN_VALUE, Byte.MAX_VALUE, -1, 0, 1, 86, -65, 2, -3 };
             final char[] chars = { Character.MAX_VALUE, 0x8000, 0, 0x7fff, 1, 0xd800, 0xdc00, 17, 65534 };
             final short[] shorts = { Short.MIN_VALUE, Short.MAX_VALUE, -1, 0, 1, 16000, -6000, 10, -100 };
-            int seedContribution = 1;
 
-            for (int arity = 1; arity <= 9; arity++) {
+            for (int arity = 0; arity <= 9; arity++) {
                 final byte[] b = java.util.Arrays.copyOf(bytes, arity);
                 final char[] c = java.util.Arrays.copyOf(chars, arity);
                 final short[] s = java.util.Arrays.copyOf(shorts, arity);
 
-                // Arrays.hashCode starts at one. Remove its 31^arity term to match the tuple's zero seed.
-                seedContribution *= 31;
-                assertEquals(java.util.Arrays.hashCode(b) - seedContribution, ByteTuple.from(b).hashCode());
-                assertEquals(java.util.Arrays.hashCode(c) - seedContribution, CharTuple.from(c).hashCode());
-                assertEquals(java.util.Arrays.hashCode(s) - seedContribution, ShortTuple.from(s).hashCode());
+                assertEquals(java.util.Arrays.hashCode(b), ByteTuple.from(b).hashCode());
+                assertEquals(java.util.Arrays.hashCode(c), CharTuple.from(c).hashCode());
+                assertEquals(java.util.Arrays.hashCode(s), ShortTuple.from(s).hashCode());
             }
+
+            // Seed 1 distinguishes leading zeros across different arities (unlike seed 0).
+            assertNotEquals(ByteTuple.of((byte) 0).hashCode(), ByteTuple.of((byte) 0, (byte) 0).hashCode());
+            assertNotEquals(ByteTuple.of((byte) 7).hashCode(), ByteTuple.of((byte) 0, (byte) 7).hashCode());
+            assertNotEquals(CharTuple.of('\0').hashCode(), CharTuple.of('\0', '\0').hashCode());
+            assertNotEquals(CharTuple.of('A').hashCode(), CharTuple.of('\0', 'A').hashCode());
+            assertNotEquals(ShortTuple.of((short) 0).hashCode(), ShortTuple.of((short) 0, (short) 0).hashCode());
+            assertNotEquals(ShortTuple.of((short) 7).hashCode(), ShortTuple.of((short) 0, (short) 7).hashCode());
         }
 
         @Test
@@ -463,12 +469,10 @@ class SmallTupleContractTest {
                 for (int pattern = 0; pattern < 1 << arity; pattern++) {
                     final boolean[] values = new boolean[arity];
                     final boolean[] reversed = new boolean[arity];
-                    int expectedHash = 0;
 
                     for (int i = 0; i < arity; i++) {
                         values[i] = (pattern & 1 << i) != 0;
                         reversed[arity - i - 1] = values[i];
-                        expectedHash = 31 * expectedHash + Boolean.hashCode(values[i]);
                     }
 
                     final BooleanTuple<?> tuple = BooleanTuple.from(values);
@@ -479,9 +483,7 @@ class SmallTupleContractTest {
                     assertEquals(arity > 0 && pattern != (1 << arity) - 1, tuple.contains(false));
                     assertEquals(tuple, copy);
                     assertEquals(tuple.hashCode(), copy.hashCode());
-                    if (arity > 0) {
-                        assertEquals(expectedHash, tuple.hashCode());
-                    }
+                    assertEquals(java.util.Arrays.hashCode(values), tuple.hashCode());
                     assertArrayEquals(values, tuple.toArray());
                     assertArrayEquals(reversed, tuple.reversed().toArray());
                     assertEquals(tuple, tuple.reversed().reversed());

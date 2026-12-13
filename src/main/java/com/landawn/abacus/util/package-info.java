@@ -18,13 +18,14 @@
  * <h2>API overview</h2>
  * <ul>
  *   <li>{@link com.landawn.abacus.util.Arrays} supplies bulk operations for one-, two-, and
- *       three-dimensional arrays. Primitive-array overloads are declared directly on
- *       {@code Arrays}; object-array transformations are grouped by dimensionality in
- *       {@link com.landawn.abacus.util.Arrays.f Arrays.f},
+ *       three-dimensional arrays. Primitive-array overloads and {@code println} for object arrays are
+ *       declared directly on {@code Arrays}; other object-array operations are grouped by
+ *       dimensionality in {@link com.landawn.abacus.util.Arrays.f Arrays.f},
  *       {@link com.landawn.abacus.util.Arrays.ff Arrays.ff}, and
  *       {@link com.landawn.abacus.util.Arrays.fff Arrays.fff}.</li>
  *   <li>{@link com.landawn.abacus.util.ImmutableIntArray} is a read-only, value-oriented wrapper
- *       around an {@code int} array, with aggregate, traversal, streaming, and range operations.</li>
+ *       around an {@code int} array, with factory, search, aggregate, traversal, streaming, and range
+ *       operations.</li>
  *   <li>{@link com.landawn.abacus.util.Points} groups point/value records under
  *       {@link com.landawn.abacus.util.Points.D2 Points.D2} and
  *       {@link com.landawn.abacus.util.Points.D3 Points.D3}. Coordinate and primitive payload types
@@ -36,7 +37,8 @@
  *       {@link com.landawn.abacus.util.ShortTuple}, {@link com.landawn.abacus.util.IntTuple},
  *       {@link com.landawn.abacus.util.LongTuple}, {@link com.landawn.abacus.util.FloatTuple}, and
  *       {@link com.landawn.abacus.util.DoubleTuple}. Each family provides immutable tuples
- *       with fixed arities from zero through nine elements. Each family's no-argument
+ *       with fixed arities from zero through nine elements (arities eight and nine and the
+ *       {@code from(...)} array factories are deprecated). Each family's no-argument
  *       {@code of()} factory returns its shared empty tuple, for example
  *       {@link com.landawn.abacus.util.IntTuple#of() IntTuple.of()}. Use {@code PrimitiveTuple<?>}
  *       to inspect or reverse tuples of different families together. Reversing an empty or
@@ -60,12 +62,15 @@
  *       the original references and may mutate those objects; callback side effects are not rolled
  *       back if a later invocation throws.</li>
  *   <li>{@link com.landawn.abacus.util.ImmutableIntArray#copyOf(int[]) ImmutableIntArray.copyOf}
- *       makes a defensive copy. Use
+ *       and {@link com.landawn.abacus.util.ImmutableIntArray#of(int...) ImmutableIntArray.of}
+ *       make a defensive copy. Use
  *       {@link com.landawn.abacus.util.ImmutableIntArray#copyOf(int[], int, int) copyOf(array, from, to)}
- *       to snapshot a range without copying the whole array first. Both
- *       {@link com.landawn.abacus.util.ImmutableIntArray#toArray() toArray} and
- *       {@link com.landawn.abacus.util.ImmutableIntArray#subArray(int, int) subArray} copy
- *       the selected elements, even for the full range.
+ *       to snapshot a range without copying the whole array first.
+ *       {@link com.landawn.abacus.util.ImmutableIntArray#toArray() toArray} copies all elements,
+ *       while {@link com.landawn.abacus.util.ImmutableIntArray#copyOfRange(int, int) copyOfRange}
+ *       and {@link com.landawn.abacus.util.ImmutableIntArray#subArray(int, int) subArray} copy
+ *       the selected range (even for the full range; an empty {@code subArray} returns the shared
+ *       empty instance).
  *       {@link com.landawn.abacus.util.ImmutableIntArray#unsafeWrap(int[]) ImmutableIntArray.unsafeWrap}
  *       retains the supplied array, so later external changes remain observable.</li>
  *   <li>Primitive tuples are immutable. Modifying the result of {@code toArray()} leaves the tuple

@@ -3444,5 +3444,145 @@ class ArraysMutationTest {
             assertArrayEquals(new float[] { 1.0f, 2.0f }, grid[0], 0.0f);
             assertArrayEquals(new float[] { 3.0f, 4.0f }, grid[1], 0.0f);
         }
+
+        @Test
+        void sparseRepeatedReferencePlanesExerciseAllCompactionBranchesAndPenultimateSkip() {
+            // 3 visits per plane trigger compaction on visit 2 (indices 4..7 < 10) and cache reuse on visit 3 (indices 8..11).
+            final String[][] emptyPlane = new String[4096][];
+            emptyPlane[10] = new String[0];
+
+            final String[][] oneRowPlane = new String[4096][];
+            oneRowPlane[2048] = new String[] { "a", "b" };
+
+            final String[][] twoRowPlane = new String[4096][];
+            twoRowPlane[100] = new String[] { "c" };
+            twoRowPlane[200] = new String[0]; // empty row inside [first, last]
+            twoRowPlane[3900] = new String[] { "d", "e" };
+
+            final String[][] densePlane = new String[4096][];
+            final String[] sharedDenseRow = new String[] { "z" };
+            java.util.Arrays.fill(densePlane, 0, 2049, sharedDenseRow); // count > plane.length / 2 hits dense fallback
+
+            final String[][][] compactedCube = { emptyPlane, oneRowPlane, twoRowPlane, densePlane, emptyPlane, oneRowPlane, twoRowPlane, densePlane, emptyPlane,
+                    oneRowPlane, twoRowPlane, densePlane };
+            final int perVisit = 2 + 3 + 2049;
+            Arrays.fff.mutateViaFlatArray(compactedCube, flat -> {
+                assertEquals(perVisit * 3, flat.length);
+                final int lastVisitOffset = perVisit * 2;
+                flat[lastVisitOffset] = "a_final";
+                flat[lastVisitOffset + 1] = "b_final";
+                flat[lastVisitOffset + 2] = "c_final";
+                flat[lastVisitOffset + 3] = "d_final";
+                flat[lastVisitOffset + 4] = "e_final";
+                flat[flat.length - 1] = "z_final";
+            });
+            assertArrayEquals(new String[] { "a_final", "b_final" }, oneRowPlane[2048]);
+            assertArrayEquals(new String[] { "c_final" }, twoRowPlane[100]);
+            assertArrayEquals(new String[] { "d_final", "e_final" }, twoRowPlane[3900]);
+            assertArrayEquals(new String[] { "z_final" }, sharedDenseRow);
+
+            // Penultimate-slot 2-visit pattern {A, B, A, B}: index 2 hits the penultimate non-compaction skip.
+            final String[][][] penultimateCube = { oneRowPlane, twoRowPlane, oneRowPlane, twoRowPlane };
+            Arrays.fff.mutateViaFlatArray(penultimateCube, flat -> {
+                assertEquals(10, flat.length);
+                for (int i = 0; i < flat.length; i++) {
+                    flat[i] = "p" + i;
+                }
+            });
+            assertArrayEquals(new String[] { "p5", "p6" }, oneRowPlane[2048]);
+            assertArrayEquals(new String[] { "p7" }, twoRowPlane[100]);
+            assertArrayEquals(new String[] { "p8", "p9" }, twoRowPlane[3900]);
+
+            // Self-referential Object[][] plane (row == plane) triggers direct traversal fallback with mayAliasPlanes == true.
+            final Object[][] selfPlane = new Object[4096][];
+            selfPlane[100] = selfPlane;
+            final Object[] sentinelRow = { "sentinel" };
+            final Object[][][] aliasingCube = { selfPlane, selfPlane, selfPlane };
+            Arrays.fff.mutateViaFlatArray(aliasingCube, flat -> {
+                assertEquals(4096 * 3, flat.length);
+                // Mutate slot 50 (before self-reference slot 100) on the final visit so visit 3 does not revisit it.
+                flat[4096 * 2 + 50] = sentinelRow;
+            });
+            assertSame(sentinelRow, selfPlane[50]);
+
+            // Array-valued element type (String[][][][], where elementType is String[]) hits Object[].class.isAssignableFrom(elementType).
+            final String[][][] arrayElementPlane = new String[4096][][];
+            arrayElementPlane[100] = new String[][] { { "old1" } };
+            arrayElementPlane[3900] = new String[][] { { "old2" } };
+            final String[][][][] arrayElementCube = { arrayElementPlane, arrayElementPlane, arrayElementPlane };
+            final String[] updatedFirst = { "new1" };
+            final String[] updatedSecond = { "new2" };
+            Arrays.fff.mutateViaFlatArray(arrayElementCube, flat -> {
+                assertEquals(6, flat.length);
+                flat[4] = updatedFirst;
+                flat[5] = updatedSecond;
+            });
+            assertSame(updatedFirst, arrayElementPlane[100][0]);
+            assertSame(updatedSecond, arrayElementPlane[3900][0]);
+        }
+
+        @ParameterizedTest(name = "{0}: 3-visit sparse primitive planes exercise all compaction branches")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void sparseRepeatedPrimitivePlanesExerciseAllCompactorBranches(final Class<?> type) throws Throwable {
+            final Class<?> rowType = primitiveArray(type).getClass();
+            final Class<?> planeType = java.lang.reflect.Array.newInstance(rowType, 0).getClass();
+            final Class<?> cubeType = java.lang.reflect.Array.newInstance(planeType, 0).getClass();
+
+            final Object emptyPlane = java.lang.reflect.Array.newInstance(rowType, 4096);
+            java.lang.reflect.Array.set(emptyPlane, 10, primitiveArray(type));
+
+            final Object oneRow = primitiveArray(type, 1);
+            final Object oneRowPlane = java.lang.reflect.Array.newInstance(rowType, 4096);
+            java.lang.reflect.Array.set(oneRowPlane, 2048, oneRow);
+
+            final Object firstRow = primitiveArray(type, 1);
+            final Object lastRow = primitiveArray(type, 0, 1);
+            final Object twoRowPlane = java.lang.reflect.Array.newInstance(rowType, 4096);
+            java.lang.reflect.Array.set(twoRowPlane, 100, firstRow);
+            java.lang.reflect.Array.set(twoRowPlane, 200, primitiveArray(type)); // empty row inside [first, last]
+            java.lang.reflect.Array.set(twoRowPlane, 3900, lastRow);
+
+            final Object denseRow = primitiveArray(type, 1);
+            final Object densePlane = java.lang.reflect.Array.newInstance(rowType, 4096);
+            for (int i = 0; i <= 2048; i++) {
+                java.lang.reflect.Array.set(densePlane, i, denseRow); // count == 2049 > limit (2048) hits dense fallback
+            }
+
+            // 3 visits per plane trigger compaction on visit 2 (indices 4..7 < 10) and cache reuse on visit 3 (indices 8..11).
+            final Object cube = java.lang.reflect.Array.newInstance(planeType, 12);
+            final Object[] pattern = { emptyPlane, oneRowPlane, twoRowPlane, densePlane };
+            for (int i = 0; i < 12; i++) {
+                java.lang.reflect.Array.set(cube, i, pattern[i % 4]);
+            }
+
+            final int perVisit = 1 + 3 + 2049;
+            // Distinct expected values per slot verify row-order and offset copy-back, not just branch execution.
+            final Object expectedOne = primitiveValue(type, type == boolean.class ? 0 : 10);
+            final Object expectedFirst = primitiveValue(type, type == boolean.class ? 0 : 11);
+            final Object expectedLast0 = primitiveValue(type, type == boolean.class ? 1 : 12);
+            final Object expectedLast1 = primitiveValue(type, type == boolean.class ? 0 : 13);
+            final Object expectedDense = primitiveValue(type, type == boolean.class ? 0 : 14);
+            final java.lang.reflect.Method mutate = Arrays.class.getMethod("mutateViaFlatArray", cubeType,
+                    arrayMethod("mutateViaFlatArray", type, 3, 2).getParameterTypes()[1]);
+            final Object action = callback(mutate.getParameterTypes()[1], args -> {
+                final Object flat = args[0];
+                assertEquals(perVisit * 3, java.lang.reflect.Array.getLength(flat));
+                final int lastVisitOffset = perVisit * 2;
+                java.lang.reflect.Array.set(flat, lastVisitOffset, expectedOne);
+                java.lang.reflect.Array.set(flat, lastVisitOffset + 1, expectedFirst);
+                java.lang.reflect.Array.set(flat, lastVisitOffset + 2, expectedLast0);
+                java.lang.reflect.Array.set(flat, lastVisitOffset + 3, expectedLast1);
+                java.lang.reflect.Array.set(flat, perVisit * 3 - 1, expectedDense);
+                return null;
+            });
+
+            invokeArrayMethod(mutate, cube, action);
+
+            assertEquals(expectedOne, java.lang.reflect.Array.get(oneRow, 0));
+            assertEquals(expectedFirst, java.lang.reflect.Array.get(firstRow, 0));
+            assertEquals(expectedLast0, java.lang.reflect.Array.get(lastRow, 0));
+            assertEquals(expectedLast1, java.lang.reflect.Array.get(lastRow, 1));
+            assertEquals(expectedDense, java.lang.reflect.Array.get(denseRow, 0));
+        }
     }
 }

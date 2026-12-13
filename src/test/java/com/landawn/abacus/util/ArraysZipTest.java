@@ -264,19 +264,69 @@ class ArraysZipTest {
             }
         }
 
+        private enum BodyEnum {
+            FIRST {
+                @Override
+                BodyEnum next() {
+                    return SECOND;
+                }
+            },
+            SECOND {
+                @Override
+                BodyEnum next() {
+                    return FIRST;
+                }
+            };
+
+            abstract BodyEnum next();
+        }
+
         @Test
-        void defaultedZipValidatesTypeInferenceInputsBeforeTheCallback() {
-            final List<Executable> operations = List.of(//
+        void defaultedZipValidatesCallbackBeforeTypeInferenceInputs() {
+            final List<Executable> nullCallbackOps = List.of(//
                     () -> Arrays.ff.<Object, Object, RuntimeException> zip(null, null, null, null, null),
                     () -> Arrays.ff.<Object, Object, Object, RuntimeException> zip(null, null, null, null, null, null, null),
                     () -> Arrays.fff.<Object, Object, RuntimeException> zip(null, null, null, null, null),
                     () -> Arrays.fff.<Object, Object, Object, RuntimeException> zip(null, null, null, null, null, null, null));
 
-            for (final Executable operation : operations) {
+            for (final Executable operation : nullCallbackOps) {
+                final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, operation);
+                assertEquals("'zipFunction' cannot be null", failure.getMessage());
+            }
+
+            final List<Executable> missingTypeOps = List.of(//
+                    () -> Arrays.ff.<Object, Object, RuntimeException> zip(null, null, null, null, (x, y) -> x),
+                    () -> Arrays.ff.<Object, Object, Object, RuntimeException> zip(null, null, null, null, null, null, (x, y, z) -> x),
+                    () -> Arrays.fff.<Object, Object, RuntimeException> zip(null, null, null, null, (x, y) -> x),
+                    () -> Arrays.fff.<Object, Object, Object, RuntimeException> zip(null, null, null, null, null, null, (x, y, z) -> x));
+
+            for (final Executable operation : missingTypeOps) {
                 final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, operation);
                 assertEquals("Unable to infer target element type: both 'a' and 'defaultValueA' are null. Use the overload with targetElementType.",
                         failure.getMessage());
             }
+        }
+
+        @Test
+        void defaultedZipInfersDeclaringEnumClassForEnumConstantsWithClassBodies() {
+            // BodyEnum.FIRST has runtime class BodyEnum$1; inferring BodyEnum lets sibling constant BodyEnum.SECOND be stored.
+            final BodyEnum[][] b2 = { { BodyEnum.FIRST, BodyEnum.SECOND } };
+            final BodyEnum[][] r2Two = Arrays.ff.zip(null, b2, BodyEnum.FIRST, BodyEnum.SECOND, (x, y) -> y.next());
+            assertEquals(BodyEnum[][].class, r2Two.getClass());
+            assertArrayEquals(new BodyEnum[][] { { BodyEnum.SECOND, BodyEnum.FIRST } }, r2Two);
+
+            final BodyEnum[][] r2Three = Arrays.ff.zip(null, b2, null, BodyEnum.FIRST, BodyEnum.SECOND, BodyEnum.FIRST, (x, y, z) -> y.next());
+            assertEquals(BodyEnum[][].class, r2Three.getClass());
+            assertArrayEquals(new BodyEnum[][] { { BodyEnum.SECOND, BodyEnum.FIRST } }, r2Three);
+
+            final BodyEnum[][][] b3 = { { { BodyEnum.FIRST, BodyEnum.SECOND } } };
+            final BodyEnum[][][] r3Two = Arrays.fff.zip(null, b3, BodyEnum.FIRST, BodyEnum.SECOND, (x, y) -> y.next());
+            assertEquals(BodyEnum[][][].class, r3Two.getClass());
+            assertArrayEquals(new BodyEnum[][][] { { { BodyEnum.SECOND, BodyEnum.FIRST } } }, r3Two);
+
+            final BodyEnum[][][] r3Three = Arrays.fff.zip(null, b3, null, BodyEnum.FIRST, BodyEnum.SECOND, BodyEnum.FIRST, (x, y, z) -> y.next());
+            assertEquals(BodyEnum[][][].class, r3Three.getClass());
+            assertArrayEquals(new BodyEnum[][][] { { { BodyEnum.SECOND, BodyEnum.FIRST } } }, r3Three);
         }
 
         @Test
@@ -875,10 +925,10 @@ class ArraysZipTest {
                 final String[][][] a = { { { "a", "b" }, { "c", "d" } }, { { "1", "2" }, { "3", "4" } } };
                 final String[][][] b = { { { "a", "b" }, { "c", "d" } }, { { "1", "2" }, { "3", "4" } } };
                 N.println(a);
-                fff.println(a);
+                Arrays.println(a);
 
                 final String[][][] c = fff.zip(a, b, (t, u) -> t + u);
-                fff.println(c);
+                Arrays.println(c);
                 assertArrayEquals(new String[][][] { { { "aa", "bb" }, { "cc", "dd" } }, { { "11", "22" }, { "33", "44" } } }, c);
             }
             {
@@ -898,7 +948,7 @@ class ArraysZipTest {
                 Integer[][][] c = { { {}, { 100 } } };
                 Integer[][][] result = fff.zip(a, b, c, -1, -1, -1, (x, y, z) -> x + y + z);
 
-                fff.println(result);
+                Arrays.println(result);
                 assertEquals(1, result.length);
                 assertArrayEquals(new Integer[] { 10, 18 }, result[0][0]);
                 assertArrayEquals(new Integer[] { 98 }, result[0][1]);

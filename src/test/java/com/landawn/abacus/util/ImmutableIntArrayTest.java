@@ -1638,6 +1638,47 @@ class ImmutableIntArrayTest {
             assertThrows(ArithmeticException.class, underflow::sum);
             assertEquals((Integer.MIN_VALUE - 1.0d) / 2.0d, underflow.average().getAsDouble());
         }
+
+        @Test
+        void emptyAndOfFactoriesDefensivelyCopyAndShareEmptySingleton() {
+            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.of());
+            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.of((int[]) null));
+            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.of(new int[0]));
+            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.copyOf(null));
+            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.unsafeWrap(null));
+
+            final int[] source = { 10, 20, 30 };
+            final ImmutableIntArray array = ImmutableIntArray.of(source);
+            source[0] = 999;
+
+            assertEquals(3, array.length());
+            assertArrayEquals(new int[] { 10, 20, 30 }, array.toArray());
+            assertEquals(ImmutableIntArray.of(10, 20, 30), array);
+            assertEquals(java.util.Arrays.hashCode(new int[] { 10, 20, 30 }), array.hashCode());
+            assertEquals("[10, 20, 30]", array.toString());
+        }
+
+        @Test
+        void indexOfLastIndexOfAndToListHandleEmptyDuplicatesAndIsolation() {
+            final ImmutableIntArray empty = ImmutableIntArray.empty();
+            assertEquals(-1, empty.indexOf(1));
+            assertEquals(-1, empty.lastIndexOf(1));
+            assertTrue(empty.toList().isEmpty());
+
+            final ImmutableIntArray array = ImmutableIntArray.of(5, 10, 5, 20, 5);
+            assertEquals(0, array.indexOf(5));
+            assertEquals(4, array.lastIndexOf(5));
+            assertEquals(1, array.indexOf(10));
+            assertEquals(1, array.lastIndexOf(10));
+            assertEquals(-1, array.indexOf(99));
+            assertEquals(-1, array.lastIndexOf(99));
+
+            final IntList list = array.toList();
+            assertEquals(IntList.of(5, 10, 5, 20, 5), list);
+            list.set(0, 999);
+            list.add(42);
+            assertArrayEquals(new int[] { 5, 10, 5, 20, 5 }, array.toArray());
+        }
     }
 
     private int[] randomData(final java.util.Random r, final int len) {
