@@ -18,15 +18,16 @@ import com.landawn.abacus.annotation.MayReturnNull;
 import com.landawn.abacus.util.u.Optional;
 
 /**
- * Common base class for the immutable primitive tuple families in this package.
+ * The sealed base class for immutable tuples of primitive values.
  *
- * <p>Use {@code PrimitiveTuple<?>} to handle tuples of different primitive types together.
- * The common operations work on the whole tuple, including empty tuples. To access individual
- * elements, use the appropriate family or match a concrete type such as {@link IntTuple.IntTuple2}.</p>
+ * <p>Each of the eight primitive families has a nested class for every {@link #arity() arity}
+ * from zero through nine. Use a family factory such as {@link IntTuple#of(int, int) IntTuple.of(1, 2)}
+ * to create a tuple. Nonempty tuples expose their elements as public final fields such as
+ * {@link IntTuple.IntTuple2#_1 _1} and {@link IntTuple.IntTuple2#_2 _2}.</p>
  *
- * <p>Tuples compare equal only within the same primitive family and arity, with equal values in
- * the same order. For example, the empty {@link IntTuple} and the empty {@link LongTuple} are
- * distinct values. Floating-point families distinguish signed zeros and treat all NaNs as equal.</p>
+ * <p>Use {@code PrimitiveTuple<?>} to work with tuples from different families.
+ * {@link #reversed()} preserves the primitive type and arity. Empty and single-element
+ * tuples return themselves.</p>
  *
  * <pre>{@code
  * PrimitiveTuple<?> tuple = IntTuple.of(1, 2);
@@ -35,10 +36,26 @@ import com.landawn.abacus.util.u.Optional;
  * assert !tuple.equals(LongTuple.of(1L, 2L));
  * }</pre>
  *
- * @param <TP> the concrete tuple subtype (self-type), used so that helper methods such as
- *             {@link #accept(Throwables.Consumer)}, {@link #map(Throwables.Function)}, and
- *             {@link #filter(Throwables.Predicate)} operate on the concrete subtype rather than
- *             this abstract base
+ * <h2>Whole-tuple operations</h2>
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the tuple to the callback exactly once,
+ * even when the tuple is empty. {@link #toOptional()} always returns a present optional.
+ * Pairs and triples also provide overloads that pass each primitive value as a separate argument.</p>
+ *
+ * <h2>Equality</h2>
+ * <p>Tuples are equal when they have the same primitive type, arity, and values in the same order.
+ * For example, the empty {@link IntTuple} and the empty {@link LongTuple} are distinct values.
+ * Floating-point tuples distinguish signed zeros and treat all NaNs as equal.</p>
+ *
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see BooleanTuple
+ * @see ByteTuple
+ * @see CharTuple
+ * @see ShortTuple
+ * @see IntTuple
+ * @see LongTuple
+ * @see FloatTuple
+ * @see DoubleTuple
  */
 @com.landawn.abacus.annotation.Immutable
 public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements Immutable

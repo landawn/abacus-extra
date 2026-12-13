@@ -260,6 +260,37 @@ class ArraysPrintlnTest {
         }
 
         @Test
+        void customCharSequenceUsesItsOwnToStringAtEveryDepth() {
+            // StringBuilder.append(CharSequence) would expose the characters instead.
+            final CharSequence value = new CharSequence() {
+                @Override
+                public int length() {
+                    return 3;
+                }
+
+                @Override
+                public char charAt(final int index) {
+                    return "raw".charAt(index);
+                }
+
+                @Override
+                public CharSequence subSequence(final int start, final int end) {
+                    return "raw".subSequence(start, end);
+                }
+
+                @Override
+                public String toString() {
+                    return "formatted";
+                }
+            };
+
+            assertEquals("[formatted]", Arrays.println(new Object[] { value }));
+            assertEquals("[[formatted]]", Arrays.println(new Object[][] { { value } }));
+            assertEquals("[[[formatted]]]", Arrays.println(new Object[][][] { { { value } } }));
+            assertEquals("[[formatted], formatted]", Arrays.println(new Object[] { new Object[] { value }, value }));
+        }
+
+        @Test
         void nestedObjectPrintingPreservesNonArrayToStringRepresentations() {
             final Object value = new AbstractCollection<>() {
                 @Override

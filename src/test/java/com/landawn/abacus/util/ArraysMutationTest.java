@@ -30,14 +30,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.Arrays.ff;
 import com.landawn.abacus.util.Arrays.fff;
@@ -3042,6 +3045,42 @@ class ArraysMutationTest {
         }
 
         @Test
+        void consecutivePlaneCopyBackFitsInABoundedHeap() throws IOException, InterruptedException {
+            // Isolate the heap limit from the test runner. The inputs and flat array fit in 110 MiB,
+            // but an extra array of eight million row references would exhaust the heap during write-back.
+            final String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+            final String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+            final Process child = new ProcessBuilder(java, "-Xmx110m", "-cp", classPath, RepeatedPlaneCopy.class.getName()).inheritIO().start();
+
+            try {
+                assertTrue(child.waitFor(60, TimeUnit.SECONDS), "Timed out copying repeated planes");
+                assertEquals(0, child.exitValue(), "Repeated plane copy-back failed in the bounded heap");
+            } finally {
+                child.destroyForcibly();
+            }
+        }
+
+        private static final class RepeatedPlaneCopy {
+            public static void main(final String[] args) {
+                final byte[][] plane = new byte[1 << 24][];
+                final byte[] shared = { 0 };
+                java.util.Arrays.fill(plane, 0, plane.length / 2, shared);
+
+                // The third visit also checks the case where a compact copy could be reused.
+                for (final int visits : new int[] { 2, 3 }) {
+                    final byte[][][] cube = new byte[visits][][];
+                    java.util.Arrays.fill(cube, plane);
+                    Arrays.mutateViaFlatArray(cube, flat -> {
+                        for (int i = 1; i <= visits; i++) {
+                            flat[i * (plane.length / 2) - 1] = (byte) i;
+                        }
+                    });
+                    assertEquals(visits, shared[0], "The last occurrence must win");
+                }
+            }
+        }
+
+        @Test
         void repeatedSparsePlanesCanHaveBillionsOfLogicalRows() {
             final int[][] plane = new int[1 << 16][];
             final int[][][] cube = new int[1 << 16][][];
@@ -3054,6 +3093,49 @@ class ArraysMutationTest {
                 flat[flat.length - 1] = 42;
             });
             assertEquals(42, plane[plane.length - 1][0]);
+        }
+
+        @Test
+        void repeatedLargePlanesKeepCopyOrderAcrossGapsAndTrailingPairs() {
+            final int[][] first = new int[4096][];
+            final int[][] second = new int[first.length][];
+            final int[][] third = new int[first.length][];
+            first[0] = new int[] { 1 };
+            second[second.length - 1] = new int[] { 2 };
+            third[1] = new int[] { 3 };
+            final int[][][] cube = { first, first, null, {}, first, second, second, third, third, null, {} };
+
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertArrayEquals(new int[] { 1, 1, 1, 2, 2, 3, 3 }, flat);
+                java.util.Arrays.setAll(flat, i -> 10 + i);
+            });
+
+            assertEquals(12, first[0][0]);
+            assertEquals(14, second[second.length - 1][0]);
+            assertEquals(16, third[1][0]);
+        }
+
+        @Test
+        void finalVisitToFirstSparsePlaneSkipsEmptyRowsAndWinsSharedWrites() {
+            final int[] shared = { 1 };
+            final int[][] first = new int[4096][];
+            first[0] = new int[0];
+            first[1] = shared;
+            first[first.length - 1] = new int[] { 2 };
+            final int[][] other = new int[first.length][];
+            other[0] = shared;
+            other[1] = new int[] { 3 };
+            final int[][][] cube = { first, { { 4 } }, first, other, first };
+
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertArrayEquals(new int[] { 1, 2, 4, 1, 2, 1, 3, 1, 2 }, flat);
+                java.util.Arrays.setAll(flat, i -> 10 + i);
+            });
+
+            assertEquals(12, cube[1][0][0]);
+            assertEquals(16, other[1][0]);
+            assertEquals(17, shared[0]);
+            assertEquals(18, first[first.length - 1][0]);
         }
 
         @Test
@@ -3218,18 +3300,19 @@ class ArraysMutationTest {
             assertArrayEquals(new String[] { "second", "first" }, row);
         }
 
-        @Test
-        void selfReferentialPlaneReadsReplacementRowsDuringCopyBack() {
-            final Object[][] plane = new Object[4][];
+        @ParameterizedTest
+        @ValueSource(ints = { 4, 4096 })
+        void selfReferentialPlaneReadsReplacementRowsDuringCopyBack(final int size) {
+            final Object[][] plane = new Object[size][];
             plane[0] = plane;
             final Object[][][] cube = { plane, plane, plane };
             final Object[] replacement = { "before" };
             fff.mutateViaFlatArray(cube, flat -> {
                 // Writing the second range into the plane itself changes the next destination.
-                flat[4] = null;
-                flat[5] = replacement;
-                flat[8] = "second";
-                flat[9] = "third";
+                flat[size] = null;
+                flat[size + 1] = replacement;
+                flat[2 * size] = "second";
+                flat[2 * size + 1] = "third";
             });
             assertNull(plane[0]);
             assertSame(replacement, plane[1]);

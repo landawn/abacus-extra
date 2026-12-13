@@ -32,6 +32,8 @@ All utility tests live in `java/com/landawn/abacus/util` relative to this direct
 
 Keep regressions with the unit or contract they protect. Do not create another dated, review, or performance file for ordinary functional assertions. Cache isolation and defensive-copy checks belong in the normal unit suite. Reserve `slow-test` for tests with a concrete reason to exclude them from the default run.
 
+`ArraysMutationTest.MutateViaFlatArrayTests.consecutivePlaneCopyBackFitsInABoundedHeap` launches a child JVM from the active JDK with `-Xmx110m`. It checks two and three visits to the same large sparse plane. The separate heap makes an oversized temporary allocation fail reproducibly without limiting the rest of the suite.
+
 `ArrayTestSupport` contains only shared array fixtures and deterministic input generation. Keep helpers local unless multiple test classes use them. `CodeHelper.main` is a manual source-generation utility, not a test; running it rewrites production source files.
 
 Cross-overload array tests use shared reflection fixtures to select the public primitive overloads. Keep expected values independent of the library under test; the zip matrix checks callback arguments and traversal order as well as output shape. Its shape oracle and case provider stay local to `ArraysZipTest`.

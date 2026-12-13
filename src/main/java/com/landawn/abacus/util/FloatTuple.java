@@ -32,39 +32,61 @@ import com.landawn.abacus.util.u.OptionalDouble;
 import com.landawn.abacus.util.stream.FloatStream;
 
 /**
- * Base class for immutable tuples of primitive {@code float} values.
+ * The sealed base class for immutable tuples of zero to nine {@code float} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the empty tuple
- * and the {@code of(...)} overloads for other arities. {@link #from(float[])} is deprecated and retained only for
- * compatibility. The API includes aggregate, reversal, containment, conversion, streaming, and
- * {@link #forEach(Throwables.FloatConsumer) forEach} iteration helpers (with element-unpacking
- * {@code accept}/{@code map}/{@code filter} overloads on {@link FloatTuple2} and {@link FloatTuple3}),
- * along with inherited whole-tuple helpers
- * {@link #accept(Throwables.Consumer) accept},
- * {@link #map(Throwables.Function) map},
- * {@link #filter(Throwables.Predicate) filter}, and
- * {@link #toOptional() toOptional}.</p>
+ * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
+ * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
- * <p>Arity-specific nested types ({@code FloatTuple1} through {@code FloatTuple9}) expose their components as
- * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types; all instances are immutable.</p>
+ * <pre>{@code
+ * FloatTuple.FloatTuple2 pair = FloatTuple.of(16_777_216f, 1f);
+ * assert pair.sum() == 16_777_216f;
+ * assert pair.sumToDouble() == 16_777_217.0;
+ * }</pre>
  *
- * <p><b>Numeric semantics:</b> {@link #min()} and {@link #max()} follow {@link Math#min(float, float)}
- * and {@link Math#max(float, float)} (propagating {@code NaN} and treating {@code -0.0f} as less than
- * {@code +0.0f}). For two or more elements, {@link #sum()}, {@link #sumToDouble()}, and the value in
- * {@link #average()} match {@link N#sum(float...)}, {@link N#sumToDouble(float...)}, and
- * {@link N#average(float...)} bit for bit, except that the bit pattern of a {@code NaN} result is
- * unspecified. All three operations preserve the sign of a single {@code -0.0f}.
- * For example, {@code FloatTuple.of(-0.0f).average()} returns {@code OptionalDouble.of(-0.0)}.
- * {@link #median()}, {@link #lowerMedian()}, {@link #contains(float)}, and {@link #equals(Object)}
- * order and compare elements with {@link Float#compare(float, float)} semantics ({@code NaN} equal
- * to itself and greater than any other value, {@code -0.0f} less than {@code 0.0f}).
- * {@link #median()} is the conventional statistical median as a {@code double} (mean of the two middle
- * values when the arity is even). For an empty tuple both sums are zero, {@code average()} is
- * empty, and {@code min}/{@code max}/{@code lowerMedian}/{@code median} throw
+ * <p>The array factory {@link #from(float[])} is deprecated. The eight- and nine-argument
+ * {@code of(...)} factories and their result types, {@link FloatTuple8} and {@link FloatTuple9}, are also deprecated.
+ * For eight or nine values, prefer a record or class with named components.</p>
+ *
+ * <h2>Working with tuples</h2>
+ * <p>Use {@link #contains(float)} to test membership and {@link #reversed()} to reverse the order.
+ * {@link #forEach(Throwables.FloatConsumer) forEach} and {@link #stream()} preserve element order.
+ * {@link #toArray()} and {@link #toList()} return independent copies.</p>
+ *
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
+ * {@link FloatTuple2} and {@link FloatTuple3} also offer overloads that pass the values as
+ * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
+ * always returns a present optional.</p>
+ *
+ * <h2>Numeric behavior</h2>
+ * <p>{@link #min()} and {@link #max()} follow {@link Math#min(float, float)} and
+ * {@link Math#max(float, float)}. Both propagate any {@code NaN}.
+ * {@link #contains(float)}, {@link #equals(Object)}, and the two median
+ * operations use {@link Float#compare(float, float)} semantics. All NaNs compare equal and
+ * sort last. All these operations distinguish negative zero from positive zero, with negative zero first.</p>
+ *
+ * <p>{@link #sumToDouble()} returns the compensated {@code double} total.
+ * {@link #sum()} rounds that total to a {@code float}.
+ * {@link #average()} returns the mean as an {@link OptionalDouble}.
+ * For two or more values, the two sums and the mean match
+ * {@link N#sumToDouble(float...)}, {@link N#sum(float...)}, and {@link N#average(float...)}
+ * bit for bit, except that the bit pattern of a {@code NaN} result is unspecified.
+ * All three operations preserve the sign of a single {@code -0.0f}.
+ * For example, {@code FloatTuple.of(-0.0f).average()} returns {@code OptionalDouble.of(-0.0)}.</p>
+ *
+ * <p>{@link #lowerMedian()} returns a {@code float} and {@link #median()} returns a {@code double}.
+ * Both use the middle element in sorted order when the number of values is odd. When it is even,
+ * {@code lowerMedian()} selects the lower middle value and {@code median()} averages the two middle values.</p>
+ *
+ * <p>For the {@link FloatTuple0 empty tuple}, {@link #sum()} returns {@code 0.0f},
+ * {@link #sumToDouble()} returns {@code 0.0}, and
+ * {@link #average()} returns an empty {@link OptionalDouble}.
+ * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
  * {@link NoSuchElementException}.</p>
  *
- * @param <TP> the concrete {@code FloatTuple} subtype that fluent operations such as {@link #reversed()} return
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
  * @see CharTuple
@@ -991,16 +1013,28 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * An empty {@code FloatTuple} (arity 0).
-     * <p>
-     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
-     * {@link FloatTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private. Use {@link FloatTuple#of()} to obtain the shared instance.
-     * For the empty tuple,
-     * {@link #sum()} is {@code 0.0f}, {@link #average()} is empty, and
+     * The empty {@link FloatTuple} (arity zero).
+     *
+     * <p>Use {@link FloatTuple#of()} to obtain the shared instance. The constructor is package-private.
+     * Because this type is public, a {@code switch} over {@link FloatTuple} can match all ten arities
+     * without a {@code default} branch.</p>
+     *
+     * <p>{@link #reversed()} returns this instance. {@link #contains(float)} always returns
+     * {@code false}, and {@link #stream()} returns an empty stream.</p>
+     *
+     * <p>{@link #sum()} returns {@code 0.0f},
+     * {@link #sumToDouble()} returns {@code 0.0}, and
+     * {@link #average()} returns an empty {@link OptionalDouble}.
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
-     * {@link NoSuchElementException}. {@link #reversed()} returns this same instance.
-     * </p>
+     * {@link NoSuchElementException}.</p>
+     *
+     * <pre>{@code
+     * FloatTuple.FloatTuple0 empty = FloatTuple.of();
+     * assert empty.reversed() == empty;
+     * assert empty.toOptional().isPresent();
+     * }</pre>
+     *
+     * @see FloatTuple#of()
      */
     public static final class FloatTuple0 extends FloatTuple<FloatTuple0> {
 
@@ -1182,20 +1216,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly one {@code float} element.
-     * <p>
-     * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
-     * that single element.
-     * </p>
+     * An immutable tuple containing one {@code float} value.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final field {@link #_1} holds the only value.
+     * {@link #reversed()} returns this instance.</p>
+     *
+     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
+     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple1 tuple = FloatTuple.of(42.0f);
-     * float value = tuple._1;   // 42.0f
-     * float min = tuple.min();  // 42.0f (single element)
-     * float max = tuple.max();  // 42.0f (single element)
+     * float value = tuple._1;  // 42.0f
+     * float min = tuple.min();  // 42.0f
+     * float max = tuple.max();  // 42.0f
+     * assert tuple.reversed() == tuple;
      * }</pre>
+     *
+     * @see FloatTuple#of(float)
      */
     public static final class FloatTuple1 extends FloatTuple<FloatTuple1> {
 
@@ -1522,31 +1559,28 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly two {@code float} elements.
-     * <p>
-     * Components are the public final fields {@code _1} and {@code _2}. Besides the operations inherited
-     * from {@link FloatTuple}, this type adds element-unpacking helpers that
-     * pass both values to a bi-consumer / bi-function / bi-predicate (distinct from the inherited
-     * whole-tuple {@link #accept(Throwables.Consumer) accept},
-     * {@link #map(Throwables.Function) map}, and
-     * {@link #filter(Throwables.Predicate) filter}):
-     * </p>
-     * <ul>
-     *   <li>{@link #accept(Throwables.FloatBiConsumer)} — both elements as primitives</li>
-     *   <li>{@link #map(Throwables.FloatBiFunction)} — map both elements to one result</li>
-     *   <li>{@link #filter(Throwables.FloatBiPredicate)} — keep this pair in an {@link Optional} if the predicate holds</li>
-     * </ul>
+     * An immutable tuple of two {@code float} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} and {@link #_2} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.FloatBiConsumer) accept},
+     * {@link #map(Throwables.FloatBiFunction) map}, and {@link #filter(Throwables.FloatBiPredicate) filter}
+     * pass both primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple2 t = FloatTuple.of(1.5f, 2.5f);
-     * float first = t._1;        // 1.5f
-     * float second = t._2;       // 2.5f
-     * float sum = t.sum();       // 4.0f
-     * float min = t.min();       // 1.5f
-     * float max = t.max();       // 2.5f
-     * t.average();               // returns OptionalDouble.of(2.0)
+     * float first = t._1;  // 1.5f
+     * float second = t._2;  // 2.5f
+     * float sum = t.sum();  // 4.0f
+     * float min = t.min();  // 1.5f
+     * float max = t.max();  // 2.5f
+     * t.average();  // OptionalDouble.of(2.0)
+     * assert t.map((a, b) -> a < b);
      * }</pre>
+     *
+     * @see FloatTuple#of(float, float)
      */
     public static final class FloatTuple2 extends FloatTuple<FloatTuple2> {
 
@@ -2067,27 +2101,29 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly three {@code float} elements.
-     * <p>
-     * Components are the public final fields {@code _1}, {@code _2}, and {@code _3}. In addition to
-     * inherited {@link FloatTuple} operations, this type provides element-unpacking
-     * {@link #accept(Throwables.FloatTriConsumer)}, {@link #map(Throwables.FloatTriFunction)}, and
-     * {@link #filter(Throwables.FloatTriPredicate)} helpers that pass all three values as primitives
-     * (distinct from the inherited whole-tuple methods on {@link FloatTuple}).
-     * </p>
+     * An immutable tuple of three {@code float} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1}, {@link #_2}, and {@link #_3} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.FloatTriConsumer) accept},
+     * {@link #map(Throwables.FloatTriFunction) map}, and {@link #filter(Throwables.FloatTriPredicate) filter}
+     * pass all three primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple3 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f);
-     * float first = tuple._1;   // 10.0f
+     * float first = tuple._1;  // 10.0f
      * float second = tuple._2;  // 20.0f
-     * float third = tuple._3;   // 30.0f
+     * float third = tuple._3;  // 30.0f
      *
-     * // Using statistical operations
-     * float min = tuple.min();         // 10.0f
-     * float max = tuple.max();         // 30.0f
-     * OptionalDouble avg = tuple.average();   // OptionalDouble.of(20.0)
+     * float min = tuple.min();  // 10.0f
+     * float max = tuple.max();  // 30.0f
+     * OptionalDouble avg = tuple.average();  // OptionalDouble.of(20.0)
+     * assert tuple.map((a, b, c) -> a < b && b < c);
      * }</pre>
+     *
+     * @see FloatTuple#of(float, float, float)
      */
     public static final class FloatTuple3 extends FloatTuple<FloatTuple3> {
 
@@ -2612,23 +2648,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly four {@code float} elements.
-     * <p>
-     * Components are public final fields {@code _1}…{@code _4}. Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.FloatConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link FloatTuple}.
-     * </p>
+     * An immutable tuple of four {@code float} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_4} hold the values in argument order.
+     * Use {@link #forEach(Throwables.FloatConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple4 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f);
-     * float first = tuple._1;         // 10.0f
-     * float fourth = tuple._4;        // 40.0f
-     * // even arity: sorted 10,20,30,40 -> lower middle 20; statistical median 25.0
+     * float first = tuple._1;  // 10.0f
+     * float fourth = tuple._4;  // 40.0f
      * float lowerMed = tuple.lowerMedian();  // 20.0f
-     * double med = tuple.median();          // 25.0
+     * double med = tuple.median();  // 25.0
      * }</pre>
+     *
+     * @see FloatTuple#of(float, float, float, float)
      */
     public static final class FloatTuple4 extends FloatTuple<FloatTuple4> {
 
@@ -3027,16 +3062,13 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly five {@code float} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _5}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.FloatConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link FloatTuple}.
-     * </p>
+     * An immutable tuple of five {@code float} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_5} hold the values in argument order.
+     * Use {@link #forEach(Throwables.FloatConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple5 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f);
      * float first = tuple._1;  // 10.0f
@@ -3044,6 +3076,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * float sum = tuple.sum();  // 150.0f
      * }</pre>
      *
+     * @see FloatTuple#of(float, float, float, float, float)
      */
     public static final class FloatTuple5 extends FloatTuple<FloatTuple5> {
 
@@ -3449,23 +3482,21 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly six {@code float} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _6}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.FloatConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link FloatTuple}.
-     * </p>
+     * An immutable tuple of six {@code float} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_6} hold the values in argument order.
+     * Use {@link #forEach(Throwables.FloatConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple6 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f);
-     * float first = tuple._1;                            // 10.0f
-     * float sixth = tuple._6;                            // 60.0f
+     * float first = tuple._1;  // 10.0f
+     * float sixth = tuple._6;  // 60.0f
      * FloatTuple.FloatTuple6 reversed = tuple.reversed();  // (60.0, 50.0, 40.0, 30.0, 20.0, 10.0)
      * }</pre>
      *
+     * @see FloatTuple#of(float, float, float, float, float, float)
      */
     public static final class FloatTuple6 extends FloatTuple<FloatTuple6> {
 
@@ -3879,23 +3910,21 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly seven {@code float} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _7}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.FloatConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link FloatTuple}.
-     * </p>
+     * An immutable tuple of seven {@code float} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_7} hold the values in argument order.
+     * Use {@link #forEach(Throwables.FloatConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple7 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f);
-     * float first = tuple._1;           // 10.0f
-     * float seventh = tuple._7;         // 70.0f
+     * float first = tuple._1;  // 10.0f
+     * float seventh = tuple._7;  // 70.0f
      * float[] array = tuple.toArray();  // [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0]
      * }</pre>
      *
+     * @see FloatTuple#of(float, float, float, float, float, float, float)
      */
     public static final class FloatTuple7 extends FloatTuple<FloatTuple7> {
 
@@ -4313,24 +4342,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly eight {@code float} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _8}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.FloatConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link FloatTuple}.
-     * </p>
+     * An immutable tuple of eight {@code float} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_8} hold the values in argument order.
+     * Use {@link #forEach(Throwables.FloatConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple8 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f);
-     * float first = tuple._1;   // 10.0f
+     * float first = tuple._1;  // 10.0f
      * float eighth = tuple._8;  // 80.0f
      * FloatList list = tuple.toList();
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more float values
+     * @see FloatTuple#of(float, float, float, float, float, float, float, float)
+     * @deprecated Prefer a record or class with named components for eight {@code float} values.
      */
     @Deprecated
     public static final class FloatTuple8 extends FloatTuple<FloatTuple8> {
@@ -4763,24 +4790,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code FloatTuple} containing exactly nine {@code float} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _9}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.FloatConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link FloatTuple}.
-     * </p>
+     * An immutable tuple of nine {@code float} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_9} hold the values in argument order.
+     * Use {@link #forEach(Throwables.FloatConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * FloatTuple.FloatTuple9 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f, 90.0f);
-     * float first = tuple._1;      // 10.0f
-     * float ninth = tuple._9;      // 90.0f
+     * float first = tuple._1;  // 10.0f
+     * float ninth = tuple._9;  // 90.0f
      * int arity = tuple.arity();  // 9
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more float values
+     * @see FloatTuple#of(float, float, float, float, float, float, float, float, float)
+     * @deprecated Prefer a record or class with named components for nine {@code float} values.
      */
     @Deprecated
     public static final class FloatTuple9 extends FloatTuple<FloatTuple9> {

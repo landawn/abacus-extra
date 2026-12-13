@@ -29,28 +29,43 @@ import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.stream.Stream;
 
 /**
- * Base class for immutable tuples of primitive {@code boolean} values.
+ * The sealed base class for immutable tuples of zero to nine {@code boolean} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the empty tuple
- * and the {@code of(...)} overloads for other arities. {@link #from(boolean[])} is deprecated and retained only for
- * compatibility. The API includes reversal, containment, conversion, streaming, and
- * {@link #forEach(Throwables.BooleanConsumer) forEach} iteration helpers (with element-unpacking
- * {@code accept}/{@code map}/{@code filter} overloads on {@link BooleanTuple2} and {@link BooleanTuple3}),
- * along with inherited whole-tuple helpers
- * {@link #accept(Throwables.Consumer) accept},
- * {@link #map(Throwables.Function) map},
- * {@link #filter(Throwables.Predicate) filter}, and
- * {@link #toOptional() toOptional}.</p>
+ * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
+ * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
- * <p>Arity-specific nested types ({@code BooleanTuple1} through {@code BooleanTuple9}) expose their components as
- * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types; all instances are immutable.</p>
+ * <pre>{@code
+ * BooleanTuple.BooleanTuple3 flags = BooleanTuple.of(true, false, true);
+ * assert flags._1;
+ * assert flags.stream().filter(b -> b).count() == 2;
+ * }</pre>
  *
- * <p>To count true elements, use {@code tuple.stream().filter(b -> b).count()}.
- * For primitive traversal without boxing, use {@link #forEach(Throwables.BooleanConsumer)}.
- * This family omits numeric aggregates.</p>
+ * <p>The array factory {@link #from(boolean[])} is deprecated. The eight- and nine-argument
+ * {@code of(...)} factories and their result types, {@link BooleanTuple8} and {@link BooleanTuple9}, are also deprecated.
+ * For eight or nine values, prefer a record or class with named components.</p>
  *
- * @param <TP> the concrete {@code BooleanTuple} subtype that fluent operations such as {@link #reversed()} return
+ * <h2>Working with tuples</h2>
+ * <p>Use {@link #contains(boolean)} to test membership and {@link #reversed()} to reverse the order.
+ * {@link #forEach(Throwables.BooleanConsumer) forEach} and {@link #stream()} preserve element order.
+ * {@link #toArray()} and {@link #toList()} return independent copies.</p>
+ *
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
+ * {@link BooleanTuple2} and {@link BooleanTuple3} also offer overloads that pass the values as
+ * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
+ * always returns a present optional.</p>
+ *
+ * <h2>Boolean values</h2>
+ * <p>Boolean tuples have no numeric aggregates. Use {@link #contains(boolean) contains(true)}
+ * to test whether any element is true. {@link #stream()} boxes each value as a {@link Boolean}.
+ * Use {@link #forEach(Throwables.BooleanConsumer) forEach} to visit the values without boxing.</p>
+ *
+ * <p>For the {@link BooleanTuple0 empty tuple}, {@code contains} returns {@code false} for
+ * either argument and the stream is empty.</p>
+ *
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see PrimitiveTuple
  * @see ByteTuple
  * @see CharTuple
  * @see ShortTuple
@@ -720,12 +735,22 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     public abstract String toString();
 
     /**
-     * An empty BooleanTuple containing no elements (arity 0).
-     * <p>
-     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
-     * {@link BooleanTuple} hierarchy can be exhaustive without a {@code default} branch, while its
-     * constructor remains package-private. Use {@link BooleanTuple#of()} to obtain the shared instance.
-     * </p>
+     * The empty {@link BooleanTuple} (arity zero).
+     *
+     * <p>Use {@link BooleanTuple#of()} to obtain the shared instance. The constructor is package-private.
+     * Because this type is public, a {@code switch} over {@link BooleanTuple} can match all ten arities
+     * without a {@code default} branch.</p>
+     *
+     * <p>{@link #reversed()} returns this instance. {@link #contains(boolean)} always returns
+     * {@code false}, and {@link #stream()} returns an empty stream.</p>
+     *
+     * <pre>{@code
+     * BooleanTuple.BooleanTuple0 empty = BooleanTuple.of();
+     * assert empty.reversed() == empty;
+     * assert empty.toOptional().isPresent();
+     * }</pre>
+     *
+     * @see BooleanTuple#of()
      */
     public static final class BooleanTuple0 extends BooleanTuple<BooleanTuple0> {
         /** The shared empty boolean tuple. */
@@ -829,16 +854,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly one {@code boolean} element.
-     * The value is accessible through the public final field {@code _1}.
+     * An immutable tuple containing one {@code boolean} value.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final field {@link #_1} holds the only value.
+     * {@link #reversed()} returns this instance.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple1 tuple = BooleanTuple.of(true);
-     * boolean value = tuple._1;               // true
-     * boolean reversed = tuple.reversed()._1;  // true (same for single element)
+     * boolean value = tuple._1;  // true
+     * boolean reversed = tuple.reversed()._1;  // true
+     * assert tuple.reversed() == tuple;
      * }</pre>
      *
+     * @see BooleanTuple#of(boolean)
      */
     public static final class BooleanTuple1 extends BooleanTuple<BooleanTuple1> {
 
@@ -1015,29 +1043,26 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly two {@code boolean} elements.
-     * <p>
-     * Components are the public final fields {@code _1} and {@code _2}. Besides the operations from
-     * {@link BooleanTuple}, this type adds element-unpacking helpers that
-     * pass both values to a bi-consumer / bi-function / bi-predicate (distinct from the whole-tuple
-     * {@code accept}/{@code map}/{@code filter} on the base tuple type):
-     * </p>
-     * <ul>
-     *   <li>{@link #accept(Throwables.BooleanBiConsumer)} — both elements as primitives</li>
-     *   <li>{@link #map(Throwables.BooleanBiFunction)} — map both elements to one result</li>
-     *   <li>{@link #filter(Throwables.BooleanBiPredicate)} — keep this pair in an {@link Optional} if the predicate holds</li>
-     * </ul>
+     * An immutable tuple of two {@code boolean} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} and {@link #_2} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.BooleanBiConsumer) accept},
+     * {@link #map(Throwables.BooleanBiFunction) map}, and {@link #filter(Throwables.BooleanBiPredicate) filter}
+     * pass both primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple2 tuple = BooleanTuple.of(true, false);
-     * boolean first = tuple._1;   // true
+     * boolean first = tuple._1;  // true
      * boolean second = tuple._2;  // false
      *
-     * // Using functional operations
      * tuple.accept((a, b) -> System.out.println(a + " XOR " + b));
-     * boolean xor = tuple.map((a, b) -> a ^ b);   // true
+     * boolean xor = tuple.map((a, b) -> a ^ b);  // true
      * }</pre>
+     *
+     * @see BooleanTuple#of(boolean, boolean)
      */
     public static final class BooleanTuple2 extends BooleanTuple<BooleanTuple2> {
 
@@ -1386,26 +1411,27 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly three {@code boolean} elements.
-     * <p>
-     * Components are the public final fields {@code _1}, {@code _2}, and {@code _3}. In addition to
-     * {@link BooleanTuple} operations, this type provides element-unpacking
-     * {@link #accept(Throwables.BooleanTriConsumer)}, {@link #map(Throwables.BooleanTriFunction)}, and
-     * {@link #filter(Throwables.BooleanTriPredicate)} helpers that pass all three values as primitives
-     * (distinct from the whole-tuple methods on the base tuple type).
-     * </p>
+     * An immutable tuple of three {@code boolean} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1}, {@link #_2}, and {@link #_3} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.BooleanTriConsumer) accept},
+     * {@link #map(Throwables.BooleanTriFunction) map}, and {@link #filter(Throwables.BooleanTriPredicate) filter}
+     * pass all three primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-     * boolean first = tuple._1;   // true
+     * boolean first = tuple._1;  // true
      * boolean second = tuple._2;  // false
-     * boolean third = tuple._3;   // true
+     * boolean third = tuple._3;  // true
      *
-     * // Using functional operations
-     * boolean allTrue = tuple.map((a, b, c) -> a && b && c);   // false
-     * boolean anyTrue = tuple.map((a, b, c) -> a || b || c);   // true
+     * boolean allTrue = tuple.map((a, b, c) -> a && b && c);  // false
+     * boolean anyTrue = tuple.map((a, b, c) -> a || b || c);  // true
      * }</pre>
+     *
+     * @see BooleanTuple#of(boolean, boolean, boolean)
      */
     public static final class BooleanTuple3 extends BooleanTuple<BooleanTuple3> {
 
@@ -1768,22 +1794,21 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly four {@code boolean} elements.
-     * The values are accessible through the public final fields {@code _1}, {@code _2}, {@code _3}, and {@code _4}.
-     * <p>
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.BooleanConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link BooleanTuple}.
-     * </p>
+     * An immutable tuple of four {@code boolean} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_4} hold the values in argument order.
+     * Use {@link #forEach(Throwables.BooleanConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
-     * boolean first = tuple._1;                // true
-     * boolean fourth = tuple._4;               // false
+     * boolean first = tuple._1;  // true
+     * boolean fourth = tuple._4;  // false
      * boolean hasTrue = tuple.contains(true);  // true
      * }</pre>
      *
+     * @see BooleanTuple#of(boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple4 extends BooleanTuple<BooleanTuple4> {
 
@@ -2025,22 +2050,21 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly five {@code boolean} elements.
-     * The values are accessible through the public final fields {@code _1} through {@code _5}.
-     * <p>
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.BooleanConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link BooleanTuple}.
-     * </p>
+     * An immutable tuple of five {@code boolean} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_5} hold the values in argument order.
+     * Use {@link #forEach(Throwables.BooleanConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
-     * boolean first = tuple._1;                  // true
-     * boolean fifth = tuple._5;                  // true
+     * boolean first = tuple._1;  // true
+     * boolean fifth = tuple._5;  // true
      * boolean hasFalse = tuple.contains(false);  // true
      * }</pre>
      *
+     * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple5 extends BooleanTuple<BooleanTuple5> {
 
@@ -2299,22 +2323,21 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly six {@code boolean} elements.
-     * The values are accessible through the public final fields {@code _1} through {@code _6}.
-     * <p>
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.BooleanConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link BooleanTuple}.
-     * </p>
+     * An immutable tuple of six {@code boolean} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_6} hold the values in argument order.
+     * Use {@link #forEach(Throwables.BooleanConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
-     * boolean first = tuple._1;                               // true
-     * boolean sixth = tuple._6;                               // false
+     * boolean first = tuple._1;  // true
+     * boolean sixth = tuple._6;  // false
      * BooleanTuple.BooleanTuple6 reversed = tuple.reversed();  // (false, true, false, true, false, true)
      * }</pre>
      *
+     * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple6 extends BooleanTuple<BooleanTuple6> {
 
@@ -2594,22 +2617,21 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly seven {@code boolean} elements.
-     * The values are accessible through the public final fields {@code _1} through {@code _7}.
-     * <p>
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.BooleanConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link BooleanTuple}.
-     * </p>
+     * An immutable tuple of seven {@code boolean} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_7} hold the values in argument order.
+     * Use {@link #forEach(Throwables.BooleanConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
-     * boolean first = tuple._1;           // true
-     * boolean seventh = tuple._7;         // true
+     * boolean first = tuple._1;  // true
+     * boolean seventh = tuple._7;  // true
      * boolean[] array = tuple.toArray();  // [true, false, true, false, true, false, true]
      * }</pre>
      *
+     * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple7 extends BooleanTuple<BooleanTuple7> {
 
@@ -2896,23 +2918,22 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly eight {@code boolean} elements.
-     * The values are accessible through the public final fields {@code _1} through {@code _8}.
-     * <p>
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.BooleanConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link BooleanTuple}.
-     * </p>
+     * An immutable tuple of eight {@code boolean} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_8} hold the values in argument order.
+     * Use {@link #forEach(Throwables.BooleanConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
-     * boolean first = tuple._1;   // true
+     * boolean first = tuple._1;  // true
      * boolean eighth = tuple._8;  // false
      * BooleanList list = tuple.toList();
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more boolean values
+     * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
+     * @deprecated Prefer a record or class with named components for eight {@code boolean} values.
      */
     @Deprecated
     public static final class BooleanTuple8 extends BooleanTuple<BooleanTuple8> {
@@ -3208,23 +3229,22 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * A {@code BooleanTuple} containing exactly nine {@code boolean} elements.
-     * The values are accessible through the public final fields {@code _1} through {@code _9}.
-     * <p>
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.BooleanConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link BooleanTuple}.
-     * </p>
+     * An immutable tuple of nine {@code boolean} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_9} hold the values in argument order.
+     * Use {@link #forEach(Throwables.BooleanConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-     * boolean first = tuple._1;   // true
-     * boolean ninth = tuple._9;   // true
+     * boolean first = tuple._1;  // true
+     * boolean ninth = tuple._9;  // true
      * int arity = tuple.arity();  // 9
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more boolean values
+     * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
+     * @deprecated Prefer a record or class with named components for nine {@code boolean} values.
      */
     @Deprecated
     public static final class BooleanTuple9 extends BooleanTuple<BooleanTuple9> {

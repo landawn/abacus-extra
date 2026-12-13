@@ -27,6 +27,36 @@ class IntegralMeanTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
+    void splitTotalsCrossBothLongBoundariesAfterPrefixOverflow() {
+        for (int count = 3; count <= 9; count++) {
+            for (final long endpoint : new long[] { Long.MIN_VALUE, Long.MAX_VALUE }) {
+                for (int delta = -1; delta <= 1; delta++) {
+                    // Force the first addition out of range. Cancellation then leaves
+                    // the exact total one below, at, or one above the signed boundary.
+                    final long[] values = new long[count];
+                    values[0] = endpoint;
+                    values[1] = endpoint < 0 ? -2 : 2;
+                    values[2] = delta - values[1];
+
+                    long high = 0;
+                    long low = 0;
+                    for (final long value : values) {
+                        high += value >> 4;
+                        low += value & 15;
+                    }
+
+                    final BigDecimal total = BigDecimal.valueOf(endpoint).add(BigDecimal.valueOf(delta));
+                    final double expected = total.divide(BigDecimal.valueOf(count), 64, RoundingMode.HALF_EVEN).doubleValue();
+                    final String description = total + " / " + count;
+                    assertEquals(expected, IntegralMean.ofParts(high, low, count), description);
+                    assertEquals(expected, LongTuple.from(values).average().getAsDouble(), description);
+                }
+            }
+        }
+    }
+
+    @Test
     void roundsBothSignsOfMidpointsToEven() {
         // At 2^30 the spacing is 2^-22. These counts exercise both a power of two
         // and a divisor that requires rounding the quotient after division.

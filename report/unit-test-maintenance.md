@@ -115,3 +115,13 @@ Three-dimensional counting now saves the first large plane's count when the next
 All 6,768 invocations passed with no failures, errors or skips on Java 21.0.11 (`de_DE`, seed `120621`) and Java 25 (`tr_TR`, seed `20261212`). Both JDKs passed Javadoc validation. The clean Java 25 build covered all 2,221 methods, 7,965 of 7,966 lines and 5,051 of 5,052 branches. The only missed path was the defensive assertion in `ArrayPrinter`.
 
 The layout and assertion audits passed for 5,230 methods or templates in 26 test classes. The duplicate and public method audits found no exact duplicates or unmatched public methods.
+
+## Bounded copy-back on 2026-12-12
+
+The regression test runs in a child JVM with `-Xmx110m`. It visits a plane of 16,777,216 rows twice and then three times, with half the slots pointing to one byte array. The two-visit case reproduced the heap failure before the fix. Both cases now complete and preserve the last write. The three-visit case exercises the allocation limit even when a compact copy could be reused.
+
+Additional tests cover empty rows, shared destinations, self-referential planes, array-valued elements in 3D mapping and zipping, custom `CharSequence` formatting and exact mean rounding at both signed `long` boundaries.
+
+All 6,775 invocations passed with no failures, errors or skips on Java 21.0.11 (`de_DE`, seed `211212`) and Java 25 (`tr_TR`, seed `251212`). Both runs passed Javadoc validation. Fresh JaCoCo data for `com.landawn.abacus.util` covered all 2,223 methods, 7,975 of 7,976 lines and 5,067 of 5,068 branches. Only the defensive assertion in `ArrayPrinter` remained uncovered.
+
+All four audits passed for 5,236 test methods or templates in 26 test classes. All seven tests of the audit tools passed.

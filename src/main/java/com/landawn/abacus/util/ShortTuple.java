@@ -32,34 +32,50 @@ import com.landawn.abacus.util.u.OptionalDouble;
 import com.landawn.abacus.util.stream.ShortStream;
 
 /**
- * Base class for immutable tuples of primitive {@code short} values.
+ * The sealed base class for immutable tuples of zero to nine {@code short} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the shared empty tuple
- * or pass individual values to the corresponding {@code of(...)} overload. The deprecated
- * {@link #from(short[])} factory remains available for compatibility.</p>
+ * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
+ * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
- * <p>This class defines aggregate, reversal, containment, conversion, streaming, and
- * {@link #forEach(Throwables.ShortConsumer) forEach} iteration helpers (with element-unpacking
- * {@code accept}/{@code map}/{@code filter} overloads on {@link ShortTuple2} and {@link ShortTuple3}),
- * along with inherited whole-tuple helpers
- * {@link #accept(Throwables.Consumer) accept},
- * {@link #map(Throwables.Function) map},
- * {@link #filter(Throwables.Predicate) filter}, and
- * {@link #toOptional() toOptional}.</p>
+ * <pre>{@code
+ * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 30_000, (short) 20_000);
+ * assert pair._1 == 30_000;
+ * assert pair.sum() == 50_000;
+ * }</pre>
  *
- * <p>Arity-specific nested types ({@code ShortTuple1} through {@code ShortTuple9}) expose their components as
- * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types. Each tuple stores its values directly in those fields. Arrays and lists returned by
- * {@link #toArray()} and {@link #toList()} are independent copies.</p>
+ * <p>The array factory {@link #from(short[])} is deprecated. The eight- and nine-argument
+ * {@code of(...)} factories and their result types, {@link ShortTuple8} and {@link ShortTuple9}, are also deprecated.
+ * For eight or nine values, prefer a record or class with named components.</p>
  *
- * <p><b>Numeric semantics:</b> Values are signed {@code short}s (range {@code -32768} to {@code 32767}).
- * {@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code short}; {@link #sum()}
- * widens to {@code int} so the total is not truncated to sixteen bits; {@link #average()} and
- * {@link #median()} use {@code double} precision ({@code average} via {@link OptionalDouble}).
- * Empty-tuple contracts: {@code sum()} is {@code 0}, {@code average()} is empty, and
- * {@code min}/{@code max}/{@code lowerMedian}/{@code median} throw {@link NoSuchElementException}.</p>
+ * <h2>Working with tuples</h2>
+ * <p>Use {@link #contains(short)} to test membership and {@link #reversed()} to reverse the order.
+ * {@link #forEach(Throwables.ShortConsumer) forEach} and {@link #stream()} preserve element order.
+ * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
- * @param <TP> the concrete {@code ShortTuple} subtype that fluent operations such as {@link #reversed()} return
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
+ * {@link ShortTuple2} and {@link ShortTuple3} also offer overloads that pass the values as
+ * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
+ * always returns a present optional.</p>
+ *
+ * <h2>Numeric behavior</h2>
+ * <p>Signed {@code short} values range from {@code -32768} to {@code 32767}.
+ * {@link #sum()} returns the exact total as an {@code int}.
+ * {@link #average()} returns the arithmetic mean as an {@link OptionalDouble}.</p>
+ *
+ * <p>{@link #min()} and {@link #max()} return the smallest and largest values as {@code short}.
+ * {@link #lowerMedian()} returns a {@code short} and {@link #median()} returns a {@code double}.
+ * Both use the middle element in sorted order when the number of values is odd. When it is even,
+ * {@code lowerMedian()} selects the lower middle value and {@code median()} averages the two middle values.</p>
+ *
+ * <p>For the {@link ShortTuple0 empty tuple}, {@link #sum()} returns {@code 0}, and
+ * {@link #average()} returns an empty {@link OptionalDouble}.
+ * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+ * {@link NoSuchElementException}.</p>
+ *
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
  * @see CharTuple
@@ -928,14 +944,27 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * An empty ShortTuple containing no elements (arity 0).
-     * <p>
-     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
-     * {@link ShortTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private. Use {@link ShortTuple#of()} to obtain the shared instance.
-     * {@link #sum()} returns 0 and {@link #average()} returns an empty {@code OptionalDouble}, while
-     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw {@link java.util.NoSuchElementException}.
-     * </p>
+     * The empty {@link ShortTuple} (arity zero).
+     *
+     * <p>Use {@link ShortTuple#of()} to obtain the shared instance. The constructor is package-private.
+     * Because this type is public, a {@code switch} over {@link ShortTuple} can match all ten arities
+     * without a {@code default} branch.</p>
+     *
+     * <p>{@link #reversed()} returns this instance. {@link #contains(short)} always returns
+     * {@code false}, and {@link #stream()} returns an empty stream.</p>
+     *
+     * <p>{@link #sum()} returns {@code 0}, and
+     * {@link #average()} returns an empty {@link OptionalDouble}.
+     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+     * {@link NoSuchElementException}.</p>
+     *
+     * <pre>{@code
+     * ShortTuple.ShortTuple0 empty = ShortTuple.of();
+     * assert empty.reversed() == empty;
+     * assert empty.toOptional().isPresent();
+     * }</pre>
+     *
+     * @see ShortTuple#of()
      */
     public static final class ShortTuple0 extends ShortTuple<ShortTuple0> {
 
@@ -1112,19 +1141,22 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly one {@code short} element.
-     * <p>
-     * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
-     * that single element.
-     * </p>
+     * An immutable tuple containing one {@code short} value.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final field {@link #_1} holds the only value.
+     * {@link #reversed()} returns this instance.</p>
+     *
+     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
+     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     *
      * <pre>{@code
      * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 42);
-     * short value = single._1;   // 42
-     * short min = single.min();  // 42 (single element)
+     * short value = single._1;  // 42
+     * short min = single.min();  // 42
+     * assert single.reversed() == single;
      * }</pre>
+     *
+     * @see ShortTuple#of(short)
      */
     public static final class ShortTuple1 extends ShortTuple<ShortTuple1> {
 
@@ -1458,24 +1490,22 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly two {@code short} elements.
-     * <p>
-     * Components are the public final fields {@code _1} and {@code _2}. Besides the operations from
-     * {@link ShortTuple}, this type adds element-unpacking helpers that
-     * pass both values to a bi-consumer / bi-function / bi-predicate (distinct from the whole-tuple
-     * {@code accept}/{@code map}/{@code filter} on the base tuple type):
-     * </p>
-     * <ul>
-     *   <li>{@link #accept(Throwables.ShortBiConsumer)} — both elements as primitives</li>
-     *   <li>{@link #map(Throwables.ShortBiFunction)} — map both elements to one result</li>
-     *   <li>{@link #filter(Throwables.ShortBiPredicate)} — keep this pair in an {@link Optional} if the predicate holds</li>
-     * </ul>
+     * An immutable tuple of two {@code short} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} and {@link #_2} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.ShortBiConsumer) accept},
+     * {@link #map(Throwables.ShortBiFunction) map}, and {@link #filter(Throwables.ShortBiPredicate) filter}
+     * pass both primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
+     *
      * <pre>{@code
-     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short)3, (short)5);
-     * int product = pair.map((a, b) -> a * b);   // 15
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 3, (short) 5);
+     * int product = pair.map((a, b) -> a * b);  // 15
      * }</pre>
+     *
+     * @see ShortTuple#of(short, short)
      */
     public static final class ShortTuple2 extends ShortTuple<ShortTuple2> {
 
@@ -1980,20 +2010,22 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly three {@code short} elements.
-     * <p>
-     * Components are the public final fields {@code _1}, {@code _2}, and {@code _3}. In addition to
-     * {@link ShortTuple} operations, this type provides element-unpacking
-     * {@link #accept(Throwables.ShortTriConsumer)}, {@link #map(Throwables.ShortTriFunction)}, and
-     * {@link #filter(Throwables.ShortTriPredicate)} helpers that pass all three values as primitives
-     * (distinct from the whole-tuple methods on the base tuple type).
-     * </p>
+     * An immutable tuple of three {@code short} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1}, {@link #_2}, and {@link #_3} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.ShortTriConsumer) accept},
+     * {@link #map(Throwables.ShortTriFunction) map}, and {@link #filter(Throwables.ShortTriPredicate) filter}
+     * pass all three primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
+     *
      * <pre>{@code
-     * ShortTuple.ShortTuple3 triple = ShortTuple.of((short)2, (short)3, (short)5);
-     * int sum = triple.map((a, b, c) -> a + b + c);   // 10
+     * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 2, (short) 3, (short) 5);
+     * int sum = triple.map((a, b, c) -> a + b + c);  // 10
      * }</pre>
+     *
+     * @see ShortTuple#of(short, short, short)
      */
     public static final class ShortTuple3 extends ShortTuple<ShortTuple3> {
 
@@ -2506,19 +2538,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly four {@code short} elements.
-     * <p>
-     * Components are public final fields {@code _1}…{@code _4}. Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.ShortConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ShortTuple}.
-     * </p>
+     * An immutable tuple of four {@code short} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_4} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ShortConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ShortTuple.ShortTuple4 quad = ShortTuple.of((short)1, (short)2, (short)3, (short)4);
-     * quad.average();   // returns OptionalDouble.of(2.5)
+     * ShortTuple.ShortTuple4 quad = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+     * quad.average();  // OptionalDouble.of(2.5)
      * }</pre>
+     *
+     * @see ShortTuple#of(short, short, short, short)
      */
     public static final class ShortTuple4 extends ShortTuple<ShortTuple4> {
 
@@ -2860,19 +2892,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly five {@code short} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _5}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ShortConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ShortTuple}.
-     * </p>
+     * An immutable tuple of five {@code short} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_5} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ShortConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5);
-     * short median = tuple.lowerMedian();   // 3
+     * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+     * short median = tuple.lowerMedian();  // 3
      * }</pre>
+     *
+     * @see ShortTuple#of(short, short, short, short, short)
      */
     public static final class ShortTuple5 extends ShortTuple<ShortTuple5> {
 
@@ -3221,19 +3253,20 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly six {@code short} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _6}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ShortConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ShortTuple}.
-     * </p>
+     * An immutable tuple of six {@code short} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_6} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ShortConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6);
-     * int sum = tuple.sum();   // 21
+     * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
+     *         (short) 5, (short) 6);
+     * int sum = tuple.sum();  // 21
      * }</pre>
+     *
+     * @see ShortTuple#of(short, short, short, short, short, short)
      */
     public static final class ShortTuple6 extends ShortTuple<ShortTuple6> {
 
@@ -3587,19 +3620,20 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly seven {@code short} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _7}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ShortConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ShortTuple}.
-     * </p>
+     * An immutable tuple of seven {@code short} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_7} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ShortConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-     * ShortTuple.ShortTuple7 reversed = tuple.reversed();   // (7, 6, 5, 4, 3, 2, 1)
+     * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
+     *         (short) 5, (short) 6, (short) 7);
+     * ShortTuple.ShortTuple7 reversed = tuple.reversed();  // (7, 6, 5, 4, 3, 2, 1)
      * }</pre>
+     *
+     * @see ShortTuple#of(short, short, short, short, short, short, short)
      */
     public static final class ShortTuple7 extends ShortTuple<ShortTuple7> {
 
@@ -3977,22 +4011,21 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly eight {@code short} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _8}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ShortConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ShortTuple}.
-     * </p>
+     * An immutable tuple of eight {@code short} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_8} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ShortConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short)1, (short)2, (short)3, (short)4,
-     *                                    (short)5, (short)6, (short)7, (short)8);
-     * boolean contains5 = tuple.contains((short)5);   // true
+     * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
+     *         (short) 5, (short) 6, (short) 7, (short) 8);
+     * boolean contains5 = tuple.contains((short) 5);  // true
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more short values
+     * @see ShortTuple#of(short, short, short, short, short, short, short, short)
+     * @deprecated Prefer a record or class with named components for eight {@code short} values.
      */
     @Deprecated
     public static final class ShortTuple8 extends ShortTuple<ShortTuple8> {
@@ -4381,22 +4414,21 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * A {@code ShortTuple} containing exactly nine {@code short} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _9}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ShortConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ShortTuple}.
-     * </p>
+     * An immutable tuple of nine {@code short} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_9} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ShortConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5,
-     *                                    (short)6, (short)7, (short)8, (short)9);
-     * tuple.average();   // returns OptionalDouble.of(5.0)
+     * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
+     *         (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+     * tuple.average();  // OptionalDouble.of(5.0)
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more short values
+     * @see ShortTuple#of(short, short, short, short, short, short, short, short, short)
+     * @deprecated Prefer a record or class with named components for nine {@code short} values.
      */
     @Deprecated
     public static final class ShortTuple9 extends ShortTuple<ShortTuple9> {

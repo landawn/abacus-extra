@@ -32,36 +32,50 @@ import com.landawn.abacus.util.u.OptionalDouble;
 import com.landawn.abacus.util.stream.CharStream;
 
 /**
- * Base class for immutable tuples of primitive {@code char} values.
+ * The sealed base class for immutable tuples of zero to nine {@code char} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the shared empty tuple
- * or pass individual values to the corresponding {@code of(...)} overload. The deprecated
- * {@link #from(char[])} factory remains available for compatibility.</p>
+ * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
+ * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
- * <p>This class defines aggregate, reversal, containment, conversion, streaming, and
- * {@link #forEach(Throwables.CharConsumer) forEach} iteration helpers (with element-unpacking
- * {@code accept}/{@code map}/{@code filter} overloads on {@link CharTuple2} and {@link CharTuple3}),
- * along with inherited whole-tuple helpers
- * {@link #accept(Throwables.Consumer) accept},
- * {@link #map(Throwables.Function) map},
- * {@link #filter(Throwables.Predicate) filter}, and
- * {@link #toOptional() toOptional}.</p>
+ * <pre>{@code
+ * CharTuple.CharTuple2 pair = CharTuple.of('A', 'B');
+ * assert pair.lowerMedian() == 'A';
+ * assert pair.median() == 65.5;
+ * }</pre>
  *
- * <p>Arity-specific nested types ({@code CharTuple1} through {@code CharTuple9}) expose their components as
- * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types. Each tuple stores its values directly in those fields. Arrays and lists returned by
- * {@link #toArray()} and {@link #toList()} are independent copies.</p>
+ * <p>The array factory {@link #from(char[])} is deprecated. The eight- and nine-argument
+ * {@code of(...)} factories and their result types, {@link CharTuple8} and {@link CharTuple9}, are also deprecated.
+ * For eight or nine values, prefer a record or class with named components.</p>
  *
- * <p>All aggregates operate on unsigned UTF-16 code units ({@code 0..65535}), counting each
- * half of a surrogate pair separately. {@link #min()}, {@link #max()}, and {@link #lowerMedian()}
- * return an element of the tuple. {@link #sum()} returns an {@code int}, {@link #average()}
- * returns an {@link OptionalDouble}, and {@link #median()} returns a {@code double} so it
- * can represent a value halfway between two code units.</p>
+ * <h2>Working with tuples</h2>
+ * <p>Use {@link #contains(char)} to test membership and {@link #reversed()} to reverse the order.
+ * {@link #forEach(Throwables.CharConsumer) forEach} and {@link #stream()} preserve element order.
+ * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
- * <p>For an empty tuple, {@code sum()} is zero and {@code average()} is empty.
- * Both extrema and both medians throw {@link NoSuchElementException}.</p>
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
+ * {@link CharTuple2} and {@link CharTuple3} also offer overloads that pass the values as
+ * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
+ * always returns a present optional.</p>
  *
- * @param <TP> the concrete {@code CharTuple} subtype that fluent operations such as {@link #reversed()} return
+ * <h2>Numeric behavior</h2>
+ * <p>Each {@code char} is an unsigned UTF-16 code unit from {@code 0} to {@code 65535}.
+ * A surrogate pair contributes two values. {@link #sum()} returns the exact total as an {@code int}.
+ * {@link #average()} returns the arithmetic mean as an {@link OptionalDouble}.</p>
+ *
+ * <p>{@link #min()} and {@link #max()} return the smallest and largest values as {@code char}.
+ * {@link #lowerMedian()} returns a {@code char} and {@link #median()} returns a {@code double}.
+ * Both use the middle element in sorted order when the number of values is odd. When it is even,
+ * {@code lowerMedian()} selects the lower middle value and {@code median()} averages the two middle values.</p>
+ *
+ * <p>For the {@link CharTuple0 empty tuple}, {@link #sum()} returns {@code 0}, and
+ * {@link #average()} returns an empty {@link OptionalDouble}.
+ * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+ * {@link NoSuchElementException}.</p>
+ *
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
  * @see ShortTuple
@@ -886,15 +900,27 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * An empty {@code CharTuple} (arity 0).
-     * <p>
-     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
-     * {@link CharTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private. Use {@link CharTuple#of()} to obtain the shared instance.
-     * {@link #sum()} is {@code 0}, {@link #average()} is empty, and
-     * {@link #min()}, {@link #max()}, {@link #median()}, and {@link #lowerMedian()} throw
-     * {@link NoSuchElementException}. {@link #reversed()} returns this same instance.
-     * </p>
+     * The empty {@link CharTuple} (arity zero).
+     *
+     * <p>Use {@link CharTuple#of()} to obtain the shared instance. The constructor is package-private.
+     * Because this type is public, a {@code switch} over {@link CharTuple} can match all ten arities
+     * without a {@code default} branch.</p>
+     *
+     * <p>{@link #reversed()} returns this instance. {@link #contains(char)} always returns
+     * {@code false}, and {@link #stream()} returns an empty stream.</p>
+     *
+     * <p>{@link #sum()} returns {@code 0}, and
+     * {@link #average()} returns an empty {@link OptionalDouble}.
+     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+     * {@link NoSuchElementException}.</p>
+     *
+     * <pre>{@code
+     * CharTuple.CharTuple0 empty = CharTuple.of();
+     * assert empty.reversed() == empty;
+     * assert empty.toOptional().isPresent();
+     * }</pre>
+     *
+     * @see CharTuple#of()
      */
     public static final class CharTuple0 extends CharTuple<CharTuple0> {
 
@@ -1069,20 +1095,23 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly one {@code char} element.
-     * <p>
-     * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
-     * that single element.
-     * </p>
+     * An immutable tuple containing one {@code char} value.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final field {@link #_1} holds the only value.
+     * {@link #reversed()} returns this instance.</p>
+     *
+     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
+     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple1 tuple = CharTuple.of('A');
-     * char value = tuple._1;   // 'A'
-     * char min = tuple.min();  // 'A' (single element)
-     * char max = tuple.max();  // 'A' (single element)
+     * char value = tuple._1;  // 'A'
+     * char min = tuple.min();  // 'A'
+     * char max = tuple.max();  // 'A'
+     * assert tuple.reversed() == tuple;
      * }</pre>
+     *
+     * @see CharTuple#of(char)
      */
     public static final class CharTuple1 extends CharTuple<CharTuple1> {
 
@@ -1410,29 +1439,26 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly two {@code char} elements.
-     * <p>
-     * Components are the public final fields {@code _1} and {@code _2}. Besides the operations from
-     * {@link CharTuple}, this type adds element-unpacking helpers that
-     * pass both values to a bi-consumer / bi-function / bi-predicate (distinct from the whole-tuple
-     * {@code accept}/{@code map}/{@code filter} on the base tuple type):
-     * </p>
-     * <ul>
-     *   <li>{@link #accept(Throwables.CharBiConsumer)} — both elements as primitives</li>
-     *   <li>{@link #map(Throwables.CharBiFunction)} — map both elements to one result</li>
-     *   <li>{@link #filter(Throwables.CharBiPredicate)} — keep this pair in an {@link Optional} if the predicate holds</li>
-     * </ul>
+     * An immutable tuple of two {@code char} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} and {@link #_2} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.CharBiConsumer) accept},
+     * {@link #map(Throwables.CharBiFunction) map}, and {@link #filter(Throwables.CharBiPredicate) filter}
+     * pass both primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple2 tuple = CharTuple.of('A', 'B');
-     * char first = tuple._1;   // 'A'
+     * char first = tuple._1;  // 'A'
      * char second = tuple._2;  // 'B'
      *
-     * // Element-wise functional helpers
      * tuple.accept((a, b) -> System.out.println(a + " + " + b));
-     * int sum = tuple.map((a, b) -> a + b);   // 131 ('A' + 'B' == 65 + 66)
+     * int sum = tuple.map((a, b) -> a + b);  // 131 ('A' + 'B' == 65 + 66)
      * }</pre>
+     *
+     * @see CharTuple#of(char, char)
      */
     public static final class CharTuple2 extends CharTuple<CharTuple2> {
 
@@ -1954,27 +1980,29 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly three {@code char} elements.
-     * <p>
-     * Components are the public final fields {@code _1}, {@code _2}, and {@code _3}. In addition to
-     * {@link CharTuple} operations, this type provides element-unpacking
-     * {@link #accept(Throwables.CharTriConsumer)}, {@link #map(Throwables.CharTriFunction)}, and
-     * {@link #filter(Throwables.CharTriPredicate)} helpers that pass all three values as primitives
-     * (distinct from the whole-tuple methods on the base tuple type).
-     * </p>
+     * An immutable tuple of three {@code char} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1}, {@link #_2}, and {@link #_3} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.CharTriConsumer) accept},
+     * {@link #map(Throwables.CharTriFunction) map}, and {@link #filter(Throwables.CharTriPredicate) filter}
+     * pass all three primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple3 tuple = CharTuple.of('A', 'B', 'C');
-     * char first = tuple._1;   // 'A'
+     * char first = tuple._1;  // 'A'
      * char second = tuple._2;  // 'B'
-     * char third = tuple._3;   // 'C'
+     * char third = tuple._3;  // 'C'
      *
-     * // Using statistical operations
-     * char min = tuple.min();         // 'A'
-     * char max = tuple.max();         // 'C'
-     * OptionalDouble avg = tuple.average();   // OptionalDouble.of(66.0)
+     * char min = tuple.min();  // 'A'
+     * char max = tuple.max();  // 'C'
+     * OptionalDouble avg = tuple.average();  // OptionalDouble.of(66.0)
+     * assert tuple.map((a, b, c) -> a < b && b < c);
      * }</pre>
+     *
+     * @see CharTuple#of(char, char, char)
      */
     public static final class CharTuple3 extends CharTuple<CharTuple3> {
 
@@ -2503,22 +2531,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly four {@code char} elements.
-     * <p>
-     * Components are public final fields {@code _1}…{@code _4}. Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.CharConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link CharTuple}.
-     * </p>
+     * An immutable tuple of four {@code char} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_4} hold the values in argument order.
+     * Use {@link #forEach(Throwables.CharConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple4 tuple = CharTuple.of('A', 'B', 'C', 'D');
-     * char first = tuple._1;         // 'A'
-     * char fourth = tuple._4;        // 'D'
-     * // even arity: sorted 'A','B','C','D' -> lower middle 'B'
+     * char first = tuple._1;  // 'A'
+     * char fourth = tuple._4;  // 'D'
      * char lowerMed = tuple.lowerMedian();  // 'B'
+     * double median = tuple.median();  // 66.5
      * }</pre>
+     *
+     * @see CharTuple#of(char, char, char, char)
      */
     public static final class CharTuple4 extends CharTuple<CharTuple4> {
 
@@ -2927,21 +2955,21 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly five {@code char} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _5}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.CharConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link CharTuple}.
-     * </p>
+     * An immutable tuple of five {@code char} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_5} hold the values in argument order.
+     * Use {@link #forEach(Throwables.CharConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple5 tuple = CharTuple.of('A', 'B', 'C', 'D', 'E');
      * char first = tuple._1;  // 'A'
      * char fifth = tuple._5;  // 'E'
      * int sum = tuple.sum();  // 335 (65 + 66 + 67 + 68 + 69)
      * }</pre>
+     *
+     * @see CharTuple#of(char, char, char, char, char)
      */
     public static final class CharTuple5 extends CharTuple<CharTuple5> {
 
@@ -3354,21 +3382,21 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly six {@code char} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _6}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.CharConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link CharTuple}.
-     * </p>
+     * An immutable tuple of six {@code char} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_6} hold the values in argument order.
+     * Use {@link #forEach(Throwables.CharConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple6 tuple = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F');
-     * char first = tuple._1;                            // 'A'
-     * char sixth = tuple._6;                            // 'F'
+     * char first = tuple._1;  // 'A'
+     * char sixth = tuple._6;  // 'F'
      * CharTuple.CharTuple6 reversed = tuple.reversed();  // ('F', 'E', 'D', 'C', 'B', 'A')
      * }</pre>
+     *
+     * @see CharTuple#of(char, char, char, char, char, char)
      */
     public static final class CharTuple6 extends CharTuple<CharTuple6> {
 
@@ -3787,21 +3815,21 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly seven {@code char} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _7}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.CharConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link CharTuple}.
-     * </p>
+     * An immutable tuple of seven {@code char} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_7} hold the values in argument order.
+     * Use {@link #forEach(Throwables.CharConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple7 tuple = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G');
-     * char first = tuple._1;           // 'A'
-     * char seventh = tuple._7;         // 'G'
+     * char first = tuple._1;  // 'A'
+     * char seventh = tuple._7;  // 'G'
      * char[] array = tuple.toArray();  // ['A', 'B', 'C', 'D', 'E', 'F', 'G']
      * }</pre>
+     *
+     * @see CharTuple#of(char, char, char, char, char, char, char)
      */
     public static final class CharTuple7 extends CharTuple<CharTuple7> {
 
@@ -4227,23 +4255,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly eight {@code char} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _8}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.CharConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link CharTuple}.
-     * </p>
+     * An immutable tuple of eight {@code char} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_8} hold the values in argument order.
+     * Use {@link #forEach(Throwables.CharConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple8 tuple = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H');
-     * char first = tuple._1;   // 'A'
+     * char first = tuple._1;  // 'A'
      * char eighth = tuple._8;  // 'H'
      * CharList list = tuple.toList();
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more char values
+     * @see CharTuple#of(char, char, char, char, char, char, char, char)
+     * @deprecated Prefer a record or class with named components for eight {@code char} values.
      */
     @Deprecated
     public static final class CharTuple8 extends CharTuple<CharTuple8> {
@@ -4677,23 +4704,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code CharTuple} containing exactly nine {@code char} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _9}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.CharConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link CharTuple}.
-     * </p>
+     * An immutable tuple of nine {@code char} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_9} hold the values in argument order.
+     * Use {@link #forEach(Throwables.CharConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * CharTuple.CharTuple9 tuple = CharTuple.of('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I');
-     * char first = tuple._1;      // 'A'
-     * char ninth = tuple._9;      // 'I'
+     * char first = tuple._1;  // 'A'
+     * char ninth = tuple._9;  // 'I'
      * int arity = tuple.arity();  // 9
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more char values
+     * @see CharTuple#of(char, char, char, char, char, char, char, char, char)
+     * @deprecated Prefer a record or class with named components for nine {@code char} values.
      */
     @Deprecated
     public static final class CharTuple9 extends CharTuple<CharTuple9> {

@@ -32,34 +32,50 @@ import com.landawn.abacus.util.u.OptionalDouble;
 import com.landawn.abacus.util.stream.ByteStream;
 
 /**
- * Base class for immutable tuples of primitive {@code byte} values.
+ * The sealed base class for immutable tuples of zero to nine {@code byte} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the shared empty tuple
- * or pass individual values to the corresponding {@code of(...)} overload. The deprecated
- * {@link #from(byte[])} factory remains available for compatibility.</p>
+ * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
+ * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
- * <p>This class defines aggregate, reversal, containment, conversion, streaming, and
- * {@link #forEach(Throwables.ByteConsumer) forEach} iteration helpers (with element-unpacking
- * {@code accept}/{@code map}/{@code filter} overloads on {@link ByteTuple2} and {@link ByteTuple3}),
- * along with inherited whole-tuple helpers
- * {@link #accept(Throwables.Consumer) accept},
- * {@link #map(Throwables.Function) map},
- * {@link #filter(Throwables.Predicate) filter}, and
- * {@link #toOptional() toOptional}.</p>
+ * <pre>{@code
+ * ByteTuple.ByteTuple2 pair = ByteTuple.of((byte) 100, (byte) 60);
+ * assert pair._1 == 100;
+ * assert pair.sum() == 160;
+ * }</pre>
  *
- * <p>Arity-specific nested types ({@code ByteTuple1} through {@code ByteTuple9}) expose their components as
- * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types. Each tuple stores its values directly in those fields. Arrays and lists returned by
- * {@link #toArray()} and {@link #toList()} are independent copies.</p>
+ * <p>The array factory {@link #from(byte[])} is deprecated. The eight- and nine-argument
+ * {@code of(...)} factories and their result types, {@link ByteTuple8} and {@link ByteTuple9}, are also deprecated.
+ * For eight or nine values, prefer a record or class with named components.</p>
  *
- * <p><b>Numeric semantics:</b> Values are signed {@code byte}s (range {@code -128} to {@code 127}).
- * {@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code byte}; {@link #sum()}
- * widens to {@code int} so the total is not truncated to eight bits; {@link #average()} and
- * {@link #median()} use {@code double} precision ({@code average} via {@link OptionalDouble}).
- * Empty-tuple contracts: {@code sum()} is {@code 0}, {@code average()} is empty, and
- * {@code min}/{@code max}/{@code lowerMedian}/{@code median} throw {@link NoSuchElementException}.</p>
+ * <h2>Working with tuples</h2>
+ * <p>Use {@link #contains(byte)} to test membership and {@link #reversed()} to reverse the order.
+ * {@link #forEach(Throwables.ByteConsumer) forEach} and {@link #stream()} preserve element order.
+ * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
- * @param <TP> the concrete {@code ByteTuple} subtype that fluent operations such as {@link #reversed()} return
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
+ * {@link ByteTuple2} and {@link ByteTuple3} also offer overloads that pass the values as
+ * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
+ * always returns a present optional.</p>
+ *
+ * <h2>Numeric behavior</h2>
+ * <p>Signed {@code byte} values range from {@code -128} to {@code 127}.
+ * {@link #sum()} returns the exact total as an {@code int}.
+ * {@link #average()} returns the arithmetic mean as an {@link OptionalDouble}.</p>
+ *
+ * <p>{@link #min()} and {@link #max()} return the smallest and largest values as {@code byte}.
+ * {@link #lowerMedian()} returns a {@code byte} and {@link #median()} returns a {@code double}.
+ * Both use the middle element in sorted order when the number of values is odd. When it is even,
+ * {@code lowerMedian()} selects the lower middle value and {@code median()} averages the two middle values.</p>
+ *
+ * <p>For the {@link ByteTuple0 empty tuple}, {@link #sum()} returns {@code 0}, and
+ * {@link #average()} returns an empty {@link OptionalDouble}.
+ * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+ * {@link NoSuchElementException}.</p>
+ *
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see PrimitiveTuple
  * @see BooleanTuple
  * @see CharTuple
  * @see ShortTuple
@@ -964,15 +980,27 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * An empty {@code ByteTuple} (arity 0).
-     * <p>
-     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
-     * {@link ByteTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private. Use {@link ByteTuple#of()} to obtain the shared instance.
-     * {@link #sum()} is {@code 0}, {@link #average()} is empty, and
+     * The empty {@link ByteTuple} (arity zero).
+     *
+     * <p>Use {@link ByteTuple#of()} to obtain the shared instance. The constructor is package-private.
+     * Because this type is public, a {@code switch} over {@link ByteTuple} can match all ten arities
+     * without a {@code default} branch.</p>
+     *
+     * <p>{@link #reversed()} returns this instance. {@link #contains(byte)} always returns
+     * {@code false}, and {@link #stream()} returns an empty stream.</p>
+     *
+     * <p>{@link #sum()} returns {@code 0}, and
+     * {@link #average()} returns an empty {@link OptionalDouble}.
      * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
-     * {@link NoSuchElementException}. {@link #reversed()} returns this same instance.
-     * </p>
+     * {@link NoSuchElementException}.</p>
+     *
+     * <pre>{@code
+     * ByteTuple.ByteTuple0 empty = ByteTuple.of();
+     * assert empty.reversed() == empty;
+     * assert empty.toOptional().isPresent();
+     * }</pre>
+     *
+     * @see ByteTuple#of()
      */
     public static final class ByteTuple0 extends ByteTuple<ByteTuple0> {
 
@@ -1144,20 +1172,23 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly one {@code byte} element.
-     * <p>
-     * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
-     * that single element.
-     * </p>
+     * An immutable tuple containing one {@code byte} value.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final field {@link #_1} holds the only value.
+     * {@link #reversed()} returns this instance.</p>
+     *
+     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
+     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     *
      * <pre>{@code
      * ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 42);
-     * byte value = tuple._1;   // 42
-     * byte min = tuple.min();  // 42 (single element)
-     * byte max = tuple.max();  // 42 (single element)
+     * byte value = tuple._1;  // 42
+     * byte min = tuple.min();  // 42
+     * byte max = tuple.max();  // 42
+     * assert tuple.reversed() == tuple;
      * }</pre>
+     *
+     * @see ByteTuple#of(byte)
      */
     public static final class ByteTuple1 extends ByteTuple<ByteTuple1> {
 
@@ -1478,29 +1509,26 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly two {@code byte} elements.
-     * <p>
-     * Components are the public final fields {@code _1} and {@code _2}. Besides the operations from
-     * {@link ByteTuple}, this type adds element-unpacking helpers that
-     * pass both values to a bi-consumer / bi-function / bi-predicate (distinct from the whole-tuple
-     * {@code accept}/{@code map}/{@code filter} on the base tuple type):
-     * </p>
-     * <ul>
-     *   <li>{@link #accept(Throwables.ByteBiConsumer)} — both elements as primitives</li>
-     *   <li>{@link #map(Throwables.ByteBiFunction)} — map both elements to one result</li>
-     *   <li>{@link #filter(Throwables.ByteBiPredicate)} — keep this pair in an {@link Optional} if the predicate holds</li>
-     * </ul>
+     * An immutable tuple of two {@code byte} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} and {@link #_2} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.ByteBiConsumer) accept},
+     * {@link #map(Throwables.ByteBiFunction) map}, and {@link #filter(Throwables.ByteBiPredicate) filter}
+     * pass both primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
+     *
      * <pre>{@code
      * ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
-     * byte first = tuple._1;   // 10
+     * byte first = tuple._1;  // 10
      * byte second = tuple._2;  // 20
      *
-     * // Element-wise functional helpers
      * tuple.accept((a, b) -> System.out.println(a + " + " + b));
-     * int sum = tuple.map((a, b) -> a + b);   // 30
+     * int sum = tuple.map((a, b) -> a + b);  // 30
      * }</pre>
+     *
+     * @see ByteTuple#of(byte, byte)
      */
     public static final class ByteTuple2 extends ByteTuple<ByteTuple2> {
 
@@ -1979,27 +2007,29 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly three {@code byte} elements.
-     * <p>
-     * Components are the public final fields {@code _1}, {@code _2}, and {@code _3}. In addition to
-     * {@link ByteTuple} operations, this type provides element-unpacking
-     * {@link #accept(Throwables.ByteTriConsumer)}, {@link #map(Throwables.ByteTriFunction)}, and
-     * {@link #filter(Throwables.ByteTriPredicate)} helpers that pass all three values as primitives
-     * (distinct from the whole-tuple methods on the base tuple type).
-     * </p>
+     * An immutable tuple of three {@code byte} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1}, {@link #_2}, and {@link #_3} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.ByteTriConsumer) accept},
+     * {@link #map(Throwables.ByteTriFunction) map}, and {@link #filter(Throwables.ByteTriPredicate) filter}
+     * pass all three primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
+     *
      * <pre>{@code
      * ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
-     * byte first = tuple._1;   // 10
+     * byte first = tuple._1;  // 10
      * byte second = tuple._2;  // 20
-     * byte third = tuple._3;   // 30
+     * byte third = tuple._3;  // 30
      *
-     * // Using statistical operations
-     * byte min = tuple.min();         // 10
-     * byte max = tuple.max();         // 30
-     * OptionalDouble avg = tuple.average();   // OptionalDouble.of(20.0)
+     * byte min = tuple.min();  // 10
+     * byte max = tuple.max();  // 30
+     * OptionalDouble avg = tuple.average();  // OptionalDouble.of(20.0)
+     * assert tuple.map((a, b, c) -> a < b && b < c);
      * }</pre>
+     *
+     * @see ByteTuple#of(byte, byte, byte)
      */
     public static final class ByteTuple3 extends ByteTuple<ByteTuple3> {
 
@@ -2495,23 +2525,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly four {@code byte} elements.
-     * <p>
-     * Components are public final fields {@code _1}…{@code _4}. Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.ByteConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ByteTuple}.
-     * </p>
+     * An immutable tuple of four {@code byte} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_4} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ByteConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * ByteTuple.ByteTuple4 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40);
-     * byte first = tuple._1;         // 10
-     * byte fourth = tuple._4;        // 40
-     * // even arity: sorted 10,20,30,40 -> lower middle 20; statistical median 25.0
+     * byte first = tuple._1;  // 10
+     * byte fourth = tuple._4;  // 40
      * byte lowerMed = tuple.lowerMedian();  // 20
-     * double med = tuple.median();          // 25.0
+     * double med = tuple.median();  // 25.0
      * }</pre>
+     *
+     * @see ByteTuple#of(byte, byte, byte, byte)
      */
     public static final class ByteTuple4 extends ByteTuple<ByteTuple4> {
 
@@ -2876,15 +2905,13 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly five {@code byte} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _5}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ByteConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ByteTuple}.
-     * </p>
+     * An immutable tuple of five {@code byte} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_5} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ByteConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * ByteTuple.ByteTuple5 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50);
      * byte first = tuple._1;  // 10
@@ -2892,6 +2919,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      * int sum = tuple.sum();  // 150
      * }</pre>
      *
+     * @see ByteTuple#of(byte, byte, byte, byte, byte)
      */
     public static final class ByteTuple5 extends ByteTuple<ByteTuple5> {
 
@@ -3263,22 +3291,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly six {@code byte} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _6}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ByteConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ByteTuple}.
-     * </p>
+     * An immutable tuple of six {@code byte} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_6} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ByteConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ByteTuple.ByteTuple6 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60);
-     * byte first = tuple._1;                            // 10
-     * byte sixth = tuple._6;                            // 60
+     * ByteTuple.ByteTuple6 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40,
+     *         (byte) 50, (byte) 60);
+     * byte first = tuple._1;  // 10
+     * byte sixth = tuple._6;  // 60
      * ByteTuple.ByteTuple6 reversed = tuple.reversed();  // (60, 50, 40, 30, 20, 10)
      * }</pre>
      *
+     * @see ByteTuple#of(byte, byte, byte, byte, byte, byte)
      */
     public static final class ByteTuple6 extends ByteTuple<ByteTuple6> {
 
@@ -3655,22 +3683,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly seven {@code byte} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _7}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ByteConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ByteTuple}.
-     * </p>
+     * An immutable tuple of seven {@code byte} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_7} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ByteConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ByteTuple.ByteTuple7 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60, (byte) 70);
-     * byte first = tuple._1;           // 10
-     * byte seventh = tuple._7;         // 70
+     * ByteTuple.ByteTuple7 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40,
+     *         (byte) 50, (byte) 60, (byte) 70);
+     * byte first = tuple._1;  // 10
+     * byte seventh = tuple._7;  // 70
      * byte[] array = tuple.toArray();  // [10, 20, 30, 40, 50, 60, 70]
      * }</pre>
      *
+     * @see ByteTuple#of(byte, byte, byte, byte, byte, byte, byte)
      */
     public static final class ByteTuple7 extends ByteTuple<ByteTuple7> {
 
@@ -4077,23 +4105,23 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly eight {@code byte} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _8}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ByteConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ByteTuple}.
-     * </p>
+     * An immutable tuple of eight {@code byte} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_8} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ByteConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ByteTuple.ByteTuple8 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60, (byte) 70, (byte) 80);
-     * byte first = tuple._1;   // 10
+     * ByteTuple.ByteTuple8 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40,
+     *         (byte) 50, (byte) 60, (byte) 70, (byte) 80);
+     * byte first = tuple._1;  // 10
      * byte eighth = tuple._8;  // 80
      * ByteList list = tuple.toList();
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more byte values
+     * @see ByteTuple#of(byte, byte, byte, byte, byte, byte, byte, byte)
+     * @deprecated Prefer a record or class with named components for eight {@code byte} values.
      */
     @Deprecated
     public static final class ByteTuple8 extends ByteTuple<ByteTuple8> {
@@ -4518,23 +4546,23 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code ByteTuple} containing exactly nine {@code byte} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _9}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter}
-     * overloads; use {@link #forEach(Throwables.ByteConsumer)}, {@link #stream()}, or the inherited whole-tuple helpers on
-     * {@link ByteTuple}.
-     * </p>
+     * An immutable tuple of nine {@code byte} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_9} hold the values in argument order.
+     * Use {@link #forEach(Throwables.ByteConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
-     * ByteTuple.ByteTuple9 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60, (byte) 70, (byte) 80, (byte) 90);
-     * byte first = tuple._1;      // 10
-     * byte ninth = tuple._9;      // 90
+     * ByteTuple.ByteTuple9 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40,
+     *         (byte) 50, (byte) 60, (byte) 70, (byte) 80, (byte) 90);
+     * byte first = tuple._1;  // 10
+     * byte ninth = tuple._9;  // 90
      * int arity = tuple.arity();  // 9
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more byte values
+     * @see ByteTuple#of(byte, byte, byte, byte, byte, byte, byte, byte, byte)
+     * @deprecated Prefer a record or class with named components for nine {@code byte} values.
      */
     @Deprecated
     public static final class ByteTuple9 extends ByteTuple<ByteTuple9> {

@@ -407,6 +407,27 @@ class ArraysContractTest {
         }
 
         @Test
+        void sparseObjectMappingsAndZipsKeepTheRuntimeTypeOfArrayValuedElements() {
+            final Integer[][][] source = { null, {}, { null, {}, { 7 } } };
+            final String[] label = { "value" };
+            final List<String[][][][]> results = List.of(fff.map(source, x -> label, String[].class), fff.zip(source, source, (x, y) -> label, String[].class),
+                    fff.zip(source, source, 0, 0, (x, y) -> label, String[].class), fff.zip(source, source, source, (x, y, z) -> label, String[].class),
+                    fff.zip(source, source, source, 0, 0, 0, (x, y, z) -> label, String[].class), fff.zip((String[][][][]) null, source, label, 0, (x, y) -> x),
+                    fff.zip((String[][][][]) null, source, source, label, 0, 0, (x, y, z) -> x));
+
+            final String[][][] emptyPlane = Arrays.ff.reshape(new String[0][], 1);
+            final String[][] emptyRow = Arrays.f.map((Integer[]) null, x -> label, String[].class);
+            for (final String[][][][] result : results) {
+                assertEquals(String[][][][].class, result.getClass());
+                assertSame(emptyPlane, result[0]);
+                assertSame(emptyPlane, result[1]);
+                assertSame(emptyRow, result[2][0]);
+                assertSame(emptyRow, result[2][1]);
+                assertSame(label, result[2][2][0]);
+            }
+        }
+
+        @Test
         void sparseMappingsConversionsZipsAndReshapesReuseSharedZeroLengthArrays() {
             final class CustomCell {
             }

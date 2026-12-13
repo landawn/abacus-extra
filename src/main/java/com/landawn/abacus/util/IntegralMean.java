@@ -58,10 +58,15 @@ final class IntegralMean {
         return Math.scalb((double) (total < 0 ? -scaled : scaled), -shift);
     }
 
-    /*
-     * Computes the mean from the sums of the high 60 bits and low 4 bits of each value.
-     * Writing x as 16 * (x >> 4) + (x & 15) keeps both sums exact for up to nine longs,
-     * even when a running total overflows and is later brought back into range.
+    /**
+     * Returns the nearest {@code double} to the exact mean, with ties rounded to even.
+     * Splitting each value as {@code 16 * (x >> 4) + (x & 15)} keeps both sums exact
+     * for up to nine longs, even if the unsplit total would overflow before cancellation.
+     *
+     * @param high the sum of {@code x >> 4} for all inputs
+     * @param low the sum of {@code x & 15} for the same inputs
+     * @param count the number of inputs, from one through nine
+     * @return the correctly rounded value of {@code (16 * high + low) / count}
      */
     static double ofParts(final long high, final long low, final int count) {
         final long scaled = high + (low >> 4);
@@ -81,6 +86,14 @@ final class IntegralMean {
         return significand * 16d;
     }
 
+    /**
+     * Averages two longs without losing the low bits of either operand before addition.
+     * The result rounds once, including when the sum exceeds the signed long range.
+     *
+     * @param first the first value
+     * @param second the second value
+     * @return the nearest {@code double} to the exact midpoint, with ties rounded to even
+     */
     static double ofPair(final long first, final long second) {
         final long sum = first + second;
 

@@ -54,8 +54,9 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * contributes to the total. {@code totalElementCount} checks for {@code long} overflow.
  * {@code flatten} and {@code mutateViaFlatArray} throw {@link ArithmeticException} if the
  * count exceeds {@link Integer#MAX_VALUE}, before allocating the flat array or calling
- * the action. Cached information is local to the call. Write-back observes replacements
- * of rows and planes made by the action.</p>
+ * the action. Write-back observes replacements of rows and planes made by the action.
+ * It keeps a bounded number of row references for repeated sparse planes and traverses
+ * other planes directly. All caches are local to the call.</p>
  *
  * <p>For jagged arrays, {@code zip} computes the output length independently at each level, including each pair
  * or triple of corresponding rows. It takes the shortest length without defaults and the longest length with
@@ -259,7 +260,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the boolean array to map (can be {@code null}).
      * @param mapper the function that maps each boolean to an object (must not be {@code null}).
      * @param targetElementType the class of the target element type (must not be {@code null}).
-     * @return an object array containing the mapped values, or an empty array if input is {@code null} or empty.
+     * @return the mapped values, or a possibly shared zero-length array if the input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if {@code targetElementType} is
      *         primitive, or if the result would exceed 255 array dimensions.
      * @throws E if the {@code mapper} function throws an exception.
@@ -281,7 +282,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every boolean value across all sub-arrays, maintaining
      * the two-dimensional structure of the original array.
      * Null or empty sub-arrays are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -333,7 +334,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every boolean value across all levels of nested sub-arrays,
      * preserving the three-dimensional structure of the original array.
      * Null or empty sub-arrays at any nesting level are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -448,7 +449,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the char array to map (can be {@code null}).
      * @param mapper the function that maps each char to an object (must not be {@code null}).
      * @param targetElementType the class of the target element type (must not be {@code null}).
-     * @return an object array containing the mapped values, or an empty array if input is {@code null} or empty.
+     * @return the mapped values, or a possibly shared zero-length array if the input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if {@code targetElementType} is
      *         primitive, or if the result would exceed 255 array dimensions.
      * @throws E if the {@code mapper} function throws an exception.
@@ -470,7 +471,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every character across all sub-arrays, maintaining
      * the two-dimensional structure of the original array.
      * Null or empty sub-arrays are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -522,7 +523,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every character across all levels of nested sub-arrays,
      * preserving the three-dimensional structure of the original array.
      * Null or empty sub-arrays at any nesting level are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -637,7 +638,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the byte array to map (can be {@code null}).
      * @param mapper the function that maps each byte to an object (must not be {@code null}).
      * @param targetElementType the class of the target element type (must not be {@code null}).
-     * @return an object array containing the mapped values, or an empty array if input is {@code null} or empty.
+     * @return the mapped values, or a possibly shared zero-length array if the input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if {@code targetElementType} is
      *         primitive, or if the result would exceed 255 array dimensions.
      * @throws E if the {@code mapper} function throws an exception.
@@ -659,7 +660,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every byte across all sub-arrays, maintaining
      * the two-dimensional structure of the original array.
      * Null or empty sub-arrays are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -711,7 +712,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every byte across all levels of nested sub-arrays,
      * preserving the three-dimensional structure of the original array.
      * Null or empty sub-arrays at any nesting level are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -826,7 +827,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the short array to map (can be {@code null}).
      * @param mapper the function that maps each short to an object (must not be {@code null}).
      * @param targetElementType the class of the target element type (must not be {@code null}).
-     * @return an object array containing the mapped values, or an empty array if input is {@code null} or empty.
+     * @return the mapped values, or a possibly shared zero-length array if the input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if {@code targetElementType} is
      *         primitive, or if the result would exceed 255 array dimensions.
      * @throws E if the {@code mapper} function throws an exception.
@@ -848,7 +849,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every short value across all sub-arrays, maintaining
      * the two-dimensional structure of the original array.
      * Null or empty sub-arrays are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -900,7 +901,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every short value across all levels of nested sub-arrays,
      * preserving the three-dimensional structure of the original array.
      * Null or empty sub-arrays at any nesting level are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1015,7 +1016,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the int array to map (can be {@code null}).
      * @param mapper the function that maps each int to an object (must not be {@code null}).
      * @param targetElementType the class of the target element type (must not be {@code null}).
-     * @return an object array containing the mapped values, or an empty array if input is {@code null} or empty.
+     * @return the mapped values, or a possibly shared zero-length array if the input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if {@code targetElementType} is
      *         primitive, or if the result would exceed 255 array dimensions.
      * @throws E if the {@code mapper} function throws an exception.
@@ -1037,7 +1038,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every int value across all sub-arrays, maintaining
      * the two-dimensional structure of the original array.
      * Null or empty sub-arrays are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1089,7 +1090,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every int value across all levels of nested sub-arrays,
      * preserving the three-dimensional structure of the original array.
      * Null or empty sub-arrays at any nesting level are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1204,7 +1205,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the long array to map (can be {@code null}).
      * @param mapper the function that maps each long to an object (must not be {@code null}).
      * @param targetElementType the class of the target element type (must not be {@code null}).
-     * @return an object array containing the mapped values, or an empty array if input is {@code null} or empty.
+     * @return the mapped values, or a possibly shared zero-length array if the input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if {@code targetElementType} is
      *         primitive, or if the result would exceed 255 array dimensions.
      * @throws E if the {@code mapper} function throws an exception.
@@ -1226,7 +1227,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every long value across all sub-arrays, maintaining
      * the two-dimensional structure of the original array.
      * Null or empty sub-arrays are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1278,7 +1279,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every long value across all levels of nested sub-arrays,
      * preserving the three-dimensional structure of the original array.
      * Null or empty sub-arrays at any nesting level are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1394,7 +1395,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the float array to map (can be {@code null}).
      * @param mapper the function that maps each float to an object (must not be {@code null}).
      * @param targetElementType the class of the target element type (must not be {@code null}).
-     * @return an object array containing the mapped values, or an empty array if input is {@code null} or empty.
+     * @return the mapped values, or a possibly shared zero-length array if the input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if {@code targetElementType} is
      *         primitive, or if the result would exceed 255 array dimensions.
      * @throws E if the {@code mapper} function throws an exception.
@@ -1416,7 +1417,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every float value across all sub-arrays, maintaining
      * the two-dimensional structure of the original array.
      * Null or empty sub-arrays are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1468,7 +1469,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every float value across all levels of nested sub-arrays,
      * preserving the three-dimensional structure of the original array.
      * Null or empty sub-arrays at any nesting level are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1583,7 +1584,7 @@ public sealed class Arrays permits Arrays.f {
      * @param a the double array to map (can be {@code null}).
      * @param mapper the function that maps each double to an object (must not be {@code null}).
      * @param targetElementType the class of the target element type (must not be {@code null}).
-     * @return an object array containing the mapped values, or an empty array if input is {@code null} or empty.
+     * @return the mapped values, or a possibly shared zero-length array if the input is {@code null} or empty.
      * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if {@code targetElementType} is
      *         primitive, or if the result would exceed 255 array dimensions.
      * @throws E if the {@code mapper} function throws an exception.
@@ -1605,7 +1606,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every double value across all sub-arrays, maintaining
      * the two-dimensional structure of the original array.
      * Null or empty sub-arrays are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1657,7 +1658,7 @@ public sealed class Arrays permits Arrays.f {
      * This method applies the mapper function to every double value across all levels of nested sub-arrays,
      * preserving the three-dimensional structure of the original array.
      * Null or empty sub-arrays at any nesting level are mapped to empty arrays; non-null sub-array lengths are preserved.
-     * Empty sub-arrays in the result may share a single zero-length instance.
+     * Zero-length arrays at any level, including the outer result, may be shared across calls.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -21079,7 +21080,17 @@ public sealed class Arrays permits Arrays.f {
             return ranges;
         }
 
-        PlaneRange forPlane(final Object[] plane) {
+        // The final visit can use a saved count or offset, but a new entry cannot
+        // save work later in this pass and could evict an earlier plane.
+        static PlaneRange lookup(final PlaneIndex ranges, final Object[] plane, final boolean last) {
+            if (ranges == null || plane.length < MIN_CACHED_PLANE_ROWS) {
+                return null;
+            }
+
+            return last ? ranges.entries.get(plane) : ranges.forPlane(plane);
+        }
+
+        private PlaneRange forPlane(final Object[] plane) {
             PlaneRange range = entries.get(plane);
             if (range == null) {
                 range = evictFor(plane);
@@ -21107,18 +21118,20 @@ public sealed class Arrays permits Arrays.f {
         long length = 0;
         long total = 0;
 
-        for (final R[] plane : planes) {
+        for (int i = 0; i < planes.length; i++) {
+            final R[] plane = planes[i];
             if (plane == null || plane.length == 0) {
                 continue;
             }
 
             if (plane != previous) {
-                if (ranges == null && previous != null && planes.length > 2) {
+                final boolean last = i == planes.length - 1;
+                if (ranges == null && previous != null && !last) {
                     ranges = PlaneIndex.start(previous, length, plane);
                 }
 
-                if (ranges != null && plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    final PlaneRange range = ranges.forPlane(plane);
+                final PlaneRange range = PlaneIndex.lookup(ranges, plane, last);
+                if (range != null) {
                     if (range.length < 0) {
                         range.length = countPlane.applyAsLong(plane);
                     }
@@ -21150,18 +21163,20 @@ public sealed class Arrays permits Arrays.f {
         int length = 0;
         int count = 0;
 
-        for (final R[] plane : planes) {
+        for (int i = 0; i < planes.length; i++) {
+            final R[] plane = planes[i];
             if (plane == null || plane.length == 0) {
                 continue;
             }
 
             if (plane != previous) {
-                if (ranges == null && previous != null && planes.length > 2) {
+                final boolean last = i == planes.length - 1;
+                if (ranges == null && previous != null && !last) {
                     ranges = PlaneIndex.start(previous, length, plane);
                 }
 
-                if (ranges != null && plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    final PlaneRange range = ranges.forPlane(plane);
+                final PlaneRange range = PlaneIndex.lookup(ranges, plane, last);
+                if (range != null) {
                     if (range.length < 0) {
                         range.length = countPlane.applyAsInt(plane);
                     }
@@ -21191,7 +21206,8 @@ public sealed class Arrays permits Arrays.f {
         int length = 0;
         int offset = 0;
 
-        for (final R[] plane : planes) {
+        for (int i = 0; i < planes.length; i++) {
+            final R[] plane = planes[i];
             if (plane == null || plane.length == 0) {
                 continue;
             }
@@ -21202,7 +21218,7 @@ public sealed class Arrays permits Arrays.f {
                 start = offset - length;
             } else {
                 previous = plane;
-                final PlaneRange range = ranges != null && plane.length >= MIN_CACHED_PLANE_ROWS ? ranges.forPlane(plane) : null;
+                final PlaneRange range = PlaneIndex.lookup(ranges, plane, i == planes.length - 1);
                 // A length from the sizing pass is enough to skip an empty plane. For all other
                 // planes, record the offset only after writing a full copy, including after eviction.
                 if (range == null || (range.length != 0 && range.start < 0)) {
@@ -21230,29 +21246,49 @@ public sealed class Arrays permits Arrays.f {
 
     // Only the write-back pass needs row references. They can differ from the ones read during flattening.
     private static final class SparseRows<R> extends PlaneCache<R[]> {
-        // Share one budget across planes. A few very sparse planes can each have thousands of populated rows.
+        // Consecutive and interleaved repeats share one budget. Even a half-empty plane
+        // can have millions of rows, so an unbounded temporary copy can exhaust the heap
+        // after the action and some of the writes have already completed.
         private int remainingRows = 1 << 16;
 
-        R[] forPlane(final R[] plane) {
+        R[] forPlane(final R[] plane, final R[][] planes, final int index, final boolean consecutive) {
             R[] cached = entries.get(plane);
-            if (cached == null) {
-                if (!entries.containsKey(plane)) {
-                    // Mark the first visit without allocating storage for a plane we may never see again.
-                    evictFor(plane);
-                    entries.put(plane, null);
-                    return null;
-                }
-
-                cached = rowsForRepeatedCopy(plane, remainingRows);
-                entries.put(plane, cached);
-                if (cached != plane) {
-                    remainingRows -= cached.length;
-                }
+            if (cached != null || index == planes.length - 1) {
+                return cached;
             }
 
-            // The plane itself means no compact copy was cached. A consecutive run can still
-            // use a larger temporary copy without retaining it in the map.
-            return cached == plane ? null : cached;
+            if (!entries.containsKey(plane)) {
+                // A first visit only marks the plane. A second visit can compact it
+                // if there is room for a third visit to reuse the result.
+                if (index < planes.length - 2) {
+                    evictFor(plane);
+                    entries.put(plane, null);
+                }
+                return null;
+            }
+
+            // Avoid two reflective scans and a temporary array at the end of a pair.
+            // Look ahead only to decide whether to compact. Copy-back still reads live destinations.
+            if (consecutive && !repeatsNext(plane, planes, index)) {
+                return null;
+            }
+
+            cached = rowsForRepeatedCopy(plane, remainingRows);
+            entries.put(plane, cached);
+            if (cached != plane) {
+                remainingRows -= cached.length;
+            }
+            return cached;
+        }
+
+        private boolean repeatsNext(final R[] plane, final R[][] planes, final int index) {
+            for (int i = index + 1; i < planes.length; i++) {
+                final R[] next = planes[i];
+                if (next != null && next.length != 0) {
+                    return next == plane;
+                }
+            }
+            return false;
         }
 
         void invalidate(final Object[][] plane) {
@@ -21268,26 +21304,26 @@ public sealed class Arrays permits Arrays.f {
         R[] repeatedRows = null;
         int offset = 0;
 
-        for (final R[] plane : planes) {
+        for (int i = 0; i < planes.length; i++) {
+            final R[] plane = planes[i];
             if (plane == null || plane.length == 0) {
                 continue;
             }
 
             // Copy back every range in order, including repeats, so incompatible stores fail at the same slot.
             if (plane != previous) {
-                if (previous != null && plane.length >= MIN_CACHED_PLANE_ROWS && planes.length > 2) {
-                    if (sparseRows == null) {
-                        sparseRows = new SparseRows<>();
-                    }
-                    repeatedRows = sparseRows.forPlane(plane);
-                } else {
-                    repeatedRows = null;
-                }
-
-                previous = plane;
-            } else if (repeatedRows == null) {
-                repeatedRows = rowsForRepeatedCopy(plane, Integer.MAX_VALUE);
+                repeatedRows = null;
             }
+
+            if (repeatedRows == null && plane.length >= MIN_CACHED_PLANE_ROWS) {
+                if (sparseRows == null && i < planes.length - 2) {
+                    sparseRows = new SparseRows<>();
+                }
+                if (sparseRows != null) {
+                    repeatedRows = sparseRows.forPlane(plane, planes, i, plane == previous);
+                }
+            }
+            previous = plane;
 
             final R[] rows = repeatedRows == null ? plane : repeatedRows;
             if (sparseRows != null && rows instanceof Object[][] referenceRows) {
@@ -21299,8 +21335,8 @@ public sealed class Arrays permits Arrays.f {
         }
     }
 
-    // A repeated sparse plane can represent billions of row positions. Compact only when
-    // at least half the positions are empty, keeping the extra storage bounded by the flat length.
+    // A repeated sparse plane can represent billions of row positions. Return the plane
+    // itself for direct traversal if it is dense, self-referential or over budget.
     private static <R> R[] rowsForRepeatedCopy(final R[] plane, final int maxRows) {
         final int limit = Math.min(plane.length / 2, maxRows);
         int count = 0;
@@ -24209,10 +24245,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(mapper, cs.mapper);
 
-            final Class<T[][]> planeArrayClass = componentType(runtimeClass(a));
-            final Class<T[]> rowArrayClass = componentType(planeArrayClass);
-            final Class<T> targetElementType = componentType(rowArrayClass);
-            return mapUnchecked(a, mapper, targetElementType, rowArrayClass, planeArrayClass, null, true);
+            return mapUnchecked(a, mapper, componentType(runtimeClass(a)), null, null, true);
         }
 
         /**
@@ -24269,18 +24302,20 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(mapper, cs.mapper);
             checkTargetElementType(targetElementType);
 
-            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
-            return mapUnchecked(a, mapper, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
+            final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
+            return mapUnchecked(a, mapper, runtimeClass(emptyPlane), emptyRow, emptyPlane, false);
         }
 
+        // For map and zip, retain the empty arrays used to derive the result class. When the input
+        // supplies that class directly, look up empty arrays only if the result needs them.
         private static <T, R, E extends Exception> R[][][] mapUnchecked(final T[][][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
-                final Class<R> targetElementType, final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow,
-                final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
+                final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
+                throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<R[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<R> targetElementType = componentType(rowArrayClass);
             final int len = N.len(a);
             final R[][][] c = newArrayOrSharedEmpty(planeArrayClass, len);
-            R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
                 final T[][] plane = a[i];
@@ -24824,10 +24859,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[][]> planeArrayClass = componentType(runtimeClass(a));
-            final Class<A[]> rowArrayClass = componentType(planeArrayClass);
-            final Class<A> targetElementType = componentType(rowArrayClass);
-            return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, planeArrayClass, null, true);
+            return zipUnchecked(a, b, zipFunction, componentType(runtimeClass(a)), null, null, true);
         }
 
         /**
@@ -24888,21 +24920,20 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
-            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
-            return zipUnchecked(a, b, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
+            final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
+            return zipUnchecked(a, b, zipFunction, runtimeClass(emptyPlane), emptyRow, emptyPlane, false);
         }
 
         private static <A, B, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b,
-                final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType, final Class<R[]> rowArrayClass,
-                final Class<R[][]> planeArrayClass, final R[] emptyRow, final boolean translateArrayStoreException)
-                throws IllegalArgumentException, E, ArrayStoreException {
+                final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass, final R[] emptyRow,
+                R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<R[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<R> targetElementType = componentType(rowArrayClass);
             final int lenA = N.len(a);
             final int lenB = N.len(b);
 
             final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, N.min(lenA, lenB));
-            R[][] emptyPlane = null;
 
             for (int i = 0, len = result.length; i < len; i++) {
                 final A[][] aa = a[i];
@@ -24982,13 +25013,13 @@ public sealed class Arrays permits Arrays.f {
             checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            // Only a missing first input needs a cached row to infer the result type from its default.
-            final A[] emptyRow = a == null ? emptyArray(runtimeClass(defaultValueA)) : null;
-            final Class<A[][]> planeArrayClass = a == null ? arrayClass(runtimeClass(emptyRow)) : componentType(runtimeClass(a));
-            final Class<A[]> rowArrayClass = componentType(planeArrayClass);
-            final Class<A> targetElementType = componentType(rowArrayClass);
+            if (a != null) {
+                return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, componentType(runtimeClass(a)), null, null, true);
+            }
 
-            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, planeArrayClass, emptyRow, true);
+            final A[] emptyRow = emptyArray(runtimeClass(defaultValueA));
+            final A[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
+            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, runtimeClass(emptyPlane), emptyRow, emptyPlane, true);
         }
 
         /**
@@ -25051,22 +25082,21 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
-            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
-            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
+            final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
+            return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction, runtimeClass(emptyPlane), emptyRow, emptyPlane, false);
         }
 
         private static <A, B, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final A defaultValueA, final B defaultValueB,
-                final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType, final Class<R[]> rowArrayClass,
-                final Class<R[][]> planeArrayClass, final R[] emptyRow, final boolean translateArrayStoreException)
-                throws IllegalArgumentException, E, ArrayStoreException {
+                final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass, final R[] emptyRow,
+                R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<R[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<R> targetElementType = componentType(rowArrayClass);
             final int lenA = N.len(a);
             final int lenB = N.len(b);
             final int len = N.max(lenA, lenB);
 
             final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, len);
-            R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
                 final A[][] pa = i < lenA ? a[i] : null;
@@ -25147,10 +25177,7 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(a, cs.a);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            final Class<A[][]> planeArrayClass = componentType(runtimeClass(a));
-            final Class<A[]> rowArrayClass = componentType(planeArrayClass);
-            final Class<A> targetElementType = componentType(rowArrayClass);
-            return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, planeArrayClass, null, true);
+            return zipUnchecked(a, b, c, zipFunction, componentType(runtimeClass(a)), null, null, true);
         }
 
         /**
@@ -25216,22 +25243,21 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
-            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
-            return zipUnchecked(a, b, c, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass), emptyRow, false);
+            final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
+            return zipUnchecked(a, b, c, zipFunction, runtimeClass(emptyPlane), emptyRow, emptyPlane, false);
         }
 
         private static <A, B, C, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final C[][][] c,
-                final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R> targetElementType,
-                final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow, final boolean translateArrayStoreException)
-                throws IllegalArgumentException, E, ArrayStoreException {
+                final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R[][]> planeArrayClass,
+                final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<R[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<R> targetElementType = componentType(rowArrayClass);
             final int lenA = N.len(a);
             final int lenB = N.len(b);
             final int lenC = N.len(c);
 
             final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, N.min(lenA, lenB, lenC));
-            R[][] emptyPlane = null;
 
             for (int i = 0, len = result.length; i < len; i++) {
                 final A[][] aa = a[i];
@@ -25317,14 +25343,13 @@ public sealed class Arrays permits Arrays.f {
             checkArgsForZipTypeInference(a, defaultValueA);
             N.checkArgNotNull(zipFunction, cs.zipFunction);
 
-            // Only a missing first input needs a cached row to infer the result type from its default.
-            final A[] emptyRow = a == null ? emptyArray(runtimeClass(defaultValueA)) : null;
-            final Class<A[][]> planeArrayClass = a == null ? arrayClass(runtimeClass(emptyRow)) : componentType(runtimeClass(a));
-            final Class<A[]> rowArrayClass = componentType(planeArrayClass);
-            final Class<A> targetElementType = componentType(rowArrayClass);
+            if (a != null) {
+                return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, componentType(runtimeClass(a)), null, null, true);
+            }
 
-            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass, planeArrayClass, emptyRow,
-                    true);
+            final A[] emptyRow = emptyArray(runtimeClass(defaultValueA));
+            final A[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
+            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, runtimeClass(emptyPlane), emptyRow, emptyPlane, true);
         }
 
         /**
@@ -25394,24 +25419,23 @@ public sealed class Arrays permits Arrays.f {
             N.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
-            // arrayClass would look up this same cached empty row; keep it so empty rows in every plane reuse it without another lookup.
             final R[] emptyRow = emptyArray(targetElementType);
-            final Class<R[]> rowArrayClass = runtimeClass(emptyRow);
-            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, targetElementType, rowArrayClass, arrayClass(rowArrayClass),
-                    emptyRow, false);
+            final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
+            return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction, runtimeClass(emptyPlane), emptyRow, emptyPlane, false);
         }
 
         private static <A, B, C, R, E extends Exception> R[][][] zipUnchecked(final A[][][] a, final B[][][] b, final C[][][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
-                final Class<R> targetElementType, final Class<R[]> rowArrayClass, final Class<R[][]> planeArrayClass, final R[] emptyRow,
-                final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
+                final Class<R[][]> planeArrayClass, final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
+                throws IllegalArgumentException, E, ArrayStoreException {
+            final Class<R[]> rowArrayClass = componentType(planeArrayClass);
+            final Class<R> targetElementType = componentType(rowArrayClass);
             final int lenA = N.len(a);
             final int lenB = N.len(b);
             final int lenC = N.len(c);
             final int len = N.max(lenA, lenB, lenC);
 
             final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, len);
-            R[][] emptyPlane = null;
 
             for (int i = 0; i < len; i++) {
                 final A[][] pa = i < lenA ? a[i] : null;

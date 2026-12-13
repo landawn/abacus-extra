@@ -32,38 +32,59 @@ import com.landawn.abacus.util.u.OptionalDouble;
 import com.landawn.abacus.util.stream.DoubleStream;
 
 /**
- * Base class for immutable tuples of primitive {@code double} values.
+ * The sealed base class for immutable tuples of zero to nine {@code double} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the empty tuple
- * and the {@code of(...)} overloads for other arities. {@link #from(double[])} is deprecated and retained only for
- * compatibility. The API includes aggregate, reversal, containment, conversion, streaming, and
- * {@link #forEach(Throwables.DoubleConsumer) forEach} iteration helpers (with element-unpacking
- * {@code accept}/{@code map}/{@code filter} overloads on {@link DoubleTuple2} and {@link DoubleTuple3}),
- * along with inherited whole-tuple helpers
- * {@link #accept(Throwables.Consumer) accept},
- * {@link #map(Throwables.Function) map},
- * {@link #filter(Throwables.Predicate) filter}, and
- * {@link #toOptional() toOptional}.</p>
+ * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
+ * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
- * <p>Arity-specific nested types ({@code DoubleTuple1} through {@code DoubleTuple9}) expose their components as
- * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types; all instances are immutable.</p>
+ * <pre>{@code
+ * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, Double.NaN, 3.0);
+ * assert Double.isNaN(triple.max());
+ * assert triple.median() == 3.0;
+ * }</pre>
  *
- * <p><b>Numeric semantics:</b> {@link #min()} and {@link #max()} follow {@link Math#min(double, double)}
- * and {@link Math#max(double, double)} (propagating {@code NaN} and treating {@code -0.0} as less than
- * {@code +0.0}). For two or more elements, {@link #sum()} and the value in {@link #average()} match
- * {@link N#sum(double...)} and {@link N#average(double...)} bit for bit, except that the bit pattern of a
- * {@code NaN} result is unspecified. Both operations preserve the sign of a single {@code -0.0}.
- * For example, {@code DoubleTuple.of(-0.0).average()} returns {@code OptionalDouble.of(-0.0)}.
- * {@link #median()}, {@link #lowerMedian()}, {@link #contains(double)}, and {@link #equals(Object)}
- * order and compare elements with {@link Double#compare(double, double)} semantics ({@code NaN} equal
- * to itself and greater than any other value, {@code -0.0} less than {@code 0.0}).
- * {@link #median()} is the conventional statistical median as a {@code double} (mean of the two middle
- * values when the arity is even). Empty-tuple contracts: {@code sum()} is {@code 0.0},
- * {@code average()} is empty, and {@code min}/{@code max}/{@code lowerMedian}/{@code median} throw
+ * <p>The array factory {@link #from(double[])} is deprecated. The eight- and nine-argument
+ * {@code of(...)} factories and their result types, {@link DoubleTuple8} and {@link DoubleTuple9}, are also deprecated.
+ * For eight or nine values, prefer a record or class with named components.</p>
+ *
+ * <h2>Working with tuples</h2>
+ * <p>Use {@link #contains(double)} to test membership and {@link #reversed()} to reverse the order.
+ * {@link #forEach(Throwables.DoubleConsumer) forEach} and {@link #stream()} preserve element order.
+ * {@link #toArray()} and {@link #toList()} return independent copies.</p>
+ *
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
+ * {@link DoubleTuple2} and {@link DoubleTuple3} also offer overloads that pass the values as
+ * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
+ * always returns a present optional.</p>
+ *
+ * <h2>Numeric behavior</h2>
+ * <p>{@link #min()} and {@link #max()} follow {@link Math#min(double, double)} and
+ * {@link Math#max(double, double)}. Both propagate any {@code NaN}.
+ * {@link #contains(double)}, {@link #equals(Object)}, and the two median
+ * operations use {@link Double#compare(double, double)} semantics. All NaNs compare equal and
+ * sort last. All these operations distinguish negative zero from positive zero, with negative zero first.</p>
+ *
+ * <p>{@link #sum()} uses compensated summation with an exact fallback for large magnitudes.
+ * {@link #average()} returns the mean as an {@link OptionalDouble}.
+ * For two or more values, the sum and mean match
+ * {@link N#sum(double...)} and {@link N#average(double...)}
+ * bit for bit, except that the bit pattern of a {@code NaN} result is unspecified.
+ * Both operations preserve the sign of a single {@code -0.0}.
+ * For example, {@code DoubleTuple.of(-0.0).average()} returns {@code OptionalDouble.of(-0.0)}.</p>
+ *
+ * <p>{@link #lowerMedian()} and {@link #median()} both return a {@code double}.
+ * Both use the middle element in sorted order when the number of values is odd. When it is even,
+ * {@code lowerMedian()} selects the lower middle value and {@code median()} averages the two middle values.</p>
+ *
+ * <p>For the {@link DoubleTuple0 empty tuple}, {@link #sum()} returns {@code 0.0}, and
+ * {@link #average()} returns an empty {@link OptionalDouble}.
+ * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
  * {@link NoSuchElementException}.</p>
  *
- * @param <TP> the concrete {@code DoubleTuple} subtype that fluent operations such as {@link #reversed()} return
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
  * @see CharTuple
@@ -1023,15 +1044,27 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * An empty DoubleTuple containing no elements (arity 0).
-     * <p>
-     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
-     * {@link DoubleTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private. Use {@link DoubleTuple#of()} to obtain the shared instance.
-     * {@link #sum()} returns 0.0 and {@link #average()} returns an empty {@code OptionalDouble}, while
-     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw
-     * {@link java.util.NoSuchElementException}.
-     * </p>
+     * The empty {@link DoubleTuple} (arity zero).
+     *
+     * <p>Use {@link DoubleTuple#of()} to obtain the shared instance. The constructor is package-private.
+     * Because this type is public, a {@code switch} over {@link DoubleTuple} can match all ten arities
+     * without a {@code default} branch.</p>
+     *
+     * <p>{@link #reversed()} returns this instance. {@link #contains(double)} always returns
+     * {@code false}, and {@link #stream()} returns an empty stream.</p>
+     *
+     * <p>{@link #sum()} returns {@code 0.0}, and
+     * {@link #average()} returns an empty {@link OptionalDouble}.
+     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+     * {@link NoSuchElementException}.</p>
+     *
+     * <pre>{@code
+     * DoubleTuple.DoubleTuple0 empty = DoubleTuple.of();
+     * assert empty.reversed() == empty;
+     * assert empty.toOptional().isPresent();
+     * }</pre>
+     *
+     * @see DoubleTuple#of()
      */
     public static final class DoubleTuple0 extends DoubleTuple<DoubleTuple0> {
 
@@ -1208,20 +1241,23 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly one {@code double} element.
-     * <p>
-     * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
-     * that single element.
-     * </p>
+     * An immutable tuple containing one {@code double} value.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final field {@link #_1} holds the only value.
+     * {@link #reversed()} returns this instance.</p>
+     *
+     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
+     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple1 tuple = DoubleTuple.of(42.0);
-     * double value = tuple._1;   // 42.0
-     * double min = tuple.min();  // 42.0 (single element)
-     * double max = tuple.max();  // 42.0 (single element)
+     * double value = tuple._1;  // 42.0
+     * double min = tuple.min();  // 42.0
+     * double max = tuple.max();  // 42.0
+     * assert tuple.reversed() == tuple;
      * }</pre>
+     *
+     * @see DoubleTuple#of(double)
      */
     public static final class DoubleTuple1 extends DoubleTuple<DoubleTuple1> {
 
@@ -1539,31 +1575,28 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly two {@code double} elements.
-     * <p>
-     * Components are the public final fields {@code _1} and {@code _2}. Besides the operations inherited
-     * from {@link DoubleTuple}, this type adds element-unpacking helpers that
-     * pass both values to a bi-consumer / bi-function / bi-predicate (distinct from the inherited
-     * whole-tuple {@link #accept(Throwables.Consumer) accept},
-     * {@link #map(Throwables.Function) map}, and
-     * {@link #filter(Throwables.Predicate) filter}):
-     * </p>
-     * <ul>
-     *   <li>{@link #accept(Throwables.DoubleBiConsumer)} — both elements as primitives</li>
-     *   <li>{@link #map(Throwables.DoubleBiFunction)} — map both elements to one result</li>
-     *   <li>{@link #filter(Throwables.DoubleBiPredicate)} — keep this pair in an {@link Optional} if the predicate holds</li>
-     * </ul>
+     * An immutable tuple of two {@code double} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} and {@link #_2} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.DoubleBiConsumer) accept},
+     * {@link #map(Throwables.DoubleBiFunction) map}, and {@link #filter(Throwables.DoubleBiPredicate) filter}
+     * pass both primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple2 t = DoubleTuple.of(1.5, 2.5);
-     * double first = t._1;        // 1.5
-     * double second = t._2;       // 2.5
-     * double sum = t.sum();       // 4.0
-     * double min = t.min();       // 1.5
-     * double max = t.max();       // 2.5
-     * t.average();   // returns OptionalDouble.of(2.0)
+     * double first = t._1;  // 1.5
+     * double second = t._2;  // 2.5
+     * double sum = t.sum();  // 4.0
+     * double min = t.min();  // 1.5
+     * double max = t.max();  // 2.5
+     * t.average();  // OptionalDouble.of(2.0)
+     * assert t.map((a, b) -> a < b);
      * }</pre>
+     *
+     * @see DoubleTuple#of(double, double)
      */
     public static final class DoubleTuple2 extends DoubleTuple<DoubleTuple2> {
 
@@ -2077,27 +2110,29 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly three {@code double} elements.
-     * <p>
-     * Components are the public final fields {@code _1}, {@code _2}, and {@code _3}. In addition to
-     * inherited {@link DoubleTuple} operations, this type provides element-unpacking
-     * {@link #accept(Throwables.DoubleTriConsumer)}, {@link #map(Throwables.DoubleTriFunction)}, and
-     * {@link #filter(Throwables.DoubleTriPredicate)} helpers that pass all three values as primitives
-     * (distinct from the inherited whole-tuple methods on {@link DoubleTuple}).
-     * </p>
+     * An immutable tuple of three {@code double} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1}, {@link #_2}, and {@link #_3} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.DoubleTriConsumer) accept},
+     * {@link #map(Throwables.DoubleTriFunction) map}, and {@link #filter(Throwables.DoubleTriPredicate) filter}
+     * pass all three primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(10.0, 20.0, 30.0);
-     * double first = tuple._1;   // 10.0
+     * double first = tuple._1;  // 10.0
      * double second = tuple._2;  // 20.0
-     * double third = tuple._3;   // 30.0
+     * double third = tuple._3;  // 30.0
      *
-     * // Using statistical operations
-     * double min = tuple.min();         // 10.0
-     * double max = tuple.max();         // 30.0
-     * OptionalDouble avg = tuple.average();   // OptionalDouble.of(20.0)
+     * double min = tuple.min();  // 10.0
+     * double max = tuple.max();  // 30.0
+     * OptionalDouble avg = tuple.average();  // OptionalDouble.of(20.0)
+     * assert tuple.map((a, b, c) -> a < b && b < c);
      * }</pre>
+     *
+     * @see DoubleTuple#of(double, double, double)
      */
     public static final class DoubleTuple3 extends DoubleTuple<DoubleTuple3> {
 
@@ -2602,23 +2637,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly four {@code double} elements.
-     * <p>
-     * Components are public final fields {@code _1}…{@code _4}. Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.DoubleConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link DoubleTuple}.
-     * </p>
+     * An immutable tuple of four {@code double} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_4} hold the values in argument order.
+     * Use {@link #forEach(Throwables.DoubleConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0);
-     * double first = tuple._1;         // 10.0
-     * double fourth = tuple._4;        // 40.0
-     * // even arity: sorted 10,20,30,40 -> lower middle 20; statistical median 25.0
+     * double first = tuple._1;  // 10.0
+     * double fourth = tuple._4;  // 40.0
      * double lowerMed = tuple.lowerMedian();  // 20.0
-     * double med = tuple.median();          // 25.0
+     * double med = tuple.median();  // 25.0
      * }</pre>
+     *
+     * @see DoubleTuple#of(double, double, double, double)
      */
     public static final class DoubleTuple4 extends DoubleTuple<DoubleTuple4> {
 
@@ -2975,16 +3009,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly five {@code double} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _5}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.DoubleConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link DoubleTuple}.
-     * </p>
+     * An immutable tuple of five {@code double} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_5} hold the values in argument order.
+     * Use {@link #forEach(Throwables.DoubleConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0);
      * double first = tuple._1;  // 10.0
@@ -2992,6 +3023,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * double sum = tuple.sum();  // 150.0
      * }</pre>
      *
+     * @see DoubleTuple#of(double, double, double, double, double)
      */
     public static final class DoubleTuple5 extends DoubleTuple<DoubleTuple5> {
 
@@ -3353,23 +3385,21 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly six {@code double} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _6}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.DoubleConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link DoubleTuple}.
-     * </p>
+     * An immutable tuple of six {@code double} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_6} hold the values in argument order.
+     * Use {@link #forEach(Throwables.DoubleConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0);
-     * double first = tuple._1;                            // 10.0
-     * double sixth = tuple._6;                            // 60.0
+     * double first = tuple._1;  // 10.0
+     * double sixth = tuple._6;  // 60.0
      * DoubleTuple.DoubleTuple6 reversed = tuple.reversed();  // (60.0, 50.0, 40.0, 30.0, 20.0, 10.0)
      * }</pre>
      *
+     * @see DoubleTuple#of(double, double, double, double, double, double)
      */
     public static final class DoubleTuple6 extends DoubleTuple<DoubleTuple6> {
 
@@ -3740,23 +3770,21 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly seven {@code double} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _7}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.DoubleConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link DoubleTuple}.
-     * </p>
+     * An immutable tuple of seven {@code double} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_7} hold the values in argument order.
+     * Use {@link #forEach(Throwables.DoubleConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0);
-     * double first = tuple._1;           // 10.0
-     * double seventh = tuple._7;         // 70.0
+     * double first = tuple._1;  // 10.0
+     * double seventh = tuple._7;  // 70.0
      * double[] array = tuple.toArray();  // [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0]
      * }</pre>
      *
+     * @see DoubleTuple#of(double, double, double, double, double, double, double)
      */
     public static final class DoubleTuple7 extends DoubleTuple<DoubleTuple7> {
 
@@ -4175,24 +4203,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly eight {@code double} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _8}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.DoubleConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link DoubleTuple}.
-     * </p>
+     * An immutable tuple of eight {@code double} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_8} hold the values in argument order.
+     * Use {@link #forEach(Throwables.DoubleConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0);
-     * double first = tuple._1;   // 10.0
+     * double first = tuple._1;  // 10.0
      * double eighth = tuple._8;  // 80.0
      * DoubleList list = tuple.toList();
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more double values
+     * @see DoubleTuple#of(double, double, double, double, double, double, double, double)
+     * @deprecated Prefer a record or class with named components for eight {@code double} values.
      */
     @Deprecated
     public static final class DoubleTuple8 extends DoubleTuple<DoubleTuple8> {
@@ -4621,24 +4647,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * A {@code DoubleTuple} containing exactly nine {@code double} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _9}.
-     * Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.DoubleConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link DoubleTuple}.
-     * </p>
+     * An immutable tuple of nine {@code double} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_9} hold the values in argument order.
+     * Use {@link #forEach(Throwables.DoubleConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0);
-     * double first = tuple._1;      // 10.0
-     * double ninth = tuple._9;      // 90.0
+     * double first = tuple._1;  // 10.0
+     * double ninth = tuple._9;  // 90.0
      * int arity = tuple.arity();  // 9
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more double values
+     * @see DoubleTuple#of(double, double, double, double, double, double, double, double, double)
+     * @deprecated Prefer a record or class with named components for nine {@code double} values.
      */
     @Deprecated
     public static final class DoubleTuple9 extends DoubleTuple<DoubleTuple9> {

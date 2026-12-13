@@ -32,35 +32,52 @@ import com.landawn.abacus.util.u.OptionalDouble;
 import com.landawn.abacus.util.stream.IntStream;
 
 /**
- * Base class for immutable tuples of primitive {@code int} values.
+ * The sealed base class for immutable tuples of zero to nine {@code int} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the shared empty tuple
- * or pass individual values to the corresponding {@code of(...)} overload. The deprecated
- * {@link #from(int[])} factory remains available for compatibility.</p>
+ * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
+ * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
- * <p>This class defines aggregate, reversal, containment, conversion, streaming, and
- * {@link #forEach(Throwables.IntConsumer) forEach} iteration helpers (with element-unpacking
- * {@code accept}/{@code map}/{@code filter} overloads on {@link IntTuple2} and {@link IntTuple3}),
- * along with inherited whole-tuple helpers
- * {@link #accept(Throwables.Consumer) accept},
- * {@link #map(Throwables.Function) map},
- * {@link #filter(Throwables.Predicate) filter}, and
- * {@link #toOptional() toOptional}.</p>
+ * <pre>{@code
+ * IntTuple.IntTuple2 pair = IntTuple.of(Integer.MAX_VALUE, 1);
+ * assert pair.sumToLong() == 2_147_483_648L;
+ * assert pair.average().getAsDouble() == 1_073_741_824.0;
+ * }</pre>
  *
- * <p>Arity-specific nested types ({@code IntTuple1} through {@code IntTuple9}) expose their components as
- * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types. Each tuple stores its values directly in those fields. Arrays and lists returned by
- * {@link #toArray()} and {@link #toList()} are independent copies.</p>
+ * <p>The array factory {@link #from(int[])} is deprecated. The eight- and nine-argument
+ * {@code of(...)} factories and their result types, {@link IntTuple8} and {@link IntTuple9}, are also deprecated.
+ * For eight or nine values, prefer a record or class with named components.</p>
  *
- * <p><b>Numeric semantics:</b> Values are signed {@code int}s (range {@code -2147483648} to {@code 2147483647}).
- * {@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code int}; {@link #sum()} returns an
- * {@code int} and throws {@link ArithmeticException} if the total overflows that range.
- * {@link #sumToLong()} always returns the exact total. {@link #average()} and
- * {@link #median()} use {@code double} precision ({@code average} via {@link OptionalDouble}).
- * Empty-tuple contracts: {@code sum()} is {@code 0}, {@code average()} is empty, and
- * {@code min}/{@code max}/{@code lowerMedian}/{@code median} throw {@link NoSuchElementException}.</p>
+ * <h2>Working with tuples</h2>
+ * <p>Use {@link #contains(int)} to test membership and {@link #reversed()} to reverse the order.
+ * {@link #forEach(Throwables.IntConsumer) forEach} and {@link #stream()} preserve element order.
+ * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
- * @param <TP> the concrete {@code IntTuple} subtype that fluent operations such as {@link #reversed()} return
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
+ * {@link IntTuple2} and {@link IntTuple3} also offer overloads that pass the values as
+ * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
+ * always returns a present optional.</p>
+ *
+ * <h2>Numeric behavior</h2>
+ * <p>Signed {@code int} values range from {@link Integer#MIN_VALUE} to {@link Integer#MAX_VALUE}.
+ * {@link #sum()} returns an {@code int} and throws {@link ArithmeticException} only if the
+ * final total falls outside the {@code int} range. {@link #sumToLong()} always returns the exact total.
+ * {@link #average()} returns the arithmetic mean as an {@link OptionalDouble}.</p>
+ *
+ * <p>{@link #min()} and {@link #max()} return the smallest and largest values as {@code int}.
+ * {@link #lowerMedian()} returns an {@code int} and {@link #median()} returns a {@code double}.
+ * Both use the middle element in sorted order when the number of values is odd. When it is even,
+ * {@code lowerMedian()} selects the lower middle value and {@code median()} averages the two middle values.</p>
+ *
+ * <p>For the {@link IntTuple0 empty tuple}, {@link #sum()} returns {@code 0},
+ * {@link #sumToLong()} returns {@code 0L}, and
+ * {@link #average()} returns an empty {@link OptionalDouble}.
+ * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+ * {@link NoSuchElementException}.</p>
+ *
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
  * @see CharTuple
@@ -861,14 +878,28 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     public abstract String toString();
 
     /**
-     * An empty IntTuple containing no elements (arity 0).
-     * <p>
-     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
-     * {@link IntTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private. Use {@link IntTuple#of()} to obtain the shared instance.
-     * {@link #sum()} returns 0 and {@link #average()} returns an empty {@code OptionalDouble}, while
-     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw {@link java.util.NoSuchElementException}.
-     * </p>
+     * The empty {@link IntTuple} (arity zero).
+     *
+     * <p>Use {@link IntTuple#of()} to obtain the shared instance. The constructor is package-private.
+     * Because this type is public, a {@code switch} over {@link IntTuple} can match all ten arities
+     * without a {@code default} branch.</p>
+     *
+     * <p>{@link #reversed()} returns this instance. {@link #contains(int)} always returns
+     * {@code false}, and {@link #stream()} returns an empty stream.</p>
+     *
+     * <p>{@link #sum()} returns {@code 0},
+     * {@link #sumToLong()} returns {@code 0L}, and
+     * {@link #average()} returns an empty {@link OptionalDouble}.
+     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+     * {@link NoSuchElementException}.</p>
+     *
+     * <pre>{@code
+     * IntTuple.IntTuple0 empty = IntTuple.of();
+     * assert empty.reversed() == empty;
+     * assert empty.toOptional().isPresent();
+     * }</pre>
+     *
+     * @see IntTuple#of()
      */
     public static final class IntTuple0 extends IntTuple<IntTuple0> {
 
@@ -1049,18 +1080,21 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly one {@code int} element.
-     * <p>
-     * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
-     * that single element.
-     * </p>
+     * An immutable tuple containing one {@code int} value.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final field {@link #_1} holds the only value.
+     * {@link #reversed()} returns this instance.</p>
+     *
+     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
+     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple1 single = IntTuple.of(42);
      * int value = single._1;  // 42
+     * assert single.reversed() == single;
      * }</pre>
+     *
+     * @see IntTuple#of(int)
      */
     public static final class IntTuple1 extends IntTuple<IntTuple1> {
 
@@ -1344,26 +1378,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly two {@code int} elements.
-     * <p>
-     * Components are the public final fields {@code _1} and {@code _2}. Besides the operations inherited
-     * from {@link IntTuple}, this type adds element-unpacking helpers that
-     * pass both values to a bi-consumer / bi-function / bi-predicate (distinct from the inherited
-     * whole-tuple {@link #accept(Throwables.Consumer) accept},
-     * {@link #map(Throwables.Function) map}, and
-     * {@link #filter(Throwables.Predicate) filter}):
-     * </p>
-     * <ul>
-     *   <li>{@link #accept(Throwables.IntBiConsumer)} — both elements as primitives</li>
-     *   <li>{@link #map(Throwables.IntBiFunction)} — map both elements to one result</li>
-     *   <li>{@link #filter(Throwables.IntBiPredicate)} — keep this pair in an {@link Optional} if the predicate holds</li>
-     * </ul>
+     * An immutable tuple of two {@code int} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} and {@link #_2} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.IntBiConsumer) accept},
+     * {@link #map(Throwables.IntBiFunction) map}, and {@link #filter(Throwables.IntBiPredicate) filter}
+     * pass both primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple2 pair = IntTuple.of(3, 5);
-     * int product = pair.map((a, b) -> a * b);   // 15
+     * int product = pair.map((a, b) -> a * b);  // 15
      * }</pre>
+     *
+     * @see IntTuple#of(int, int)
      */
     public static final class IntTuple2 extends IntTuple<IntTuple2> {
 
@@ -1782,20 +1812,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly three {@code int} elements.
-     * <p>
-     * Components are the public final fields {@code _1}, {@code _2}, and {@code _3}. In addition to
-     * inherited {@link IntTuple} operations, this type provides element-unpacking
-     * {@link #accept(Throwables.IntTriConsumer)}, {@link #map(Throwables.IntTriFunction)}, and
-     * {@link #filter(Throwables.IntTriPredicate)} helpers that pass all three values as primitives
-     * (distinct from the inherited whole-tuple methods on {@link IntTuple}).
-     * </p>
+     * An immutable tuple of three {@code int} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1}, {@link #_2}, and {@link #_3} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.IntTriConsumer) accept},
+     * {@link #map(Throwables.IntTriFunction) map}, and {@link #filter(Throwables.IntTriPredicate) filter}
+     * pass all three primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple3 triple = IntTuple.of(2, 3, 5);
-     * int sum = triple.map((a, b, c) -> a + b + c);   // 10
+     * int sum = triple.map((a, b, c) -> a + b + c);  // 10
      * }</pre>
+     *
+     * @see IntTuple#of(int, int, int)
      */
     public static final class IntTuple3 extends IntTuple<IntTuple3> {
 
@@ -2224,19 +2256,19 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly four {@code int} elements.
-     * <p>
-     * Components are public final fields {@code _1}…{@code _4}. Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.IntConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link IntTuple}.
-     * </p>
+     * An immutable tuple of four {@code int} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_4} hold the values in argument order.
+     * Use {@link #forEach(Throwables.IntConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple4 quad = IntTuple.of(1, 2, 3, 4);
-     * quad.average();   // returns OptionalDouble.of(2.5)
+     * quad.average();  // OptionalDouble.of(2.5)
      * }</pre>
+     *
+     * @see IntTuple#of(int, int, int, int)
      */
     public static final class IntTuple4 extends IntTuple<IntTuple4> {
 
@@ -2611,20 +2643,19 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly five {@code int} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _5}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.IntConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link IntTuple}.
-     * </p>
+     * An immutable tuple of five {@code int} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_5} hold the values in argument order.
+     * Use {@link #forEach(Throwables.IntConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple5 tuple = IntTuple.of(1, 2, 3, 4, 5);
-     * int median = tuple.lowerMedian();   // 3
+     * int median = tuple.lowerMedian();  // 3
      * }</pre>
      *
+     * @see IntTuple#of(int, int, int, int, int)
      */
     public static final class IntTuple5 extends IntTuple<IntTuple5> {
 
@@ -3008,20 +3039,19 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly six {@code int} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _6}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.IntConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link IntTuple}.
-     * </p>
+     * An immutable tuple of six {@code int} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_6} hold the values in argument order.
+     * Use {@link #forEach(Throwables.IntConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple6 tuple = IntTuple.of(1, 2, 3, 4, 5, 6);
-     * int sum = tuple.sum();   // 21
+     * int sum = tuple.sum();  // 21
      * }</pre>
      *
+     * @see IntTuple#of(int, int, int, int, int, int)
      */
     public static final class IntTuple6 extends IntTuple<IntTuple6> {
 
@@ -3405,20 +3435,19 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly seven {@code int} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _7}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.IntConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link IntTuple}.
-     * </p>
+     * An immutable tuple of seven {@code int} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_7} hold the values in argument order.
+     * Use {@link #forEach(Throwables.IntConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple7 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7);
-     * IntTuple.IntTuple7 reversed = tuple.reversed();   // (7, 6, 5, 4, 3, 2, 1)
+     * IntTuple.IntTuple7 reversed = tuple.reversed();  // (7, 6, 5, 4, 3, 2, 1)
      * }</pre>
      *
+     * @see IntTuple#of(int, int, int, int, int, int, int)
      */
     public static final class IntTuple7 extends IntTuple<IntTuple7> {
 
@@ -3811,21 +3840,20 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly eight {@code int} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _8}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.IntConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link IntTuple}.
-     * </p>
+     * An immutable tuple of eight {@code int} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_8} hold the values in argument order.
+     * Use {@link #forEach(Throwables.IntConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple8 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8);
-     * boolean contains5 = tuple.contains(5);   // true
+     * boolean contains5 = tuple.contains(5);  // true
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more int values
+     * @see IntTuple#of(int, int, int, int, int, int, int, int)
+     * @deprecated Prefer a record or class with named components for eight {@code int} values.
      */
     @Deprecated
     public static final class IntTuple8 extends IntTuple<IntTuple8> {
@@ -4226,21 +4254,20 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * An {@code IntTuple} containing exactly nine {@code int} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _9}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.IntConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link IntTuple}.
-     * </p>
+     * An immutable tuple of nine {@code int} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_9} hold the values in argument order.
+     * Use {@link #forEach(Throwables.IntConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * IntTuple.IntTuple9 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
-     * tuple.average();   // returns OptionalDouble.of(5.0)
+     * tuple.average();  // OptionalDouble.of(5.0)
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more int values
+     * @see IntTuple#of(int, int, int, int, int, int, int, int, int)
+     * @deprecated Prefer a record or class with named components for nine {@code int} values.
      */
     @Deprecated
     public static final class IntTuple9 extends IntTuple<IntTuple9> {

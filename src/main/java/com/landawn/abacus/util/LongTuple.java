@@ -32,35 +32,52 @@ import com.landawn.abacus.util.u.OptionalDouble;
 import com.landawn.abacus.util.stream.LongStream;
 
 /**
- * Base class for immutable tuples of primitive {@code long} values.
+ * The sealed base class for immutable tuples of zero to nine {@code long} values.
  *
- * <p>The nested tuple types model fixed arities from 0 through 9. Use {@link #of()} for the shared empty tuple
- * or pass individual values to the corresponding {@code of(...)} overload. The deprecated
- * {@link #from(long[])} factory remains available for compatibility.</p>
+ * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
+ * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
- * <p>This class defines aggregate, reversal, containment, conversion, streaming, and
- * {@link #forEach(Throwables.LongConsumer) forEach} iteration helpers (with element-unpacking
- * {@code accept}/{@code map}/{@code filter} overloads on {@link LongTuple2} and {@link LongTuple3}),
- * along with inherited whole-tuple helpers
- * {@link #accept(Throwables.Consumer) accept},
- * {@link #map(Throwables.Function) map},
- * {@link #filter(Throwables.Predicate) filter}, and
- * {@link #toOptional() toOptional}.</p>
+ * <pre>{@code
+ * LongTuple.LongTuple2 pair = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE);
+ * assert pair.lowerMedian() == Long.MIN_VALUE;
+ * assert pair.median() == -0.5;
+ * }</pre>
  *
- * <p>Arity-specific nested types ({@code LongTuple1} through {@code LongTuple9}) expose their components as
- * public final fields {@code _1}, {@code _2}, and so on matching that arity. This sealed hierarchy permits only
- * the built-in nested types. Each tuple stores its values directly in those fields. Arrays and lists returned by
- * {@link #toArray()} and {@link #toList()} are independent copies.</p>
+ * <p>The array factory {@link #from(long[])} is deprecated. The eight- and nine-argument
+ * {@code of(...)} factories and their result types, {@link LongTuple8} and {@link LongTuple9}, are also deprecated.
+ * For eight or nine values, prefer a record or class with named components.</p>
  *
- * <p><b>Numeric semantics:</b> Values are signed {@code long}s (range {@code -9223372036854775808} to
- * {@code 9223372036854775807}). {@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code long};
- * {@link #sum()} returns a {@code long} and wraps silently on overflow (two's-complement);
- * {@link #average()} and {@link #median()} round the exact result to the nearest {@code double}.
- * Empty-tuple contracts: {@code sum()} is {@code 0},
- * {@code average()} is empty, and {@code min}/{@code max}/{@code lowerMedian}/{@code median} throw
+ * <h2>Working with tuples</h2>
+ * <p>Use {@link #contains(long)} to test membership and {@link #reversed()} to reverse the order.
+ * {@link #forEach(Throwables.LongConsumer) forEach} and {@link #stream()} preserve element order.
+ * {@link #toArray()} and {@link #toList()} return independent copies.</p>
+ *
+ * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
+ * {@link LongTuple2} and {@link LongTuple3} also offer overloads that pass the values as
+ * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
+ * always returns a present optional.</p>
+ *
+ * <h2>Numeric behavior</h2>
+ * <p>Signed {@code long} values range from {@link Long#MIN_VALUE} to {@link Long#MAX_VALUE}.
+ * {@link #sum()} returns a {@code long} and wraps on overflow.
+ * {@link #average()} returns the arithmetic mean as an {@link OptionalDouble}.
+ * Both the mean and the median round the exact result to the nearest {@code double}, with ties
+ * rounded to even. Overflow in {@code sum()} does not affect either result.</p>
+ *
+ * <p>{@link #min()} and {@link #max()} return the smallest and largest values as {@code long}.
+ * {@link #lowerMedian()} returns a {@code long} and {@link #median()} returns a {@code double}.
+ * Both use the middle element in sorted order when the number of values is odd. When it is even,
+ * {@code lowerMedian()} selects the lower middle value and {@code median()} averages the two middle values.</p>
+ *
+ * <p>For the {@link LongTuple0 empty tuple}, {@link #sum()} returns {@code 0L}, and
+ * {@link #average()} returns an empty {@link OptionalDouble}.
+ * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
  * {@link NoSuchElementException}.</p>
  *
- * @param <TP> the concrete {@code LongTuple} subtype that fluent operations such as {@link #reversed()} return
+ * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
  * @see CharTuple
@@ -885,15 +902,27 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     public abstract String toString();
 
     /**
-     * An empty LongTuple containing no elements (arity 0).
-     * <p>
-     * This type is {@code public} so pattern-matching {@code switch} expressions over the {@code sealed}
-     * {@link LongTuple} hierarchy can be exhaustive without a {@code default} branch, while its constructor
-     * remains package-private. Use {@link LongTuple#of()} to obtain the shared instance.
-     * {@link #sum()} returns {@code 0L} and {@link #average()} returns an empty {@code OptionalDouble}, while
-     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} all throw
-     * {@link java.util.NoSuchElementException}.
-     * </p>
+     * The empty {@link LongTuple} (arity zero).
+     *
+     * <p>Use {@link LongTuple#of()} to obtain the shared instance. The constructor is package-private.
+     * Because this type is public, a {@code switch} over {@link LongTuple} can match all ten arities
+     * without a {@code default} branch.</p>
+     *
+     * <p>{@link #reversed()} returns this instance. {@link #contains(long)} always returns
+     * {@code false}, and {@link #stream()} returns an empty stream.</p>
+     *
+     * <p>{@link #sum()} returns {@code 0L}, and
+     * {@link #average()} returns an empty {@link OptionalDouble}.
+     * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
+     * {@link NoSuchElementException}.</p>
+     *
+     * <pre>{@code
+     * LongTuple.LongTuple0 empty = LongTuple.of();
+     * assert empty.reversed() == empty;
+     * assert empty.toOptional().isPresent();
+     * }</pre>
+     *
+     * @see LongTuple#of()
      */
     public static final class LongTuple0 extends LongTuple<LongTuple0> {
 
@@ -1069,18 +1098,21 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly one {@code long} element.
-     * <p>
-     * The value is the public final field {@code _1}. Aggregates such as {@link #min()},
-     * {@link #max()}, {@link #median()}, {@link #lowerMedian()}, {@link #sum()}, and {@link #average()} all reflect
-     * that single element.
-     * </p>
+     * An immutable tuple containing one {@code long} value.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final field {@link #_1} holds the only value.
+     * {@link #reversed()} returns this instance.</p>
+     *
+     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
+     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple1 single = LongTuple.of(42L);
      * long value = single._1;  // 42
+     * assert single.reversed() == single;
      * }</pre>
+     *
+     * @see LongTuple#of(long)
      */
     public static final class LongTuple1 extends LongTuple<LongTuple1> {
 
@@ -1396,27 +1428,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly two {@code long} elements.
-     * <p>
-     * Components are the public final fields {@code _1} and {@code _2}. Besides the operations inherited
-     * from {@link LongTuple}, this type adds element-unpacking helpers that
-     * pass both values to a bi-consumer / bi-function / bi-predicate (distinct from the inherited
-     * whole-tuple {@link #accept(Throwables.Consumer) accept},
-     * {@link #map(Throwables.Function) map}, and
-     * {@link #filter(Throwables.Predicate) filter}):
-     * </p>
-     * <ul>
-     *   <li>{@link #accept(Throwables.LongBiConsumer)} — both elements as primitives</li>
-     *   <li>{@link #map(Throwables.LongBiFunction)} — map both elements to one result</li>
-     *   <li>{@link #filter(Throwables.LongBiPredicate)} — keep this pair in an {@link Optional} if the predicate holds</li>
-     * </ul>
+     * An immutable tuple of two {@code long} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} and {@link #_2} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.LongBiConsumer) accept},
+     * {@link #map(Throwables.LongBiFunction) map}, and {@link #filter(Throwables.LongBiPredicate) filter}
+     * pass both primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple2 pair = LongTuple.of(10L, 20L);
      * pair.accept((a, b) -> System.out.println(a + " + " + b + " = " + (a + b)));
      * long product = pair.map((a, b) -> a * b);
      * }</pre>
+     *
+     * @see LongTuple#of(long, long)
      */
     public static final class LongTuple2 extends LongTuple<LongTuple2> {
 
@@ -1911,21 +1939,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly three {@code long} elements.
-     * <p>
-     * Components are the public final fields {@code _1}, {@code _2}, and {@code _3}. In addition to
-     * inherited {@link LongTuple} operations, this type provides element-unpacking
-     * {@link #accept(Throwables.LongTriConsumer)}, {@link #map(Throwables.LongTriFunction)}, and
-     * {@link #filter(Throwables.LongTriPredicate)} helpers that pass all three values as primitives
-     * (distinct from the inherited whole-tuple methods on {@link LongTuple}).
-     * </p>
+     * An immutable tuple of three {@code long} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1}, {@link #_2}, and {@link #_3} hold the values in argument order.</p>
+     *
+     * <p>The overloads {@link #accept(Throwables.LongTriConsumer) accept},
+     * {@link #map(Throwables.LongTriFunction) map}, and {@link #filter(Throwables.LongTriPredicate) filter}
+     * pass all three primitive values as separate arguments. The inherited
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
      * triple.accept((a, b, c) -> System.out.println("Sum: " + (a + b + c)));
      * long product = triple.map((a, b, c) -> a * b * c);
      * }</pre>
+     *
+     * @see LongTuple#of(long, long, long)
      */
     public static final class LongTuple3 extends LongTuple<LongTuple3> {
 
@@ -2428,21 +2458,21 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly four {@code long} elements.
-     * <p>
-     * Components are public final fields {@code _1}…{@code _4}. Unlike arity 2–3, this type does not
-     * add element-unpacking {@code accept}/{@code map}/{@code filter} overloads; use
-     * {@link #forEach(Throwables.LongConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link LongTuple}.
-     * </p>
+     * An immutable tuple of four {@code long} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_4} hold the values in argument order.
+     * Use {@link #forEach(Throwables.LongConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple4 quad = LongTuple.of(1L, 2L, 3L, 4L);
-     * long sum = quad.sum();                            // 10L
-     * long min = quad.min();                            // 1L
-     * LongTuple.LongTuple4 reversed = quad.reversed();   // (4, 3, 2, 1)
+     * long sum = quad.sum();  // 10L
+     * long min = quad.min();  // 1L
+     * LongTuple.LongTuple4 reversed = quad.reversed();  // (4, 3, 2, 1)
      * }</pre>
+     *
+     * @see LongTuple#of(long, long, long, long)
      */
     public static final class LongTuple4 extends LongTuple<LongTuple4> {
 
@@ -2831,22 +2861,21 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly five {@code long} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _5}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.LongConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link LongTuple}.
-     * </p>
+     * An immutable tuple of five {@code long} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_5} hold the values in argument order.
+     * Use {@link #forEach(Throwables.LongConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-     * tuple.average();                                 // returns OptionalDouble.of(3.0)
-     * long median = tuple.lowerMedian();                      // 3
-     * LongTuple.LongTuple5 reversed = tuple.reversed();   // (5, 4, 3, 2, 1)
+     * tuple.average();  // OptionalDouble.of(3.0)
+     * long median = tuple.lowerMedian();  // 3
+     * LongTuple.LongTuple5 reversed = tuple.reversed();  // (5, 4, 3, 2, 1)
      * }</pre>
      *
+     * @see LongTuple#of(long, long, long, long, long)
      */
     public static final class LongTuple5 extends LongTuple<LongTuple5> {
 
@@ -3242,21 +3271,20 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly six {@code long} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _6}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.LongConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link LongTuple}.
-     * </p>
+     * An immutable tuple of six {@code long} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_6} hold the values in argument order.
+     * Use {@link #forEach(Throwables.LongConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-     * long sum = tuple.sum();         // 21
-     * tuple.average();                // returns OptionalDouble.of(3.5)
+     * long sum = tuple.sum();  // 21
+     * tuple.average();  // OptionalDouble.of(3.5)
      * }</pre>
      *
+     * @see LongTuple#of(long, long, long, long, long, long)
      */
     public static final class LongTuple6 extends LongTuple<LongTuple6> {
 
@@ -3650,22 +3678,21 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly seven {@code long} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _7}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.LongConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link LongTuple}.
-     * </p>
+     * An immutable tuple of seven {@code long} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_7} hold the values in argument order.
+     * Use {@link #forEach(Throwables.LongConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-     * long sum = tuple.sum();                            // 28
-     * long median = tuple.lowerMedian();                      // 4
-     * LongTuple.LongTuple7 reversed = tuple.reversed();   // (7, 6, 5, 4, 3, 2, 1)
+     * long sum = tuple.sum();  // 28
+     * long median = tuple.lowerMedian();  // 4
+     * LongTuple.LongTuple7 reversed = tuple.reversed();  // (7, 6, 5, 4, 3, 2, 1)
      * }</pre>
      *
+     * @see LongTuple#of(long, long, long, long, long, long, long)
      */
     public static final class LongTuple7 extends LongTuple<LongTuple7> {
 
@@ -4019,23 +4046,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly eight {@code long} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _8}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.LongConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link LongTuple}.
-     * </p>
+     * An immutable tuple of eight {@code long} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_8} hold the values in argument order.
+     * Use {@link #forEach(Throwables.LongConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-     * long sum = tuple.sum();                   // 36
-     * tuple.average();                          // returns OptionalDouble.of(4.5)
-     * boolean contains5 = tuple.contains(5L);   // true
+     * long sum = tuple.sum();  // 36
+     * tuple.average();  // OptionalDouble.of(4.5)
+     * boolean contains5 = tuple.contains(5L);  // true
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 8 or more long values
+     * @see LongTuple#of(long, long, long, long, long, long, long, long)
+     * @deprecated Prefer a record or class with named components for eight {@code long} values.
      */
     @Deprecated
     public static final class LongTuple8 extends LongTuple<LongTuple8> {
@@ -4398,23 +4424,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * A {@code LongTuple} containing exactly nine {@code long} elements.
-     * <p>
-     * Provides direct access to elements through public final fields {@code _1} through {@code _9}.
-     * Unlike arity 2–3, this type does not add element-unpacking {@code accept}/{@code map}/{@code filter} overloads;
-     * use {@link #forEach(Throwables.LongConsumer)}, {@link #stream()}, or the inherited whole-tuple
-     * helpers on {@link LongTuple}.
-     * </p>
+     * An immutable tuple of nine {@code long} values.
      *
-     * <p><b>Usage Examples:</b></p>
+     * <p>The public final fields {@link #_1} through {@link #_9} hold the values in argument order.
+     * Use {@link #forEach(Throwables.LongConsumer) forEach} or {@link #stream()} to visit individual values.
+     * {@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
+     * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
+     *
      * <pre>{@code
      * LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-     * long sum = tuple.sum();         // 45
-     * long median = tuple.lowerMedian();   // 5
-     * tuple.average();                // returns OptionalDouble.of(5.0)
+     * long sum = tuple.sum();  // 45
+     * long median = tuple.lowerMedian();  // 5
+     * tuple.average();  // OptionalDouble.of(5.0)
      * }</pre>
      *
-     * @deprecated Consider using a custom class with meaningful property names for better code clarity when dealing with 9 or more long values
+     * @see LongTuple#of(long, long, long, long, long, long, long, long, long)
+     * @deprecated Prefer a record or class with named components for nine {@code long} values.
      */
     @Deprecated
     public static final class LongTuple9 extends LongTuple<LongTuple9> {
