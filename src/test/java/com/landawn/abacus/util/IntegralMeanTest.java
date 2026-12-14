@@ -40,17 +40,40 @@ class IntegralMeanTest {
                     values[2] = delta - values[1];
 
                     long high = 0;
-                    long low = 0;
                     for (final long value : values) {
                         high += value >> 4;
-                        low += value & 15;
                     }
 
                     final BigDecimal total = BigDecimal.valueOf(endpoint).add(BigDecimal.valueOf(delta));
                     final double expected = total.divide(BigDecimal.valueOf(count), 64, RoundingMode.HALF_EVEN).doubleValue();
                     final String description = total + " / " + count;
-                    assertEquals(expected, IntegralMean.ofParts(high, low, count), description);
+                    assertEquals(expected, IntegralMean.ofTuple(total.longValue(), high, count), description);
                     assertEquals(expected, LongTuple.from(values).average().getAsDouble(), description);
+                }
+            }
+        }
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void tupleMeanRecoversEveryCarryAfterRepeatedWraps() {
+        // Just below 2^63, adjacent doubles are 1024 apart. A one-unit change to
+        // the exact total moves the mean to one side of a rounding tie.
+        final long midpoint = Long.MAX_VALUE - 4095L + 512L;
+        for (final long center : new long[] { midpoint, -midpoint }) {
+            for (int count = 3; count <= 9; count++) {
+                for (int carry = 0; carry < count; carry++) {
+                    final long[] values = new long[count];
+                    // Each decremented value has a remainder of 15 modulo 16.
+                    // Compensating in the last element preserves the exact mean.
+                    java.util.Arrays.fill(values, center);
+                    java.util.Arrays.fill(values, 0, carry, center - 1);
+                    for (int delta = -1; delta <= 1; delta++) {
+                        values[count - 1] = center + carry + delta;
+                        final BigDecimal offset = BigDecimal.valueOf(delta).divide(BigDecimal.valueOf(count), 64, RoundingMode.HALF_EVEN);
+                        final BigDecimal mean = BigDecimal.valueOf(center).add(offset);
+                        assertEquals(mean.doubleValue(), LongTuple.from(values).average().getAsDouble(), () -> java.util.Arrays.toString(values));
+                    }
                 }
             }
         }
@@ -132,7 +155,7 @@ class IntegralMeanTest {
     }
 
     @Test
-    void ofPartsHandlesExactAndInexactOverflowTotalsAcrossAllTailRemainders() {
+    void ofTupleHandlesExactAndInexactOverflowTotalsAcrossAllTailRemainders() {
         // Exercises both tail == 0 (exact divisible and non-divisible) and tail != 0 branches when total overflows long.
         for (int count = 3; count <= 9; count++) {
             final int divisor = count;
@@ -141,7 +164,7 @@ class IntegralMeanTest {
                 for (int tail = 0; tail < 16; tail++) {
                     final BigDecimal total = BigDecimal.valueOf(scaledBase).multiply(BigDecimal.valueOf(16)).add(BigDecimal.valueOf(tail));
                     final double expected = total.divide(BigDecimal.valueOf(divisor), 64, RoundingMode.HALF_EVEN).doubleValue();
-                    assertEquals(expected, IntegralMean.ofParts(scaledBase, tail, divisor), () -> total + " / " + divisor);
+                    assertEquals(expected, IntegralMean.ofTuple(total.longValue(), scaledBase, divisor), () -> total + " / " + divisor);
                 }
             }
         }

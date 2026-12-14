@@ -2213,6 +2213,15 @@ class ByteTupleTest {
         }
 
         @Test
+        void permutedTriplesCanShareAHashWithoutBeingEqual() {
+            final ByteTuple3 first = ByteTuple.of((byte) 1, (byte) 0, (byte) 32);
+            final ByteTuple3 second = ByteTuple.of((byte) 0, (byte) 32, (byte) 1);
+
+            assertEquals(first.hashCode(), second.hashCode());
+            assertNotEquals(first, second);
+        }
+
+        @Test
         void subclassHashCodeMatchesArrayBasedHash() {
             // Non-empty overrides use seed 1, matching CommonUtil.hashCode(byte[]) and java.util.Arrays.hashCode(byte[]).
             assertEquals(31 * (31 + 1) + 2, ByteTuple.of((byte) 1, (byte) 2).hashCode());

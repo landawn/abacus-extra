@@ -448,13 +448,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Returns a tuple with the elements in reverse order.
-     * <p>
-     * This method returns a tuple containing all elements in reversed order. The original
-     * tuple remains unchanged as tuples are immutable.
-     * Empty and single-element tuples return themselves. Larger tuples return a tuple with
-     * elements in reverse order, which may be cached or newly created.
-     * </p>
+     * Returns a tuple of the same arity with its elements in reverse order.
+     * Empty and single-element tuples return themselves. For two to four elements,
+     * the result is the cached tuple for the reversed values. Larger tuples return a new instance.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -482,11 +478,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     public abstract TP reversed();
 
     /**
-     * Checks if this tuple contains the specified boolean value.
-     * <p>
-     * Returns {@code true} if any element of this tuple equals {@code value}.
-     * An empty tuple always returns {@code false}.
-     * </p>
+     * Tests whether any element equals {@code value}. An empty tuple returns {@code false}
+     * for either argument. Use {@code !contains(false)} to check whether all elements are true,
+     * including the case where there are no elements.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -496,8 +490,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * // all-true: contains(false) returns false
      * BooleanTuple.BooleanTuple2 flags = BooleanTuple.of(true, true);
-     * boolean allHaveTrue = flags.contains(true);  // true
-     * boolean anyFalse = flags.contains(false);    // false
+     * boolean anyTrue = flags.contains(true);     // true
+     * boolean allTrue = !flags.contains(false);   // true
      *
      * // edge: empty tuple never contains any value
      * BooleanTuple<?> empty = BooleanTuple.of();
@@ -541,12 +535,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     public abstract boolean[] toArray();
 
     /**
-     * Returns a new BooleanList containing all elements of this tuple.
-     * <p>
-     * Converts this tuple to a mutable {@link BooleanList} containing all elements
-     * in their original order. The returned list is a new instance and modifications
-     * to it do not affect the original tuple.
-     * </p>
+     * Returns a new mutable {@link BooleanList} in tuple order. Changing the list leaves
+     * this tuple and any previously returned lists unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -580,16 +570,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Performs the given action for each element in this tuple.
-     * <p>
-     * Iterates through all elements in this tuple in order, executing the provided
-     * consumer action for each element. This method is primarily used for side effects
-     * such as logging, printing, or updating external state. Because tuples are immutable,
-     * the iteration does not modify this tuple.
-     * </p>
-     *
-     * <p>If the action throws, the exception is propagated immediately and the remaining elements
-     * are not visited. An empty tuple invokes no action, but still rejects a {@code null} action.</p>
+     * Invokes {@code action} once per element in tuple order, without boxing. If the action throws,
+     * the exception propagates immediately and no remaining elements are visited. An empty tuple
+     * checks for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -619,11 +602,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     public abstract <E extends Exception> void forEach(Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a sequential {@link Stream} of boxed {@code Boolean} values containing all elements of this tuple in order.
-     * <p>
-     * Each call boxes the values into an independent stream. An empty tuple yields an empty stream.
+     * Returns a fresh sequential {@link Stream} of boxed {@link Boolean} values in tuple order.
+     * Each stream is independent, including after a previous stream has been consumed.
      * To visit the values as primitives, use {@link #forEach(Throwables.BooleanConsumer)}.
-     * </p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -658,12 +639,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Returns a hash code value for this tuple.
-     * <p>
-     * Computed consistently with {@link java.util.Arrays#hashCode(boolean[])}: starting from seed
-     * {@code 1}, each element combines {@link Boolean#hashCode(boolean)} in tuple order with
-     * multiplier {@code 31}. The empty tuple has hash code {@code 1}.
-     * </p>
+     * Returns the same hash code as {@link java.util.Arrays#hashCode(boolean[]) java.util.Arrays.hashCode(toArray())}
+     * without allocating an array. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -685,17 +662,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     public abstract int hashCode();
 
     /**
-     * Compares this tuple to the specified object for equality.
-     *
-     * <p>Two tuples are considered equal if and only if either:</p>
-     * <ul>
-     *   <li>They are the same object (reference equality), or</li>
-     *   <li>The other object is non-null, is an instance of the exact same runtime class
-     *       (so a {@code BooleanTuple2} never equals a {@code BooleanTuple3}), and contains
-     *       the same boolean values in the same order.</li>
-     * </ul>
-     *
-     * <p>This method is consistent with {@link #hashCode()}.</p>
+     * Returns whether {@code obj} is a {@code BooleanTuple} of the same arity with the same
+     * values in the same order. Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1727,7 +1695,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
+            final int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
             return 31 * result + Boolean.hashCode(_3);
         }
 

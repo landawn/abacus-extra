@@ -432,16 +432,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * Returns the minimum double value in this tuple.
-     * <p>
-     * This method finds and returns the smallest double value among all elements
-     * in the tuple. For tuples with a single element, returns that element.
-     * </p>
-     * <p>
-     * Comparisons are performed pairwise with {@link Math#min(double, double)}, so any
-     * {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0} is
-     * treated as smaller than {@code +0.0}.
-     * </p>
+     * Returns the smallest element using {@link Math#min(double, double)}.
+     * Any {@code NaN} produces {@code NaN}, and {@code -0.0} sorts before {@code +0.0}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -470,16 +462,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     public abstract double min() throws NoSuchElementException;
 
     /**
-     * Returns the maximum double value in this tuple.
-     * <p>
-     * This method finds and returns the largest double value among all elements
-     * in the tuple. For tuples with a single element, returns that element.
-     * </p>
-     * <p>
-     * Comparisons are performed pairwise with {@link Math#max(double, double)}, so any
-     * {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0} is
-     * treated as larger than {@code -0.0}.
-     * </p>
+     * Returns the largest element using {@link Math#max(double, double)}.
+     * Any {@code NaN} produces {@code NaN}, and {@code +0.0} sorts after {@code -0.0}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -570,16 +554,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * contains {@code -Infinity}.
      * </p>
      * <p>
-     * The mean divides the total that {@link #sum()} computes, except that once an element or the running total
-     * reaches {@code 2^960} the exact total is divided before rounding, so the mean is not reported as infinity
-     * merely because the total overflows: {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE)} has a
-     * {@code sum()} of {@code Infinity} but its {@code average()} contains {@code Double.MAX_VALUE}. Otherwise the
-     * mean is no more exact or order-independent than {@code sum()}; {@code DoubleTuple.of(1e16, 1.0, -1e16).average()}
-     * contains {@code 0.3333333333333333}. For arities two and above, averaging only negative zeros produces a mean
-     * of {@code +0.0}. When the total is negative and the mean underflows to zero, the result is {@code -0.0}, as in
-     * {@code DoubleTuple.of(-Double.MIN_VALUE, 0.0).average().getAsDouble()} and
-     * {@code DoubleTuple.of(-1.0, -Double.MIN_VALUE, 1.0).average().getAsDouble()}, whose total is
-     * {@code -Double.MIN_VALUE}.
+     * For finite inputs, the mean normally divides {@link #sum()} by the tuple's arity.
+     * As with {@code sum()}, rounding can depend on the order of the elements.
+     * If the magnitude of an element or the running total reaches {@code 2^960}, the exact
+     * total is divided before rounding. This keeps the mean finite even when the sum overflows.
+     * For example, {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).average()}
+     * contains {@code Double.MAX_VALUE}.
+     * </p>
+     * <p>
+     * Averaging two or more negative zeros yields {@code +0.0}. A negative total that
+     * underflows to zero on division yields {@code -0.0}, as in
+     * {@code DoubleTuple.of(-Double.MIN_VALUE, 0.0).average().getAsDouble()}.
      * </p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -966,36 +951,66 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     private static double exactFiniteResult(final double[] values, final int divisor) {
-        // All finite doubles are integer multiples of Double.MIN_VALUE. Accumulating in those units
-        // needs at most 2,102 bits for nine values and avoids high-precision decimal division.
-        BigInteger total = BigInteger.ZERO;
+        // Use the smallest nonzero operand's ulp as a common unit. Using Double.MIN_VALUE
+        // unconditionally can add over 2,000 trailing zero bits to every intermediate sum.
+        int minExponent = Double.MAX_EXPONENT;
+        int maxExponent = Double.MIN_EXPONENT;
 
         for (final double value : values) {
-            if (value != 0) {
-                // Subnormals use the same exponent as the smallest normal, without the implicit leading bit.
+            if (value != 0d) {
+                // Subnormals and the smallest normal numbers share the same ulp.
                 final int exponent = Math.max(Double.MIN_EXPONENT, Math.getExponent(value));
-                final long significand = (long) Math.scalb(value, Double.PRECISION - 1 - exponent);
-                total = total.add(BigInteger.valueOf(significand).shiftLeft(exponent - Double.MIN_EXPONENT));
+                minExponent = Math.min(minExponent, exponent);
+                maxExponent = Math.max(maxExponent, exponent);
             }
         }
 
-        // Keep the leading 63 bits. Even after division by nine, a truncated total has enough
-        // bits to place the rounding midpoint inside this prefix. The tail can only break a tie.
+        // Nine 53-bit significands fit in a signed long even after alignment by six bits.
+        // Only huge totals or operands reach this method, so with such a narrow exponent
+        // range the final power-of-two scaling cannot underflow and round a second time.
+        if (maxExponent - minExponent <= 6) {
+            final int scale = minExponent - (Double.PRECISION - 1);
+            final double factor = Math.scalb(1d, -scale);
+            long total = 0;
+
+            for (final double value : values) {
+                total += (long) (value * factor);
+            }
+
+            return Math.scalb(IntegralMean.of(total, divisor), scale);
+        }
+
+        BigInteger total = BigInteger.ZERO;
+
+        for (final double value : values) {
+            if (value != 0d) {
+                final int exponent = Math.max(Double.MIN_EXPONENT, Math.getExponent(value));
+                final long significand = (long) Math.scalb(value, Double.PRECISION - 1 - exponent);
+                total = total.add(BigInteger.valueOf(significand).shiftLeft(exponent - minExponent));
+            }
+        }
+
+        return roundExactTotal(total, minExponent, divisor);
+    }
+
+    private static double roundExactTotal(final BigInteger total, final int minExponent, final int divisor) {
+        // Keep up to 63 leading bits. A negative shift pads a short total after cancellation
+        // to retain fractional bits during division, stopping at the Double.MIN_VALUE unit.
         final BigInteger magnitude = total.abs();
-        final int shift = Math.max(0, magnitude.bitLength() - (Long.SIZE - 1));
+        final int shift = Math.max(Double.MIN_EXPONENT - minExponent, magnitude.bitLength() - (Long.SIZE - 1));
         final long head = magnitude.shiftRight(shift).longValue();
 
         // One step represents one ulp of the result, or one Double.MIN_VALUE for subnormals.
-        // Divide before rounding so an overflowing sum can still have a finite mean.
+        // Even after division by nine, any discarded tail can only break a rounding tie.
         final int dropped = Math.max(0, Long.SIZE - Long.numberOfLeadingZeros(head / divisor) - Double.PRECISION);
         final long step = (long) divisor << dropped;
         final long whole = head / step;
         final long twiceRemainder = (head % step) * 2;
-        final boolean roundUp = twiceRemainder > step || (twiceRemainder == step && ((whole & 1L) != 0 || (shift != 0 && magnitude.getLowestSetBit() < shift)));
+        final boolean roundUp = twiceRemainder > step || (twiceRemainder == step && ((whole & 1L) != 0 || (shift > 0 && magnitude.getLowestSetBit() < shift)));
         final double rounded = roundUp ? whole + 1 : whole;
 
         // Negate after conversion to preserve -0.0 if a negative mean underflows.
-        return Math.scalb(total.signum() < 0 ? -rounded : rounded, shift + dropped + Double.MIN_EXPONENT - (Double.PRECISION - 1));
+        return Math.scalb(total.signum() < 0 ? -rounded : rounded, shift + dropped + minExponent - (Double.PRECISION - 1));
     }
 
     // Mix Double.hashCode via a 32-bit bijection (Murmur3 avalanche step) so even-arity tuples do not
@@ -1015,6 +1030,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         return Double.doubleToRawLongBits(a) == Double.doubleToRawLongBits(b) || (Double.isNaN(a) && Double.isNaN(b));
     }
 
+    // Recover the part lost when rounding sum + value to next. Subtracting next from
+    // the larger-magnitude operand first keeps the subtraction exact for finite sums.
     static double roundoff(final double sum, final double value, final double next) {
         return Math.abs(sum) >= Math.abs(value) ? (sum - next) + value : (value - next) + sum;
     }
@@ -1784,13 +1801,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the two elements.
-         * If either element is {@code NaN} the result is {@code NaN}.
-         * <p>
-         * The total is computed as in {@link #sum()} and halved, except that a total that overflows is halved exactly
-         * before rounding: {@code DoubleTuple.of(15.9, 29.7).average()} contains {@code 22.8}, and
-         * {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).average()} contains {@code Double.MAX_VALUE}.
-         * </p>
+         * Returns the arithmetic mean of both elements. A {@code NaN} input or two opposite
+         * infinities yield {@code NaN}. Two negative zeros yield {@code +0.0} here and
+         * {@code -0.0} from {@link #median()}.
+         *
+         * <p>If adding two finite values overflows, the operands are halved before addition.
+         * For example, {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).average()}
+         * contains {@code Double.MAX_VALUE}.</p>
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1813,7 +1830,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this pair: the arithmetic mean of both elements.
+         * Returns the arithmetic mean of both elements, preserving {@code -0.0} when
+         * both elements are negative zero. In that case {@link #average()} contains {@code +0.0}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1822,9 +1840,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * DoubleTuple.of(-5.0, 5.0).median();   // 0.0
          * }</pre>
          *
-         * @return the arithmetic mean of {@code _1} and {@code _2}, computed as {@code (_1 + _2) / 2d}
-         *         and falling back to {@code _1 / 2d + _2 / 2d} only when that sum of two finite values
-         *         overflows to infinity
+         * @return the midpoint of {@code _1} and {@code _2}, avoiding overflow for finite
+         *         inputs and returning {@code NaN} for opposite infinities or any {@code NaN} input
          * @see #lowerMedian()
          */
         @Override
@@ -2630,7 +2647,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            final int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
             return 31 * result + elementHash(_3);
         }
 
@@ -2870,15 +2887,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this quadruple: the overflow-safe arithmetic mean of the
-         * two middle elements under {@link Double#compare(double, double)} ordering ({@code NaN} largest,
-         * {@code -0.0} before {@code 0.0}). Opposite infinities ({@code +Infinity} and {@code -Infinity})
-         * yield {@code NaN}; see {@link DoubleTuple#median()}.
+         * Returns the overflow-safe mean of the two middle values in
+         * {@link Double#compare(double, double)} order. If those values are opposite
+         * infinities, the result is {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * DoubleTuple.of(1.0, 2.0, 3.0, 4.0).median();   // 2.5
          * DoubleTuple.of(4.0, 1.0, 3.0, 2.0).median();   // 2.5
+         * DoubleTuple.of(Double.NEGATIVE_INFINITY, 2.0, 3.0, Double.POSITIVE_INFINITY).median();   // 2.5
          * }</pre>
          *
          * @return the arithmetic mean of the two middle values
@@ -3639,7 +3656,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * Returns the statistical median of this 6-element tuple as a {@code double}:
          * the overflow-safe arithmetic mean of the two middle values when the six elements are sorted
          * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
-         * Opposite infinities ({@code +Infinity} and {@code -Infinity}) yield {@code NaN}; see {@link DoubleTuple#median()}.
+         * If the middle values are opposite infinities, the result is {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -4489,7 +4506,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * Returns the statistical median of this 8-element tuple as a {@code double}:
          * the overflow-safe arithmetic mean of the two middle values when the eight elements are sorted
          * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
-         * Opposite infinities ({@code +Infinity} and {@code -Infinity}) yield {@code NaN}; see {@link DoubleTuple#median()}.
+         * If the middle values are opposite infinities, the result is {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code

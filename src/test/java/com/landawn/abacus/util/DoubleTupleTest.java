@@ -1295,7 +1295,7 @@ class DoubleTupleTest {
         }
 
         @Test
-        void median_ofOppositeInfinitiesIsNaN() {
+        void median_usesTheMiddlePairWhenInfinitiesArePresent() {
             // notable because min() and max() are themselves NOT NaN here -- unlike a tuple that
             // actually contains NaN, where min()/max() propagate it (see the test below)
             final DoubleTuple.DoubleTuple2 t = DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY);
@@ -1306,6 +1306,8 @@ class DoubleTupleTest {
 
             assertTrue(Double
                     .isNaN(DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).median()));
+
+            assertEquals(2.5d, DoubleTuple.of(Double.NEGATIVE_INFINITY, 2d, 3d, Double.POSITIVE_INFINITY).median());
         }
 
         @Test
@@ -4051,6 +4053,40 @@ class DoubleTupleTest {
                     assertEquals(lower, tuple.lowerMedian());
                     assertEquals(median, tuple.median());
                 });
+            }
+        }
+
+        @Test
+        void exactSumAndAverageRetainTheLastBitAfterCancellation() {
+            for (final double sign : new double[] { 1d, -1d }) {
+                final double max = sign * Double.MAX_VALUE;
+
+                // Span both sides of the six-bit alignment limit. At the smallest
+                // exponents the residual can round to signed zero after division.
+                for (final int exponent : new int[] { 1023, 1017, 1016, 0, -1020, -1021, -1022 }) {
+                    final double value = Math.scalb(1.5d * sign, exponent);
+                    final double adjacent = Math.nextAfter(value, 0d);
+                    final double residual = value - adjacent;
+                    final DoubleTuple<?> tuple = DoubleTuple.of(max, value, -max, -adjacent, -0d);
+
+                    assertEquals(residual, tuple.sum());
+                    assertEquals(residual / 5d, tuple.average().getAsDouble());
+                    assertEquals(residual / 5d, tuple.reversed().average().getAsDouble());
+                }
+            }
+        }
+
+        @Test
+        void exactMeanDividesBeforeRoundingTheAlignedTotal() {
+            for (final double sign : new double[] { 1d, -1d }) {
+                final double max = sign * Double.MAX_VALUE;
+                final double part = max / 64d;
+                final DoubleTuple<?> tuple = DoubleTuple.of(max, max, max, max, max, max, max, max, part);
+
+                // The total is exactly 513 parts, so the mean is 57 parts. Rounding
+                // the aligned integer total to double before division loses one ulp.
+                assertEquals(sign * Double.POSITIVE_INFINITY, tuple.sum());
+                assertEquals(57d * part, tuple.average().getAsDouble());
             }
         }
 

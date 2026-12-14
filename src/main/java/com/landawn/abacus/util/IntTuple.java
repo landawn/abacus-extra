@@ -814,7 +814,8 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     }
 
     /**
-     * Returns a content-based hash code consistent with {@link #equals(Object)}.
+     * Returns the same hash code as {@link java.util.Arrays#hashCode(int[])} applied to
+     * the elements in tuple order, without allocating an array. An empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code

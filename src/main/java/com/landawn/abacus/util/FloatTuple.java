@@ -453,16 +453,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * Returns the minimum float value in this tuple.
-     * <p>
-     * This method finds and returns the smallest float value among all elements
-     * in the tuple. For tuples with a single element, returns that element.
-     * </p>
-     * <p>
-     * Comparisons are performed pairwise with {@link Math#min(float, float)}, so any
-     * {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0f} is
-     * treated as smaller than {@code +0.0f}.
-     * </p>
+     * Returns the smallest element using {@link Math#min(float, float)}.
+     * Any {@code NaN} produces {@code NaN}, and {@code -0.0f} sorts before {@code +0.0f}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -489,16 +481,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     public abstract float min() throws NoSuchElementException;
 
     /**
-     * Returns the maximum float value in this tuple.
-     * <p>
-     * This method finds and returns the largest float value among all elements
-     * in the tuple. For tuples with a single element, returns that element.
-     * </p>
-     * <p>
-     * Comparisons are performed pairwise with {@link Math#max(float, float)}, so any
-     * {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0f} is
-     * treated as larger than {@code -0.0f}.
-     * </p>
+     * Returns the largest element using {@link Math#max(float, float)}.
+     * Any {@code NaN} produces {@code NaN}, and {@code +0.0f} sorts after {@code -0.0f}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1710,8 +1694,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the two elements.
-         * If either element is {@code NaN} the result is {@code NaN}.
+         * Returns the sum of the two elements rounded to a {@code float}. A {@code NaN}
+         * input or two opposite infinities yield {@code NaN}. Two negative zeros yield
+         * {@code +0.0f}. Use {@link #sumToDouble()} for a wider result.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1748,8 +1733,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the two elements as an {@code OptionalDouble}.
-         * If either element is {@code NaN} the result is {@code NaN}.
+         * Returns the arithmetic mean of the two elements using {@link #sumToDouble()}.
+         * A {@code NaN} input or two opposite infinities yield {@code NaN}. Two negative
+         * zeros yield {@code +0.0} here and {@code -0.0} from {@link #median()}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1774,8 +1760,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this pair: the arithmetic mean of both elements as a
-         * {@code double}.
+         * Returns the arithmetic mean of both elements, preserving {@code -0.0} when
+         * both elements are negative zero. In that case {@link #average()} contains {@code +0.0}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -2342,7 +2328,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            return lowerMedian();
+            // FloatingMedian already returns the selected value as a double. Narrow only in lowerMedian().
+            return FloatingMedian.of(_1, _2, _3);
         }
 
         /**
@@ -2366,7 +2353,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) FloatingMedian.of(_1, _2, _3);
+            return (float) median();
         }
 
         /**
@@ -2607,7 +2594,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
+            final int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
             return 31 * result + elementHash(_3);
         }
 
@@ -2864,13 +2851,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this quadruple: the arithmetic mean of the two middle
-         * elements under {@link Float#compare(float, float)} ordering, as a {@code double}.
+         * Returns the mean of the two middle values in {@link Float#compare(float, float)}
+         * order, widening both to {@code double} before addition. If those values are
+         * opposite infinities, the result is {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).median();   // 2.5
          * FloatTuple.of(4.0f, 1.0f, 3.0f, 2.0f).median();   // 2.5
+         * FloatTuple.of(Float.NEGATIVE_INFINITY, 2.0f, 3.0f, Float.POSITIVE_INFINITY).median();   // 2.5
          * }</pre>
          *
          * @return the arithmetic mean of the two middle values as a {@code double}
@@ -3300,7 +3289,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return FloatingMedian.of(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -3318,7 +3307,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) FloatingMedian.of(_1, _2, _3, _4, _5);
+            return (float) median();
         }
 
         /**
@@ -3713,7 +3702,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * Returns the statistical median of this 6-element tuple as a {@code double}:
          * the arithmetic mean of the two middle values when the six elements are sorted
          * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
-         * The mean is IEEE-754 arithmetic, so {@code +Infinity} and {@code -Infinity} middle values yield {@code NaN}; see {@link FloatTuple#median()}.
+         * If the middle values are opposite infinities, the result is {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -4158,7 +4147,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -4176,7 +4165,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7);
+            return (float) median();
         }
 
         /**
@@ -4593,7 +4582,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * Returns the statistical median of this 8-element tuple as a {@code double}:
          * the arithmetic mean of the two middle values when the eight elements are sorted
          * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
-         * The mean is IEEE-754 arithmetic, so {@code +Infinity} and {@code -Infinity} middle values yield {@code NaN}; see {@link FloatTuple#median()}.
+         * If the middle values are opposite infinities, the result is {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -5061,7 +5050,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -5079,7 +5068,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
+            return (float) median();
         }
 
         /**

@@ -680,11 +680,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     public abstract TP reversed();
 
     /**
-     * Checks if this tuple contains the specified short value.
-     * <p>
-     * Returns {@code true} if at least one element of this tuple equals the specified
-     * value, {@code false} otherwise. For an empty tuple, always returns {@code false}.
-     * </p>
+     * Tests whether any element equals {@code value}. An empty tuple returns {@code false}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -712,12 +708,8 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     public abstract boolean contains(short value);
 
     /**
-     * Returns a new array containing all elements of this tuple.
-     * <p>
-     * Creates and returns a new array containing all elements of this tuple in order. Modifications
-     * to the returned array do not affect the tuple, preserving immutability. The
-     * returned array has length equal to the tuple's arity.
-     * </p>
+     * Returns a new array of length {@link #arity()} in tuple order. Changes to the returned
+     * array do not affect this tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -745,12 +737,8 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     public abstract short[] toArray();
 
     /**
-     * Returns a new {@link ShortList} containing all elements of this tuple.
-     * <p>
-     * Converts this tuple to a mutable {@code ShortList} containing all elements
-     * in their original order. The returned list is backed by a fresh array;
-     * modifications to it do not affect this tuple.
-     * </p>
+     * Returns a new mutable {@link ShortList} in tuple order. Changing the list leaves
+     * this tuple and any previously returned lists unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -780,15 +768,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * Performs the given action for each element in this tuple.
-     * <p>
-     * Invokes the action once per element from left to right. Does not modify this
-     * tuple. Primarily used for side effects such as logging, printing, or updating
-     * external state. A {@code null} action results in {@link IllegalArgumentException}.
-     * </p>
-     *
-     * <p>If the action throws, the exception is propagated immediately and the remaining elements
-     * are not visited. An empty tuple invokes no action, but still rejects a {@code null} action.</p>
+     * Invokes {@code action} once per element in tuple order. If the action throws, the exception
+     * propagates immediately and no remaining elements are visited. An empty tuple still checks
+     * for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -824,12 +806,8 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     public abstract <E extends Exception> void forEach(Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a {@link ShortStream} of all elements in this tuple.
-     * <p>
-     * Converts this tuple to a sequential {@code ShortStream} containing all elements
-     * in their original order. This allows using standard stream operations like filter,
-     * map, and reduce on the tuple elements.
-     * </p>
+     * Returns a fresh sequential {@link ShortStream} in tuple order. Each call creates an
+     * independent stream, including after a previous stream has been consumed.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -884,17 +862,8 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     public abstract int hashCode();
 
     /**
-     * Compares this tuple to the specified object for equality.
-     *
-     * <p>Two tuples are considered equal if and only if either:</p>
-     * <ul>
-     *   <li>They are the same object (reference equality), or</li>
-     *   <li>The other object is non-null, is an instance of the exact same runtime class
-     *       (so a {@code ShortTuple2} never equals a {@code ShortTuple3}), and contains
-     *       the same short values in the same order.</li>
-     * </ul>
-     *
-     * <p>This method is consistent with {@link #hashCode()}.</p>
+     * Returns whether {@code obj} is a {@code ShortTuple} of the same arity with equal
+     * elements in the same order. Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code

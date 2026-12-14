@@ -64,30 +64,30 @@ final class IntegralMean {
 
     /**
      * Returns the nearest {@code double} to the exact mean, with ties rounded to even.
-     * Splitting each value as {@code 16 * (x >> 4) + (x & 15)} keeps both sums exact
-     * for up to nine longs, even if the unsplit total would overflow before cancellation.
+     * The sum of the high parts fits in a {@code long} for up to nine inputs, even when
+     * the sum of the inputs wraps several times.
      *
+     * @param wrapped the sum of the inputs using ordinary {@code long} arithmetic
      * @param high the sum of {@code x >> 4} for all inputs
-     * @param low the sum of {@code x & 15} for the same inputs
      * @param count the number of inputs, from one through nine
-     * @return the correctly rounded value of {@code (16 * high + low) / count}
+     * @return the correctly rounded mean
      */
-    static double ofParts(final long high, final long low, final int count) {
-        final long scaled = high + (low >> 4);
-        final long tail = low & 15;
-        final long total = (scaled << 4) | tail;
-
-        if ((total >> 4) == scaled) {
-            return of(total, count);
+    static double ofTuple(final long wrapped, final long high, final int count) {
+        // Each x is 16 * (x >> 4) + (x & 15). Adding at most nine low parts carries
+        // at most eight into the high part. Each wrap changes the difference below by
+        // a multiple of 2^60, leaving the true carry in the low four bits.
+        final long carry = (wrapped >> 4) - high;
+        if ((carry & ~15L) == 0) {
+            return of(wrapped, count);
         }
 
         // The exact total is outside the long range, so even after scaling by 1/16
         // the mean has magnitude >= 2^63 / (9 * 16) > 2^55. Bit 0 is below the rounding
         // bit. Fold any fractional part into it so the conversion rounds only once.
         // Floor division keeps the fraction nonnegative for negative totals too.
+        final long scaled = high + (carry & 15L);
         final long quotient = Math.floorDiv(scaled, count);
-        // Check tail first to skip the 64-bit remainder on 15/16 of overflow totals.
-        final long significand = tail == 0 && scaled % count == 0 ? quotient : quotient | 1L;
+        final long significand = (wrapped & 15L) == 0 && scaled % count == 0 ? quotient : quotient | 1L;
         return significand * 16d;
     }
 

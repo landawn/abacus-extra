@@ -398,19 +398,15 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * Returns the minimum char value in this tuple, compared as unsigned 16-bit code units.
-     * <p>
-     * This method finds and returns the smallest char value among all elements
-     * in the tuple. For tuples with a single element, that element is returned.
-     * Note that {@code 'Z'} (90) is therefore considered less than {@code 'a'} (97).
-     * </p>
+     * Returns the smallest unsigned UTF-16 code unit in this tuple.
+     * The comparison uses numeric values, so {@code 'Z'} (90) precedes {@code 'a'} (97).
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * CharTuple.CharTuple3 t = CharTuple.of('Z', 'A', 'M');
      * char min = t.min();                  // 'A'
      *
-     * // Basic: uppercase precedes lowercase ('Z'=90 < 'a'=97)
+     * // Uppercase ASCII letters sort before lowercase ASCII letters.
      * CharTuple.CharTuple2 t2 = CharTuple.of('Z', 'a');
      * char min2 = t2.min();               // 'Z'
      *
@@ -432,19 +428,15 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public abstract char min() throws NoSuchElementException;
 
     /**
-     * Returns the maximum char value in this tuple, compared as unsigned 16-bit code units.
-     * <p>
-     * This method finds and returns the largest char value among all elements
-     * in the tuple. For tuples with a single element, that element is returned.
-     * Note that {@code 'a'} (97) is therefore considered greater than {@code 'Z'} (90).
-     * </p>
+     * Returns the largest unsigned UTF-16 code unit in this tuple.
+     * The comparison uses numeric values, so {@code 'a'} (97) follows {@code 'Z'} (90).
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * CharTuple.CharTuple3 t = CharTuple.of('Z', 'A', 'M');
      * char max = t.max();                  // 'Z'
      *
-     * // Basic: lowercase chars have higher code units than uppercase
+     * // Lowercase ASCII letters sort after uppercase ASCII letters.
      * CharTuple.CharTuple2 t2 = CharTuple.of('Z', 'a');
      * char max2 = t2.max();               // 'a' (97 > 90)
      *
@@ -621,12 +613,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public abstract TP reversed();
 
     /**
-     * Checks if this tuple contains the specified char value.
-     * <p>
-     * This method performs a linear search through all elements in the tuple to determine
-     * if any element matches the specified value. Returns {@code true} if at least one
-     * element equals the search value, {@code false} otherwise.
-     * </p>
+     * Tests whether any element equals {@code value}. An empty tuple returns {@code false}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -653,12 +640,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public abstract boolean contains(char value);
 
     /**
-     * Returns a new array containing all elements of this tuple.
-     * <p>
-     * Creates and returns a new array containing all elements of this tuple in order. Modifications
-     * to the returned array do not affect the tuple, maintaining immutability. The
-     * returned array has the same length as the tuple's arity.
-     * </p>
+     * Returns a new array of length {@link #arity()} in tuple order. Changes to the returned
+     * array do not affect this tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -688,12 +671,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public abstract char[] toArray();
 
     /**
-     * Returns a new CharList containing all elements of this tuple.
-     * <p>
-     * Converts this tuple to a mutable {@link CharList} containing all elements
-     * in their original order. The returned list is a new instance and modifications
-     * to it do not affect the original tuple. The list size equals the tuple's arity.
-     * </p>
+     * Returns a new mutable {@link CharList} in tuple order. Changing the list leaves
+     * this tuple and any previously returned lists unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -727,16 +706,9 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     }
 
     /**
-     * Performs the given action for each element in this tuple.
-     * <p>
-     * Iterates through all elements in this tuple in order, executing the provided
-     * consumer action for each element. This method is primarily used for side effects
-     * such as logging, printing, or updating external state. Because tuples are immutable,
-     * the iteration does not modify this tuple.
-     * </p>
-     *
-     * <p>If the action throws, the exception is propagated immediately and the remaining elements
-     * are not visited. An empty tuple invokes no action, but still rejects a {@code null} action.</p>
+     * Invokes {@code action} once per element in tuple order. If the action throws, the exception
+     * propagates immediately and no remaining elements are visited. An empty tuple still checks
+     * for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -769,12 +741,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public abstract <E extends Exception> void forEach(Throwables.CharConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a CharStream of all elements in this tuple.
-     * <p>
-     * This method creates a sequential CharStream with all elements from the tuple.
-     * The stream provides a functional programming interface for processing the tuple elements
-     * through operations like filter, map, and reduce.
-     * </p>
+     * Returns a fresh sequential {@link CharStream} in tuple order. Each call creates an
+     * independent stream, including after a previous stream has been consumed.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -838,20 +806,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public abstract int hashCode();
 
     /**
-     * Compares this tuple to the specified object for equality.
-     * <p>
-     * Two tuples are considered equal if and only if:
-     * </p>
-     * <ul>
-     * <li>They are the same object (reference equality), or</li>
-     * <li>They are of the exact same runtime class (e.g., both CharTuple.CharTuple2), and</li>
-     * <li>They contain the same char elements in the same order</li>
-     * </ul>
-     * <p>
-     * Tuples of different arities (e.g., {@code CharTuple2} and {@code CharTuple3}) are never equal,
-     * even if their elements would otherwise match. This method adheres to the general contract
-     * of {@link Object#equals(Object)}.
-     * </p>
+     * Returns whether {@code obj} is a {@code CharTuple} of the same arity with equal
+     * elements in the same order. Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -880,12 +836,14 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public abstract boolean equals(Object obj);
 
     /**
-     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
-     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}. Each {@code char} element is appended directly as its raw, unquoted, unescaped UTF-16 code unit.
+     * Returns {@code "()"} for an empty tuple or {@code "(e1, e2, ...)"} otherwise.
+     * Each {@code char} is appended as a single UTF-16 code unit, without quotes or escaping.
+     * A comma, parenthesis, or line break in the tuple therefore also appears in the result.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * CharTuple.of('A', 'B', 'C').toString();   // returns "(A, B, C)"
+     * CharTuple.of(',', ')').toString();        // returns "(,, ))"
      * CharTuple.of().toString();   // returns "()"
      * }</pre>
      *
@@ -1890,7 +1848,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * CharTuple.CharTuple2 t2 = CharTuple.of('A', 'B');
          * boolean sameHash = (t1.hashCode() == t2.hashCode()); // true
          *
-         * // Different order - different hash
+         * // These two orders give different hash codes.
          * CharTuple.CharTuple2 t3 = CharTuple.of('B', 'A');
          * boolean diffHash = (t1.hashCode() != t3.hashCode()); // true
          * }</pre>
@@ -2440,7 +2398,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * CharTuple.CharTuple3 t2 = CharTuple.of('A', 'B', 'C');
          * boolean sameHash = (t1.hashCode() == t2.hashCode()); // true
          *
-         * // Different order - different hash
+         * // These two orders give different hash codes.
          * CharTuple.CharTuple3 t3 = CharTuple.of('C', 'B', 'A');
          * boolean diffHash = (t1.hashCode() != t3.hashCode()); // true
          * }</pre>
@@ -2858,7 +2816,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
-         * // Edge: different element order produces different hashCode
+         * // These two orders give different hash codes.
          * CharTuple.CharTuple4 t3 = CharTuple.of('D', 'C', 'B', 'A');
          * int h3 = t3.hashCode();              // returns 3015807
          *
@@ -3286,7 +3244,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
-         * // Edge: different element order produces different hashCode
+         * // These two orders give different hash codes.
          * CharTuple.CharTuple5 t3 = CharTuple.of('E', 'D', 'C', 'B', 'A');
          * int h3 = t3.hashCode();              // returns 94444386
          *
@@ -3719,7 +3677,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
-         * // Edge: different element order produces different hashCode
+         * // These two orders give different hash codes.
          * CharTuple.CharTuple6 t3 = CharTuple.of('F', 'E', 'D', 'C', 'B', 'A');
          * int h3 = t3.hashCode();              // returns -1337607810
          *
@@ -4159,7 +4117,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
-         * // Edge: different element order produces different hashCode
+         * // These two orders give different hash codes.
          * CharTuple.CharTuple7 t3 = CharTuple.of('G', 'F', 'E', 'D', 'C', 'B', 'A');
          * int h3 = t3.hashCode();              // returns -1894049245
          *
@@ -4607,7 +4565,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
-         * // Edge: different element order produces different hashCode
+         * // These two orders give different hash codes.
          * CharTuple.CharTuple8 t3 = CharTuple.of('H', 'G', 'F', 'E', 'D', 'C', 'B', 'A');
          * int h3 = t3.hashCode();              // returns -221054211
          *
@@ -5062,7 +5020,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * // Basic: tuple equals -> hashCode equals
          * assert t1.hashCode() == t2.hashCode(); // true
          *
-         * // Edge: different element order produces different hashCode
+         * // These two orders give different hash codes.
          * CharTuple.CharTuple9 t3 = CharTuple.of('I', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A');
          * int h3 = t3.hashCode();              // returns -1705270172
          *

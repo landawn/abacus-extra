@@ -20,12 +20,14 @@ import com.landawn.abacus.util.u.Optional;
 /**
  * The sealed base class for immutable tuples of primitive values.
  *
- * <p>Each of the eight primitive families has a nested class for every {@link #arity() arity}
- * from zero through nine (arities eight and nine and the {@code from(...)} array factories are
- * deprecated in favor of named record/class types and explicit {@code of(...)} factories).
- * Use a family factory such as {@link IntTuple#of(int, int) IntTuple.of(1, 2)}
- * to create a tuple. Nonempty tuples expose their elements as public final fields such as
+ * <p>Each primitive family has a nested class for every {@link #arity() arity} from zero
+ * through nine. Use a factory such as {@link IntTuple#of(int, int) IntTuple.of(1, 2)}.
+ * Nonempty tuples expose their elements as public final fields such as
  * {@link IntTuple.IntTuple2#_1 _1} and {@link IntTuple.IntTuple2#_2 _2}.</p>
+ *
+ * <p>The array factories named {@code from} are deprecated. Prefer {@code of(...)} when
+ * the number of elements is known. The eight- and nine-element types and their factories
+ * are also deprecated in favor of records or classes with named components.</p>
  *
  * <p>Use {@code PrimitiveTuple<?>} to work with tuples from different families.
  * {@link #reversed()} preserves the primitive type and arity. Empty and single-element
@@ -38,11 +40,20 @@ import com.landawn.abacus.util.u.Optional;
  * assert !tuple.equals(LongTuple.of(1L, 2L));
  * }</pre>
  *
- * <h2>Whole-tuple operations</h2>
+ * <h2>Working with callbacks</h2>
  * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
  * {@link #filter(Throwables.Predicate) filter} pass the tuple to the callback exactly once,
- * even when the tuple is empty. {@link #toOptional()} always returns a present optional.
- * Pairs and triples also provide overloads that pass each primitive value as a separate argument.</p>
+ * even when the tuple is empty. Pairs and triples also provide overloads that pass the
+ * primitive values as separate arguments. Each family's {@code forEach} visits the individual
+ * values in order and makes no calls for an empty tuple.</p>
+ *
+ * <pre>{@code
+ * IntTuple.IntTuple2 pair = IntTuple.of(3, 5);
+ * int total = pair.map(t -> t.sum());
+ * int difference = pair.map((a, b) -> b - a);
+ * assert total == 8 && difference == 2;
+ * assert IntTuple.of().toOptional().isPresent();
+ * }</pre>
  *
  * <h2>Equality and string representation</h2>
  * <p>Tuples are equal when they have the same primitive type, arity, and values in the same order.

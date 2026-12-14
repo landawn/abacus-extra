@@ -1068,12 +1068,30 @@ class FloatTupleTest {
         }
 
         @Test
-        void median_ofOppositeInfinitiesIsNaN() {
+        void median_usesTheMiddlePairWhenInfinitiesArePresent() {
             final FloatTuple.FloatTuple2 t = FloatTuple.of(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY);
             assertEquals(Float.NEGATIVE_INFINITY, t.min());
             assertEquals(Float.POSITIVE_INFINITY, t.max());
             assertTrue(Double.isNaN(t.median()));
             assertEquals(Float.NEGATIVE_INFINITY, t.lowerMedian());
+
+            assertEquals(2.5d, FloatTuple.of(Float.NEGATIVE_INFINITY, 2f, 3f, Float.POSITIVE_INFINITY).median());
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = { 3, 5, 7, 9 })
+        void oddMedianWidensTheSelectedFloatExactly(final int arity) {
+            final float[] values = new float[arity];
+            java.util.Arrays.fill(values, 0, arity / 2, Float.NEGATIVE_INFINITY);
+            java.util.Arrays.fill(values, arity / 2, arity - 1, Float.NaN);
+
+            for (final float middle : new float[] { -Float.MIN_VALUE, -0f, 0f, Float.MIN_VALUE, Float.MAX_VALUE, Float.POSITIVE_INFINITY, Float.NaN }) {
+                values[arity - 1] = middle;
+                final FloatTuple<?> tuple = FloatTuple.from(values);
+
+                assertEquals((double) middle, tuple.median());
+                assertEquals(middle, tuple.lowerMedian());
+            }
         }
 
         @Test

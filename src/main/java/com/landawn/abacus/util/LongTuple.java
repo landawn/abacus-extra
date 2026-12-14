@@ -536,7 +536,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <p>The result is the nearest {@code double} to the exact mean, with ties rounded to even.
      * Reordering the elements does not affect the result, even when a partial sum overflows
-     * {@code long}. The calculation does not use the wrapping result of {@link #sum()}.</p>
+     * {@code long}. The mean uses the exact total even if {@link #sum()} wraps.</p>
      *
      * <p>For example, the mean of {@link Long#MIN_VALUE} and {@link Long#MAX_VALUE} is
      * {@code -0.5}. Converting the operands to {@code double} before adding them would
@@ -832,7 +832,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * Returns a content-based hash code consistent with {@link #equals(Object)}.
+     * Returns the same hash code as {@link java.util.Arrays#hashCode(long[])} applied to
+     * the elements in tuple order, without allocating an array. An empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -2109,11 +2110,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            // For arities 3 through 9, split x into 16 * (x >> 4) + (x & 15). Both partial
-            // totals fit in a long, so IntegralMean can round once even after cancellation.
+            // For arities 3 through 9 the high parts let IntegralMean recover any overflow in sum().
             final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4);
-            final long low = (_1 & 15) + (_2 & 15) + (_3 & 15);
-            return OptionalDouble.of(IntegralMean.ofParts(high, low, 3));
+            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 3));
         }
 
         /**
@@ -2631,8 +2630,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4);
-            final long low = (_1 & 15) + (_2 & 15) + (_3 & 15) + (_4 & 15);
-            return OptionalDouble.of(IntegralMean.ofParts(high, low, 4));
+            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 4));
         }
 
         /**
@@ -3038,8 +3036,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4);
-            final long low = (_1 & 15) + (_2 & 15) + (_3 & 15) + (_4 & 15) + (_5 & 15);
-            return OptionalDouble.of(IntegralMean.ofParts(high, low, 5));
+            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 5));
         }
 
         /**
@@ -3451,8 +3448,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4) + (_6 >> 4);
-            final long low = (_1 & 15) + (_2 & 15) + (_3 & 15) + (_4 & 15) + (_5 & 15) + (_6 & 15);
-            return OptionalDouble.of(IntegralMean.ofParts(high, low, 6));
+            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 6));
         }
 
         /**
@@ -3853,8 +3849,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4) + (_6 >> 4) + (_7 >> 4);
-            final long low = (_1 & 15) + (_2 & 15) + (_3 & 15) + (_4 & 15) + (_5 & 15) + (_6 & 15) + (_7 & 15);
-            return OptionalDouble.of(IntegralMean.ofParts(high, low, 7));
+            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 7));
         }
 
         /**
@@ -4230,8 +4225,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4) + (_6 >> 4) + (_7 >> 4) + (_8 >> 4);
-            final long low = (_1 & 15) + (_2 & 15) + (_3 & 15) + (_4 & 15) + (_5 & 15) + (_6 & 15) + (_7 & 15) + (_8 & 15);
-            return OptionalDouble.of(IntegralMean.ofParts(high, low, 8));
+            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 8));
         }
 
         /**
@@ -4615,8 +4609,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public OptionalDouble average() {
             final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4) + (_6 >> 4) + (_7 >> 4) + (_8 >> 4) + (_9 >> 4);
-            final long low = (_1 & 15) + (_2 & 15) + (_3 & 15) + (_4 & 15) + (_5 & 15) + (_6 & 15) + (_7 & 15) + (_8 & 15) + (_9 & 15);
-            return OptionalDouble.of(IntegralMean.ofParts(high, low, 9));
+            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 9));
         }
 
         /**

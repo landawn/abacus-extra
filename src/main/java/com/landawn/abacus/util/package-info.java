@@ -55,11 +55,13 @@
  * <h2>Mutation and ownership</h2>
  * <ul>
  *   <li>Array operations named {@code map}, {@code mapToXxx}, {@code reshape}, {@code flatten},
- *       {@code zip}, or {@code toXxx} return a result array without modifying the supplied array.
- *       Empty results may use a shared empty-array constant. The {@code updateAll} and
- *       {@code replaceIf} methods write each change immediately. The {@code mutateViaFlatArray}
- *       methods pass a temporary array to the action and copy its contents back only after the
- *       action returns normally. A failure during copying can leave earlier writes in place.</li>
+ *       {@code zip}, or {@code toXxx} return a result array without writing to the input slots.
+ *       Empty results may use a shared empty-array constant.</li>
+ *   <li>{@code updateAll} and {@code replaceIf} write each change immediately. A shared row
+ *       can therefore be updated more than once. For a nonempty outer array, {@code mutateViaFlatArray}
+ *       passes a flat array to the action and copies its contents back only after the action returns
+ *       normally. Each occurrence of a shared row has its own range in the flat array. The last
+ *       copy to that row wins. A failure during copying can leave earlier writes in place.</li>
  *   <li>Object-array transformations do not defensively copy the element objects. Callbacks receive
  *       the original references and may mutate those objects; callback side effects are not rolled
  *       back if a later invocation throws.</li>
@@ -68,13 +70,14 @@
  *       make a defensive copy. Use
  *       {@link com.landawn.abacus.util.ImmutableIntArray#copyOf(int[], int, int) copyOf(array, from, to)}
  *       to snapshot a range without copying the whole array first.
- *       {@link com.landawn.abacus.util.ImmutableIntArray#toArray() toArray} copies all elements,
- *       while {@link com.landawn.abacus.util.ImmutableIntArray#copyOfRange(int, int) copyOfRange}
+ *       {@link com.landawn.abacus.util.ImmutableIntArray#toArray() toArray} and
+ *       {@link com.landawn.abacus.util.ImmutableIntArray#toList() toList} copy all elements.
+ *       {@link com.landawn.abacus.util.ImmutableIntArray#copyOfRange(int, int) copyOfRange}
  *       and {@link com.landawn.abacus.util.ImmutableIntArray#subArray(int, int) subArray} copy
- *       the selected range (even for the full range; an empty {@code subArray} returns the shared
- *       empty instance).
+ *       the selected range, even when it covers the full array. An empty {@code subArray}
+ *       returns the shared empty instance.
  *       {@link com.landawn.abacus.util.ImmutableIntArray#unsafeWrap(int[]) ImmutableIntArray.unsafeWrap}
- *       retains the supplied array, so later external changes remain observable.</li>
+ *       retains a nonempty source array. External changes can affect traversal, equality and hashing.</li>
  *   <li>Primitive tuples are immutable. Modifying the result of {@code toArray()} leaves the tuple
  *       unchanged. Point records retain their object payloads by reference. A mutable payload
  *       can change the point's equality and hash code.</li>

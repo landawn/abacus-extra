@@ -31,8 +31,9 @@ final class FloatingMedian {
     static double midpoint(final double first, final double second) {
         final double sum = first + second;
 
-        // Halving first avoids overflow but can lose subnormals. Use it only for an overflowing finite pair.
-        return Double.isInfinite(sum) && Double.isFinite(first) && Double.isFinite(second) ? first / 2d + second / 2d : sum / 2d;
+        // Halve first only for an infinite sum. This recovers finite overflow and
+        // leaves actual infinities unchanged. Adding first preserves tiny operands.
+        return Double.isInfinite(sum) ? first / 2d + second / 2d : sum / 2d;
     }
 
     // Reversing the magnitude bits of negatives puts -0 just before +0 in signed long

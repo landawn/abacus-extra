@@ -67,9 +67,10 @@ import com.landawn.abacus.annotation.MayReturnNull;
  * compare by identity. If a payload uses its contents for equality, keep those contents stable
  * while the point is a map key or set member. Use the point itself as the key. Two unequal
  * points can have the same hash code. The hash mixes each axis separately to reduce collisions
- * on regularly spaced grids with a constant payload. It also folds high bits of the combined
- * hash into the low bits used to select buckets in power-of-two tables. Hash codes are intended
- * for in-memory lookups and may change between library versions.</p>
+ * on regularly spaced grids with a constant payload. For both coordinates and payloads,
+ * primitive {@code long} and {@code double} values are mixed before folding them into
+ * 32 bits. This also helps distribute different measurements at the same location.
+ * Hash codes are intended for in-memory lookups and may change between library versions.</p>
  *
  * <pre>{@code
  * int[] samples = {1, 2};
@@ -103,11 +104,19 @@ public final class Points {
     }
 
     private static int pointHash(final int x, final int y, final int valueHash) {
-        return finishHash(X_PRIME * spread(x) + Y_PRIME * spread(y) + valueHash);
+        return combine(spread(x), spread(y), valueHash);
     }
 
     private static int pointHash(final int x, final int y, final int z, final int valueHash) {
-        return finishHash(X_PRIME * spread(x) + Y_PRIME * spread(y) + Z_PRIME * spread(z) + valueHash);
+        return combine(spread(x), spread(y), spread(z), valueHash);
+    }
+
+    private static int combine(final int xHash, final int yHash, final int valueHash) {
+        return finishHash(X_PRIME * xHash + Y_PRIME * yHash + valueHash);
+    }
+
+    private static int combine(final int xHash, final int yHash, final int zHash, final int valueHash) {
+        return finishHash(X_PRIME * xHash + Y_PRIME * yHash + Z_PRIME * zHash + valueHash);
     }
 
     // Power-of-two strides can still leave up to 15 low bits fixed after the axis mix.
@@ -116,27 +125,33 @@ public final class Points {
         return hash ^ (hash >>> 15);
     }
 
-    private static int coordinateHash(final long coordinate) {
-        // Long.hashCode alone folds -1 and 0 together. Mix the high bits first using one round of MurmurHash3's finalizer.
-        final long mixed = (coordinate ^ (coordinate >>> 33)) * 0xff51afd7ed558ccdL;
-        return Long.hashCode(mixed);
+    private static int componentHash(final long bits) {
+        // Folding first loses repeated 32-bit halves entirely and maps -1 and 0 to the same hash.
+        // The first XOR can itself cancel fields spaced 33 bits apart. Use both multiplications
+        // from MurmurHash3's finalizer before folding, so payloads get the same mixing as axes.
+        final long mixed = (bits ^ (bits >>> 33)) * 0xff51afd7ed558ccdL;
+        return Long.hashCode((mixed ^ (mixed >>> 33)) * 0xc4ceb9fe1a85ec53L);
+    }
+
+    private static int componentHash(final double value) {
+        // Canonicalize NaNs for hashing while preserving the distinction between signed zeros.
+        return componentHash(Double.doubleToLongBits(value));
     }
 
     private static int pointHash(final long x, final long y, final int valueHash) {
-        return pointHash(coordinateHash(x), coordinateHash(y), valueHash);
+        return combine(componentHash(x), componentHash(y), valueHash);
     }
 
     private static int pointHash(final long x, final long y, final long z, final int valueHash) {
-        return pointHash(coordinateHash(x), coordinateHash(y), coordinateHash(z), valueHash);
+        return combine(componentHash(x), componentHash(y), componentHash(z), valueHash);
     }
 
-    // Canonicalize NaNs for hashing while preserving the distinction between signed zeros.
     private static int pointHash(final double x, final double y, final int valueHash) {
-        return pointHash(Double.doubleToLongBits(x), Double.doubleToLongBits(y), valueHash);
+        return combine(componentHash(x), componentHash(y), valueHash);
     }
 
     private static int pointHash(final double x, final double y, final double z, final int valueHash) {
-        return pointHash(Double.doubleToLongBits(x), Double.doubleToLongBits(y), Double.doubleToLongBits(z), valueHash);
+        return combine(componentHash(x), componentHash(y), componentHash(z), valueHash);
     }
 
     /**
@@ -336,7 +351,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, Long.hashCode(value));
+                return pointHash(x, y, componentHash(value));
             }
         }
 
@@ -401,7 +416,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, Double.hashCode(value));
+                return pointHash(x, y, componentHash(value));
             }
         }
 
@@ -647,7 +662,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, Long.hashCode(value));
+                return pointHash(x, y, componentHash(value));
             }
         }
 
@@ -712,7 +727,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, Double.hashCode(value));
+                return pointHash(x, y, componentHash(value));
             }
         }
 
@@ -958,7 +973,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, Long.hashCode(value));
+                return pointHash(x, y, componentHash(value));
             }
         }
 
@@ -1023,7 +1038,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, Double.hashCode(value));
+                return pointHash(x, y, componentHash(value));
             }
         }
 
@@ -1279,7 +1294,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, Long.hashCode(value));
+                return pointHash(x, y, componentHash(value));
             }
         }
 
@@ -1343,7 +1358,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, Double.hashCode(value));
+                return pointHash(x, y, componentHash(value));
             }
         }
 
@@ -1616,7 +1631,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, z, Long.hashCode(value));
+                return pointHash(x, y, z, componentHash(value));
             }
         }
 
@@ -1682,7 +1697,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, z, Double.hashCode(value));
+                return pointHash(x, y, z, componentHash(value));
             }
         }
 
@@ -1938,7 +1953,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, z, Long.hashCode(value));
+                return pointHash(x, y, z, componentHash(value));
             }
         }
 
@@ -2004,7 +2019,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, z, Double.hashCode(value));
+                return pointHash(x, y, z, componentHash(value));
             }
         }
 
@@ -2259,7 +2274,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, z, Long.hashCode(value));
+                return pointHash(x, y, z, componentHash(value));
             }
         }
 
@@ -2325,7 +2340,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, z, Double.hashCode(value));
+                return pointHash(x, y, z, componentHash(value));
             }
         }
 
@@ -2587,7 +2602,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, z, Long.hashCode(value));
+                return pointHash(x, y, z, componentHash(value));
             }
         }
 
@@ -2653,7 +2668,7 @@ public final class Points {
 
             @Override
             public final int hashCode() {
-                return pointHash(x, y, z, Double.hashCode(value));
+                return pointHash(x, y, z, componentHash(value));
             }
         }
 

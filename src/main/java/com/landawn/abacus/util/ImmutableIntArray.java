@@ -29,8 +29,8 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * Use it only when the caller can prevent writes for the lifetime of the wrapper.
  * External writes can change equality, hash codes, and the values seen during traversal.</p>
  *
- * <p>{@link #stream()} reads from the backing array. Use {@link #toArray()} for an independent
- * copy of all elements or {@link #copyOfRange(int, int)} for a selected range.
+ * <p>{@link #stream()} reads from the backing array. Use {@link #toArray()} or {@link #toList()}
+ * for an independent mutable copy of all elements, or {@link #copyOfRange(int, int)} for a selected range.
  * {@link #subArray(int, int)} wraps a copied range in another read-only instance.</p>
  *
  * <p>This class is annotated with {@link Beta @Beta} and its API may evolve in future releases.</p>
@@ -134,9 +134,10 @@ public final class ImmutableIntArray implements Immutable {
      * array.get(1);   // returns 99  (shared backing array - not a copy!)
      * }</pre>
      *
-     * @param array the int array to wrap unsafely, or {@code null} or empty to obtain an empty ImmutableIntArray
-     * @return an ImmutableIntArray backed directly by the provided array, or an empty ImmutableIntArray if the input is {@code null} or empty
+     * @param array the array to retain, possibly {@code null}
+     * @return a view of the supplied array, or the shared empty instance for {@code null} or empty input
      * @see #copyOf(int[])
+     * @see #empty()
      */
     public static ImmutableIntArray unsafeWrap(final int[] array) {
         return array == null || array.length == 0 ? EMPTY : new ImmutableIntArray(array);
@@ -167,9 +168,8 @@ public final class ImmutableIntArray implements Immutable {
      * array.get(0);   // still returns 10
      * }</pre>
      *
-     * @param array the int array to copy, or {@code null} or empty to obtain an empty ImmutableIntArray
-     * @return an ImmutableIntArray containing a defensive copy of the provided array,
-     *         or an empty ImmutableIntArray if the input is {@code null} or empty
+     * @param array the array to copy, possibly {@code null}
+     * @return a snapshot of the supplied array, or the shared empty instance for {@code null} or empty input
      * @see #copyOf(int[], int, int)
      * @see #unsafeWrap(int[])
      */
@@ -211,25 +211,13 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Returns {@code true} if this ImmutableIntArray contains no elements.
+     * Returns {@code true} if this array contains no elements.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: non-empty array
-     * ImmutableIntArray nonEmpty = ImmutableIntArray.unsafeWrap(new int[] {1, 2, 3});
-     * nonEmpty.isEmpty();   // returns false
-     *
-     * // Basic: array with a single element is not empty
-     * ImmutableIntArray single = ImmutableIntArray.unsafeWrap(new int[] {0});
-     * single.isEmpty();   // returns false
-     *
-     * // Edge: explicit empty array
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(new int[0]);
-     * empty.isEmpty();   // returns true
-     *
-     * // Edge: null input is treated as empty
-     * ImmutableIntArray fromNull = ImmutableIntArray.unsafeWrap(null);
-     * fromNull.isEmpty();   // returns true
+     * ImmutableIntArray.of(0).isEmpty();          // returns false
+     * ImmutableIntArray.empty().isEmpty();        // returns true
+     * ImmutableIntArray.copyOf(null).isEmpty();   // returns true
      * }</pre>
      *
      * @return {@code true} if {@code length() == 0}; {@code false} otherwise
@@ -240,28 +228,13 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Returns the number of elements in this ImmutableIntArray.
-     *
-     * <p>The returned value is fixed at construction time and equals the length of the backing
-     * {@code int[]}. It is always {@code >= 0}.</p>
+     * Returns the number of elements. The length is fixed even for a view created with
+     * {@link #unsafeWrap(int[])}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: three-element array
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {1, 2, 3});
-     * array.length();   // returns 3
-     *
-     * // Basic: single-element array
-     * ImmutableIntArray single = ImmutableIntArray.unsafeWrap(new int[] {7});
-     * single.length();   // returns 1
-     *
-     * // Edge: null input maps to length 0
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(null);
-     * empty.length();   // returns 0
-     *
-     * // Edge: explicit empty array
-     * ImmutableIntArray explicit = ImmutableIntArray.unsafeWrap(new int[0]);
-     * explicit.length();   // returns 0
+     * ImmutableIntArray.of(1, 2, 3).length();   // returns 3
+     * ImmutableIntArray.empty().length();       // returns 0
      * }</pre>
      *
      * @return the number of elements in this array; {@code 0} if empty
@@ -272,35 +245,20 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Returns {@code true} if this ImmutableIntArray contains the specified value.
+     * Searches from the start of this array, stopping at the first matching element.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {10, 20, 30, 40, 50});
-     *
-     * // Basic: value present at interior position
-     * array.contains(30);   // returns true
-     *
-     * // Basic: value present at first/last position
-     * array.contains(10);   // returns true
-     * array.contains(50);   // returns true
-     *
-     * // Edge: value absent
-     * array.contains(99);   // returns false
-     *
-     * // Edge: empty array - always false
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(new int[0]);
-     * empty.contains(1);   // returns false
-     *
-     * // Edge: negative values are matched correctly
-     * ImmutableIntArray neg = ImmutableIntArray.unsafeWrap(new int[] {-5, 0, 5});
-     * neg.contains(-5);   // returns true
-     * neg.contains(1);    // returns false
+     * ImmutableIntArray array = ImmutableIntArray.of(-5, 0, 5);
+     * array.contains(-5);                       // returns true
+     * array.contains(1);                        // returns false
+     * ImmutableIntArray.empty().contains(1);    // returns false
      * }</pre>
      *
      * @param value the value to search for
-     * @return {@code true} if at least one element equals {@code value}; {@code false} otherwise
-     *         (including when the array is empty)
+     * @return {@code true} if at least one element equals {@code value}
+     * @see #indexOf(int)
+     * @see #lastIndexOf(int)
      */
     public boolean contains(final int value) {
         return indexOf(value) >= 0;
@@ -715,7 +673,7 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Returns an IntStream containing all elements of this ImmutableIntArray.
+     * Returns an Abacus {@link IntStream} over the current elements of this array.
      *
      * <p>Each call creates a fresh, single-use stream in index order, even for an empty array.
      * Closing one stream has no effect on other streams from this wrapper.</p>
@@ -850,22 +808,12 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Returns a hash code value for this ImmutableIntArray.
+     * Computes the hash of the current elements using {@link java.util.Arrays#hashCode(int[])}.
+     * Equal arrays have the same hash code. Unequal arrays can also share a hash code.
      *
-     * <p>The hash code is computed based on the contents of the underlying array,
-     * following the same contract as {@link java.util.Arrays#hashCode(int[])}.
-     * Two ImmutableIntArray instances with the same elements in the same order
-     * will produce the same hash code.</p>
-     *
-     * <p>This method satisfies the general contract of {@link Object#hashCode()}:
-     * if two ImmutableIntArray instances are equal according to {@link #equals(Object)},
-     * then calling this method on each will produce the same integer result.</p>
-     *
-     * <p><b>&#9888;&#65039; Stability:</b> the hash code is derived from the contents, so an instance created by
-     * {@link #unsafeWrap(int[])} has a guaranteed stable hash code while the wrapped array remains unmodified.
-     * A mutation can change the hash code, although different contents can have the same hash code.
-     * Mutating that array after the instance has been used as a {@link java.util.HashMap} key or
-     * {@link java.util.HashSet} element can make lookups fail. Use {@link #copyOf(int[])} for keys.</p>
+     * <p>Changing the source of an {@link #unsafeWrap(int[])} view can change its hash code
+     * and make lookups in a {@link java.util.HashMap} or {@link java.util.HashSet} fail.
+     * Use {@link #copyOf(int[])} to obtain a stable key.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -883,9 +831,11 @@ public final class ImmutableIntArray implements Immutable {
      * ImmutableIntArray empty2 = ImmutableIntArray.copyOf(null);
      * assert empty1.hashCode() == empty2.hashCode();
      *
-     * // Edge: distinct content typically (but not always) produces a distinct hash
-     * ImmutableIntArray array3 = ImmutableIntArray.of(1, 2, 4);
-     * // array1.hashCode() == array3.hashCode() - typically false
+     * // A hash collision between unequal arrays
+     * ImmutableIntArray left = ImmutableIntArray.of(0, 31);
+     * ImmutableIntArray right = ImmutableIntArray.of(1, 0);
+     * assert left.hashCode() == right.hashCode();
+     * assert !left.equals(right);
      * }</pre>
      *
      * @return a hash code value for this ImmutableIntArray based on its contents
@@ -898,21 +848,11 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Compares this ImmutableIntArray with the specified object for equality.
+     * Compares two {@code ImmutableIntArray} instances by their current contents using
+     * {@link java.util.Arrays#equals(int[], int[])}. A raw {@code int[]} always compares unequal.
      *
-     * <p>Returns {@code true} if and only if the specified object is also an ImmutableIntArray
-     * and both arrays contain the same elements in the same order. This method follows the
-     * same contract as {@link java.util.Arrays#equals(int[], int[])}.</p>
-     *
-     * <p>Two ImmutableIntArray instances are considered equal if:</p>
-     * <ul>
-     *   <li>They have the same length</li>
-     *   <li>For every index {@code i}, {@code this.get(i) == other.get(i)}</li>
-     * </ul>
-     *
-     * <p><b>&#9888;&#65039; Shared backing:</b> equality is decided by the current contents, so two instances
-     * created by {@link #unsafeWrap(int[])} can start out equal and stop being equal if a caller mutates
-     * either wrapped array. Use {@link #copyOf(int[])} or {@link #of(int...)} when equality must be stable.</p>
+     * <p>Changing the source of an {@link #unsafeWrap(int[])} view can affect equality.
+     * Use {@link #copyOf(int[])} or {@link #of(int...)} when equality must be stable.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code

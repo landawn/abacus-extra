@@ -121,8 +121,12 @@ class FloatingMedianTest {
         assertExactDouble(Double.MAX_VALUE, FloatingMedian.midpoint(Double.MAX_VALUE, Double.MAX_VALUE));
         assertExactDouble(-Double.MAX_VALUE, FloatingMedian.midpoint(-Double.MAX_VALUE, -Double.MAX_VALUE));
         assertExactDouble(0.0, FloatingMedian.midpoint(-Double.MAX_VALUE, Double.MAX_VALUE));
+        assertExactDouble(Double.MIN_VALUE, FloatingMedian.midpoint(Double.MIN_VALUE, Double.MIN_VALUE));
+        assertExactDouble(-0.0, FloatingMedian.midpoint(-Double.MIN_VALUE, 0d));
         assertExactDouble(-0.0, FloatingMedian.midpoint(-0.0, -0.0));
         assertExactDouble(0.0, FloatingMedian.midpoint(-0.0, 0.0));
+        assertExactDouble(Double.POSITIVE_INFINITY, FloatingMedian.midpoint(-Double.MAX_VALUE, Double.POSITIVE_INFINITY));
+        assertExactDouble(Double.NEGATIVE_INFINITY, FloatingMedian.midpoint(Double.NEGATIVE_INFINITY, Double.MAX_VALUE));
         assertExactDouble(Double.POSITIVE_INFINITY, FloatingMedian.midpoint(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY));
         assertExactDouble(Double.NEGATIVE_INFINITY, FloatingMedian.midpoint(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY));
         assertExactDouble(Double.NaN, FloatingMedian.midpoint(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY));

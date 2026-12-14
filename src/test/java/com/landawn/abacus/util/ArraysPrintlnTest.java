@@ -215,6 +215,29 @@ class ArraysPrintlnTest {
         }
 
         @Test
+        void nestedObjectPrintingResumesFirstAndLaterChildrenAcrossStackGrowth() {
+            Object[] inner = { "leaf" };
+            for (int i = 0; i < 12; i++) {
+                inner = new Object[] { inner };
+            }
+
+            // Encounter the first nonzero child index only after growing the stack.
+            // The inner chain then grows it again while the earlier parents are suspended.
+            Object[] branch = { "before", inner, "after" };
+            for (int i = 0; i < 7; i++) {
+                branch = new Object[] { branch, "tail" };
+            }
+
+            final String nested = "[".repeat(13) + "leaf" + "]".repeat(13);
+            final String expected = "[".repeat(7) + "[before, " + nested + ", after]" + ", tail]".repeat(7);
+            assertEquals(expected, Arrays.println(branch));
+
+            // Reuse the same stack depths for both first and later children.
+            final Object[] siblings = { inner, branch, new Object[] { "a", inner, "b" }, new Object[] { inner, "c" }, branch };
+            assertEquals("[" + nested + ", " + expected + ", [a, " + nested + ", b], [" + nested + ", c], " + expected + "]", Arrays.println(siblings));
+        }
+
+        @Test
         void nestedObjectPrintingTracksOnlyAncestorsOfTheCurrentElement() {
             final Object[] child = { new int[] { 1, 2 }, null };
             final Object[] shared = { child, child };

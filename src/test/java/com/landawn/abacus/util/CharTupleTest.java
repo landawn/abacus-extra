@@ -2396,6 +2396,12 @@ class CharTupleTest {
     class ToStringTests {
 
         @Test
+        void toStringPreservesDelimitersAndLineBreaks() {
+            assertEquals("(,, ))", CharTuple.of(',', ')').toString());
+            assertEquals("(A, \n, B)", CharTuple.of('A', '\n', 'B').toString());
+        }
+
+        @Test
         void arity1_toString() {
             CharTuple.CharTuple1 tuple = CharTuple.of('a');
             assertNotNull(tuple.toString());

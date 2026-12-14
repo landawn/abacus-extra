@@ -4353,7 +4353,7 @@ class PointsTest {
         void highLongCoordinateBitsSurviveBothMixingSteps() {
             assertGridDistribution(64, 1, (x, y, z) -> D2.LongObjPoint.of((long) x << 48, (long) y << 48, null));
             // The first mixing step cancels the lower copy of each coordinate for this stride.
-            // Omitting the subsequent axis mix would leave just 256 distinct hashes.
+            // Folding after only that step would leave just 256 distinct hashes.
             final long stride = (1L << 56) + (1L << 23);
             assertGridDistribution(64, 1, (x, y, z) -> D2.LongIntPoint.of((x + 32) * stride, (y + 32) * stride, 1));
         }
@@ -4365,6 +4365,35 @@ class PointsTest {
             final int stride = 0x0100_0100;
             assertGridDistribution(64, 1, (x, y, z) -> D2.IntIntPoint.of((x + 32) * stride, (y + 32) * stride, 1));
             assertGridDistribution(40, 40, (x, y, z) -> D3.IntIntPoint.of((x + 20) * stride, (y + 20) * stride, (z + 20) * stride, 1));
+        }
+
+        @Test
+        void repeatedWordsInLongPayloadsDoNotCancelAtAFixedLocation() {
+            // Long.hashCode alone XORs the two copies of each identifier to zero.
+            assertGridDistribution(64, 1, (x, y, z) -> {
+                final long id = (x + 32) * 64L + y + 32;
+                return D2.IntLongPoint.of(0, 0, (id << 32) | id);
+            });
+        }
+
+        @Test
+        void matchingFieldsSpaced33BitsApartSpreadAcrossPayloadBuckets() {
+            // After a single mixing step only the top 12 bits vary. At a fixed location
+            // these 4096 keys would occupy just 256 of 8192 directly indexed buckets.
+            final long stride = (1L << 52) + (1L << 19);
+            assertGridDistribution(64, 1, (x, y, z) -> D2.IntLongPoint.of(0, 0, ((x + 32) * 64L + y + 32) * stride));
+
+            // Restrict the exponent field to 0..1023 so all readings are finite.
+            assertGridDistribution(32, 1, (x, y, z) -> {
+                final long bits = ((x + 16) * 32L + y + 16) * stride;
+                return D3.LongDoublePoint.of(0, 0, 0, Double.longBitsToDouble(bits));
+            });
+        }
+
+        @Test
+        void wholeNumberDoubleReadingsAtAFixedLocationSpreadAcrossBuckets() {
+            // Integral readings have many trailing zero bits in the significand.
+            assertGridDistribution(64, 1, (x, y, z) -> D3.LongDoublePoint.of(0, 0, 0, 64 * x + y));
         }
 
         @Test

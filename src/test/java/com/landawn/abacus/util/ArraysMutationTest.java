@@ -3272,6 +3272,111 @@ class ArraysMutationTest {
         }
 
         @ParameterizedTest
+        @ValueSource(ints = { 4096, 32768 })
+        void largePlaneCycleJustBeyondTheRotatingCapacityStillReusesScans(final int lastPlaneRows) {
+            // A one-time prefix occupies the 64 retained slots. Naive rotation through the
+            // remaining eight slots would evict the very next plane on every visit.
+            final int prefix = 64;
+            final int visits = 32;
+            final int[][][] cycle = new int[9][][];
+            for (int i = 0; i < cycle.length; i++) {
+                cycle[i] = new int[i == cycle.length - 1 ? lastPlaneRows : 4096][];
+                cycle[i][0] = new int[] { i };
+            }
+            final int[][][] cube = new int[prefix + visits * cycle.length][][];
+            java.util.Arrays.setAll(cube, i -> i < prefix ? new int[4096][] : cycle[(i - prefix) % cycle.length]);
+
+            final int[] rowsScanned = { 0 };
+            final int[] rowsCopied = { 0 };
+            assertEquals(visits * cycle.length, Arrays.countPlanes(cube, plane -> {
+                if (plane[0] != null) {
+                    rowsScanned[0] += plane.length;
+                }
+                return Arrays.totalElementCount(plane);
+            }));
+            Arrays.copyBackPlanes(cube, new int[visits * cycle.length], (rows, source, offset) -> {
+                if (rows.length > 1 && rows[0] != null) {
+                    rowsCopied[0] += rows.length;
+                }
+                return offset + Math.toIntExact(Arrays.totalElementCount(rows));
+            });
+            // After the first pass, allow one 4096-row miss per cycle. Counting rows
+            // also catches repeatedly missing the largest plane while caching smaller ones.
+            final int budget = (cycle.length - 1 + visits - 1) * 4096 + lastPlaneRows;
+            assertTrue(rowsScanned[0] <= budget, "Rows scanned while counting: " + rowsScanned[0]);
+            assertTrue(rowsCopied[0] <= budget, "Rows scanned during copy-back: " + rowsCopied[0]);
+
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertEquals(visits * cycle.length, flat.length);
+                for (int i = 0; i < flat.length; i++) {
+                    assertEquals(i % cycle.length, flat[i]);
+                    flat[i] = i;
+                }
+            });
+            for (int i = 0; i < cycle.length; i++) {
+                assertEquals((visits - 1) * cycle.length + i, cycle[i][0][0]);
+            }
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "64, 64", "4096, 4096", "64, 1024", "4096, 65536" })
+        void fullCacheAdmitsAPlaneReusedBeforeAnyCurrentCandidate(final int rows, final int candidateRows) {
+            final int[][] hot = new int[rows][];
+            hot[rows - 1] = new int[] { 1 };
+            final int[][] gap = new int[1][];
+            final int visits = 32;
+            final int[][][] cube = new int[72 + 2 * visits + 8][][];
+            for (int i = 0; i < 72; i++) {
+                cube[i] = new int[i < 64 ? 4096 : candidateRows][];
+            }
+            for (int i = 72; i < 72 + 2 * visits; i += 2) {
+                cube[i] = hot;
+                cube[i + 1] = gap;
+            }
+            // Every eviction candidate appears in the lookahead window, but only
+            // after all 32 visits to the new plane. Those visits justify displacing
+            // even a candidate with 16 times as many rows.
+            System.arraycopy(cube, 64, cube, cube.length - 8, 8);
+            assertSharedPlaneScannedOnce(cube, hot, visits);
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "4095, 64", "2048, 128" })
+        void aShorterReuseDistanceDoesNotEvictAMuchMoreExpensivePlane(final int wideRows, final int shortRows) {
+            // Only one slot remains. Each pair of short scans costs less than
+            // scanning the wider plane once, even though the short plane repeats first.
+            final int[][] wide = new int[wideRows][];
+            wide[wideRows - 1] = new int[] { 1 };
+            final int[][] narrow = new int[shortRows][];
+            final int[][] gap = new int[1][];
+            final int cycles = 128;
+            final int[][][] cube = new int[72 + 4 * cycles][][];
+            for (int i = 0; i < 71; i++) {
+                cube[i] = new int[4096][];
+            }
+            cube[71] = wide;
+            for (int i = 72; i < cube.length; i += 4) {
+                cube[i] = narrow;
+                cube[i + 1] = gap;
+                cube[i + 2] = narrow;
+                cube[i + 3] = wide;
+            }
+            assertSharedPlaneScannedOnce(cube, wide, cycles + 1);
+        }
+
+        @Test
+        void largerOneOffPlanesDoNotDisplaceARecurringShortPlane() {
+            final int[][] shared = new int[64][];
+            shared[63] = new int[] { 1 };
+            final int visits = 16;
+            final int[][][] cube = new int[71 + visits * 2][][];
+            // Only one slot is available. A larger plane that never recurs
+            // cannot save a scan, regardless of the size of the cached plane.
+            java.util.Arrays.setAll(cube, i -> i < 71 ? new int[4096][] : (i % 2 == 1 ? shared : new int[4095][]));
+            assertSharedPlaneScannedOnce(cube, shared, visits);
+        }
+
+        @ParameterizedTest
         @CsvSource({ "64, 8", "64, 9", "72, 16", "80, 32" })
         void recurringSmallPlanesDisplaceOneTimeSmallPlanes(final int prefix, final int cycle) {
             // Pinning the first 64 small planes would leave only eight slots for the cycle.

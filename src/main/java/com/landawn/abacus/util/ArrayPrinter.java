@@ -152,7 +152,7 @@ final class ArrayPrinter {
     // Reuse the same stack across siblings, rows and planes, growing it only for deeper nesting.
     private static final class Traversal {
         private Object[][] parents = new Object[4][];
-        private int[] nextIndexes = new int[4];
+        private int[] childIndexes;
         private IdentityHashMap<Object[], Boolean> ancestors;
 
         boolean contains(final Object[] child, final int depth) {
@@ -170,10 +170,13 @@ final class ArrayPrinter {
             return false;
         }
 
-        void push(final int depth, final Object[] array, final int nextIndex) {
+        void push(final int depth, final Object[] array, final int childIndex) {
             if (depth == parents.length) {
                 parents = java.util.Arrays.copyOf(parents, depth * 2);
-                nextIndexes = java.util.Arrays.copyOf(nextIndexes, depth * 2);
+
+                if (childIndexes != null) {
+                    childIndexes = java.util.Arrays.copyOf(childIndexes, parents.length);
+                }
 
                 // Index the active path on the first resize so deeply nested inputs stay linear.
                 if (ancestors == null) {
@@ -190,7 +193,20 @@ final class ArrayPrinter {
             }
 
             parents[depth] = array;
-            nextIndexes[depth] = nextIndex;
+
+            // First-child chains need no index stack. When a later child first occurs,
+            // the new array's zeroes already describe every suspended ancestor.
+            if (childIndexes == null && childIndex != 0) {
+                childIndexes = new int[parents.length];
+            }
+
+            if (childIndexes != null) {
+                childIndexes[depth] = childIndex;
+            }
+        }
+
+        int nextIndex(final int depth) {
+            return childIndexes == null ? 1 : childIndexes[depth] + 1;
         }
 
         Object[] pop(final int depth) {
@@ -222,7 +238,7 @@ final class ArrayPrinter {
 
                 // Only ancestors are active. A shared child must print in full on each visit.
                 array = traversal.pop(--depth);
-                index = traversal.nextIndexes[depth];
+                index = traversal.nextIndex(depth);
                 continue;
             }
 
@@ -243,7 +259,7 @@ final class ArrayPrinter {
                     traversal = new Traversal();
                 }
 
-                traversal.push(depth++, array, index);
+                traversal.push(depth++, array, index - 1);
                 array = child;
                 index = 0;
                 sb.append('[');

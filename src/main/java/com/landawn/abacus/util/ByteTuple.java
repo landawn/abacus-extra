@@ -717,10 +717,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     public abstract TP reversed();
 
     /**
-     * Returns {@code true} if this tuple contains the specified signed {@code byte} value.
-     * <p>
-     * Comparison uses primitive {@code ==}. An empty tuple always returns {@code false}.
-     * </p>
+     * Tests whether any element equals {@code value}. An empty tuple returns {@code false}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -749,11 +746,8 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     public abstract boolean contains(byte value);
 
     /**
-     * Returns a new {@code byte[]} containing all elements of this tuple in order.
-     * <p>
-     * Modifications to the returned array do not affect this tuple. Its length equals
-     * {@link #arity()}.
-     * </p>
+     * Returns a new array of length {@link #arity()} in tuple order. Changes to the returned
+     * array do not affect this tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -781,12 +775,8 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     public abstract byte[] toArray();
 
     /**
-     * Returns a new ByteList containing all elements of this tuple.
-     * <p>
-     * Converts this tuple to a mutable {@link ByteList} containing all elements
-     * in their original order. The returned list is a new instance and modifications
-     * to it do not affect the original tuple.
-     * </p>
+     * Returns a new mutable {@link ByteList} in tuple order. Changing the list leaves
+     * this tuple and any previously returned lists unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -819,16 +809,9 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     }
 
     /**
-     * Performs the given action for each element in this tuple.
-     * <p>
-     * Iterates through all elements in this tuple in order, executing the provided
-     * consumer action for each element. This method is primarily used for side effects
-     * such as logging, printing, or updating external state. Because tuples are immutable,
-     * the iteration does not modify this tuple.
-     * </p>
-     *
-     * <p>If the action throws, the exception is propagated immediately and the remaining elements
-     * are not visited. An empty tuple invokes no action, but still rejects a {@code null} action.</p>
+     * Invokes {@code action} once per element in tuple order. If the action throws, the exception
+     * propagates immediately and no remaining elements are visited. An empty tuple still checks
+     * for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -861,10 +844,8 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     public abstract <E extends Exception> void forEach(Throwables.ByteConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a sequential {@link ByteStream} of this tuple's elements in order.
-     * <p>
-     * The stream is primitive-specialized (no boxing). An empty tuple yields an empty stream.
-     * </p>
+     * Returns a fresh sequential {@link ByteStream} in tuple order. Each call creates an
+     * independent stream, including after a previous stream has been consumed.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -917,19 +898,8 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
     public abstract int hashCode();
 
     /**
-     * Compares this tuple to the specified object for equality.
-     *
-     * <p>
-     * Two tuples are considered equal if and only if:
-     * </p>
-     *
-     * <ul>
-     *   <li>They are the same object (reference equality), or</li>
-     *   <li>They are instances of the exact same runtime class (so tuples of different arity are never equal), and</li>
-     *   <li>They contain the same byte values in the same order</li>
-     * </ul>
-     *
-     * <p>This method is consistent with {@link #hashCode()}.</p>
+     * Returns whether {@code obj} is a {@code ByteTuple} of the same arity with equal
+     * elements in the same order. Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -2445,9 +2415,10 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          * ByteTuple.of((byte) 1, (byte) 2, (byte) 3).hashCode();   // returns 30817
          * ByteTuple.of((byte) 0, (byte) 0, (byte) 0).hashCode();   // returns 29791
          *
-         * // different order yields different hash
-         * ByteTuple.of((byte) 1, (byte) 2, (byte) 3).hashCode();   // returns 30817
-         * ByteTuple.of((byte) 3, (byte) 2, (byte) 1).hashCode();   // returns 32737
+         * // Different orders can collide. Equality still checks each element.
+         * ByteTuple.ByteTuple3 a = ByteTuple.of((byte) 1, (byte) 0, (byte) 32);
+         * ByteTuple.ByteTuple3 b = ByteTuple.of((byte) 0, (byte) 32, (byte) 1);
+         * assert a.hashCode() == b.hashCode() && !a.equals(b);
          * }</pre>
          *
          * @return a hash code value calculated from all three elements

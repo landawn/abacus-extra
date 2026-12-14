@@ -26,12 +26,13 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * reshaping, flattening, zipping, element counting, primitive conversion, and formatted printing.
  * Methods that mutate input arrays or return newly allocated storage document that behavior where relevant.</p>
  *
- * <p>The nested helper classes {@link Arrays.f}, {@link Arrays.ff}, and {@link Arrays.fff} group the object-array specific
- * operations by dimensionality.</p>
+ * <p>For object arrays, use {@link Arrays.f} for one dimension, {@link Arrays.ff} for two, and
+ * {@link Arrays.fff} for three. In a three-dimensional array, {@code a[i]} is a plane,
+ * {@code a[i][j]} is a row, and {@code a[i][j][k]} is an element.</p>
  *
- * <p>Element-wise transforms are named by source and result type: {@code updateAll} rewrites an array
- * in place, {@code mapToObj}/{@code mapToInt}/{@code mapToLong}/... return a new array of a different type, and
- * {@code map} on {@link Arrays.f}/{@link Arrays.ff}/{@link Arrays.fff} transforms object arrays into a new array.</p>
+ * <p>{@code updateAll} changes the input in place. Mapping and primitive conversion preserve the
+ * length of each non-null array, replacing null rows and planes with empty arrays. Methods that
+ * accept a callback validate it even when there are no elements to visit.</p>
  *
  * <p>Element-wise callbacks run in increasing index order, row by row for nested arrays. Each occurrence of a
  * shared row is visited independently. In-place updates can therefore process the same storage more than once.
@@ -39,8 +40,11 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * The {@code updateAll} and {@code replaceIf} methods apply each write immediately. If a callback or array store
  * throws, earlier writes remain applied. These traversal rules also apply to the nested object-array helpers.</p>
  *
- * <p>Object-array operations copy or store element references, not copies of the element objects. Mapping callbacks
- * receive the original objects and may mutate them, even when the result uses newly allocated array storage.</p>
+ * <p>Object-array operations copy element references. Callbacks receive the original objects and
+ * can mutate them even when the result uses new array storage. When mapping or zipping into a
+ * wider type, supply {@code targetElementType} explicitly. For example, a {@code Number[][]}
+ * variable can hold an {@code Integer[][]}, in which case an inferred result cannot store a
+ * {@code Double}. Pass {@code Number.class} to allow both types.</p>
  *
  * <p>{@code reshape} fills rows and planes in order without padding. Only the final row can be shorter than
  * {@code columnCount}, and only the final plane can contain fewer rows than {@code rowCount}.
@@ -50,17 +54,12 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * If a row occurs more than once, the last successful copy determines its contents.
  * A failed array store can also change the compatible prefix of the failing row.</p>
  *
- * <p>For shared planes, three-dimensional counting and flattening can reuse a plane's
- * count or a previously copied range, even across intervening planes. A bounded sample
- * of plane references helps decide whether to cache smaller planes. Each occurrence
- * contributes to the total. {@code totalElementCount} checks for {@code long} overflow.
- * {@code flatten} and {@code mutateViaFlatArray} throw {@link ArithmeticException} if the
- * count exceeds {@link Integer#MAX_VALUE}, before allocating the flat array or calling
- * the action. Write-back observes replacements of rows and planes made by the action.
- * It can reuse a bounded number of nonempty row references for sparse planes that appear
- * at least three times, reserving space for large planes when sizes vary. Other planes
- * are traversed directly. An intermediate write to a repeated primitive plane can be
- * skipped when the next complete copy overwrites it. All caches are local to the call.</p>
+ * <p>{@code totalElementCount} checks for {@code long} overflow. {@code flatten} and
+ * {@code mutateViaFlatArray} throw {@link ArithmeticException} when the logical element count
+ * exceeds {@link Integer#MAX_VALUE}, before allocating the flat array or calling the action.
+ * A smaller count still needs to fit in a single array on the current JVM. Repeated planes
+ * can share counting and copying work within one call. The cache is bounded and discarded
+ * after the call, so subsequent calls see changes to the input.</p>
  *
  * <p>For jagged arrays, {@code zip} computes the output length independently at each level, including each pair
  * or triple of corresponding rows. It takes the shortest length without defaults and the longest length with
@@ -14227,7 +14226,7 @@ public sealed class Arrays permits Arrays.f {
      * float[] a4 = {Float.NaN, 2.0f};
      * float[] b4 = {1.0f};
      * float[] r4 = Arrays.zip(a4, b4, 0, 10, (x, y) -> x + y);
-     * // r4[0] is NaN (NaN+1), r4[1] is 12.0 (2+defaultValueB=10)
+     * // r4[0] is NaN (NaN + 1), r4[1] is 12.0 (2 + 10)
      * }</pre>
      *
      * @param <E> the type of exception that the zip function may throw.
@@ -21291,25 +21290,37 @@ public sealed class Arrays permits Arrays.f {
         private int next;
 
         final boolean admit(final Object[] plane, final Object[][] planes, final int index) {
-            if (plane.length >= LARGE_PLANE_ROWS || entries.size() < MAX_PLANES) {
+            if (entries.size() < MAX_PLANES) {
                 return true;
             }
+
+            // A cycle just larger than the available slots would evict the next plane on
+            // every miss. Compare the cost of the upcoming scans before rotating a slot.
             if (largeCount == MAX_PLANES) {
-                return false;
+                if (plane.length < LARGE_PLANE_ROWS) {
+                    return false;
+                }
+
+                if (keepCached(recentLarge[next], plane, planes, index)) {
+                    next = (next + 1) % RECENT_PLANES;
+                    return false;
+                }
+                return true;
             }
 
-            // When a small cycle exceeds the spare capacity, replacing its next member
-            // on every miss defeats the cache. Give that member a second chance and
-            // consider a different victim on the next miss.
-            if (repeatsSoon(smallPlanes.getFirst(), planes, index)) {
+            if (plane.length < LARGE_PLANE_ROWS && keepCached(smallPlanes.getFirst(), plane, planes, index)) {
                 smallPlanes.addLast(smallPlanes.removeFirst());
                 return false;
             }
             return true;
         }
 
-        // Probe at most one cache-sized window. This only guides allocation. A reference
-        // write may redirect later planes, so the copy loop always reads live destinations.
+        // When the entire input fits in the lookahead window, rule out one-off planes
+        // before allocating a cache. Keep long inputs linear and eligible for distant reuse.
+        static boolean mayRepeat(final Object[] plane, final Object[][] planes, final int index) {
+            return planes.length > MAX_PLANES || repeatsSoon(plane, planes, index);
+        }
+
         static boolean repeatsSoon(final Object[] plane, final Object[][] planes, final int index) {
             final int from = index + 1;
             final int end = from + Math.min(MAX_PLANES, planes.length - from);
@@ -21321,13 +21332,34 @@ public sealed class Arrays permits Arrays.f {
             return false;
         }
 
+        // For equal sizes prefer the next reuse. For different sizes, a few visits to a short
+        // plane can cost less than one scan of a long plane. Count those visits until they
+        // cover the other plane's cost. Only future visits can save a scan on this miss.
+        // This is a hint. Reference writes can redirect later planes, so always copy to live destinations.
+        private static boolean keepCached(final Object[] cached, final Object[] incoming, final Object[][] planes, final int index) {
+            int cachedCost = cached.length;
+            int incomingCost = incoming.length;
+            final int from = index + 1;
+            final int end = from + Math.min(MAX_PLANES, planes.length - from);
+            for (int i = from; i < end; i++) {
+                if (planes[i] == cached && (incomingCost -= cached.length) <= 0) {
+                    return true;
+                }
+                if (planes[i] == incoming && (cachedCost -= incoming.length) <= 0) {
+                    return false;
+                }
+            }
+            // Keep a reused entry if the newcomer never reappears. Rotate if neither recurs.
+            return incomingCost != incoming.length;
+        }
+
         // Called only for a new key. The evicted value can be reused for the new plane.
         final V evictFor(final Object[] plane) {
             if (largeCount == MAX_PLANES) {
                 // Only another large plane can enter a cache full of large planes.
                 final V evicted = entries.remove(recentLarge[next]);
                 recentLarge[next] = plane;
-                next = (next + 1) % recentLarge.length;
+                next = (next + 1) % RECENT_PLANES;
                 return evicted;
             }
 
@@ -21360,19 +21392,15 @@ public sealed class Arrays permits Arrays.f {
             this.minRows = minRows;
         }
 
-        // Delay allocation until a different plane appears. Remember the first large plane
-        // so a short intervening plane doesn't force a second scan while counting.
-        static PlaneIndex start(final Object[] previous, final long length, final Object[] current, final int minRows) {
-            if (previous.length < minRows && current.length < minRows) {
+        // Consecutive copies already reuse the previous length. Only start a cache
+        // when leaving a plane whose length could be needed again after a gap.
+        static PlaneIndex start(final Object[] previous, final long length, final Object[][] planes, final int index, final int minRows) {
+            if (previous.length < minRows || !mayRepeat(previous, planes, index)) {
                 return null;
             }
 
             final PlaneIndex ranges = new PlaneIndex(minRows);
-
-            if (previous.length >= minRows) {
-                ranges.add(previous).length = length;
-            }
-
+            ranges.add(previous).length = length;
             return ranges;
         }
 
@@ -21425,7 +21453,7 @@ public sealed class Arrays permits Arrays.f {
             if (plane != previous) {
                 final boolean last = i == planes.length - 1;
                 if (ranges == null && previous != null && !last) {
-                    ranges = PlaneIndex.start(previous, length, plane, minRows);
+                    ranges = PlaneIndex.start(previous, length, planes, i, minRows);
                 }
 
                 final PlaneRange range = PlaneIndex.lookup(ranges, plane, planes, i);
@@ -21471,7 +21499,7 @@ public sealed class Arrays permits Arrays.f {
             if (plane != previous) {
                 final boolean last = i == planes.length - 1;
                 if (ranges == null && previous != null && !last) {
-                    ranges = PlaneIndex.start(previous, length, plane, minRows);
+                    ranges = PlaneIndex.start(previous, length, planes, i, minRows);
                 }
 
                 final PlaneRange range = PlaneIndex.lookup(ranges, plane, planes, i);
@@ -21642,7 +21670,7 @@ public sealed class Arrays permits Arrays.f {
             }
 
             if (repeatedRows == null && plane.length >= minRows) {
-                if (sparseRows == null && i < planes.length - 2) {
+                if (sparseRows == null && i < planes.length - 2 && PlaneCache.mayRepeat(plane, planes, i)) {
                     sparseRows = new SparseRows<>();
                 }
                 if (sparseRows != null) {
@@ -23385,12 +23413,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines corresponding elements from two two-dimensional arrays using a binary function.
-         * The result has dimensions equal to the minimum dimensions of the input arrays; extra elements
-         * in either array are silently ignored. Null sub-arrays are treated as empty.
-         *
-         * <p>This method pairs elements at the same positions and applies the zip function.
-         * Both the outer length and the inner (row) length are truncated to the shorter of the two arrays.</p>
+         * Combines elements at matching indices in {@code a} and {@code b}.
+         * The result has the runtime type of {@code a}.
+         * The shorter outer array sets the result length. Each row independently uses
+         * the shorter corresponding length. Null rows have length zero.
+         * Only positions present in all inputs are passed to {@code zipFunction}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23443,9 +23470,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines corresponding elements from two two-dimensional arrays into an array of the specified type.
-         * The shorter outer length determines the number of result rows. Each row uses the shorter
-         * of the two corresponding row lengths. A null array or row has length zero.
+         * Combines elements at matching indices in {@code a} and {@code b}.
+         * Each result row has component type {@code targetElementType}.
+         * The shorter outer array sets the result length. Each row independently uses
+         * the shorter corresponding length. Null rows have length zero.
+         * Only positions present in all inputs are passed to {@code zipFunction}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23533,14 +23562,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines elements from two two-dimensional arrays with default values for missing elements.
-         * The result has dimensions equal to the maximum dimensions of the input arrays; missing positions
-         * in the shorter array are filled with the corresponding default value before applying the function.
-         * Null sub-arrays are treated as empty. Existing {@code null} elements inside non-null rows
-         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
-         *
-         * <p>When one array is shorter than the other (outer or inner), the default value for that array is
-         * substituted for the missing element. Both outer and inner lengths pad independently to the maximum.</p>
+         * Combines elements at matching indices in {@code a} and {@code b}.
+         * The first array supplies the result type when present. Otherwise it is inferred from {@code defaultValueA}.
+         * The longer outer array sets the result length. Each row independently uses
+         * the longer corresponding length. Null rows have length zero.
+         * Only missing positions use defaults. The function receives any existing {@code null} element as {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23603,14 +23629,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines elements from two two-dimensional arrays into a result array of a specified type,
-         * using default values for missing elements. This is the most flexible binary zip operation,
-         * allowing different input and output types while handling arrays of different sizes gracefully.
-         * Null sub-arrays are treated as empty. Existing {@code null} elements inside non-null rows
-         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
-         *
-         * <p>Result dimensions equal the maximum of the two input dimensions. When one side is shorter,
-         * its default value is substituted. Both outer and inner dimensions pad independently.</p>
+         * Combines elements at matching indices in {@code a} and {@code b}.
+         * Each result row has component type {@code targetElementType}.
+         * The longer outer array sets the result length. Each row independently uses
+         * the longer corresponding length. Null rows have length zero.
+         * Only missing positions use defaults. The function receives any existing {@code null} element as {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23695,9 +23718,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines corresponding elements from three two-dimensional arrays using a tri-function.
-         * The result has dimensions equal to the minimum dimensions of all three input arrays;
-         * extra elements in any array are silently ignored. Null sub-arrays are treated as empty.
+         * Combines elements at matching indices in {@code a}, {@code b}, and {@code c}.
+         * The result has the runtime type of {@code a}.
+         * The shortest outer array sets the result length. Each row independently uses
+         * the shortest corresponding length. Null rows have length zero.
+         * Only positions present in all inputs are passed to {@code zipFunction}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23753,10 +23778,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines elements from three two-dimensional arrays into an array of the specified type.
-         * This method allows flexible type transformation when combining three arrays. The result
-         * dimensions are equal to the minimum dimensions of all three input arrays.
-         * Null sub-arrays are treated as empty.
+         * Combines elements at matching indices in {@code a}, {@code b}, and {@code c}.
+         * Each result row has component type {@code targetElementType}.
+         * The shortest outer array sets the result length. Each row independently uses
+         * the shortest corresponding length. Null rows have length zero.
+         * Only positions present in all inputs are passed to {@code zipFunction}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23854,11 +23880,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines elements from three two-dimensional arrays with default values for missing elements.
-         * The result has dimensions equal to the maximum dimensions of all input arrays; missing positions
-         * are filled with the corresponding default values before applying the function.
-         * Null sub-arrays are treated as empty. Existing {@code null} elements inside non-null rows
-         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
+         * Combines elements at matching indices in {@code a}, {@code b}, and {@code c}.
+         * The first array supplies the result type when present. Otherwise it is inferred from {@code defaultValueA}.
+         * The longest outer array sets the result length. Each row independently uses
+         * the longest corresponding length. Null rows have length zero.
+         * Only missing positions use defaults. The function receives any existing {@code null} element as {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23928,11 +23954,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines elements from three two-dimensional arrays into a result array of a specified type,
-         * using default values for missing elements. This is the most flexible three-array zip operation,
-         * allowing different input and output types while padding to the maximum dimensions.
-         * Null sub-arrays are treated as empty. Existing {@code null} elements inside non-null rows
-         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
+         * Combines elements at matching indices in {@code a}, {@code b}, and {@code c}.
+         * Each result row has component type {@code targetElementType}.
+         * The longest outer array sets the result length. Each row independently uses
+         * the longest corresponding length. Null rows have length zero.
+         * Only missing positions use defaults. The function receives any existing {@code null} element as {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25250,13 +25276,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines two three-dimensional arrays element-wise using a binary function.
-         * The resulting array has dimensions equal to the minimum dimensions of the input
-         * arrays at each level, effectively truncating to the smaller array.
-         * Null sub-arrays at any level are treated as empty.
-         *
-         * <p>This method is useful for element-wise operations like addition, multiplication,
-         * or any custom binary operation between corresponding elements.</p>
+         * Combines elements at matching indices in {@code a} and {@code b}.
+         * The result has the runtime type of {@code a}.
+         * The shorter outer array sets the result length. Each plane and row independently uses
+         * the shorter corresponding length. Null planes and rows have length zero.
+         * Only positions present in all inputs are passed to {@code zipFunction}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25308,13 +25332,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines two three-dimensional arrays element-wise using a binary function,
-         * producing a result array of a specified type. This allows for type transformation
-         * during the zip operation. Null sub-arrays at any level are treated as empty.
-         *
-         * <p>The dimensions of the result array are the minimum of the corresponding
-         * dimensions of the input arrays. This method enables combining arrays of
-         * different types into a new type.</p>
+         * Combines elements at matching indices in {@code a} and {@code b}.
+         * Each result row has component type {@code targetElementType}.
+         * The shorter outer array sets the result length. Each plane and row independently uses
+         * the shorter corresponding length. Null planes and rows have length zero.
+         * Only positions present in all inputs are passed to {@code zipFunction}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25402,14 +25424,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines two three-dimensional arrays element-wise with default values for
-         * missing elements. When arrays have different dimensions, the default values
-         * are used in place of missing elements, allowing the operation to continue.
-         * Null sub-arrays at any level are treated as empty. Existing {@code null} elements inside non-null rows
-         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
-         *
-         * <p>This method is particularly useful when you want to combine arrays of
-         * different sizes without truncation, filling gaps with specified defaults.</p>
+         * Combines elements at matching indices in {@code a} and {@code b}.
+         * The first array supplies the result type when present. Otherwise it is inferred from {@code defaultValueA}.
+         * The longer outer array sets the result length. Each plane and row independently uses
+         * the longer corresponding length. Null planes and rows have length zero.
+         * Only missing positions use defaults. The function receives any existing {@code null} element as {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25472,14 +25491,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines two three-dimensional arrays element-wise into a result array of a
-         * specified type, using default values for missing elements. This provides maximum
-         * flexibility for combining arrays of different sizes and types.
-         * Null sub-arrays at any level are treated as empty. Existing {@code null} elements inside non-null rows
-         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
-         *
-         * <p>The result array dimensions match the maximum dimensions of the input arrays,
-         * with default values filling any gaps where one array is smaller than the other.</p>
+         * Combines elements at matching indices in {@code a} and {@code b}.
+         * Each result row has component type {@code targetElementType}.
+         * The longer outer array sets the result length. Each plane and row independently uses
+         * the longer corresponding length. Null planes and rows have length zero.
+         * Only missing positions use defaults. The function receives any existing {@code null} element as {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25571,12 +25587,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines three three-dimensional arrays element-wise using a tri-function.
-         * The resulting array dimensions are truncated to the minimum dimensions of all
-         * three input arrays. Null sub-arrays at any level are treated as empty.
-         *
-         * <p>This method enables complex three-way operations on corresponding elements
-         * from three different arrays, useful for operations that require three inputs.</p>
+         * Combines elements at matching indices in {@code a}, {@code b}, and {@code c}.
+         * The result has the runtime type of {@code a}.
+         * The shortest outer array sets the result length. Each plane and row independently uses
+         * the shortest corresponding length. Null planes and rows have length zero.
+         * Only positions present in all inputs are passed to {@code zipFunction}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25634,12 +25649,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines three three-dimensional arrays element-wise using a tri-function,
-         * producing a result array of a specified type. This allows for type transformation
-         * while combining three arrays. Null sub-arrays at any level are treated as empty.
-         *
-         * <p>The dimensions of the result array are the minimum of the corresponding
-         * dimensions of all three input arrays.</p>
+         * Combines elements at matching indices in {@code a}, {@code b}, and {@code c}.
+         * Each result row has component type {@code targetElementType}.
+         * The shortest outer array sets the result length. Each plane and row independently uses
+         * the shortest corresponding length. Null planes and rows have length zero.
+         * Only positions present in all inputs are passed to {@code zipFunction}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25735,14 +25749,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines three three-dimensional arrays element-wise with default values for
-         * missing elements. This allows combining arrays of different sizes without
-         * truncation, using specified defaults where needed.
-         * Null sub-arrays at any level are treated as empty. Existing {@code null} elements inside non-null rows
-         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
-         *
-         * <p>The result array dimensions match the maximum dimensions of the input arrays,
-         * with default values used whenever an array lacks an element at a given position.</p>
+         * Combines elements at matching indices in {@code a}, {@code b}, and {@code c}.
+         * The first array supplies the result type when present. Otherwise it is inferred from {@code defaultValueA}.
+         * The longest outer array sets the result length. Each plane and row independently uses
+         * the longest corresponding length. Null planes and rows have length zero.
+         * Only missing positions use defaults. The function receives any existing {@code null} element as {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -25810,14 +25821,11 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Combines three three-dimensional arrays element-wise into a result array of a
-         * specified type, using default values for missing elements. This provides maximum
-         * flexibility for combining three arrays of different sizes and types.
-         * Null sub-arrays at any level are treated as empty. Existing {@code null} elements inside non-null rows
-         * are passed to {@code zipFunction} as {@code null} rather than replaced with default values.
-         *
-         * <p>The result array dimensions match the maximum dimensions of all input arrays,
-         * with default values filling any gaps where arrays differ in size.</p>
+         * Combines elements at matching indices in {@code a}, {@code b}, and {@code c}.
+         * Each result row has component type {@code targetElementType}.
+         * The longest outer array sets the result length. Each plane and row independently uses
+         * the longest corresponding length. Null planes and rows have length zero.
+         * Only missing positions use defaults. The function receives any existing {@code null} element as {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
