@@ -226,7 +226,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, value);
             }
         }
@@ -288,7 +288,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, value);
             }
         }
@@ -350,7 +350,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
         }
@@ -415,7 +415,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
         }
@@ -477,7 +477,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, Objects.hashCode(value));
             }
         }
@@ -538,7 +538,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, value);
             }
         }
@@ -599,7 +599,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, value);
             }
         }
@@ -661,7 +661,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
         }
@@ -726,7 +726,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
         }
@@ -788,7 +788,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, Objects.hashCode(value));
             }
         }
@@ -849,7 +849,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, value);
             }
         }
@@ -911,7 +911,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, value);
             }
         }
@@ -972,7 +972,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
         }
@@ -1037,7 +1037,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
         }
@@ -1099,7 +1099,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, Objects.hashCode(value));
             }
         }
@@ -1163,7 +1163,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, value);
             }
         }
@@ -1228,7 +1228,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, value);
             }
         }
@@ -1293,7 +1293,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
         }
@@ -1357,7 +1357,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
         }
@@ -1422,7 +1422,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, Objects.hashCode(value));
             }
         }
@@ -1501,7 +1501,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, value);
             }
         }
@@ -1566,7 +1566,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, value);
             }
         }
@@ -1630,7 +1630,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
         }
@@ -1696,7 +1696,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
         }
@@ -1758,7 +1758,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, Objects.hashCode(value));
             }
         }
@@ -1822,7 +1822,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, value);
             }
         }
@@ -1887,7 +1887,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, value);
             }
         }
@@ -1952,7 +1952,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
         }
@@ -2018,7 +2018,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
         }
@@ -2080,7 +2080,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, Objects.hashCode(value));
             }
         }
@@ -2144,7 +2144,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, value);
             }
         }
@@ -2209,7 +2209,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, value);
             }
         }
@@ -2273,7 +2273,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
         }
@@ -2339,7 +2339,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
         }
@@ -2401,7 +2401,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, Objects.hashCode(value));
             }
         }
@@ -2467,7 +2467,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, value);
             }
         }
@@ -2534,7 +2534,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, value);
             }
         }
@@ -2601,7 +2601,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
         }
@@ -2667,7 +2667,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
         }
@@ -2731,7 +2731,7 @@ public final class Points {
             }
 
             @Override
-            public final int hashCode() {
+            public int hashCode() {
                 return pointHash(x, y, z, Objects.hashCode(value));
             }
         }
