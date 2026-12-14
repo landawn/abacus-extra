@@ -928,7 +928,8 @@ class ImmutableIntArrayTest {
             final ImmutableIntArray snapshot = ImmutableIntArray.of(input);
             final ImmutableIntArray view = ImmutableIntArray.unsafeWrap(input);
 
-            try (IntStream copied = snapshot.stream(); IntStream shared = view.stream()) {
+            try (IntStream copied = snapshot.stream();
+                 IntStream shared = view.stream()) {
                 input[1] = 9;
                 assertArrayEquals(new int[] { 5, 3, 1 }, copied.toArray());
                 assertArrayEquals(new int[] { 5, 9, 1 }, shared.toArray());

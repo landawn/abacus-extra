@@ -991,8 +991,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         final long step = (long) divisor << dropped;
         final long whole = head / step;
         final long twiceRemainder = (head % step) * 2;
-        final boolean roundUp = twiceRemainder > step
-                || (twiceRemainder == step && ((whole & 1L) != 0 || (shift != 0 && magnitude.getLowestSetBit() < shift)));
+        final boolean roundUp = twiceRemainder > step || (twiceRemainder == step && ((whole & 1L) != 0 || (shift != 0 && magnitude.getLowestSetBit() < shift)));
         final double rounded = roundUp ? whole + 1 : whole;
 
         // Negate after conversion to preserve -0.0 if a negative mean underflows.

@@ -51,13 +51,14 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * A failed array store can also change the compatible prefix of the failing row.</p>
  *
  * <p>For shared planes, three-dimensional counting and flattening can reuse a plane's
- * count or a previously copied range, even across intervening planes. Each occurrence
+ * count or a previously copied range, even across intervening planes. A bounded sample
+ * of plane references helps decide whether to cache smaller planes. Each occurrence
  * contributes to the total. {@code totalElementCount} checks for {@code long} overflow.
  * {@code flatten} and {@code mutateViaFlatArray} throw {@link ArithmeticException} if the
  * count exceeds {@link Integer#MAX_VALUE}, before allocating the flat array or calling
  * the action. Write-back observes replacements of rows and planes made by the action.
- * It keeps a bounded number of nonempty row references for sparse planes that recur
- * more than twice, reserving space for large planes when sizes vary. Other planes
+ * It can reuse a bounded number of nonempty row references for sparse planes that appear
+ * at least three times, reserving space for large planes when sizes vary. Other planes
  * are traversed directly. An intermediate write to a repeated primitive plane can be
  * skipped when the next complete copy overwrites it. All caches are local to the call.</p>
  *
@@ -21245,26 +21246,30 @@ public sealed class Arrays permits Arrays.f {
     // Dispatching on the plane type costs more than a few length checks on dense planes.
     private static final int EMPTY_ROW_RUN = 8;
 
-    // Two alternating sparse planes can represent billions of logical rows. Sample the middle
-    // to avoid a one-off header or trailer. Missing a repeat only costs a direct scan. Probe
-    // again during copy-back because the action can replace planes.
+    // Sample again during copy-back because the action can replace planes. A miss
+    // only costs a direct scan. Large planes are always eligible for caching.
     private static int minCachedPlaneRows(final Object[][] planes) {
-        final int sampleSize = 64;
-        if (planes.length < sampleSize) {
+        if (planes.length < 64) {
             return LARGE_PLANE_ROWS;
         }
 
+        // A full cache-sized cycle repeats one slot beyond its first pass. Check every
+        // candidate so a one-off plane cannot hide a repeat later in the sample.
+        final int sampleSize = Math.min(planes.length, PlaneCache.MAX_PLANES + 1);
         final int start = (planes.length - sampleSize) / 2;
-        Object[] sample = null;
+        final int end = start + sampleSize;
 
-        for (int i = start; i < start + sampleSize; i++) {
+        for (int i = start; i < end - 1; i++) {
             final Object[] plane = planes[i];
-            if (sample == null) {
-                if (plane != null && plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    sample = plane;
+            if (plane == null || plane.length < MIN_CACHED_PLANE_ROWS || plane.length >= LARGE_PLANE_ROWS) {
+                continue;
+            }
+
+            // Identity comparisons keep this bounded probe allocation-free.
+            for (int j = i + 1; j < end; j++) {
+                if (planes[j] == plane) {
+                    return MIN_CACHED_PLANE_ROWS;
                 }
-            } else if (plane == sample) {
-                return MIN_CACHED_PLANE_ROWS;
             }
         }
 

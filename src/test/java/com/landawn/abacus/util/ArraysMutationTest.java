@@ -3217,7 +3217,7 @@ class ArraysMutationTest {
                     assertEquals(i % cycle.length + 1, flat[i]);
                     flat[i] = i;
                 }
-                assertLargePlaneCompactedOnRepeat(cube, flat, large, visits);
+                assertPlaneCompactedOnRepeat(cube, flat, large, visits);
             });
             for (int i = 0; i < cycle.length - 1; i++) {
                 assertEquals((visits - 1) * cycle.length + i, cycle[i][i][0]);
@@ -3275,7 +3275,24 @@ class ArraysMutationTest {
         @CsvSource({ "64, 8", "64, 9", "72, 16", "80, 32" })
         void recurringSmallPlanesDisplaceOneTimeSmallPlanes(final int prefix, final int cycle) {
             // Pinning the first 64 small planes would leave only eight slots for the cycle.
-            final int[][][] cube = new int[prefix + 1024 * cycle][][];
+            assertSmallPlaneCycle(prefix, cycle, 1024 * cycle);
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = { 63, 64, 65, 72 })
+        void sampleDetectsCyclesUpToTheFullCacheCapacity(final int cycle) {
+            // A cycle filling all 72 slots first repeats at position 73.
+            assertSmallPlaneCycle(0, cycle, 100 * cycle);
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "1, 63", "500, 500" })
+        void aUniquePlaneAtTheStartOfTheSampleDoesNotHideLaterRepeats(final int prefix, final int visits) {
+            assertSmallPlaneCycle(prefix, 2, visits);
+        }
+
+        private static void assertSmallPlaneCycle(final int prefix, final int cycle, final int visits) {
+            final int[][][] cube = new int[prefix + visits][][];
             for (int i = 0; i < prefix + cycle; i++) {
                 cube[i] = new int[64][];
                 cube[i][63] = new int[] { i };
@@ -3306,9 +3323,50 @@ class ArraysMutationTest {
                     flat[i] = i;
                 }
             });
-            for (int i = 0; i < cycle; i++) {
-                assertEquals(cube.length - cycle + i, cube[prefix + i][63][0]);
+            for (int i = cube.length - cycle; i < cube.length; i++) {
+                assertEquals(i, cube[i][63][0]);
             }
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = { 4096, 4098 })
+        void alternatingUniquePlanesDoNotHideASharedSmallPlane(final int length) {
+            // Moving the middle of the sample by one slot must not change the scan count.
+            final int[][] shared = new int[2048][];
+            shared[shared.length - 1] = new int[] { 7 };
+            final int[][][] cube = new int[length][][];
+            java.util.Arrays.setAll(cube, i -> i % 2 == 0 ? new int[64][] : shared);
+            assertSharedPlaneScannedOnce(cube, shared, length / 2);
+        }
+
+        @Test
+        void sampleFindsASmallPlaneAfterNullEmptyAndMixedSizePlanes() {
+            final int[][] shared = new int[4095][];
+            shared[shared.length - 1] = new int[] { 7 };
+            final int[][][] cube = new int[73][][];
+            cube[1] = new int[0][];
+            cube[2] = new int[63][];
+            cube[3] = new int[4096][];
+            cube[4] = new int[64][];
+            // Keep the three visits nonconsecutive so the previous-plane shortcut cannot help.
+            cube[68] = shared;
+            cube[69] = new int[1][];
+            cube[70] = shared;
+            cube[71] = new int[1][];
+            cube[72] = shared;
+            assertSharedPlaneScannedOnce(cube, shared, 3);
+        }
+
+        private static void assertSharedPlaneScannedOnce(final int[][][] cube, final int[][] shared, final int visits) {
+            final int[] scans = { 0 };
+            assertEquals(visits, Arrays.countPlanes(cube, plane -> {
+                if (plane == shared) {
+                    scans[0]++;
+                }
+                return Arrays.totalElementCount(plane);
+            }));
+            assertEquals(1, scans[0]);
+            assertPlaneCompactedOnRepeat(cube, Arrays.flatten(cube), shared, visits);
         }
 
         @Test
@@ -3351,7 +3409,7 @@ class ArraysMutationTest {
             final int prefix = 2 * distinct * populated;
             Arrays.mutateViaFlatArray(cube, flat -> {
                 assertEquals(prefix + visits, flat.length);
-                assertLargePlaneCompactedOnRepeat(cube, flat, large, visits);
+                assertPlaneCompactedOnRepeat(cube, flat, large, visits);
                 java.util.Arrays.setAll(flat, i -> i);
             });
             assertEquals(prefix - 1, cube[distinct - 1][0][0]);
@@ -3383,7 +3441,7 @@ class ArraysMutationTest {
             final int prefix = 2 * (distinct * 1024 + 32768);
             Arrays.mutateViaFlatArray(cube, flat -> {
                 assertEquals(prefix + visits, flat.length);
-                assertLargePlaneCompactedOnRepeat(cube, flat, large, visits);
+                assertPlaneCompactedOnRepeat(cube, flat, large, visits);
                 java.util.Arrays.setAll(flat, i -> i);
             });
             assertEquals(2 * distinct * 1024 - 1, cube[distinct - 1][0][0]);
@@ -3456,13 +3514,13 @@ class ArraysMutationTest {
         }
 
         // Observe the actual row arrays handed to the copier without relying on elapsed time.
-        private static void assertLargePlaneCompactedOnRepeat(final int[][][] cube, final int[] flat, final int[][] large, final int visits) {
+        private static void assertPlaneCompactedOnRepeat(final int[][][] cube, final int[] flat, final int[][] plane, final int visits) {
             final int[] full = { 0 };
             final int[] compact = { 0 };
             Arrays.copyBackPlanes(cube, flat, (rows, source, offset) -> {
-                if (rows == large) {
+                if (rows == plane) {
                     full[0]++;
-                } else if (rows.length == 1 && rows[0] == large[large.length - 1]) {
+                } else if (rows.length == 1 && rows[0] == plane[plane.length - 1]) {
                     compact[0]++;
                 }
                 return offset + Math.toIntExact(Arrays.totalElementCount(rows));
@@ -3565,6 +3623,40 @@ class ArraysMutationTest {
             assertEquals(0, gap[0][0]);
             assertArrayEquals(new int[] { 2 * count + 5, 2 * count + 6 }, small[0]);
             assertEquals(3 * count + 6, shared[0]);
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#printableTypes")
+        void onlyPrimitiveCopiesWithACompleteOverwriteSkipTheMiddleVisit(final Class<?> type) {
+            // Integer uses the supplied copier, avoiding the special path for rows that can alias planes.
+            final Class<?> elementType = type.isPrimitive() ? type : Integer.class;
+            final Object plane = nestedArray(elementType, 2, primitiveArray(elementType, 0), primitiveArray(elementType, 0, 0));
+            final Object[][] cube = (Object[][]) nestedArray(elementType, 3, plane, plane, plane);
+            final List<Integer> offsets = new ArrayList<>();
+            final Arrays.PlaneCopier<Object> copier = (rows, source, offset) -> {
+                offsets.add(offset);
+                for (final Object row : rows) {
+                    final int length = java.lang.reflect.Array.getLength(row);
+                    System.arraycopy(source, offset, row, 0, length);
+                    offset += length;
+                }
+                return offset;
+            };
+
+            // Six values remain after the first copy. The next two visits fit exactly.
+            Arrays.copyBackPlanes(cube, java.lang.reflect.Array.newInstance(elementType, 9), copier);
+            assertEquals(type.isPrimitive() ? List.of(0, 6) : List.of(0, 3, 6), offsets);
+
+            // A longer run can skip more than one complete intermediate copy.
+            offsets.clear();
+            final Object[][] fourVisits = (Object[][]) nestedArray(elementType, 3, plane, plane, plane, plane);
+            Arrays.copyBackPlanes(fourVisits, java.lang.reflect.Array.newInstance(elementType, 12), copier);
+            assertEquals(type.isPrimitive() ? List.of(0, 9) : List.of(0, 3, 6, 9), offsets);
+
+            // One fewer value makes the last visit fail. The middle copy must have run.
+            offsets.clear();
+            assertThrows(IndexOutOfBoundsException.class, () -> Arrays.copyBackPlanes(cube, java.lang.reflect.Array.newInstance(elementType, 8), copier));
+            assertEquals(List.of(0, 3, 6), offsets);
         }
 
         @ParameterizedTest

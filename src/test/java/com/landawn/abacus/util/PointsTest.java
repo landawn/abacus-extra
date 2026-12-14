@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.BitSet;
 import java.util.HashSet;
 
 import org.junit.jupiter.api.Nested;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.Points.D2;
 import com.landawn.abacus.util.Points.D2.ByteBytePoint;
@@ -4340,11 +4342,20 @@ class PointsTest {
             assertGridDistribution(40, 40, (x, y, z) -> D3.DoubleDoublePoint.of(x, y, z, -0.0));
         }
 
+        @ParameterizedTest
+        @ValueSource(ints = { 16, 17, 23, 24, 26 })
+        void highCoordinateBitsDistinguishGridsWithLargePowerOfTwoStrides(final int shift) {
+            assertGridDistribution(64, 1, (x, y, z) -> D2.IntIntPoint.of(x << shift, y << shift, 1));
+            assertGridDistribution(40, 40, (x, y, z) -> D3.IntIntPoint.of(x << shift, y << shift, z << shift, 1));
+        }
+
         @Test
-        void highCoordinateBitsDistinguishGridsWithLargePowerOfTwoStrides() {
-            assertGridDistribution(64, 1, (x, y, z) -> D2.IntIntPoint.of(x << 24, y << 24, 1));
-            assertGridDistribution(40, 40, (x, y, z) -> D3.IntIntPoint.of(x << 24, y << 24, z << 24, 1));
+        void highLongCoordinateBitsSurviveBothMixingSteps() {
             assertGridDistribution(64, 1, (x, y, z) -> D2.LongObjPoint.of((long) x << 48, (long) y << 48, null));
+            // The first mixing step cancels the lower copy of each coordinate for this stride.
+            // Omitting the subsequent axis mix would leave just 256 distinct hashes.
+            final long stride = (1L << 56) + (1L << 23);
+            assertGridDistribution(64, 1, (x, y, z) -> D2.LongIntPoint.of((x + 32) * stride, (y + 32) * stride, 1));
         }
 
         @Test
@@ -4374,18 +4385,33 @@ class PointsTest {
         }
 
         private static void assertGridDistribution(final int width, final int depth, final GridPoint factory) {
-            final HashSet<Integer> hashes = HashSet.newHashSet(width * width * depth);
+            final int size = width * width * depth;
+            final HashSet<Integer> hashes = HashSet.newHashSet(size);
+            // Use a power-of-two table with room for at least twice the grid size.
+            final int mask = (Integer.highestOneBit(size - 1) << 2) - 1;
+            final BitSet lowBytes = new BitSet(256);
+            final BitSet direct = new BitSet();
+            final BitSet spread = new BitSet();
 
             for (int x = 0; x < width; x++) {
                 for (int y = 0; y < width; y++) {
                     for (int z = 0; z < depth; z++) {
-                        hashes.add(factory.at(x - width / 2, y - width / 2, z - depth / 2).hashCode());
+                        final int hash = factory.at(x - width / 2, y - width / 2, z - depth / 2).hashCode();
+                        hashes.add(hash);
+                        lowBytes.set(hash & 0xff);
+                        direct.set(hash & mask);
+                        spread.set((hash ^ (hash >>> 16)) & mask);
                     }
                 }
             }
 
             // Allow ordinary collisions while catching systematic ones along grid diagonals.
-            assertTrue(hashes.size() > width * width * depth * 0.95, () -> factory.at(0, 0, 0).getClass() + " produced only " + hashes.size() + " hashes");
+            assertTrue(hashes.size() > size * 0.95, () -> factory.at(0, 0, 0).getClass() + " produced only " + hashes.size() + " hashes");
+            // Distinct hashes can still share all their low bits. With this table size,
+            // uniform hashes would occupy about 79 buckets per 100 keys. Allow some variation.
+            assertTrue(lowBytes.cardinality() >= 192, () -> "Only " + lowBytes.cardinality() + " distinct low bytes");
+            assertTrue(direct.cardinality() > size * 0.60, () -> "Only " + direct.cardinality() + " buckets with direct indexing");
+            assertTrue(spread.cardinality() > size * 0.60, () -> "Only " + spread.cardinality() + " buckets after HashMap spreading");
         }
     }
 

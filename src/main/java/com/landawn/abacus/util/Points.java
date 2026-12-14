@@ -67,8 +67,9 @@ import com.landawn.abacus.annotation.MayReturnNull;
  * compare by identity. If a payload uses its contents for equality, keep those contents stable
  * while the point is a map key or set member. Use the point itself as the key. Two unequal
  * points can have the same hash code. The hash mixes each axis separately to reduce collisions
- * on regularly spaced grids with a constant payload. Hash codes are intended for in-memory
- * lookups and may change between library versions.</p>
+ * on regularly spaced grids with a constant payload. It also folds high bits of the combined
+ * hash into the low bits used to select buckets in power-of-two tables. Hash codes are intended
+ * for in-memory lookups and may change between library versions.</p>
  *
  * <pre>{@code
  * int[] samples = {1, 2};
@@ -102,11 +103,17 @@ public final class Points {
     }
 
     private static int pointHash(final int x, final int y, final int valueHash) {
-        return X_PRIME * spread(x) + Y_PRIME * spread(y) + valueHash;
+        return finishHash(X_PRIME * spread(x) + Y_PRIME * spread(y) + valueHash);
     }
 
     private static int pointHash(final int x, final int y, final int z, final int valueHash) {
-        return X_PRIME * spread(x) + Y_PRIME * spread(y) + Z_PRIME * spread(z) + valueHash;
+        return finishHash(X_PRIME * spread(x) + Y_PRIME * spread(y) + Z_PRIME * spread(z) + valueHash);
+    }
+
+    // Power-of-two strides can still leave up to 15 low bits fixed after the axis mix.
+    // A 16-bit fold here would cancel HashMap's own fold and restore that clustering.
+    private static int finishHash(final int hash) {
+        return hash ^ (hash >>> 15);
     }
 
     private static int coordinateHash(final long coordinate) {

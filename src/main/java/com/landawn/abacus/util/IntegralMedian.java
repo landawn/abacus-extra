@@ -106,8 +106,7 @@ final class IntegralMedian {
         final int lo3 = Math.min(_5, _6);
         final int hi3 = Math.max(_5, _6);
 
-        return of(Math.max(lo1, lo2), Math.max(Math.min(lo1, lo2), lo3),
-                Math.min(hi1, hi2), Math.min(Math.max(hi1, hi2), hi3));
+        return of(Math.max(lo1, lo2), Math.max(Math.min(lo1, lo2), lo3), Math.min(hi1, hi2), Math.min(Math.max(hi1, hi2), hi3));
     }
 
     static double of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6) {
@@ -122,8 +121,7 @@ final class IntegralMedian {
         final long lo3 = Math.min(_5, _6);
         final long hi3 = Math.max(_5, _6);
 
-        return middle(Math.max(lo1, lo2), Math.max(Math.min(lo1, lo2), lo3),
-                Math.min(hi1, hi2), Math.min(Math.max(hi1, hi2), hi3), midpoint);
+        return middle(Math.max(lo1, lo2), Math.max(Math.min(lo1, lo2), lo3), Math.min(hi1, hi2), Math.min(Math.max(hi1, hi2), hi3), midpoint);
     }
 
     static int lower(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6) {
@@ -142,8 +140,7 @@ final class IntegralMedian {
         final int lo3 = Math.min(_5, _6);
         final int hi3 = Math.max(_5, _6);
 
-        return of(Math.max(lo1, lo2), Math.max(Math.min(lo1, lo2), lo3),
-                Math.min(hi1, hi2), Math.min(Math.max(hi1, hi2), hi3), _7);
+        return of(Math.max(lo1, lo2), Math.max(Math.min(lo1, lo2), lo3), Math.min(hi1, hi2), Math.min(Math.max(hi1, hi2), hi3), _7);
     }
 
     static long of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7) {
@@ -154,8 +151,7 @@ final class IntegralMedian {
         final long lo3 = Math.min(_5, _6);
         final long hi3 = Math.max(_5, _6);
 
-        return of(Math.max(lo1, lo2), Math.max(Math.min(lo1, lo2), lo3),
-                Math.min(hi1, hi2), Math.min(Math.max(hi1, hi2), hi3), _7);
+        return of(Math.max(lo1, lo2), Math.max(Math.min(lo1, lo2), lo3), Math.min(hi1, hi2), Math.min(Math.max(hi1, hi2), hi3), _7);
     }
 
     // From four pairs retain the two largest minima and two smallest maxima.
