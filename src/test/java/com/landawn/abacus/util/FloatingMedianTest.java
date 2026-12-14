@@ -25,6 +25,51 @@ class FloatingMedianTest {
     }
 
     @Test
+    void rawEncodingsFollowDoubleCompareOrderIncludingNegativeNaNs() {
+        final Random random = new Random(170713L);
+        final double negativeNaN = Double.longBitsToDouble(0xfff8_0000_0000_0001L);
+        final double positiveNaN = Double.longBitsToDouble(0x7fff_ffff_ffff_ffffL);
+        checkArray(new double[] { Double.longBitsToDouble(0xfff0_0000_0000_0001L), -1.0, 1.0 });
+        checkArray(new double[] { negativeNaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY });
+        checkArray(new double[] { positiveNaN, Double.NEGATIVE_INFINITY, -0.0, 0.0, negativeNaN });
+
+        for (int size = 3; size <= 9; size++) {
+            final double[] values = new double[size];
+            for (int trial = 0; trial < 512; trial++) {
+                for (int i = 0; i < size; i++) {
+                    values[i] = Double.longBitsToDouble(random.nextLong());
+                }
+                values[trial % size] = (trial & 1) == 0 ? negativeNaN : positiveNaN;
+                checkArray(values);
+            }
+        }
+    }
+
+    @Test
+    void lowerMedianDistinguishesNegativeInfinityFromTheNextValue() {
+        // Negative infinity has the same key as the extra minimum used for even sizes.
+        // It must count exactly once per occurrence in the input.
+        for (final int size : new int[] { 4, 6, 8 }) {
+            final double[] values = new double[size];
+            java.util.Arrays.fill(values, -Double.MAX_VALUE);
+            java.util.Arrays.fill(values, 0, size / 2 - 1, Double.NEGATIVE_INFINITY);
+            checkArray(values);
+            values[size - 1] = Double.NEGATIVE_INFINITY;
+            checkArray(values);
+        }
+    }
+
+    @Test
+    void selectingANaNRestoresItsOriginalEncoding() {
+        // Use quiet NaNs so a floating-point load cannot silence a signaling NaN.
+        for (final long bits : new long[] { 0xfff8_0000_0000_0123L, 0x7ff8_0000_0000_0456L }) {
+            final double nan = Double.longBitsToDouble(bits);
+            assertEquals(bits, Double.doubleToRawLongBits(FloatingMedian.of(nan, Double.POSITIVE_INFINITY, nan)));
+            assertEquals(bits, Double.doubleToRawLongBits(FloatingMedian.lower(nan, nan, 0d, nan)));
+        }
+    }
+
+    @Test
     void lowerAndMedianMatchSortedOrderAcrossAllPermutationsOfArities4To7() {
         checkAllPermutations(new double[] { Double.NEGATIVE_INFINITY, -0.0, 0.0, Double.NaN });
         checkAllPermutations(new double[] { -10.5, -0.0, 0.0, 2.5, Double.POSITIVE_INFINITY });
@@ -33,26 +78,24 @@ class FloatingMedianTest {
     }
 
     @Test
-    void arities8And9CoverOrderedMiddleFastPathAndGeneralPaths() {
+    void arities8And9CoverNestedAndDisjointHalves() {
         final Random random = new Random(20261212L);
         final double[] pool = { Double.NEGATIVE_INFINITY, -Double.MAX_VALUE, -100.0, -2.5, -Double.MIN_VALUE, -0.0, 0.0, Double.MIN_VALUE, 2.5, 100.0,
                 Double.MAX_VALUE, Double.POSITIVE_INFINITY, Double.NaN, Double.longBitsToDouble(0x7ff8_0000_0000_0001L) };
 
-        // Nested halves hit both fromOrderedMiddle branches directly:
-        // - b <= f && c >= g -> fromOrderedMiddle(f, g, ...)
-        // - b > f && c < g  -> fromOrderedMiddle(b, c, ...)
+        // Both middle values belong to one half.
         final double[] secondHalfNested8 = { -10.0, -5.0, 5.0, 10.0, -2.0, -0.0, 0.0, 2.0 };
         final double[] firstHalfNested8 = { -2.0, -0.0, 0.0, 2.0, -10.0, -5.0, 5.0, 10.0 };
         checkArray(secondHalfNested8);
         checkArray(firstHalfNested8);
 
-        // Arity 9 with extra below mid1, between mid1 and mid2, and above mid2 for both ordered-middle branches.
+        // Insert a ninth value below, between, or above the middle values.
         for (final double extra : new double[] { -100.0, -0.0, 0.0, 0.5, 100.0, Double.NaN }) {
             checkArray(new double[] { -10.0, -5.0, 5.0, 10.0, -2.0, -1.0, 1.0, 2.0, extra });
             checkArray(new double[] { -2.0, -1.0, 1.0, 2.0, -10.0, -5.0, 5.0, 10.0, extra });
         }
 
-        // Disjoint monotone/anti-monotone halves hit both fromSortedPairs branches directly.
+        // Disjoint halves contribute one middle value each.
         checkArray(new double[] { -4.0, -3.0, -2.0, -0.0, 0.0, 2.0, 3.0, 4.0 });
         checkArray(new double[] { 4.0, 3.0, 2.0, 0.0, -0.0, -2.0, -3.0, -4.0 });
         checkArray(new double[] { -4.0, -3.0, -2.0, -0.0, 0.0, 2.0, 3.0, 4.0, 5.0 });
@@ -111,6 +154,7 @@ class FloatingMedianTest {
         java.util.Arrays.sort(sorted);
 
         switch (a.length) {
+            case 3 -> assertExactDouble(sorted[1], FloatingMedian.of(a[0], a[1], a[2]));
             case 4 -> {
                 assertExactDouble(sorted[1], FloatingMedian.lower(a[0], a[1], a[2], a[3]));
                 assertExactDouble(FloatingMedian.midpoint(sorted[1], sorted[2]), FloatingMedian.of(a[0], a[1], a[2], a[3]));
@@ -131,10 +175,6 @@ class FloatingMedianTest {
     }
 
     private static void assertExactDouble(final double expected, final double actual) {
-        if (Double.isNaN(expected)) {
-            assertEquals(true, Double.isNaN(actual));
-        } else {
-            assertEquals(Double.doubleToLongBits(expected), Double.doubleToLongBits(actual));
-        }
+        assertEquals(Double.doubleToLongBits(expected), Double.doubleToLongBits(actual));
     }
 }

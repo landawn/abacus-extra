@@ -782,8 +782,8 @@ class DoubleTupleTest {
 
         @Test
         void sum_compensationOverflowDoesNotCorruptAFiniteTotal() {
-            // A classic Kahan compensation term (t - sum) - y overflows here and once turned a finite total into
-            // -Infinity / +Infinity / NaN depending on element order; the delegated N.sum keeps it finite in every order
+            // The classic Kahan compensation (t - sum) - y overflows here. The result must stay
+            // finite in either order, including when more elements follow the pair.
             final double expected = -3.0E307 + Double.MAX_VALUE;
             assertTrue(Double.isFinite(expected));
             assertEquals(expected, DoubleTuple.of(-3.0E307, Double.MAX_VALUE).sum());
@@ -1013,10 +1013,54 @@ class DoubleTupleTest {
             DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
             assertEquals(6.0, tuple.sum(), DELTA);
         }
+
+        @Test
+        void exactSumRoundsOnceAtTheOverflowBoundary() {
+            for (final double sign : new double[] { 1d, -1d }) {
+                final double max = sign * Double.MAX_VALUE;
+                final double halfStep = sign * Math.ulp(max) / 2;
+                final double infinity = sign * Double.POSITIVE_INFINITY;
+
+                // The first two terms alone overflow. The smallest possible correction
+                // toward zero must still bring the rounded result back into range.
+                assertEquals(max, DoubleTuple.of(max, halfStep, -sign * Double.MIN_VALUE).sum());
+                assertEquals(infinity, DoubleTuple.of(max, halfStep).sum());
+                assertEquals(infinity, DoubleTuple.of(max, halfStep, sign * Double.MIN_VALUE).sum());
+            }
+        }
     }
 
     @Nested
     class AverageTests {
+
+        @Test
+        void exactMeanRoundsSubnormalTiesAfterHugeCancellation() {
+            final double max = Double.MAX_VALUE;
+            final double min = Double.MIN_VALUE;
+
+            for (final double sign : new double[] { 1d, -1d }) {
+                // The exact means are halfway between adjacent multiples of MIN_VALUE.
+                assertEquals(sign * 0d, DoubleTuple.of(max, -max, sign * 2 * min, 0d).average().getAsDouble());
+                assertEquals(sign * 2 * min, DoubleTuple.of(max, -max, sign * 6 * min, 0d).average().getAsDouble());
+
+                final double normal = sign * Double.MIN_NORMAL;
+                assertEquals(normal, DoubleTuple.of(max, -max, 4 * normal, -sign * 2 * min).average().getAsDouble());
+                assertEquals(normal - sign * 2 * min, DoubleTuple.of(max, -max, 4 * normal, -sign * 6 * min).average().getAsDouble());
+            }
+        }
+
+        @Test
+        void exactMeanUsesTheLastBitToResolveHalfwayCasesForSixValues() {
+            final double max = Double.MAX_VALUE;
+            final double halfStep = 3 * Math.ulp(1d);
+
+            // Dividing the total by six puts the result exactly halfway between 1 and its successor.
+            // Even a single subnormal term must move the mean to the correct side of that midpoint.
+            assertEquals(1d, DoubleTuple.of(max, -max, 6d, halfStep, 0d, 0d).average().getAsDouble());
+            assertEquals(1d, DoubleTuple.of(max, -max, 6d, halfStep, -Double.MIN_VALUE, 0d).average().getAsDouble());
+            assertEquals(Math.nextUp(1d), DoubleTuple.of(max, -max, 6d, halfStep, Double.MIN_VALUE, 0d).average().getAsDouble());
+            assertEquals(Math.nextUp(Math.nextUp(1d)), DoubleTuple.of(max, -max, 6d, 3 * halfStep, 0d, 0d).average().getAsDouble());
+        }
 
         @Test
         void arity1_average() {

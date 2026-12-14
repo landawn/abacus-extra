@@ -117,6 +117,20 @@ class ArraysPrintlnTest {
         }
 
         @Test
+        void oneAndTwoDimensionalViewsExpandSharedRowsAndMarkOnlyActiveCycles() {
+            final Object[] nested = new Object[2];
+            final Object[] row = { new int[] { 1, 2 }, nested, null };
+            final Object[][] rows = { row, null, {}, row };
+            row[2] = row;
+            nested[0] = rows;
+            nested[1] = row;
+
+            final String rendered = "[[1, 2], [[...], [...]], [...]]";
+            assertEquals("[" + rendered + ", null, [], " + rendered + "]", Arrays.println((Object[]) rows));
+            assertEquals("[" + rendered + ",\n null,\n [],\n " + rendered + "]", Arrays.println(rows));
+        }
+
+        @Test
         void nestedObjectPrintingResetsTraversalBetweenUnevenSiblingsAndRows() {
             final Object[] shared = { "leaf", null };
             final Object[] branch = { new Object[] { shared }, "tail" };
@@ -237,6 +251,10 @@ class ArraysPrintlnTest {
             selfPlane[0] = selfPlane;
             assertEquals("[[...]]", Arrays.println(selfPlane));
 
+            final Object[][][] cubeAsRow = new Object[1][1][];
+            cubeAsRow[0][0] = cubeAsRow;
+            assertEquals("[[[...]]]", Arrays.println(cubeAsRow));
+
             // 3D row == plane (plane != outer) and nested == plane (plane != outer, plane != row).
             final Object[][] selfRowPlane = new Object[1][];
             selfRowPlane[0] = selfRowPlane;
@@ -246,7 +264,7 @@ class ArraysPrintlnTest {
             planeCycle[0][1] = planeCycle;
             assertEquals("[[[1, [...]]]]", Arrays.println(new Object[][][] { planeCycle }));
 
-            // Deep nested arrays inside appendObjects referencing outer (ancestor0), plane (ancestor1), and row (ancestor2).
+            // Deeply nested arrays can point back to the enclosing cube, plane or row.
             final Object[] deep2Outer = { null };
             final Object[][] mat2Outer = { { deep2Outer } };
             deep2Outer[0] = mat2Outer;

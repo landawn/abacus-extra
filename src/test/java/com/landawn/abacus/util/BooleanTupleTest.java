@@ -1938,7 +1938,7 @@ class BooleanTupleTest {
         void equals_allArities_obeysValueContract(int arity) {
             boolean[] values = new boolean[arity];
             BooleanTuple<?> tuple = BooleanTuple.from(values);
-            // Separately constructed all-false instances verify equality independently of the flyweight singletons for arities 0..3.
+            // Separately constructed all-false instances verify equality independently of the cached instances for arities 0..4.
             BooleanTuple<?> equal = newAllFalseDistinctInstance(arity, values);
             assertNotSame(tuple, equal);
             assertTrue(tuple.equals(tuple));
@@ -1975,6 +1975,7 @@ class BooleanTupleTest {
                 case 1 -> new BooleanTuple.BooleanTuple1();
                 case 2 -> new BooleanTuple.BooleanTuple2();
                 case 3 -> new BooleanTuple.BooleanTuple3();
+                case 4 -> new BooleanTuple.BooleanTuple4();
                 default -> BooleanTuple.from(values.clone());
             };
         }
@@ -2635,6 +2636,9 @@ class BooleanTupleTest {
                         assertSame(BooleanTuple.of(c, b, a), BooleanTuple.of(a, b, c).reversed());
                         for (final boolean d : new boolean[] { false, true }) {
                             final BooleanTuple4 t4 = BooleanTuple.of(a, b, c, d);
+                            assertSame(t4, BooleanTuple.of(a, b, c, d));
+                            assertSame(t4, BooleanTuple.from(new boolean[] { a, b, c, d }));
+                            assertSame(BooleanTuple.of(d, c, b, a), t4.reversed());
                             final String expected = "(" + a + ", " + b + ", " + c + ", " + d + ")";
                             assertEquals(expected, t4.toString());
                             assertSame(t4.toString(), BooleanTuple.of(a, b, c, d).toString());

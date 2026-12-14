@@ -32,7 +32,8 @@ import com.landawn.abacus.util.stream.Stream;
  * The sealed base class for immutable tuples of zero to nine {@code boolean} values.
  *
  * <p>Use {@link #of()} for the shared empty tuple or pass individual values to the matching
- * {@code of(...)} overload. Each nested class has a fixed {@link #arity() arity} and stores
+ * {@code of(...)} overload. The factories cache all combinations of one to four values.
+ * Each nested class has a fixed {@link #arity() arity} and stores
  * its values in public final fields named {@code _1}, {@code _2}, and so on, in argument order.</p>
  *
  * <pre>{@code
@@ -192,7 +193,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple4 containing four boolean values.
+     * Returns a cached {@code BooleanTuple.BooleanTuple4} containing four boolean values.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -217,10 +218,10 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @param _2 the second boolean value
      * @param _3 the third boolean value
      * @param _4 the fourth boolean value
-     * @return a new BooleanTuple.BooleanTuple4 containing the specified values
+     * @return a cached {@code BooleanTuple.BooleanTuple4} containing the specified values
      */
     public static BooleanTuple4 of(final boolean _1, final boolean _2, final boolean _3, final boolean _4) {
-        return new BooleanTuple4(_1, _2, _3, _4);
+        return BooleanTuple4.CACHE[(_1 ? 8 : 0) | (_2 ? 4 : 0) | (_3 ? 2 : 0) | (_4 ? 1 : 0)];
     }
 
     /**
@@ -1822,6 +1823,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      */
     public static final class BooleanTuple4 extends BooleanTuple<BooleanTuple4> {
 
+        private static final BooleanTuple4[] CACHE = new BooleanTuple4[16];
+
+        static {
+            // The first component is the high bit, matching the factory and string table.
+            for (int bits = 0; bits < CACHE.length; bits++) {
+                CACHE[bits] = new BooleanTuple4((bits & 8) != 0, (bits & 4) != 0, (bits & 2) != 0, (bits & 1) != 0);
+            }
+        }
+
         private static final String[] TO_STRING_CACHE = { "(false, false, false, false)", "(false, false, false, true)", "(false, false, true, false)",
                 "(false, false, true, true)", "(false, true, false, false)", "(false, true, false, true)", "(false, true, true, false)",
                 "(false, true, true, true)", "(true, false, false, false)", "(true, false, false, true)", "(true, false, true, false)",
@@ -1881,7 +1891,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a new tuple with the elements in reverse order.
+         * Returns a cached tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1893,15 +1903,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * BooleanTuple.BooleanTuple4 allTrue = BooleanTuple.of(true, true, true, true);
          * allTrue.reversed().toString();   // returns "(true, true, true, true)"
          *
-         * // reversed() returns a NEW instance
-         * assert tuple.reversed() != tuple; // true
+         * assert allTrue.reversed() == allTrue;
          * }</pre>
          *
-         * @return a new BooleanTuple.BooleanTuple4 with the elements in reverse order
+         * @return a cached {@code BooleanTuple.BooleanTuple4} with the elements in reverse order
          */
         @Override
         public BooleanTuple4 reversed() {
-            return new BooleanTuple4(_4, _3, _2, _1);
+            return BooleanTuple.of(_4, _3, _2, _1);
         }
 
         /**

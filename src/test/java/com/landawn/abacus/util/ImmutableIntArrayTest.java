@@ -923,6 +923,19 @@ class ImmutableIntArrayTest {
     class StreamTests {
 
         @Test
+        void streamsOpenedBeforeMutationRespectFactoryOwnership() {
+            final int[] input = { 5, 3, 1 };
+            final ImmutableIntArray snapshot = ImmutableIntArray.of(input);
+            final ImmutableIntArray view = ImmutableIntArray.unsafeWrap(input);
+
+            try (IntStream copied = snapshot.stream(); IntStream shared = view.stream()) {
+                input[1] = 9;
+                assertArrayEquals(new int[] { 5, 3, 1 }, copied.toArray());
+                assertArrayEquals(new int[] { 5, 9, 1 }, shared.toArray());
+            }
+        }
+
+        @Test
         void streamTransformsAndMutableExportsLeaveSnapshotsIntact() {
             final int[] source = { 4, -2, 7, 4, 0 };
             final ImmutableIntArray copy = ImmutableIntArray.copyOf(source);
@@ -931,6 +944,8 @@ class ImmutableIntArrayTest {
             exported[0] = 100;
             final IntList values = copy.stream().toIntList();
             values.set(1, 200);
+            final IntList rotated = copy.stream().rotated(1).toIntList();
+            rotated.set(0, 300);
 
             assertArrayEquals(new int[] { -2, 0, 4, 4, 7 }, copy.stream().sorted().toArray());
             assertArrayEquals(new int[] { 0, 4, 7, -2, 4 }, copy.stream().reversed().toArray());

@@ -8,6 +8,33 @@ import org.junit.jupiter.api.Test;
 class IntegralMedianTest {
 
     @Test
+    void tiesAtPrimitiveLimitsKeepTheirMultiplicity() {
+        for (final int size : new int[] { 4, 6, 8 }) {
+            final int[] ints = new int[size];
+            final long[] longs = new long[size];
+
+            // Cover every placement, including real minima equal to the extra value used by lower().
+            for (int mask = 0; mask < (1 << size); mask++) {
+                for (int i = 0; i < size; i++) {
+                    final boolean high = (mask & (1 << i)) != 0;
+                    ints[i] = high ? Integer.MAX_VALUE : Integer.MIN_VALUE;
+                    longs[i] = high ? Long.MAX_VALUE : Long.MIN_VALUE;
+                }
+
+                final int highs = Integer.bitCount(mask);
+                final int lowerInt = highs > size / 2 ? Integer.MAX_VALUE : Integer.MIN_VALUE;
+                final long lowerLong = highs > size / 2 ? Long.MAX_VALUE : Long.MIN_VALUE;
+                final IntTuple<?> intTuple = IntTuple.from(ints);
+                final LongTuple<?> longTuple = LongTuple.from(longs);
+                assertEquals(lowerInt, intTuple.lowerMedian());
+                assertEquals(lowerLong, longTuple.lowerMedian());
+                assertEquals(highs == size / 2 ? -0.5d : lowerInt, intTuple.median());
+                assertEquals(highs == size / 2 ? -0.5d : lowerLong, longTuple.median());
+            }
+        }
+    }
+
+    @Test
     void middlePairSurvivesEveryGrouping() {
         // Permute distinct values to exercise every possible grouping of minima and maxima.
         checkPairings(new int[] { Integer.MIN_VALUE, -23, 17, Integer.MAX_VALUE }, 0);

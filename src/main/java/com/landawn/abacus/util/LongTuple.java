@@ -1648,7 +1648,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public long lowerMedian() {
-            return Math.min(_1, _2);
+            return min();
         }
 
         /**

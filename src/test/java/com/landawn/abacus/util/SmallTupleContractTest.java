@@ -23,6 +23,38 @@ class SmallTupleContractTest {
     class AggregateTests {
 
         @Test
+        void bytePairExtremaAndLowerMedianCoverEveryPairOfSignedValues() {
+            for (int first = Byte.MIN_VALUE; first <= Byte.MAX_VALUE; first++) {
+                for (int second = Byte.MIN_VALUE; second <= Byte.MAX_VALUE; second++) {
+                    final ByteTuple.ByteTuple2 pair = ByteTuple.of((byte) first, (byte) second);
+                    final int smaller = first < second ? first : second;
+                    assertEquals(smaller, pair.min());
+                    assertEquals(smaller, pair.lowerMedian());
+                    assertEquals(first > second ? first : second, pair.max());
+                    assertEquals((first + second) / 2d, pair.average().getAsDouble());
+                }
+            }
+        }
+
+        @Test
+        void highBitReversesTheOrderOfShortAndCharPairsWithIdenticalBits() {
+            for (int low = 0; low <= Short.MAX_VALUE; low++) {
+                final int high = low | 0x8000;
+                final CharTuple.CharTuple2 chars = CharTuple.of((char) high, (char) low);
+                final ShortTuple.ShortTuple2 shorts = ShortTuple.of((short) high, (short) low);
+
+                assertEquals((char) low, chars.min());
+                assertEquals((char) low, chars.lowerMedian());
+                assertEquals((char) high, chars.max());
+                assertEquals((high + low) / 2d, chars.average().getAsDouble());
+                assertEquals((short) high, shorts.min());
+                assertEquals((short) high, shorts.lowerMedian());
+                assertEquals((short) low, shorts.max());
+                assertEquals(((short) high + low) / 2d, shorts.average().getAsDouble());
+            }
+        }
+
+        @Test
         void byteAggregatesMatchAnIndependentOracleAtEveryArity() {
             for (int arity = 1; arity <= 9; arity++) {
                 for (final int[] input : aggregateInputs(arity, Byte.MIN_VALUE, Byte.MAX_VALUE)) {

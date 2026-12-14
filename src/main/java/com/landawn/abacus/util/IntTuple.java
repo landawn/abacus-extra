@@ -1524,7 +1524,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sumToLong() / 2d);
+            return OptionalDouble.of(median());
         }
 
         /**
@@ -1563,7 +1563,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int lowerMedian() {
-            return Math.min(_1, _2);
+            return min();
         }
 
         /**

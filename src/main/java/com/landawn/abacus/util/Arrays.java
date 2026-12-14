@@ -13,6 +13,7 @@
  */
 package com.landawn.abacus.util;
 
+import java.util.ArrayDeque;
 import java.util.IdentityHashMap;
 
 import com.landawn.abacus.annotation.Beta;
@@ -49,14 +50,16 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * If a row occurs more than once, the last successful copy determines its contents.
  * A failed array store can also change the compatible prefix of the failing row.</p>
  *
- * <p>For large shared planes, three-dimensional counting and flattening can reuse a plane's
+ * <p>For shared planes, three-dimensional counting and flattening can reuse a plane's
  * count or a previously copied range, even across intervening planes. Each occurrence
  * contributes to the total. {@code totalElementCount} checks for {@code long} overflow.
  * {@code flatten} and {@code mutateViaFlatArray} throw {@link ArithmeticException} if the
  * count exceeds {@link Integer#MAX_VALUE}, before allocating the flat array or calling
  * the action. Write-back observes replacements of rows and planes made by the action.
- * It keeps a bounded number of row references for repeated sparse planes and traverses
- * other planes directly. All caches are local to the call.</p>
+ * It keeps a bounded number of nonempty row references for sparse planes that recur
+ * more than twice, reserving space for large planes when sizes vary. Other planes
+ * are traversed directly. An intermediate write to a repeated primitive plane can be
+ * skipped when the next complete copy overwrites it. All caches are local to the call.</p>
  *
  * <p>For jagged arrays, {@code zip} computes the output length independently at each level, including each pair
  * or triple of corresponding rows. It takes the shortest length without defaults and the longest length with
@@ -21236,34 +21239,106 @@ public sealed class Arrays permits Arrays.f {
         }
     }
 
-    // A handful of interleaved planes can represent trillions of logical row positions. Avoid a lookup
-    // for short planes and keep scratch space bounded even when every plane is distinct.
-    private static final int MIN_CACHED_PLANE_ROWS = 4096;
+    private static final int LARGE_PLANE_ROWS = 4096;
+    private static final int MIN_CACHED_PLANE_ROWS = 64;
 
-    // Retain the first 64 planes so a cycle of 65 planes cannot evict every useful entry.
-    // Eight rotating slots let large planes first seen after a long prefix benefit from reuse too.
+    // Dispatching on the plane type costs more than a few length checks on dense planes.
+    private static final int EMPTY_ROW_RUN = 8;
+
+    // Two alternating sparse planes can represent billions of logical rows. Sample the middle
+    // to avoid a one-off header or trailer. Missing a repeat only costs a direct scan. Probe
+    // again during copy-back because the action can replace planes.
+    private static int minCachedPlaneRows(final Object[][] planes) {
+        final int sampleSize = 64;
+        if (planes.length < sampleSize) {
+            return LARGE_PLANE_ROWS;
+        }
+
+        final int start = (planes.length - sampleSize) / 2;
+        Object[] sample = null;
+
+        for (int i = start; i < start + sampleSize; i++) {
+            final Object[] plane = planes[i];
+            if (sample == null) {
+                if (plane != null && plane.length >= MIN_CACHED_PLANE_ROWS) {
+                    sample = plane;
+                }
+            } else if (plane == sample) {
+                return MIN_CACHED_PLANE_ROWS;
+            }
+        }
+
+        return LARGE_PLANE_ROWS;
+    }
+
+    // Retain the first 64 large planes so a cycle of 65 cannot evict every useful entry.
+    // Rotate eight more large planes after a long prefix. All spare slots are available
+    // to small planes, so a one-time prefix cannot pin the first 64.
     private abstract static class PlaneCache<V> {
         private static final int RETAINED_PLANES = 64;
         private static final int RECENT_PLANES = 8;
+        private static final int MAX_PLANES = RETAINED_PLANES + RECENT_PLANES;
 
         final IdentityHashMap<Object[], V> entries = new IdentityHashMap<>(4);
-        private Object[][] recent;
+        private ArrayDeque<Object[]> smallPlanes;
+        private Object[][] recentLarge;
+        private int largeCount;
         private int next;
+
+        final boolean admit(final Object[] plane, final Object[][] planes, final int index) {
+            if (plane.length >= LARGE_PLANE_ROWS || entries.size() < MAX_PLANES) {
+                return true;
+            }
+            if (largeCount == MAX_PLANES) {
+                return false;
+            }
+
+            // When a small cycle exceeds the spare capacity, replacing its next member
+            // on every miss defeats the cache. Give that member a second chance and
+            // consider a different victim on the next miss.
+            if (repeatsSoon(smallPlanes.getFirst(), planes, index)) {
+                smallPlanes.addLast(smallPlanes.removeFirst());
+                return false;
+            }
+            return true;
+        }
+
+        // Probe at most one cache-sized window. This only guides allocation. A reference
+        // write may redirect later planes, so the copy loop always reads live destinations.
+        static boolean repeatsSoon(final Object[] plane, final Object[][] planes, final int index) {
+            final int from = index + 1;
+            final int end = from + Math.min(MAX_PLANES, planes.length - from);
+            for (int i = from; i < end; i++) {
+                if (planes[i] == plane) {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         // Called only for a new key. The evicted value can be reused for the new plane.
         final V evictFor(final Object[] plane) {
-            if (entries.size() < RETAINED_PLANES) {
-                return null;
+            if (largeCount == MAX_PLANES) {
+                // Only another large plane can enter a cache full of large planes.
+                final V evicted = entries.remove(recentLarge[next]);
+                recentLarge[next] = plane;
+                next = (next + 1) % recentLarge.length;
+                return evicted;
             }
 
-            if (recent == null) {
-                recent = new Object[RECENT_PLANES][];
+            // A full cache still has a small plane to displace, regardless of the incoming size.
+            final V evicted = entries.size() == MAX_PLANES ? entries.remove(smallPlanes.removeFirst()) : null;
+            if (plane.length < LARGE_PLANE_ROWS) {
+                if (smallPlanes == null) {
+                    smallPlanes = new ArrayDeque<>(4);
+                }
+                smallPlanes.addLast(plane);
+            } else if (++largeCount > RETAINED_PLANES) {
+                if (recentLarge == null) {
+                    recentLarge = new Object[RECENT_PLANES][];
+                }
+                recentLarge[largeCount - RETAINED_PLANES - 1] = plane;
             }
-
-            final Object[] oldest = recent[next];
-            final V evicted = oldest == null ? null : entries.remove(oldest);
-            recent[next] = plane;
-            next = (next + 1) % recent.length;
             return evicted;
         }
     }
@@ -21274,17 +21349,23 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static final class PlaneIndex extends PlaneCache<PlaneRange> {
+        private final int minRows;
+
+        private PlaneIndex(final int minRows) {
+            this.minRows = minRows;
+        }
+
         // Delay allocation until a different plane appears. Remember the first large plane
         // so a short intervening plane doesn't force a second scan while counting.
-        static PlaneIndex start(final Object[] previous, final long length, final Object[] current) {
-            if (previous.length < MIN_CACHED_PLANE_ROWS && current.length < MIN_CACHED_PLANE_ROWS) {
+        static PlaneIndex start(final Object[] previous, final long length, final Object[] current, final int minRows) {
+            if (previous.length < minRows && current.length < minRows) {
                 return null;
             }
 
-            final PlaneIndex ranges = new PlaneIndex();
+            final PlaneIndex ranges = new PlaneIndex(minRows);
 
-            if (previous.length >= MIN_CACHED_PLANE_ROWS) {
-                ranges.forPlane(previous).length = length;
+            if (previous.length >= minRows) {
+                ranges.add(previous).length = length;
             }
 
             return ranges;
@@ -21292,37 +21373,39 @@ public sealed class Arrays permits Arrays.f {
 
         // The final visit can use a saved count or offset, but a new entry cannot
         // save work later in this pass and could evict an earlier plane.
-        static PlaneRange lookup(final PlaneIndex ranges, final Object[] plane, final boolean last) {
-            if (ranges == null || plane.length < MIN_CACHED_PLANE_ROWS) {
+        static PlaneRange lookup(final PlaneIndex ranges, final Object[] plane, final Object[][] planes, final int index) {
+            if (ranges == null || plane.length < ranges.minRows) {
                 return null;
             }
 
-            return last ? ranges.entries.get(plane) : ranges.forPlane(plane);
+            final PlaneRange range = ranges.entries.get(plane);
+            if (range != null || index == planes.length - 1) {
+                return range;
+            }
+            return ranges.admit(plane, planes, index) ? ranges.add(plane) : null;
         }
 
-        private PlaneRange forPlane(final Object[] plane) {
-            PlaneRange range = entries.get(plane);
+        private PlaneRange add(final Object[] plane) {
+            // Recycle entries instead of allocating per visit when the cache fills.
+            PlaneRange range = evictFor(plane);
             if (range == null) {
-                range = evictFor(plane);
-                if (range == null) {
-                    range = new PlaneRange();
-                }
-
-                // Recycle entries instead of allocating per visit when the cache fills.
-                range.length = -1;
-                range.start = -1;
-                entries.put(plane, range);
+                range = new PlaneRange();
             }
+
+            range.length = -1;
+            range.start = -1;
+            entries.put(plane, range);
             return range;
         }
     }
 
-    private static <R> long countPlanes(final R[][] planes, final java.util.function.ToLongFunction<R[]> countPlane) {
+    static <R> long countPlanes(final R[][] planes, final java.util.function.ToLongFunction<R[]> countPlane) {
         if (planes == null) {
             return 0;
         }
 
         // Counting alone needs no offsets. Even a single plane can exceed the maximum array length.
+        final int minRows = minCachedPlaneRows(planes);
         PlaneIndex ranges = null;
         R[] previous = null;
         long length = 0;
@@ -21337,10 +21420,10 @@ public sealed class Arrays permits Arrays.f {
             if (plane != previous) {
                 final boolean last = i == planes.length - 1;
                 if (ranges == null && previous != null && !last) {
-                    ranges = PlaneIndex.start(previous, length, plane);
+                    ranges = PlaneIndex.start(previous, length, plane, minRows);
                 }
 
-                final PlaneRange range = PlaneIndex.lookup(ranges, plane, last);
+                final PlaneRange range = PlaneIndex.lookup(ranges, plane, planes, i);
                 if (range != null) {
                     if (range.length < 0) {
                         range.length = countPlane.applyAsLong(plane);
@@ -21361,13 +21444,14 @@ public sealed class Arrays permits Arrays.f {
     }
 
     @FunctionalInterface
-    private interface PlaneCopier<R> {
+    interface PlaneCopier<R> {
         int copy(R[] plane, R flat, int offset);
     }
 
     private static <R> R flattenPlanes(final R[][] planes, final java.util.function.ToIntFunction<R[]> countPlane,
             final java.util.function.IntFunction<R> factory, final PlaneCopier<R> copier) {
-        // Reject an int overflow immediately, before inspecting later planes or allocating the result.
+        // Check the running total before counting further rows or allocating the result.
+        final int minRows = minCachedPlaneRows(planes);
         PlaneIndex ranges = null;
         R[] previous = null;
         int length = 0;
@@ -21382,10 +21466,10 @@ public sealed class Arrays permits Arrays.f {
             if (plane != previous) {
                 final boolean last = i == planes.length - 1;
                 if (ranges == null && previous != null && !last) {
-                    ranges = PlaneIndex.start(previous, length, plane);
+                    ranges = PlaneIndex.start(previous, length, plane, minRows);
                 }
 
-                final PlaneRange range = PlaneIndex.lookup(ranges, plane, last);
+                final PlaneRange range = PlaneIndex.lookup(ranges, plane, planes, i);
                 if (range != null) {
                     if (range.length < 0) {
                         range.length = countPlane.applyAsInt(plane);
@@ -21428,7 +21512,7 @@ public sealed class Arrays permits Arrays.f {
                 start = offset - length;
             } else {
                 previous = plane;
-                final PlaneRange range = PlaneIndex.lookup(ranges, plane, i == planes.length - 1);
+                final PlaneRange range = PlaneIndex.lookup(ranges, plane, planes, i);
                 // A length from the sizing pass is enough to skip an empty plane. For all other
                 // planes, record the offset only after writing a full copy, including after eviction.
                 if (range == null || (range.length != 0 && range.start < 0)) {
@@ -21454,61 +21538,71 @@ public sealed class Arrays permits Arrays.f {
         }
     }
 
+    private static final class RowPlan<R> {
+        R[] rows;
+        boolean deferred;
+
+        void reset() {
+            rows = null;
+            deferred = false;
+        }
+    }
+
     // Only the write-back pass needs row references. They can differ from the ones read during flattening.
-    private static final class SparseRows<R> extends PlaneCache<R[]> {
+    private static final class SparseRows<R> extends PlaneCache<RowPlan<R>> {
         // Consecutive and interleaved repeats share one budget. Even a half-empty plane
         // can have millions of rows, so an unbounded temporary copy can exhaust the heap
         // after the action and some of the writes have already completed.
-        private int remainingRows = 1 << 16;
+        private static final int MAX_ROWS = 1 << 16;
+        private int remainingRows = MAX_ROWS;
 
-        R[] forPlane(final R[] plane, final R[][] planes, final int index, final boolean consecutive) {
-            R[] cached = entries.get(plane);
-            if (cached != null || index == planes.length - 1) {
-                return cached;
-            }
-
-            if (!entries.containsKey(plane)) {
-                // A first visit only marks the plane. A second visit can compact it
-                // if there is room for a third visit to reuse the result.
-                if (index < planes.length - 2) {
-                    evictFor(plane);
-                    entries.put(plane, null);
+        R[] forPlane(final R[] plane, final R[][] planes, final int index) {
+            RowPlan<R> plan = entries.get(plane);
+            if (plan == null) {
+                if (index < planes.length - 2 && admit(plane, planes, index)) {
+                    plan = evictFor(plane);
+                    if (plan == null) {
+                        plan = new RowPlan<>();
+                    } else {
+                        plan.reset();
+                    }
+                    entries.put(plane, plan);
                 }
                 return null;
             }
 
-            // Avoid two reflective scans and a temporary array at the end of a pair.
-            // Look ahead only to decide whether to compact. Copy-back still reads live destinations.
-            if ((consecutive || index == planes.length - 2) && !repeatsNext(plane, planes, index)) {
+            if (plan.rows != null || index == planes.length - 1) {
+                return plan.rows;
+            }
+
+            // Compact on the second visit only if a third is in sight. Otherwise even
+            // interleaved pairs can spend the entire budget without reusing a single row.
+            // For widely separated repeats, the third visit itself establishes reuse.
+            if (!plan.deferred && !repeatsSoon(plane, planes, index)) {
+                plan.deferred = true;
                 return null;
             }
 
-            cached = rowsForRepeatedCopy(plane, remainingRows);
-            entries.put(plane, cached);
-            if (cached != plane) {
-                remainingRows -= cached.length;
+            // Keep half the budget available for large planes even after many smaller repeats.
+            final int available = plane.length >= LARGE_PLANE_ROWS ? remainingRows : Math.max(0, remainingRows - MAX_ROWS / 2);
+            plan.rows = rowsForRepeatedCopy(plane, available);
+            if (plan.rows != plane) {
+                remainingRows -= plan.rows.length;
             }
-            return cached;
-        }
-
-        private boolean repeatsNext(final R[] plane, final R[][] planes, final int index) {
-            for (int i = index + 1; i < planes.length; i++) {
-                final R[] next = planes[i];
-                if (next != null && next.length != 0) {
-                    return next == plane;
-                }
-            }
-            return false;
+            return plan.rows;
         }
 
         void invalidate(final Object[][] plane) {
             // Discard only the compacted rows. Keep the key in its current slot so a rewritten
             // plane cannot occupy two slots in the rotation. The allocation budget is cumulative.
-            entries.replace(plane, null);
+            final RowPlan<R> plan = entries.get(plane);
+            if (plan != null) {
+                plan.reset();
+            }
         }
     }
 
-    private static <R> void copyBackPlanes(final R[][] planes, final R flat, final PlaneCopier<R> copier) {
+    static <R> void copyBackPlanes(final R[][] planes, final R flat, final PlaneCopier<R> copier) {
         // A reference row can alias a plane (Object[][]) only when the 3D array's element type is compatible
         // with Object[] (e.g., Object, Cloneable, Serializable, or a reference array type). Ordinary domain
         // arrays such as String[][][] and Integer[][][] skip per-row instanceof invalidation checks.
@@ -21518,9 +21612,12 @@ public sealed class Arrays permits Arrays.f {
             mayAliasPlanes = elementType.isAssignableFrom(Object[].class) || Object[].class.isAssignableFrom(elementType);
         }
 
+        final int minRows = minCachedPlaneRows(planes);
+        final int primitiveLength = flat instanceof Object[] ? -1 : java.lang.reflect.Array.getLength(flat);
         SparseRows<R> sparseRows = null;
         R[] previous = null;
         R[] repeatedRows = null;
+        int previousLength = 0;
         int offset = 0;
 
         for (int i = 0; i < planes.length; i++) {
@@ -21529,21 +21626,27 @@ public sealed class Arrays permits Arrays.f {
                 continue;
             }
 
-            // Copy back every range in order, including repeats, so incompatible stores fail at the same slot.
             if (plane != previous) {
                 repeatedRows = null;
+            } else if (primitiveLength >= 0 && i + 1 < planes.length && planes[i + 1] == plane && previousLength <= (primitiveLength - offset) / 2) {
+                // A primitive plane cannot change its own shape or reject a store. Skip this write
+                // only if the next complete copy will overwrite it. If the action grew a row, a
+                // later copy may fail partway through and must leave the last complete write intact.
+                offset += previousLength;
+                continue;
             }
 
-            if (repeatedRows == null && plane.length >= MIN_CACHED_PLANE_ROWS) {
+            if (repeatedRows == null && plane.length >= minRows) {
                 if (sparseRows == null && i < planes.length - 2) {
                     sparseRows = new SparseRows<>();
                 }
                 if (sparseRows != null) {
-                    repeatedRows = sparseRows.forPlane(plane, planes, i, plane == previous);
+                    repeatedRows = sparseRows.forPlane(plane, planes, i);
                 }
             }
             previous = plane;
 
+            final int start = offset;
             final R[] rows = repeatedRows == null ? plane : repeatedRows;
             if (mayAliasPlanes && sparseRows != null) {
                 // mayAliasPlanes is only true when planes is an Object[][][], so every non-null plane and compacted slice is Object[][].
@@ -21551,40 +21654,22 @@ public sealed class Arrays permits Arrays.f {
             } else {
                 offset = copier.copy(rows, flat, offset);
             }
+            previousLength = offset - start;
         }
     }
 
-    // A repeated sparse plane can represent billions of row positions. Return the plane
-    // itself for direct traversal if it is dense, self-referential, or over budget.
-    // Dispatch once by runtime 2D array type to use direct arraylength instead of reflective
-    // Array.getLength, and track [first, last] so single-row planes skip pass 2 completely.
-    @SuppressWarnings("unchecked")
+    // Only repeated sparse planes are compacted. Count before allocating so a huge plane
+    // with a handful of live rows needs space only for those rows. Never snapshot a plane
+    // containing itself because writing that row can redirect the remaining copies.
     private static <R> R[] rowsForRepeatedCopy(final R[] plane, final int maxRows) {
         final int limit = Math.min(plane.length / 2, maxRows);
-
-        return switch (plane) {
-            case Object[][] p -> (R[]) compactObjectRows(p, limit);
-            case int[][] p -> (R[]) compactIntRows(p, limit);
-            case long[][] p -> (R[]) compactLongRows(p, limit);
-            case double[][] p -> (R[]) compactDoubleRows(p, limit);
-            case byte[][] p -> (R[]) compactByteRows(p, limit);
-            case char[][] p -> (R[]) compactCharRows(p, limit);
-            case short[][] p -> (R[]) compactShortRows(p, limit);
-            case float[][] p -> (R[]) compactFloatRows(p, limit);
-            case boolean[][] p -> (R[]) compactBooleanRows(p, limit);
-            default -> throw new AssertionError("Expected a 2D array: " + plane.getClass().getTypeName());
-        };
-    }
-
-    private static Object[][] compactObjectRows(final Object[][] plane, final int limit) {
         int count = 0;
         int first = -1;
         int last = -1;
 
         for (int i = 0; i < plane.length; i++) {
-            final Object[] row = plane[i];
-            if (row != null && row.length != 0) {
-                // An Object[][] can be one of its own rows. Writes then change the plane itself.
+            final R row = plane[i];
+            if (row != null && java.lang.reflect.Array.getLength(row) != 0) {
                 if (row == plane || ++count > limit) {
                     return plane;
                 }
@@ -21592,316 +21677,91 @@ public sealed class Arrays permits Arrays.f {
                     first = i;
                 }
                 last = i;
+            } else if (i - last >= EMPTY_ROW_RUN) {
+                i = lastEmptyRow(plane, i);
             }
         }
 
-        final Class<Object[]> rowType = componentType(runtimeClass(plane));
         if (count == 0) {
-            return emptyArray(rowType);
+            return emptyArray(componentType(runtimeClass(plane)));
+        }
+        if (last - first + 1 == count) {
+            // This includes the common case of a single populated row.
+            return java.util.Arrays.copyOfRange(plane, first, last + 1);
         }
 
-        final Object[][] rows = newNonEmptyArray(rowType, count);
-        if (count == 1) {
-            rows[0] = plane[first];
-            return rows;
-        }
-
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final Object[] row = plane[i];
-            if (row != null && row.length != 0) {
+        // The endpoints are already known. Two distant rows need no second scan.
+        final R[] rows = newNonEmptyArray(componentType(runtimeClass(plane)), count);
+        rows[0] = plane[first];
+        rows[count - 1] = plane[last];
+        int previous = first;
+        for (int i = first + 1, index = 1; index < count - 1; i++) {
+            final R row = plane[i];
+            if (row != null && java.lang.reflect.Array.getLength(row) != 0) {
                 rows[index++] = row;
+                previous = i;
+            } else if (i - previous >= EMPTY_ROW_RUN) {
+                i = lastEmptyRow(plane, i);
             }
         }
         return rows;
     }
 
-    private static boolean[][] compactBooleanRows(final boolean[][] plane, final int limit) {
-        int count = 0;
-        int first = -1;
-        int last = -1;
+    // The caller has already checked index. Use typed length reads for the rest of
+    // the gap so distinct zero-length arrays do not each require a reflective check.
+    private static int lastEmptyRow(final Object[] plane, final int index) {
+        int i = index + 1;
 
-        for (int i = 0; i < plane.length; i++) {
-            final boolean[] row = plane[i];
-            if (row != null && row.length != 0) {
-                if (++count > limit) {
-                    return plane;
+        switch (plane) {
+            case int[][] rows -> {
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
                 }
-                if (first < 0) {
-                    first = i;
+            }
+            case long[][] rows -> {
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
                 }
-                last = i;
+            }
+            case double[][] rows -> {
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
+                }
+            }
+            case char[][] rows -> {
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
+                }
+            }
+            case byte[][] rows -> {
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
+                }
+            }
+            case short[][] rows -> {
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
+                }
+            }
+            case float[][] rows -> {
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
+                }
+            }
+            case boolean[][] rows -> {
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
+                }
+            }
+            default -> {
+                // All remaining planes contain reference arrays, including covariant row types.
+                final Object[][] rows = (Object[][]) plane;
+                while (i < rows.length && (rows[i] == null || rows[i].length == 0)) {
+                    i++;
+                }
             }
         }
-
-        if (count == 0) {
-            return EMPTY_BOOLEAN_2D_ARRAY;
-        }
-        if (count == 1) {
-            return new boolean[][] { plane[first] };
-        }
-
-        final boolean[][] rows = new boolean[count][];
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final boolean[] row = plane[i];
-            if (row != null && row.length != 0) {
-                rows[index++] = row;
-            }
-        }
-        return rows;
-    }
-
-    private static char[][] compactCharRows(final char[][] plane, final int limit) {
-        int count = 0;
-        int first = -1;
-        int last = -1;
-
-        for (int i = 0; i < plane.length; i++) {
-            final char[] row = plane[i];
-            if (row != null && row.length != 0) {
-                if (++count > limit) {
-                    return plane;
-                }
-                if (first < 0) {
-                    first = i;
-                }
-                last = i;
-            }
-        }
-
-        if (count == 0) {
-            return EMPTY_CHAR_2D_ARRAY;
-        }
-        if (count == 1) {
-            return new char[][] { plane[first] };
-        }
-
-        final char[][] rows = new char[count][];
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final char[] row = plane[i];
-            if (row != null && row.length != 0) {
-                rows[index++] = row;
-            }
-        }
-        return rows;
-    }
-
-    private static byte[][] compactByteRows(final byte[][] plane, final int limit) {
-        int count = 0;
-        int first = -1;
-        int last = -1;
-
-        for (int i = 0; i < plane.length; i++) {
-            final byte[] row = plane[i];
-            if (row != null && row.length != 0) {
-                if (++count > limit) {
-                    return plane;
-                }
-                if (first < 0) {
-                    first = i;
-                }
-                last = i;
-            }
-        }
-
-        if (count == 0) {
-            return EMPTY_BYTE_2D_ARRAY;
-        }
-        if (count == 1) {
-            return new byte[][] { plane[first] };
-        }
-
-        final byte[][] rows = new byte[count][];
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final byte[] row = plane[i];
-            if (row != null && row.length != 0) {
-                rows[index++] = row;
-            }
-        }
-        return rows;
-    }
-
-    private static short[][] compactShortRows(final short[][] plane, final int limit) {
-        int count = 0;
-        int first = -1;
-        int last = -1;
-
-        for (int i = 0; i < plane.length; i++) {
-            final short[] row = plane[i];
-            if (row != null && row.length != 0) {
-                if (++count > limit) {
-                    return plane;
-                }
-                if (first < 0) {
-                    first = i;
-                }
-                last = i;
-            }
-        }
-
-        if (count == 0) {
-            return EMPTY_SHORT_2D_ARRAY;
-        }
-        if (count == 1) {
-            return new short[][] { plane[first] };
-        }
-
-        final short[][] rows = new short[count][];
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final short[] row = plane[i];
-            if (row != null && row.length != 0) {
-                rows[index++] = row;
-            }
-        }
-        return rows;
-    }
-
-    private static int[][] compactIntRows(final int[][] plane, final int limit) {
-        int count = 0;
-        int first = -1;
-        int last = -1;
-
-        for (int i = 0; i < plane.length; i++) {
-            final int[] row = plane[i];
-            if (row != null && row.length != 0) {
-                if (++count > limit) {
-                    return plane;
-                }
-                if (first < 0) {
-                    first = i;
-                }
-                last = i;
-            }
-        }
-
-        if (count == 0) {
-            return EMPTY_INT_2D_ARRAY;
-        }
-        if (count == 1) {
-            return new int[][] { plane[first] };
-        }
-
-        final int[][] rows = new int[count][];
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final int[] row = plane[i];
-            if (row != null && row.length != 0) {
-                rows[index++] = row;
-            }
-        }
-        return rows;
-    }
-
-    private static long[][] compactLongRows(final long[][] plane, final int limit) {
-        int count = 0;
-        int first = -1;
-        int last = -1;
-
-        for (int i = 0; i < plane.length; i++) {
-            final long[] row = plane[i];
-            if (row != null && row.length != 0) {
-                if (++count > limit) {
-                    return plane;
-                }
-                if (first < 0) {
-                    first = i;
-                }
-                last = i;
-            }
-        }
-
-        if (count == 0) {
-            return EMPTY_LONG_2D_ARRAY;
-        }
-        if (count == 1) {
-            return new long[][] { plane[first] };
-        }
-
-        final long[][] rows = new long[count][];
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final long[] row = plane[i];
-            if (row != null && row.length != 0) {
-                rows[index++] = row;
-            }
-        }
-        return rows;
-    }
-
-    private static float[][] compactFloatRows(final float[][] plane, final int limit) {
-        int count = 0;
-        int first = -1;
-        int last = -1;
-
-        for (int i = 0; i < plane.length; i++) {
-            final float[] row = plane[i];
-            if (row != null && row.length != 0) {
-                if (++count > limit) {
-                    return plane;
-                }
-                if (first < 0) {
-                    first = i;
-                }
-                last = i;
-            }
-        }
-
-        if (count == 0) {
-            return EMPTY_FLOAT_2D_ARRAY;
-        }
-        if (count == 1) {
-            return new float[][] { plane[first] };
-        }
-
-        final float[][] rows = new float[count][];
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final float[] row = plane[i];
-            if (row != null && row.length != 0) {
-                rows[index++] = row;
-            }
-        }
-        return rows;
-    }
-
-    private static double[][] compactDoubleRows(final double[][] plane, final int limit) {
-        int count = 0;
-        int first = -1;
-        int last = -1;
-
-        for (int i = 0; i < plane.length; i++) {
-            final double[] row = plane[i];
-            if (row != null && row.length != 0) {
-                if (++count > limit) {
-                    return plane;
-                }
-                if (first < 0) {
-                    first = i;
-                }
-                last = i;
-            }
-        }
-
-        if (count == 0) {
-            return EMPTY_DOUBLE_2D_ARRAY;
-        }
-        if (count == 1) {
-            return new double[][] { plane[first] };
-        }
-
-        final double[][] rows = new double[count][];
-        int index = 0;
-        for (int i = first; i <= last; i++) {
-            final double[] row = plane[i];
-            if (row != null && row.length != 0) {
-                rows[index++] = row;
-            }
-        }
-        return rows;
+        return i - 1;
     }
 
     /**

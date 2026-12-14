@@ -894,14 +894,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     @Override
     public abstract String toString();
 
-    private static char minOf(final char a, final char b) {
-        return a <= b ? a : b;
-    }
-
-    private static char maxOf(final char a, final char b) {
-        return a >= b ? a : b;
-    }
-
     /**
      * The empty {@link CharTuple} (arity zero).
      *
@@ -1541,7 +1533,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return minOf(_1, _2);
+            return (char) Math.min(_1, _2);
         }
 
         /**
@@ -1569,7 +1561,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return maxOf(_1, _2);
+            return (char) Math.max(_1, _2);
         }
 
         /**
@@ -1625,7 +1617,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sum() / 2d);
+            return OptionalDouble.of(median());
         }
 
         /**
@@ -1669,7 +1661,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char lowerMedian() {
-            return minOf(_1, _2);
+            return min();
         }
 
         /**
@@ -2089,7 +2081,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return minOf(minOf(_1, _2), _3);
+            return (char) Math.min(Math.min(_1, _2), _3);
         }
 
         /**
@@ -2117,7 +2109,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return maxOf(maxOf(_1, _2), _3);
+            return (char) Math.max(Math.max(_1, _2), _3);
         }
 
         /**
@@ -2636,7 +2628,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return minOf(minOf(_1, _2), minOf(_3, _4));
+            return (char) Math.min(Math.min(_1, _2), Math.min(_3, _4));
         }
 
         /**
@@ -2663,7 +2655,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return maxOf(maxOf(_1, _2), maxOf(_3, _4));
+            return (char) Math.max(Math.max(_1, _2), Math.max(_3, _4));
         }
 
         /**
@@ -3064,7 +3056,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return minOf(minOf(minOf(_1, _2), minOf(_3, _4)), _5);
+            return (char) Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), _5);
         }
 
         /**
@@ -3091,7 +3083,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return maxOf(maxOf(maxOf(_1, _2), maxOf(_3, _4)), _5);
+            return (char) Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), _5);
         }
 
         /**
@@ -3496,7 +3488,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return minOf(minOf(minOf(_1, _2), minOf(_3, _4)), minOf(_5, _6));
+            return (char) Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(_5, _6));
         }
 
         /**
@@ -3523,7 +3515,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return maxOf(maxOf(maxOf(_1, _2), maxOf(_3, _4)), maxOf(_5, _6));
+            return (char) Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(_5, _6));
         }
 
         /**
@@ -3934,7 +3926,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return minOf(minOf(minOf(_1, _2), minOf(_3, _4)), minOf(minOf(_5, _6), _7));
+            return (char) Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), _7));
         }
 
         /**
@@ -3961,7 +3953,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return maxOf(maxOf(maxOf(_1, _2), maxOf(_3, _4)), maxOf(maxOf(_5, _6), _7));
+            return (char) Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), _7));
         }
 
         /**
@@ -4381,7 +4373,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return minOf(minOf(minOf(_1, _2), minOf(_3, _4)), minOf(minOf(_5, _6), minOf(_7, _8)));
+            return (char) Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8)));
         }
 
         /**
@@ -4408,7 +4400,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return maxOf(maxOf(maxOf(_1, _2), maxOf(_3, _4)), maxOf(maxOf(_5, _6), maxOf(_7, _8)));
+            return (char) Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8)));
         }
 
         /**
@@ -4835,7 +4827,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char min() {
-            return minOf(minOf(minOf(minOf(_1, _2), minOf(_3, _4)), minOf(minOf(_5, _6), minOf(_7, _8))), _9);
+            return (char) Math.min(Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8))), _9);
         }
 
         /**
@@ -4862,7 +4854,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public char max() {
-            return maxOf(maxOf(maxOf(maxOf(_1, _2), maxOf(_3, _4)), maxOf(maxOf(_5, _6), maxOf(_7, _8))), _9);
+            return (char) Math.max(Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8))), _9);
         }
 
         /**

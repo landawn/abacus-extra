@@ -89,6 +89,11 @@ public final class ImmutableIntArray implements Immutable {
      * values.length();   // returns 3
      * values.get(1);     // returns 20
      *
+     * int[] input = {5, 3, 1};
+     * ImmutableIntArray snapshot = ImmutableIntArray.of(input);
+     * input[1] = 9;
+     * snapshot.get(1);   // returns 3
+     *
      * ImmutableIntArray empty = ImmutableIntArray.of();
      * empty.isEmpty();   // returns true
      * }</pre>
@@ -99,7 +104,7 @@ public final class ImmutableIntArray implements Immutable {
      * @see #copyOf(int[])
      */
     public static ImmutableIntArray of(final int... elements) {
-        return elements == null || elements.length == 0 ? EMPTY : new ImmutableIntArray(elements.clone());
+        return copyOf(elements);
     }
 
     /**
@@ -183,7 +188,7 @@ public final class ImmutableIntArray implements Immutable {
      * ImmutableIntArray middle = ImmutableIntArray.copyOf(readings, 1, 3);
      * readings[1] = 0;
      * assert middle.get(0) == 20 && middle.get(1) == 30;
-     * assert ImmutableIntArray.copyOf(null, 0, 0).isEmpty();
+     * ImmutableIntArray.copyOf(null, 0, 0).isEmpty();   // returns true
      * }</pre>
      *
      * @param array the source array, with {@code null} treated as an array of length zero
@@ -775,7 +780,7 @@ public final class ImmutableIntArray implements Immutable {
      * <pre>{@code
      * ImmutableIntArray values = ImmutableIntArray.of(10, 20, 30);
      * IntList list = values.toList();
-     * list.add(40);
+     * list.add(40);   // appends to the independent list
      * assert values.length() == 3;
      * assert list.size() == 4;
      * }</pre>

@@ -151,7 +151,7 @@ For narrow types, supply the correct primitive type, for example `ByteTuple.of((
 | `arity()` | Element count, from 0 through 9. |
 | `_1`, `_2`, ... | Direct access on the corresponding nonempty nested type. |
 | `contains(value)` | Whether an equal primitive value occurs. |
-| `reversed()` | Empty and single-element tuples return themselves. Larger tuples return a new tuple in reverse order. |
+| `reversed()` | Returns the elements in reverse order. Empty and single-element tuples return themselves. Boolean tuples of two through four elements reuse cached instances. |
 | `toArray()` / `toList()` | Independent primitive array / Abacus primitive list. |
 | `forEach(action)` | Visit primitive elements in order. |
 | `stream()` | Abacus stream; `BooleanTuple` uses `Stream<Boolean>`. |
@@ -263,7 +263,7 @@ assert same.equals(reading);
 
 These are data carriers, without distance, vector arithmetic, or coordinate normalization. Factories and constructors preserve inputs without validation: double components accept NaN/infinities, and object payloads may be null.
 
-Equality requires the same record type and compares every coordinate and payload. Double components distinguish signed zero and treat NaN as equal to NaN. Object payloads use their own equality; array payloads compare by reference. Payloads are not copied, so mutation can change a point's effective value and hash code. Use immutable payloads for stable map keys or set members.
+Equality requires the same record type and compares every coordinate and payload. Double components distinguish signed zero and treat NaN as equal to NaN. Object payloads use their own equality. Array payloads compare by reference. Payloads are not copied, so mutation can change a point's effective value and hash code. Use immutable payloads for stable map keys or set members. Point hash codes mix the coordinates to spread regular grids across map buckets. The numeric hashes may change between releases.
 
 ## ImmutableIntArray
 
@@ -409,12 +409,12 @@ Built-in conversions have 1D, 2D, and 3D overloads for these pairs:
 | `toChar` | `int` |
 | `toByte` | `boolean` |
 | `toShort` | `byte` |
-| `toInt` | `boolean`, `char`, `byte`, `short`, `float`, `double` |
+| `toInt` | `boolean`, `char`, `byte`, `short`, `long`, `float`, `double` |
 | `toLong` | `byte`, `short`, `int`, `float`, `double` |
-| `toFloat` | `byte`, `short`, `int`, `long` |
+| `toFloat` | `byte`, `short`, `int`, `long`, `double` |
 | `toDouble` | `byte`, `short`, `int`, `long`, `float` |
 
-Boolean-to-numeric conversions produce 1 or 0; numeric-to-boolean tests for strictly positive values (`> 0`), so zero and negative values become false. Floating-point-to-integral conversions use Java casts: fractions truncate toward zero, NaN becomes zero, and out-of-range values saturate to the target bounds. `toChar(int[])` uses Java's narrowing character conversion. Integral-to-floating-point conversion may lose precision.
+Boolean-to-numeric conversions produce 1 or 0. Numeric-to-boolean conversion tests for strictly positive values (`> 0`), so zero and negative values become false. Floating-point-to-integral conversions follow Java casts. Fractions truncate toward zero, NaN becomes zero, and out-of-range values saturate to the target bounds. Converting `long` to `int` keeps the low 32 bits. Converting `int` to `char` keeps the low 16 bits. Integral-to-floating-point conversions can lose precision. Narrowing `double` to `float` can also overflow to infinity or underflow to signed zero.
 
 Mapping/conversion preserves existing row lengths, while null nested arrays become empty arrays at the corresponding level. Object callbacks receive actual null elements; handle them when your data can contain them.
 
@@ -482,7 +482,7 @@ The action is skipped for a null/empty outer array. For a nonempty outer array c
 
 Copy-back reads each row or plane reference as it reaches that position. If several positions share a row, the last copy wins. Replacing a row in the callback can change the destination or leave too few flat elements for a later row. If a copy fails, earlier writes remain in place. Direct changes to the source or shared objects also remain visible if the callback throws.
 
-The flat array has one slot per logical element, including repeats. Counting and copying can reuse work for large shared planes. Temporary caches are local to the operation, so later calls observe changes to the source.
+The flat array has one slot per logical element, including repeats. Counting and copying can reuse work for shared planes. Temporary caches are local to the operation, so later calls observe changes to the source.
 
 ### Inspecting shape and printing
 

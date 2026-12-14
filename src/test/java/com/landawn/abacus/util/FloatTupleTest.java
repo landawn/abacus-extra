@@ -644,6 +644,22 @@ class FloatTupleTest {
     @Nested
     class SumTests {
 
+        @Test
+        void pairSumRoundsBothSidesOfEachPowerOfTwo() {
+            // The spacing just below a power of two is half that above it. Start where both
+            // midpoints can be represented as float offsets from the power of two.
+            for (int exponent = Float.MIN_EXPONENT + 2; exponent <= Float.MAX_EXPONENT; exponent++) {
+                final float power = Math.scalb(1f, exponent);
+                final float above = Math.ulp(power) / 2;
+                final float below = above / 2;
+
+                assertEquals(power, FloatTuple.of(power, above).sum());
+                assertEquals(Math.nextUp(power), FloatTuple.of(power, Math.nextUp(above)).sum());
+                assertEquals(power, FloatTuple.of(power, -below).sum());
+                assertEquals(Math.nextDown(power), FloatTuple.of(power, -Math.nextUp(below)).sum());
+            }
+        }
+
         @ParameterizedTest(name = "sumToDouble at arity {0}")
         @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
         void sumToDouble_allArities_retainsUnitsBeyondFloatPrecision(int arity) {

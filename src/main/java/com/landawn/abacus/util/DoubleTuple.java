@@ -14,6 +14,7 @@
 
 package com.landawn.abacus.util;
 
+import java.math.BigInteger;
 import java.util.NoSuchElementException;
 
 import com.landawn.abacus.annotation.MayReturnNull;
@@ -524,8 +525,10 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * correctly rounded or order-independent result: {@code DoubleTuple.of(1.0, 1.0E16, 1.0E-16, 1.0E-16).sum()} is
      * {@code 1.0E16}, whereas the order {@code (1.0E-16, 1.0E-16, 1.0E16, 1.0)} gives the correctly rounded
      * {@code 1.0000000000000002E16}.
-     * Once an element or the running total reaches {@code 2^960} in magnitude, the exact total is computed and
-     * rounded once, so an infinity is returned only when the exact total is outside the {@code double} range:
+     * Once a finite element or the running total reaches {@code 2^960} in magnitude, finite inputs are
+     * summed exactly and rounded once to nearest, with ties to even. A magnitude less than half an
+     * ulp above {@link Double#MAX_VALUE} still rounds to that maximum. At the halfway point and
+     * beyond, the result is the infinity of the corresponding sign.
      * {@code DoubleTuple.of(1.0E308, 1.0E308, -1.0E308, -1.0E308).sum()} is {@code 0.0}, while
      * {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).sum()} is {@code Infinity}.
      * The sign of a zero result is not preserved at arity two or above:
@@ -959,9 +962,41 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return Double.NEGATIVE_INFINITY;
         }
 
-        // The finite total can overflow even when its mean is representable. N.average
-        // divides the exact total before rounding, so it cannot be replaced by N.sum / arity.
-        return average ? N.average(tuple.toArray()) : N.sum(tuple.toArray());
+        return exactFiniteResult(tuple.toArray(), average ? tuple.arity() : 1);
+    }
+
+    private static double exactFiniteResult(final double[] values, final int divisor) {
+        // All finite doubles are integer multiples of Double.MIN_VALUE. Accumulating in those units
+        // needs at most 2,102 bits for nine values and avoids high-precision decimal division.
+        BigInteger total = BigInteger.ZERO;
+
+        for (final double value : values) {
+            if (value != 0) {
+                // Subnormals use the same exponent as the smallest normal, without the implicit leading bit.
+                final int exponent = Math.max(Double.MIN_EXPONENT, Math.getExponent(value));
+                final long significand = (long) Math.scalb(value, Double.PRECISION - 1 - exponent);
+                total = total.add(BigInteger.valueOf(significand).shiftLeft(exponent - Double.MIN_EXPONENT));
+            }
+        }
+
+        // Keep the leading 63 bits. Even after division by nine, a truncated total has enough
+        // bits to place the rounding midpoint inside this prefix. The tail can only break a tie.
+        final BigInteger magnitude = total.abs();
+        final int shift = Math.max(0, magnitude.bitLength() - (Long.SIZE - 1));
+        final long head = magnitude.shiftRight(shift).longValue();
+
+        // One step represents one ulp of the result, or one Double.MIN_VALUE for subnormals.
+        // Divide before rounding so an overflowing sum can still have a finite mean.
+        final int dropped = Math.max(0, Long.SIZE - Long.numberOfLeadingZeros(head / divisor) - Double.PRECISION);
+        final long step = (long) divisor << dropped;
+        final long whole = head / step;
+        final long twiceRemainder = (head % step) * 2;
+        final boolean roundUp = twiceRemainder > step
+                || (twiceRemainder == step && ((whole & 1L) != 0 || (shift != 0 && magnitude.getLowestSetBit() < shift)));
+        final double rounded = roundUp ? whole + 1 : whole;
+
+        // Negate after conversion to preserve -0.0 if a negative mean underflows.
+        return Math.scalb(total.signum() < 0 ? -rounded : rounded, shift + dropped + Double.MIN_EXPONENT - (Double.PRECISION - 1));
     }
 
     // Mix Double.hashCode via a 32-bit bijection (Murmur3 avalanche step) so even-arity tuples do not
@@ -1721,9 +1756,10 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * Returns the sum of the two elements.
          * If either element is {@code NaN} the result is {@code NaN}.
          * <p>
-         * The elements are added with the compensated summation described on {@link DoubleTuple#sum()}. For two
-         * elements that always equals {@code _1 + _2}, in either order, apart from the sign of a zero result:
-         * {@code DoubleTuple.of(15.9, 29.7).sum()} and {@code DoubleTuple.of(29.7, 15.9).sum()} are both {@code 45.6}.
+         * For two elements, direct addition starting at positive zero gives the same result as
+         * the compensated summation described by {@link DoubleTuple#sum()}. For example,
+         * {@code DoubleTuple.of(15.9, 29.7).sum()} and {@code DoubleTuple.of(29.7, 15.9).sum()} are both
+         * {@code 45.6}. Two negative zeros sum to positive zero.
          * </p>
          *
          * <p><b>Usage Examples:</b></p>

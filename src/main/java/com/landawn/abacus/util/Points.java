@@ -16,6 +16,8 @@
 
 package com.landawn.abacus.util;
 
+import java.util.Objects;
+
 import com.landawn.abacus.annotation.MayReturnNull;
 
 /**
@@ -64,7 +66,9 @@ import com.landawn.abacus.annotation.MayReturnNull;
  * <p>Object payloads use their own {@code equals} and {@code hashCode} methods. Arrays therefore
  * compare by identity. If a payload uses its contents for equality, keep those contents stable
  * while the point is a map key or set member. Use the point itself as the key. Two unequal
- * points can have the same hash code.</p>
+ * points can have the same hash code. The hash mixes each axis separately to reduce collisions
+ * on regularly spaced grids with a constant payload. Hash codes are intended for in-memory
+ * lookups and may change between library versions.</p>
  *
  * <pre>{@code
  * int[] samples = {1, 2};
@@ -79,9 +83,53 @@ import com.landawn.abacus.annotation.MayReturnNull;
  */
 public final class Points {
 
+    // With a constant payload, 31 * x + y gives (x, y) and (x + 1, y - 31) the same hash.
+    // Use a different large odd prime for each axis to break up those systematic collisions.
+    private static final int X_PRIME = 0x9e3779b1;
+    private static final int Y_PRIME = 0x85ebca77;
+    private static final int Z_PRIME = 0xc2b2ae3d;
+
     /** Prevents instantiation of this namespace class. */
     private Points() {
         // utility class.
+    }
+
+    // Folding high bits down distinguishes strides such as 2^24. Mix first so matching
+    // halves (e.g. a stride of 0x01000100) cannot cancel and leave just 256 grid hashes.
+    private static int spread(final int coordinate) {
+        final int mixed = coordinate * 0x85ebca6b;
+        return mixed ^ (mixed >>> 16);
+    }
+
+    private static int pointHash(final int x, final int y, final int valueHash) {
+        return X_PRIME * spread(x) + Y_PRIME * spread(y) + valueHash;
+    }
+
+    private static int pointHash(final int x, final int y, final int z, final int valueHash) {
+        return X_PRIME * spread(x) + Y_PRIME * spread(y) + Z_PRIME * spread(z) + valueHash;
+    }
+
+    private static int coordinateHash(final long coordinate) {
+        // Long.hashCode alone folds -1 and 0 together. Mix the high bits first using one round of MurmurHash3's finalizer.
+        final long mixed = (coordinate ^ (coordinate >>> 33)) * 0xff51afd7ed558ccdL;
+        return Long.hashCode(mixed);
+    }
+
+    private static int pointHash(final long x, final long y, final int valueHash) {
+        return pointHash(coordinateHash(x), coordinateHash(y), valueHash);
+    }
+
+    private static int pointHash(final long x, final long y, final long z, final int valueHash) {
+        return pointHash(coordinateHash(x), coordinateHash(y), coordinateHash(z), valueHash);
+    }
+
+    // Canonicalize NaNs for hashing while preserving the distinction between signed zeros.
+    private static int pointHash(final double x, final double y, final int valueHash) {
+        return pointHash(Double.doubleToLongBits(x), Double.doubleToLongBits(y), valueHash);
+    }
+
+    private static int pointHash(final double x, final double y, final double z, final int valueHash) {
+        return pointHash(Double.doubleToLongBits(x), Double.doubleToLongBits(y), Double.doubleToLongBits(z), valueHash);
     }
 
     /**
@@ -154,6 +202,11 @@ public final class Points {
             public static ByteBytePoint of(final byte x, final byte y, final byte value) {
                 return new ByteBytePoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, value);
+            }
         }
 
         /**
@@ -211,6 +264,11 @@ public final class Points {
             public static ByteIntPoint of(final byte x, final byte y, final int value) {
                 return new ByteIntPoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, value);
+            }
         }
 
         /**
@@ -267,6 +325,11 @@ public final class Points {
              */
             public static ByteLongPoint of(final byte x, final byte y, final long value) {
                 return new ByteLongPoint(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Long.hashCode(value));
             }
         }
 
@@ -328,6 +391,11 @@ public final class Points {
             public static ByteDoublePoint of(final byte x, final byte y, final double value) {
                 return new ByteDoublePoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Double.hashCode(value));
+            }
         }
 
         /**
@@ -385,6 +453,11 @@ public final class Points {
             public static <T> ByteObjPoint<T> of(final byte x, final byte y, final T value) {
                 return new ByteObjPoint<>(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Objects.hashCode(value));
+            }
         }
 
         /**
@@ -440,6 +513,11 @@ public final class Points {
              */
             public static IntBytePoint of(final int x, final int y, final byte value) {
                 return new IntBytePoint(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, value);
             }
         }
 
@@ -497,6 +575,11 @@ public final class Points {
             public static IntIntPoint of(final int x, final int y, final int value) {
                 return new IntIntPoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, value);
+            }
         }
 
         /**
@@ -553,6 +636,11 @@ public final class Points {
              */
             public static IntLongPoint of(final int x, final int y, final long value) {
                 return new IntLongPoint(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Long.hashCode(value));
             }
         }
 
@@ -614,6 +702,11 @@ public final class Points {
             public static IntDoublePoint of(final int x, final int y, final double value) {
                 return new IntDoublePoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Double.hashCode(value));
+            }
         }
 
         /**
@@ -671,6 +764,11 @@ public final class Points {
             public static <T> IntObjPoint<T> of(final int x, final int y, final T value) {
                 return new IntObjPoint<>(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Objects.hashCode(value));
+            }
         }
 
         /**
@@ -726,6 +824,11 @@ public final class Points {
              */
             public static LongBytePoint of(final long x, final long y, final byte value) {
                 return new LongBytePoint(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, value);
             }
         }
 
@@ -784,6 +887,11 @@ public final class Points {
             public static LongIntPoint of(final long x, final long y, final int value) {
                 return new LongIntPoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, value);
+            }
         }
 
         /**
@@ -839,6 +947,11 @@ public final class Points {
              */
             public static LongLongPoint of(final long x, final long y, final long value) {
                 return new LongLongPoint(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Long.hashCode(value));
             }
         }
 
@@ -900,6 +1013,11 @@ public final class Points {
             public static LongDoublePoint of(final long x, final long y, final double value) {
                 return new LongDoublePoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Double.hashCode(value));
+            }
         }
 
         /**
@@ -956,6 +1074,11 @@ public final class Points {
              */
             public static <T> LongObjPoint<T> of(final long x, final long y, final T value) {
                 return new LongObjPoint<>(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Objects.hashCode(value));
             }
         }
 
@@ -1015,6 +1138,11 @@ public final class Points {
              */
             public static DoubleBytePoint of(final double x, final double y, final byte value) {
                 return new DoubleBytePoint(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, value);
             }
         }
 
@@ -1076,6 +1204,11 @@ public final class Points {
             public static DoubleIntPoint of(final double x, final double y, final int value) {
                 return new DoubleIntPoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, value);
+            }
         }
 
         /**
@@ -1136,6 +1269,11 @@ public final class Points {
             public static DoubleLongPoint of(final double x, final double y, final long value) {
                 return new DoubleLongPoint(x, y, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Long.hashCode(value));
+            }
         }
 
         /**
@@ -1194,6 +1332,11 @@ public final class Points {
              */
             public static DoubleDoublePoint of(final double x, final double y, final double value) {
                 return new DoubleDoublePoint(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Double.hashCode(value));
             }
         }
 
@@ -1254,6 +1397,11 @@ public final class Points {
              */
             public static <T> DoubleObjPoint<T> of(final double x, final double y, final T value) {
                 return new DoubleObjPoint<>(x, y, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, Objects.hashCode(value));
             }
         }
     }
@@ -1329,6 +1477,11 @@ public final class Points {
             public static ByteBytePoint of(final byte x, final byte y, final byte z, final byte value) {
                 return new ByteBytePoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, value);
+            }
         }
 
         /**
@@ -1389,6 +1542,11 @@ public final class Points {
             public static ByteIntPoint of(final byte x, final byte y, final byte z, final int value) {
                 return new ByteIntPoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, value);
+            }
         }
 
         /**
@@ -1447,6 +1605,11 @@ public final class Points {
              */
             public static ByteLongPoint of(final byte x, final byte y, final byte z, final long value) {
                 return new ByteLongPoint(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Long.hashCode(value));
             }
         }
 
@@ -1509,6 +1672,11 @@ public final class Points {
             public static ByteDoublePoint of(final byte x, final byte y, final byte z, final double value) {
                 return new ByteDoublePoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Double.hashCode(value));
+            }
         }
 
         /**
@@ -1565,6 +1733,11 @@ public final class Points {
              */
             public static <T> ByteObjPoint<T> of(final byte x, final byte y, final byte z, final T value) {
                 return new ByteObjPoint<>(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Objects.hashCode(value));
             }
         }
 
@@ -1624,6 +1797,11 @@ public final class Points {
              */
             public static IntBytePoint of(final int x, final int y, final int z, final byte value) {
                 return new IntBytePoint(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, value);
             }
         }
 
@@ -1685,6 +1863,11 @@ public final class Points {
             public static IntIntPoint of(final int x, final int y, final int z, final int value) {
                 return new IntIntPoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, value);
+            }
         }
 
         /**
@@ -1744,6 +1927,11 @@ public final class Points {
              */
             public static IntLongPoint of(final int x, final int y, final int z, final long value) {
                 return new IntLongPoint(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Long.hashCode(value));
             }
         }
 
@@ -1806,6 +1994,11 @@ public final class Points {
             public static IntDoublePoint of(final int x, final int y, final int z, final double value) {
                 return new IntDoublePoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Double.hashCode(value));
+            }
         }
 
         /**
@@ -1862,6 +2055,11 @@ public final class Points {
              */
             public static <T> IntObjPoint<T> of(final int x, final int y, final int z, final T value) {
                 return new IntObjPoint<>(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Objects.hashCode(value));
             }
         }
 
@@ -1921,6 +2119,11 @@ public final class Points {
              */
             public static LongBytePoint of(final long x, final long y, final long z, final byte value) {
                 return new LongBytePoint(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, value);
             }
         }
 
@@ -1982,6 +2185,11 @@ public final class Points {
             public static LongIntPoint of(final long x, final long y, final long z, final int value) {
                 return new LongIntPoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, value);
+            }
         }
 
         /**
@@ -2040,6 +2248,11 @@ public final class Points {
              */
             public static LongLongPoint of(final long x, final long y, final long z, final long value) {
                 return new LongLongPoint(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Long.hashCode(value));
             }
         }
 
@@ -2102,6 +2315,11 @@ public final class Points {
             public static LongDoublePoint of(final long x, final long y, final long z, final double value) {
                 return new LongDoublePoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Double.hashCode(value));
+            }
         }
 
         /**
@@ -2158,6 +2376,11 @@ public final class Points {
              */
             public static <T> LongObjPoint<T> of(final long x, final long y, final long z, final T value) {
                 return new LongObjPoint<>(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Objects.hashCode(value));
             }
         }
 
@@ -2219,6 +2442,11 @@ public final class Points {
              */
             public static DoubleBytePoint of(final double x, final double y, final double z, final byte value) {
                 return new DoubleBytePoint(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, value);
             }
         }
 
@@ -2282,6 +2510,11 @@ public final class Points {
             public static DoubleIntPoint of(final double x, final double y, final double z, final int value) {
                 return new DoubleIntPoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, value);
+            }
         }
 
         /**
@@ -2344,6 +2577,11 @@ public final class Points {
             public static DoubleLongPoint of(final double x, final double y, final double z, final long value) {
                 return new DoubleLongPoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Long.hashCode(value));
+            }
         }
 
         /**
@@ -2405,6 +2643,11 @@ public final class Points {
             public static DoubleDoublePoint of(final double x, final double y, final double z, final double value) {
                 return new DoubleDoublePoint(x, y, z, value);
             }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Double.hashCode(value));
+            }
         }
 
         /**
@@ -2463,6 +2706,11 @@ public final class Points {
              */
             public static <T> DoubleObjPoint<T> of(final double x, final double y, final double z, final T value) {
                 return new DoubleObjPoint<>(x, y, z, value);
+            }
+
+            @Override
+            public final int hashCode() {
+                return pointHash(x, y, z, Objects.hashCode(value));
             }
         }
     }

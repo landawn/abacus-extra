@@ -21,23 +21,14 @@ final class ArrayPrinter {
     }
 
     static String format1D(final Object[] array) {
-        if (array == null) {
-            return "null";
-        } else if (array.length == 0) {
-            return "[]";
-        }
-
-        final StringBuilder sb = Objectory.createStringBuilder();
-
-        try {
-            appendObjects(sb, array, null, null, null, null);
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
+        return format(array, false);
     }
 
     static String format2D(final Object[] array) {
+        return format(array, true);
+    }
+
+    private static String format(final Object[] array, final boolean multiline) {
         if (array == null) {
             return "null";
         } else if (array.length == 0) {
@@ -47,7 +38,12 @@ final class ArrayPrinter {
         final StringBuilder sb = Objectory.createStringBuilder();
 
         try {
-            appendRows(sb, array, ",\n ", array, null, null);
+            if (multiline) {
+                appendRows(sb, array, ",\n ", null, null);
+            } else {
+                appendRow(sb, array, null, null, null);
+            }
+
             return sb.toString();
         } finally {
             Objectory.recycle(sb);
@@ -78,7 +74,7 @@ final class ArrayPrinter {
                 if (plane == array) {
                     sb.append("[...]");
                 } else {
-                    traversal = appendRows(sb, plane, ",\n  ", array, plane, traversal);
+                    traversal = appendRows(sb, plane, ",\n  ", array, traversal);
                 }
             }
 
@@ -89,8 +85,7 @@ final class ArrayPrinter {
         }
     }
 
-    private static Traversal appendRows(final StringBuilder sb, final Object[] rows, final String separator, final Object[] outer, final Object[] plane,
-            Traversal traversal) {
+    private static Traversal appendRows(final StringBuilder sb, final Object[] rows, final String separator, final Object[][] cube, Traversal traversal) {
         if (rows == null) {
             sb.append("null");
             return traversal;
@@ -109,39 +104,43 @@ final class ArrayPrinter {
             final Object current = rows[i];
 
             if (current instanceof Object[] row) {
-                // Track structural ancestors (outer array, plane, and row) by reference so cycles
-                // back to enclosing levels terminate immediately without allocating Traversal on acyclic inputs.
-                if (row == outer || row == plane) {
+                // rows is the outer matrix for a 2D view, or the current plane for a cube.
+                if (row == rows || row == cube) {
                     sb.append("[...]");
-                } else if (row.length == 0) {
-                    sb.append("[]");
                 } else {
-                    sb.append('[');
-
-                    for (int j = 0; j < row.length; j++) {
-                        if (j > 0) {
-                            sb.append(", ");
-                        }
-
-                        final Object value = row[j];
-
-                        if (value instanceof Object[] nested) {
-                            if (nested.length == 0) {
-                                sb.append("[]");
-                            } else if (nested == row || nested == outer || nested == plane) {
-                                sb.append("[...]");
-                            } else {
-                                traversal = appendObjects(sb, nested, outer, plane, row, traversal);
-                            }
-                        } else {
-                            appendValue(sb, value);
-                        }
-                    }
-
-                    sb.append(']');
+                    traversal = appendRow(sb, row, cube, rows, traversal);
                 }
             } else {
                 appendValue(sb, current);
+            }
+        }
+
+        sb.append(']');
+        return traversal;
+    }
+
+    // A 1D array and a row inside a matrix use the same inline layout. Keeping these ancestors
+    // in locals avoids allocating a traversal stack for a row containing a single level of arrays.
+    private static Traversal appendRow(final StringBuilder sb, final Object[] row, final Object[][] cube, final Object[] rows, Traversal traversal) {
+        sb.append('[');
+
+        for (int i = 0; i < row.length; i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+
+            final Object value = row[i];
+
+            if (value instanceof Object[] nested) {
+                if (nested.length == 0) {
+                    sb.append("[]");
+                } else if (nested == row || nested == rows || nested == cube) {
+                    sb.append("[...]");
+                } else {
+                    traversal = appendObjects(sb, nested, cube, rows, row, traversal);
+                }
+            } else {
+                appendValue(sb, value);
             }
         }
 
@@ -207,7 +206,7 @@ final class ArrayPrinter {
     }
 
     // Return the lazily allocated stack so flat inputs need no traversal state.
-    private static Traversal appendObjects(final StringBuilder sb, Object[] array, final Object[] ancestor0, final Object[] ancestor1, final Object[] ancestor2,
+    private static Traversal appendObjects(final StringBuilder sb, Object[] array, final Object[][] cube, final Object[] rows, final Object[] row,
             Traversal traversal) {
         int depth = 0;
         int index = 0;
@@ -237,7 +236,7 @@ final class ArrayPrinter {
                 appendValue(sb, value);
             } else if (child.length == 0) {
                 sb.append("[]");
-            } else if (child == array || child == ancestor0 || child == ancestor1 || child == ancestor2 || (depth > 0 && traversal.contains(child, depth))) {
+            } else if (child == array || child == row || child == rows || child == cube || (depth > 0 && traversal.contains(child, depth))) {
                 sb.append("[...]");
             } else {
                 if (traversal == null) {

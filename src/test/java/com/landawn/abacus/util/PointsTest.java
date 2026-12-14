@@ -4325,6 +4325,71 @@ class PointsTest {
     }
 
     @Nested
+    class PointHashTests {
+
+        @Test
+        void signedGridsWithConstantPayloadsSpreadAcrossHashes() {
+            assertGridDistribution(64, 1, (x, y, z) -> D2.ByteBytePoint.of((byte) x, (byte) y, (byte) 7));
+            assertGridDistribution(64, 1, (x, y, z) -> D2.IntIntPoint.of(x, y, 7));
+            assertGridDistribution(64, 1, (x, y, z) -> D2.LongLongPoint.of(x, y, 7));
+            assertGridDistribution(64, 1, (x, y, z) -> D2.DoubleObjPoint.of(x, y, null));
+
+            assertGridDistribution(40, 40, (x, y, z) -> D3.ByteDoublePoint.of((byte) x, (byte) y, (byte) z, Double.NaN));
+            assertGridDistribution(40, 40, (x, y, z) -> D3.IntObjPoint.of(x, y, z, "same"));
+            assertGridDistribution(40, 40, (x, y, z) -> D3.LongIntPoint.of(x, y, z, 7));
+            assertGridDistribution(40, 40, (x, y, z) -> D3.DoubleDoublePoint.of(x, y, z, -0.0));
+        }
+
+        @Test
+        void highCoordinateBitsDistinguishGridsWithLargePowerOfTwoStrides() {
+            assertGridDistribution(64, 1, (x, y, z) -> D2.IntIntPoint.of(x << 24, y << 24, 1));
+            assertGridDistribution(40, 40, (x, y, z) -> D3.IntIntPoint.of(x << 24, y << 24, z << 24, 1));
+            assertGridDistribution(64, 1, (x, y, z) -> D2.LongObjPoint.of((long) x << 48, (long) y << 48, null));
+        }
+
+        @Test
+        void matchingCoordinateHalvesDoNotCancelWhenFolded() {
+            // Each coordinate repeats the same 16 bits. Folding them directly leaves
+            // only the high byte populated, even after multiplying by the axis primes.
+            final int stride = 0x0100_0100;
+            assertGridDistribution(64, 1, (x, y, z) -> D2.IntIntPoint.of((x + 32) * stride, (y + 32) * stride, 1));
+            assertGridDistribution(40, 40, (x, y, z) -> D3.IntIntPoint.of((x + 20) * stride, (y + 20) * stride, (z + 20) * stride, 1));
+        }
+
+        @Test
+        void equalNaNsAndNullPayloadsProduceEqualKeys() {
+            final double nan = Double.longBitsToDouble(0xfff8_0000_0000_0012L);
+            final HashSet<Record> keys = new HashSet<>();
+            keys.add(D2.DoubleObjPoint.of(nan, nan, null));
+            keys.add(D3.DoubleObjPoint.of(0.0, nan, nan, null));
+
+            assertTrue(keys.contains(D2.DoubleObjPoint.of(Double.NaN, Double.NaN, null)));
+            assertTrue(keys.contains(D3.DoubleObjPoint.of(0.0, Double.NaN, Double.NaN, null)));
+            assertFalse(keys.contains(D3.DoubleObjPoint.of(-0.0, Double.NaN, Double.NaN, null)));
+        }
+
+        @FunctionalInterface
+        private interface GridPoint {
+            Record at(int x, int y, int z);
+        }
+
+        private static void assertGridDistribution(final int width, final int depth, final GridPoint factory) {
+            final HashSet<Integer> hashes = HashSet.newHashSet(width * width * depth);
+
+            for (int x = 0; x < width; x++) {
+                for (int y = 0; y < width; y++) {
+                    for (int z = 0; z < depth; z++) {
+                        hashes.add(factory.at(x - width / 2, y - width / 2, z - depth / 2).hashCode());
+                    }
+                }
+            }
+
+            // Allow ordinary collisions while catching systematic ones along grid diagonals.
+            assertTrue(hashes.size() > width * width * depth * 0.95, () -> factory.at(0, 0, 0).getClass() + " produced only " + hashes.size() + " hashes");
+        }
+    }
+
+    @Nested
     class FloatingPointEqualityTests {
 
         @Test

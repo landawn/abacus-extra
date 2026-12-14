@@ -67,7 +67,7 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * sort last. All these operations distinguish negative zero from positive zero, with negative zero first.</p>
  *
  * <p>{@link #sumToDouble()} returns the compensated {@code double} total.
- * {@link #sum()} rounds that total to a {@code float}.
+ * {@link #sum()} returns that total rounded to a {@code float}.
  * {@link #average()} returns the mean as an {@link OptionalDouble}.
  * For two or more values, the two sums and the mean match
  * {@link N#sumToDouble(float...)}, {@link N#sum(float...)}, and {@link N#average(float...)}
@@ -533,9 +533,10 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * (e.g. {@code +INF + -INF} produces {@code NaN}).
      * </p>
      * <p>
-     * For arities two and above, elements are accumulated in {@code double} precision with compensated
-     * (Kahan-Babuska / Neumaier) summation, exactly as {@link N#sum(float...)} does, and the final result is
-     * narrowed to {@code float}. This can differ from plain left-to-right {@code float} addition such as
+     * For arities two and above, the result matches {@link N#sum(float...)}. Pairs can use direct
+     * {@code float} addition starting at positive zero. Longer tuples use compensated (Kahan-Babuska /
+     * Neumaier) summation in {@code double} precision and narrow the total to {@code float}.
+     * This can differ from plain left-to-right {@code float} addition such as
      * {@code _1 + _2 + ...} and generally reduces rounding error: {@code FloatTuple.of(1.0f, 1.0E38f, -1.0E38f).sum()}
      * is {@code 1.0f}, whereas {@code 1.0f + 1.0E38f + -1.0E38f} is {@code 0.0f}.
      * Narrowing the compensated {@code double} total to {@code float} is a second rounding, so even without
@@ -573,8 +574,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     public abstract float sum();
 
     /**
-     * Returns the compensated {@code double} total used by {@link #average()} before division
-     * and by {@link #sum()} before narrowing to {@code float}. A tuple of finite floats always
+     * Returns the compensated {@code double} total used by {@link #average()} before division.
+     * Narrowing this total to {@code float} gives {@link #sum()}. A tuple of finite floats always
      * has a finite double total, even when its float sum overflows.
      *
      * <p>An empty tuple returns positive zero. A single value is widened directly, preserving
@@ -1731,7 +1732,10 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float sum() {
-            return (float) sumToDouble();
+            // For two floats, an exponent gap of at most 25 needs at most 50 bits for the exact
+            // sum. Wider gaps cannot affect float rounding. Starting at +0f preserves the result
+            // of narrowing sumToDouble() even for two negative zeros.
+            return 0f + _1 + _2;
         }
 
         /**

@@ -43,9 +43,11 @@
  *       {@link com.landawn.abacus.util.IntTuple#of() IntTuple.of()}. Use {@code PrimitiveTuple<?>}
  *       to inspect or reverse tuples of different families together. Reversing an empty or
  *       single-element tuple returns the same instance. All families except {@code BooleanTuple}
- *       provide numeric aggregates. For an even number of elements, {@code lowerMedian()}
- *       selects the lower middle value and {@code median()} returns the mean of the two middle
- *       values. Character aggregates treat each UTF-16 code unit as an unsigned integer.
+ *       provide numeric aggregates. For a positive even arity, {@code lowerMedian()} selects the
+ *       lower middle value and {@code median()} returns the mean of the two middle values.
+ *       Both throw {@link java.util.NoSuchElementException} on empty tuples. Floating-point
+ *       medians order {@code -0.0} before {@code +0.0} and all NaNs after positive infinity.
+ *       Character aggregates treat each UTF-16 code unit as an unsigned integer.
  *       For a wider sum, use {@link com.landawn.abacus.util.IntTuple#sumToLong() IntTuple.sumToLong()}
  *       or {@link com.landawn.abacus.util.FloatTuple#sumToDouble() FloatTuple.sumToDouble()}.</li>
  * </ul>
