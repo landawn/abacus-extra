@@ -55,10 +55,10 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
  * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
- * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
- * {@link DoubleTuple2} and {@link DoubleTuple3} also offer overloads that pass the values as
- * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
- * always returns a present optional.</p>
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback exactly once,
+ * even when the tuple is empty. {@link DoubleTuple2} and {@link DoubleTuple3} also offer overloads
+ * that pass the values as separate primitive arguments. {@link #toOptional()} always returns
+ * a present optional, including for an empty tuple.</p>
  *
  * <h2>Numeric behavior</h2>
  * <p>{@link #min()} and {@link #max()} follow {@link Math#min(double, double)} and
@@ -84,7 +84,8 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
  * {@link NoSuchElementException}.</p>
  *
- * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @param <TP> the concrete tuple type returned by {@link #reversed()}, wrapped by {@link #filter(Throwables.Predicate)}
+ *        and {@link #toOptional()}, and passed to whole-tuple callbacks
  * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
@@ -100,9 +101,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         permits DoubleTuple0, DoubleTuple1, DoubleTuple2, DoubleTuple3, DoubleTuple4, DoubleTuple5, DoubleTuple6, DoubleTuple7, DoubleTuple8, DoubleTuple9 {
 
     /**
-     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
-     * This constructor is not intended for direct use. Use the static factory methods
-     * such as {@link #of(double)}, {@link #of(double, double)}, etc., to create tuple instances.
+     * Initializes the base class of the nested {@code double} tuple types.
      */
     DoubleTuple() {
     }
@@ -116,235 +115,170 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * empty.arity();   // returns 0
      * }</pre>
      *
-     * @return the immutable tuple of arity zero
+     * @return the shared tuple of arity zero
      */
     public static DoubleTuple0 of() {
         return DoubleTuple0.EMPTY;
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple1 containing a single double value.
+     * Creates a new {@link DoubleTuple1} containing one {@code double} value.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(3.14);
-     * double value = single._1;     // 3.14
-     * int arity = single.arity();   // 1
-     *
-     * // Negative value
-     * DoubleTuple.DoubleTuple1 neg = DoubleTuple.of(-1.5);
-     * double v = neg._1;   // -1.5
-     *
-     * // NaN is a valid element
-     * DoubleTuple.DoubleTuple1 nan = DoubleTuple.of(Double.NaN);
-     * assert Double.isNaN(nan._1);   // _1 is NaN
+     * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);
+     * assert single._1 == 1.0;
      * }</pre>
      *
-     * @param _1 the double value to store in the tuple
-     * @return a new DoubleTuple.DoubleTuple1 containing the specified value
+     * @param _1 the first {@code double} value
+     * @return a new tuple containing the specified value
      */
     public static DoubleTuple1 of(final double _1) {
         return new DoubleTuple1(_1);
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple2 containing two double values.
+     * Creates a new {@link DoubleTuple2} containing two {@code double} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * double first = pair._1;    // 1.5
-     * double second = pair._2;   // 2.5
-     *
-     * // Sum and average
-     * double sum = pair.sum();       // 4.0
-     * pair.average();   // returns OptionalDouble.of(2.0)
-     *
-     * // Infinity is a valid element
-     * DoubleTuple.DoubleTuple2 inf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0);
-     * double maxVal = inf.max();   // Double.POSITIVE_INFINITY
-     *
-     * // Negative values
-     * DoubleTuple.DoubleTuple2 neg = DoubleTuple.of(-3.0, -1.0);
-     * double minVal = neg.min();   // -3.0
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * assert pair._1 == 1.0;
+     * assert pair._2 == 2.0;
      * }</pre>
      *
-     * @param _1 the first double value
-     * @param _2 the second double value
-     * @return a new DoubleTuple.DoubleTuple2 containing the specified values
+     * @param _1 the first {@code double} value
+     * @param _2 the second {@code double} value
+     * @return a new tuple containing the specified values
      */
     public static DoubleTuple2 of(final double _1, final double _2) {
         return new DoubleTuple2(_1, _2);
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple3 containing three double values.
+     * Creates a new {@link DoubleTuple3} containing three {@code double} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * double third = triple._3;          // 3.0
-     * double median = triple.lowerMedian();   // 2.0
-     *
-     * // Reverse produces a new tuple
-     * DoubleTuple.DoubleTuple3 rev = triple.reversed();   // (3.0, 2.0, 1.0)
-     *
-     * // Out-of-order elements - min/max still correct
-     * DoubleTuple.DoubleTuple3 unordered = DoubleTuple.of(30.0, 10.0, 20.0);
-     * double min = unordered.min();   // 10.0
-     * double max = unordered.max();   // 30.0
+     * assert triple._1 == 1.0;
+     * assert triple._3 == 3.0;
      * }</pre>
      *
-     * @param _1 the first double value
-     * @param _2 the second double value
-     * @param _3 the third double value
-     * @return a new DoubleTuple.DoubleTuple3 containing the specified values
+     * @param _1 the first {@code double} value
+     * @param _2 the second {@code double} value
+     * @param _3 the third {@code double} value
+     * @return a new tuple containing the specified values
      */
     public static DoubleTuple3 of(final double _1, final double _2, final double _3) {
         return new DoubleTuple3(_1, _2, _3);
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple4 containing four double values.
+     * Creates a new {@link DoubleTuple4} containing four {@code double} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-     * double fourth = tuple._4;   // 4.0
-     * double sum = tuple.sum();   // 10.0
-     *
-     * // Even-arity lowerMedian returns the lower middle value (sorted order)
-     * double median = tuple.lowerMedian();   // 2.0
-     *
-     * // Negative values
-     * DoubleTuple.DoubleTuple4 neg = DoubleTuple.of(-4.0, -1.0, -3.0, -2.0);
-     * double min = neg.min();   // -4.0
-     * double max = neg.max();   // -1.0
+     * assert tuple._1 == 1.0;
+     * assert tuple._4 == 4.0;
      * }</pre>
      *
-     * @param _1 the first double value
-     * @param _2 the second double value
-     * @param _3 the third double value
-     * @param _4 the fourth double value
-     * @return a new DoubleTuple.DoubleTuple4 containing the specified values
+     * @param _1 the first {@code double} value
+     * @param _2 the second {@code double} value
+     * @param _3 the third {@code double} value
+     * @param _4 the fourth {@code double} value
+     * @return a new tuple containing the specified values
      */
     public static DoubleTuple4 of(final double _1, final double _2, final double _3, final double _4) {
         return new DoubleTuple4(_1, _2, _3, _4);
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple5 containing five double values.
+     * Creates a new {@link DoubleTuple5} containing five {@code double} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-     * double median = tuple.lowerMedian();   // 3.0
-     * double sum = tuple.sum();         // 15.0
-     *
-     * // Average of five elements
-     * tuple.average();   // returns OptionalDouble.of(3.0)
-     *
-     * // Verify arity and containment
-     * int arity = tuple.arity();               // 5
-     * boolean found = tuple.contains(4.0);     // true
-     * boolean missing = tuple.contains(6.0);   // false
+     * assert tuple._1 == 1.0;
+     * assert tuple._5 == 5.0;
      * }</pre>
      *
-     * @param _1 the first double value
-     * @param _2 the second double value
-     * @param _3 the third double value
-     * @param _4 the fourth double value
-     * @param _5 the fifth double value
-     * @return a new DoubleTuple.DoubleTuple5 containing the specified values
+     * @param _1 the first {@code double} value
+     * @param _2 the second {@code double} value
+     * @param _3 the third {@code double} value
+     * @param _4 the fourth {@code double} value
+     * @param _5 the fifth {@code double} value
+     * @return a new tuple containing the specified values
      */
     public static DoubleTuple5 of(final double _1, final double _2, final double _3, final double _4, final double _5) {
         return new DoubleTuple5(_1, _2, _3, _4, _5);
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple6 containing six double values.
+     * Creates a new {@link DoubleTuple6} containing six {@code double} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-     * double sum = tuple.sum();       // 21.0
-     * tuple.average();   // returns OptionalDouble.of(3.5)
-     *
-     * // Even arity: lowerMedian returns lower middle value when sorted
-     * double median = tuple.lowerMedian();   // 3.0
-     *
-     * // toString format
-     * String s = tuple.toString();   // "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)"
+     * assert tuple._1 == 1.0;
+     * assert tuple._6 == 6.0;
      * }</pre>
      *
-     * @param _1 the first double value
-     * @param _2 the second double value
-     * @param _3 the third double value
-     * @param _4 the fourth double value
-     * @param _5 the fifth double value
-     * @param _6 the sixth double value
-     * @return a new DoubleTuple.DoubleTuple6 containing the specified values
+     * @param _1 the first {@code double} value
+     * @param _2 the second {@code double} value
+     * @param _3 the third {@code double} value
+     * @param _4 the fourth {@code double} value
+     * @param _5 the fifth {@code double} value
+     * @param _6 the sixth {@code double} value
+     * @return a new tuple containing the specified values
      */
     public static DoubleTuple6 of(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6) {
         return new DoubleTuple6(_1, _2, _3, _4, _5, _6);
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple7 containing seven double values.
+     * Creates a new {@link DoubleTuple7} containing seven {@code double} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-     * DoubleTuple.DoubleTuple7 reversed = tuple.reversed();   // (7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-     * double median = tuple.lowerMedian();                        // 4.0
-     *
-     * // toString format
-     * String s = tuple.toString();   // "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)"
-     *
-     * // Infinity element is supported
-     * DoubleTuple.DoubleTuple7 inf = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, Double.POSITIVE_INFINITY);
-     * double max = inf.max();   // Double.POSITIVE_INFINITY
+     * assert tuple._1 == 1.0;
+     * assert tuple._7 == 7.0;
      * }</pre>
      *
-     * @param _1 the first double value
-     * @param _2 the second double value
-     * @param _3 the third double value
-     * @param _4 the fourth double value
-     * @param _5 the fifth double value
-     * @param _6 the sixth double value
-     * @param _7 the seventh double value
-     * @return a new DoubleTuple.DoubleTuple7 containing the specified values
+     * @param _1 the first {@code double} value
+     * @param _2 the second {@code double} value
+     * @param _3 the third {@code double} value
+     * @param _4 the fourth {@code double} value
+     * @param _5 the fifth {@code double} value
+     * @param _6 the sixth {@code double} value
+     * @param _7 the seventh {@code double} value
+     * @return a new tuple containing the specified values
      */
     public static DoubleTuple7 of(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6, final double _7) {
         return new DoubleTuple7(_1, _2, _3, _4, _5, _6, _7);
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple8 containing eight double values.
+     * Creates a new {@link DoubleTuple8} containing eight {@code double} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-     * double[] array = tuple.toArray();   // [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
-     * double sum = tuple.sum();           // 36.0
-     *
-     * // Even arity: lowerMedian returns lower middle value (index 3 of sorted array)
-     * double median = tuple.lowerMedian();   // 4.0
-     *
-     * // Negatives are stored as-is
-     * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0);
-     * double min = neg.min();   // -8.0
+     * assert tuple._1 == 1.0;
+     * assert tuple._8 == 8.0;
      * }</pre>
      *
-     * @param _1 the first double value
-     * @param _2 the second double value
-     * @param _3 the third double value
-     * @param _4 the fourth double value
-     * @param _5 the fifth double value
-     * @param _6 the sixth double value
-     * @param _7 the seventh double value
-     * @param _8 the eighth double value
-     * @return a new DoubleTuple.DoubleTuple8 containing the specified values
+     * @param _1 the first {@code double} value
+     * @param _2 the second {@code double} value
+     * @param _3 the third {@code double} value
+     * @param _4 the fourth {@code double} value
+     * @param _5 the fifth {@code double} value
+     * @param _6 the sixth {@code double} value
+     * @param _7 the seventh {@code double} value
+     * @param _8 the eighth {@code double} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for eight {@code double} values.
      */
     @Deprecated
@@ -354,31 +288,25 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * Creates a DoubleTuple.DoubleTuple9 containing nine double values.
+     * Creates a new {@link DoubleTuple9} containing nine {@code double} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-     * DoubleTuple.DoubleTuple9 reversed = tuple.reversed();   // (9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-     * double median = tuple.lowerMedian();                        // 5.0
-     *
-     * // toString format
-     * String s = tuple.toString();   // "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"
-     *
-     * // Nine is the maximum arity; from with 10 elements throws IllegalArgumentException
-     * // DoubleTuple.from(new double[10]);   // throws IllegalArgumentException
+     * assert tuple._1 == 1.0;
+     * assert tuple._9 == 9.0;
      * }</pre>
      *
-     * @param _1 the first double value
-     * @param _2 the second double value
-     * @param _3 the third double value
-     * @param _4 the fourth double value
-     * @param _5 the fifth double value
-     * @param _6 the sixth double value
-     * @param _7 the seventh double value
-     * @param _8 the eighth double value
-     * @param _9 the ninth double value
-     * @return a new DoubleTuple.DoubleTuple9 containing the specified values
+     * @param _1 the first {@code double} value
+     * @param _2 the second {@code double} value
+     * @param _3 the third {@code double} value
+     * @param _4 the fourth {@code double} value
+     * @param _5 the fifth {@code double} value
+     * @param _6 the sixth {@code double} value
+     * @param _7 the seventh {@code double} value
+     * @param _8 the eighth {@code double} value
+     * @param _9 the ninth {@code double} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for nine {@code double} values.
      */
     @Deprecated
@@ -389,8 +317,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
 
     /**
      * Copies up to nine values into a tuple whose arity is determined by the array length.
-     * A null or empty array yields the shared empty tuple. Later writes to the array do
-     * not change the tuple.
+     * A {@code null} or empty array yields the shared empty tuple. Subsequent changes to the
+     * array leave the tuple unchanged.
      *
      * <p>Because the arity depends on the array length at runtime, this method returns
      * {@code DoubleTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
@@ -407,7 +335,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * DoubleTuple.from(new double[10]);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param values the values in encounter order, or {@code null} for an empty tuple
+     * @param values the values in array order, or {@code null} for an empty tuple
      * @return the tuple of the corresponding arity
      * @throws IllegalArgumentException if the array has more than nine elements
      * @deprecated Prefer the {@code of(...)} overloads when the arity is known.
@@ -432,265 +360,175 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * Returns the smallest element using {@link Math#min(double, double)}.
-     * Any {@code NaN} produces {@code NaN}, and {@code -0.0} sorts before {@code +0.0}.
+     * Returns the smallest element in this tuple.
+     * As in {@link Math#min(double, double)}, any {@code NaN} produces {@code NaN},
+     * and negative zero is less than positive zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(3.0, 1.0, 2.0);
-     * double min = tuple.min();   // 1.0
-     *
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(2.5, 1.5);
-     * double minPair = pair.min();   // 1.5
-     *
-     * // NaN propagates through Math.min
-     * DoubleTuple.DoubleTuple2 nanTuple = DoubleTuple.of(1.0, Double.NaN);
-     * double nanMin = nanTuple.min();   // NaN
-     *
-     * // Empty tuple throws NoSuchElementException
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * // empty.min();   // throws NoSuchElementException
+     * DoubleTuple.of(3.0, 1.0, 2.0).min();     // returns 1.0
+     * DoubleTuple.of(1.0, Double.NaN).min();   // returns Double.NaN
+     * DoubleTuple.of().min();                  // throws NoSuchElementException
      * }</pre>
      *
-     * @return the minimum double value in this tuple
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the smallest element
+     * @throws NoSuchElementException if this tuple is empty
      * @see #max()
      * @see #median()
      * @see #lowerMedian()
-     * @see Math#min(double, double)
      */
     public abstract double min() throws NoSuchElementException;
 
     /**
-     * Returns the largest element using {@link Math#max(double, double)}.
-     * Any {@code NaN} produces {@code NaN}, and {@code +0.0} sorts after {@code -0.0}.
+     * Returns the largest element in this tuple.
+     * As in {@link Math#max(double, double)}, any {@code NaN} produces {@code NaN},
+     * and negative zero is less than positive zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(3.0, 1.0, 2.0);
-     * double max = tuple.max();   // 3.0
-     *
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * double maxPair = pair.max();   // 2.5
-     *
-     * // Positive infinity is greater than any finite value
-     * DoubleTuple.DoubleTuple3 inf = DoubleTuple.of(1.0, Double.POSITIVE_INFINITY, 3.0);
-     * double maxInf = inf.max();   // Double.POSITIVE_INFINITY
-     *
-     * // Empty tuple throws NoSuchElementException
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * // empty.max();   // throws NoSuchElementException
+     * DoubleTuple.of(3.0, 1.0, 2.0).max();     // returns 3.0
+     * DoubleTuple.of(1.0, Double.NaN).max();   // returns Double.NaN
+     * DoubleTuple.of().max();                  // throws NoSuchElementException
      * }</pre>
      *
-     * @return the maximum double value in this tuple
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the largest element
+     * @throws NoSuchElementException if this tuple is empty
      * @see #min()
      * @see #median()
      * @see #lowerMedian()
-     * @see Math#max(double, double)
      */
     public abstract double max() throws NoSuchElementException;
 
     /**
-     * Returns the sum of all double values in this tuple (matching {@link N#sum(double...)} for arity zero and
-     * arities two and above, while a one-element tuple returns {@code _1} as-is, preserving {@code -0.0}).
-     * <p>
-     * For an empty tuple, returns {@code 0.0}. If any element is not finite, the result is the IEEE-754 sum of
-     * the non-finite elements alone: {@code NaN} if any is {@code NaN} or both infinities occur, otherwise that
-     * infinity. Finite elements never turn an infinity of a single sign into {@code NaN}, even when they overflow
-     * toward the opposite sign: {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE, Double.NEGATIVE_INFINITY).sum()}
-     * is {@code -Infinity}.
-     * </p>
-     * <p>
-     * The elements are added with compensated (Kahan-Babuska / Neumaier) summation rather than plain left-to-right
-     * addition, so the result can differ from {@code _1 + _2 + ...}, usually by being closer to the exact total:
-     * {@code DoubleTuple.of(1.0E16, 1.0, -1.0E16).sum()} is {@code 1.0}, and {@code DoubleTuple.of(0.1, 0.2, 0.3).sum()}
-     * is {@code 0.6}, whereas {@code 0.1 + 0.2 + 0.3} is {@code 0.6000000000000001}. Compensation does not guarantee a
-     * correctly rounded or order-independent result: {@code DoubleTuple.of(1.0, 1.0E16, 1.0E-16, 1.0E-16).sum()} is
-     * {@code 1.0E16}, whereas the order {@code (1.0E-16, 1.0E-16, 1.0E16, 1.0)} gives the correctly rounded
-     * {@code 1.0000000000000002E16}.
-     * Once a finite element or the running total reaches {@code 2^960} in magnitude, finite inputs are
-     * summed exactly and rounded once to nearest, with ties to even. A magnitude less than half an
-     * ulp above {@link Double#MAX_VALUE} still rounds to that maximum. At the halfway point and
-     * beyond, the result is the infinity of the corresponding sign.
-     * {@code DoubleTuple.of(1.0E308, 1.0E308, -1.0E308, -1.0E308).sum()} is {@code 0.0}, while
-     * {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).sum()} is {@code Infinity}.
-     * The sign of a zero result is not preserved at arity two or above:
-     * {@code DoubleTuple.of(-0.0, -0.0).sum()} is {@code +0.0}, whereas plain IEEE-754 addition of two
-     * negative zeros yields {@code -0.0}.
-     * </p>
+     * Returns the sum of the elements as a {@code double}.
+     * A single element retains its sign, including {@code -0.0}. For two or more elements,
+     * summation starts at positive zero and matches {@link N#sum(double...)}. A tuple of two
+     * negative zeros therefore sums to positive zero.
+     *
+     * <p>For three or more finite values, compensated summation reduces rounding error.
+     * The result can still depend on element order. For example, summing
+     * {@code (1.0, 1.0E16, 1.0E-16, 1.0E-16)} gives {@code 1.0E16}, while reversing the
+     * order gives {@code 1.0000000000000002E16}.</p>
+     *
+     * <p>If a finite element or running total reaches {@code 2^960} in magnitude, the exact
+     * finite sum is rounded once to the nearest {@code double}, with ties rounded to even.
+     * This allows large values to cancel even after an intermediate overflow. A magnitude
+     * at least half an ulp beyond {@link Double#MAX_VALUE} rounds to infinity of the
+     * corresponding sign. A smaller excess rounds to the largest finite value of that sign.</p>
+     *
+     * <p>A {@code NaN} or infinities of both signs yield {@code NaN}. Otherwise an infinite
+     * element determines the sign of the infinite sum, even when the finite elements alone
+     * would overflow in the opposite direction.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * double sum = tuple.sum();   // 6.0
-     *
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * double pairSum = pair.sum();   // 4.0
-     *
-     * // Empty tuple returns 0.0 - no exception
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * double emptySum = empty.sum();   // 0.0
-     *
-     * // NaN element propagates
-     * DoubleTuple.DoubleTuple2 nanTuple = DoubleTuple.of(1.0, Double.NaN);
-     * double nanSum = nanTuple.sum();   // NaN
+     * DoubleTuple.of(1.0, 2.0, 3.0).sum();                        // returns 6.0
+     * DoubleTuple.of().sum();                                     // returns 0.0
+     * DoubleTuple.of(1.0E16, 1.0, -1.0E16).sum();                 // returns 1.0
+     * DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).sum();   // returns Double.POSITIVE_INFINITY
+     * DoubleTuple.of(1.0, Double.NaN).sum();                      // returns Double.NaN
      * }</pre>
      *
-     * @return the sum of all double values in this tuple, or {@code 0.0} if empty
+     * @return the sum, or {@code 0.0} if this tuple is empty
      * @see #average()
      */
     public abstract double sum();
 
     /**
-     * Returns the arithmetic mean of all double values in this tuple as an {@link OptionalDouble}.
-     * Returns {@link OptionalDouble#empty()} if this tuple is empty, {@code OptionalDouble.of(_1)} for a
-     * one-element tuple (preserving {@code -0.0}), and for arities two and above computes the mean
-     * identically to {@link N#average(double...)}.
-     * <p>
-     * If any element is {@code NaN}, the mean is {@code NaN}. Infinities
-     * follow standard IEEE-754 rules; as with {@link #sum()}, finite elements never turn an infinity of a single
-     * sign into {@code NaN}: {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE, Double.NEGATIVE_INFINITY).average()}
-     * contains {@code -Infinity}.
-     * </p>
-     * <p>
-     * For finite inputs, the mean normally divides {@link #sum()} by the tuple's arity.
-     * As with {@code sum()}, rounding can depend on the order of the elements.
-     * If the magnitude of an element or the running total reaches {@code 2^960}, the exact
-     * total is divided before rounding. This keeps the mean finite even when the sum overflows.
-     * For example, {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).average()}
-     * contains {@code Double.MAX_VALUE}.
-     * </p>
-     * <p>
-     * Averaging two or more negative zeros yields {@code +0.0}. A negative total that
-     * underflows to zero on division yields {@code -0.0}, as in
-     * {@code DoubleTuple.of(-Double.MIN_VALUE, 0.0).average().getAsDouble()}.
-     * </p>
+     * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+     * A single element retains its sign, including {@code -0.0}. For two or more elements,
+     * the result matches {@link N#average(double...)}. Averaging two or more negative zeros
+     * gives positive zero. A negative total can round to negative zero on division, as for
+     * {@code DoubleTuple.of(-Double.MIN_VALUE, 0.0)}.
+     *
+     * <p>For finite elements, the mean normally divides {@link #sum()} by the arity.
+     * Rounding can depend on element order. If an element or running total reaches
+     * {@code 2^960} in magnitude, division precedes rounding of the exact total.
+     * This keeps the mean finite even if {@code sum()} overflows.</p>
+     *
+     * <p>A {@code NaN} or infinities of both signs yield {@code NaN}. Otherwise an infinite
+     * element determines the sign of the infinite mean.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * tuple.average();   // returns OptionalDouble.of(2.0)
-     *
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
-     * pair.average();   // returns OptionalDouble.of(1.5)
-     *
-     * // NaN element propagates to the result
-     * DoubleTuple.DoubleTuple2 nanTuple = DoubleTuple.of(1.0, Double.NaN);
-     * nanTuple.average();   // returns OptionalDouble.of(Double.NaN)
-     *
-     * // Empty tuple returns an empty OptionalDouble
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * empty.average();   // returns OptionalDouble.empty()
+     * DoubleTuple.of(1.0, 2.0).average().getAsDouble();                             // returns 1.5
+     * DoubleTuple.of().average().isEmpty();                                         // returns true
+     * DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).average().getAsDouble();   // returns Double.MAX_VALUE
+     * DoubleTuple.of(1.0, Double.NaN).average().getAsDouble();                      // returns Double.NaN
      * }</pre>
      *
-     * @return the arithmetic mean of all double values in this tuple as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if this tuple is empty
+     * @return the arithmetic mean, or {@link OptionalDouble#empty()} if this tuple is empty
      * @see #sum()
      */
     public abstract OptionalDouble average();
 
     /**
-     * Returns the conventional statistical median of this tuple as a {@code double}.
-     * <p>
-     * Elements are ordered with {@link Double#compare(double, double)} semantics ({@code NaN} largest;
-     * {@code -0.0} less than {@code +0.0}). For an odd arity, this is the middle value when sorted. For
-     * an even arity, this is the arithmetic mean of the two middle values. That differs from
-     * {@link #lowerMedian()}, which returns only the lower middle element for even arities.
-     * </p>
-     * <p>
-     * The midpoint of two finite values is computed without overflow, including for
+     * Returns the statistical median as a {@code double}.
+     * For odd arities, the result is the middle element in sorted order. For even arities,
+     * the result is the arithmetic mean of the two middle elements. Use {@link #lowerMedian()}
+     * to select the lower of those elements.
+     *
+     * <p>Ordering follows {@link Double#compare(double, double)}. Negative zero precedes positive zero,
+     * and all NaNs sort after positive infinity.</p>
+     *
+     * <p>The midpoint of two finite values is computed without overflow, including for
      * {@link Double#MAX_VALUE}. A pair of negative zeros has a negative-zero midpoint.
-     * Opposite infinities in the middle yield {@code NaN} even if the tuple contains
-     * no {@code NaN}. Input {@code NaN} values count toward the arity and sort last. They yield
-     * a {@code NaN} median if one occupies a middle position. {@link #min()} and {@link #max()}
-     * propagate any {@code NaN}.
-     * </p>
+     * The result is
+     * {@code NaN} if a middle value is {@code NaN} or the two middle values are opposite
+     * infinities. Both {@link #min()} and {@link #max()} propagate any {@code NaN}.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 t3 = DoubleTuple.of(30.0, 10.0, 20.0);
-     * double median = t3.median();   // 20.0
-     *
-     * DoubleTuple.DoubleTuple4 t4 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-     * double evenMedian = t4.median();   // 2.5 (mean of 2.0 and 3.0)
-     *
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(10.0, 30.0);
-     * double pairMedian = pair.median();   // 20.0
-     *
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * // empty.median();   // throws NoSuchElementException
+     * DoubleTuple.of(3.0, 1.0, 2.0).median();          // returns 2.0
+     * DoubleTuple.of(4.0, 1.0, 3.0, 2.0).median();     // returns 2.5
+     * DoubleTuple.of(1.0, Double.NaN, 2.0).median();   // returns 2.0
+     * DoubleTuple.of().median();                       // throws NoSuchElementException
      * }</pre>
      *
-     * @return the statistical median as a {@code double}
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the statistical median
+     * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
+     * @see #average()
      */
     public abstract double median() throws NoSuchElementException;
 
     /**
-     * Returns the lower median of this tuple as a {@code double}.
-     * <p>
-     * Ordering uses {@link Double#compare(double, double)} ({@code NaN} largest; {@code -0.0} less than
-     * {@code +0.0}). For an odd arity, this is the middle value when sorted. For an even arity, this is
-     * the lower of the two middle values (not their average). Prefer {@link #median()} for the
-     * conventional statistical median.
-     * </p>
+     * Returns the lower median as a {@code double}.
+     * For odd arities, the result is the middle element in sorted order. For even arities,
+     * the result is the lower of the two middle elements. Use {@link #median()} for their mean.
+     *
+     * <p>Ordering follows {@link Double#compare(double, double)}. Negative zero precedes positive zero,
+     * and all NaNs sort after positive infinity.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Odd number of elements - returns middle value in sorted order
-     * DoubleTuple.DoubleTuple3 tuple3 = DoubleTuple.of(30.0, 10.0, 20.0);
-     * double median = tuple3.lowerMedian();   // 20.0 (sorted: 10.0, 20.0, 30.0)
-     *
-     * // Even number of elements - returns lower middle value
-     * DoubleTuple.DoubleTuple4 tuple4 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-     * double median2 = tuple4.lowerMedian();   // 2.0
-     *
-     * // NaN sorts as the largest value (Double.compare semantics)
-     * DoubleTuple.DoubleTuple3 nanTuple = DoubleTuple.of(1.0, Double.NaN, 2.0);
-     * double medNaN = nanTuple.lowerMedian();   // 2.0
-     *
-     * // Empty tuple throws NoSuchElementException
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * // empty.lowerMedian();   // throws NoSuchElementException
+     * DoubleTuple.of(3.0, 1.0, 2.0).lowerMedian();          // returns 2.0
+     * DoubleTuple.of(4.0, 1.0, 3.0, 2.0).lowerMedian();     // returns 2.0
+     * DoubleTuple.of(1.0, Double.NaN, 2.0).lowerMedian();   // returns 2.0
+     * DoubleTuple.of().lowerMedian();                       // throws NoSuchElementException
      * }</pre>
      *
-     * @return the lower-median element (middle when sorted for odd arity; lower-middle for even arity)
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the lower median
+     * @throws NoSuchElementException if this tuple is empty
+     * @see #median()
      * @see #min()
      * @see #max()
-     * @see #median()
      * @see N#lowerMedian(double...)
      */
     public abstract double lowerMedian() throws NoSuchElementException;
 
     /**
-     * Returns a tuple with the elements in reverse order.
-     * <p>
-     * Empty and single-element tuples return themselves. Larger tuples return a new instance
-     * without changing the original. For example, a tuple
-     * (1.0, 2.0, 3.0) becomes (3.0, 2.0, 1.0) when reversed.
-     * </p>
+     * Returns a tuple of the same type and arity with the elements in reverse order.
+     * Empty and single-element tuples return themselves. Larger tuples return a new instance.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * DoubleTuple.DoubleTuple3 reversed = tuple.reversed();   // (3.0, 2.0, 1.0)
-     *
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * DoubleTuple.DoubleTuple2 reversedPair = pair.reversed();   // (2.5, 1.5)
-     *
-     * // Reversing a triple returns a new tuple
-     * DoubleTuple.DoubleTuple3 orig = DoubleTuple.of(1.0, 2.0, 3.0);
-     * DoubleTuple.DoubleTuple3 rev = orig.reversed();
-     * boolean same = (orig == rev);   // false
-     *
-     * // Reversing a single element returns the original tuple
-     * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(5.0);
-     * assert single == single.reversed();
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * pair.reversed().equals(DoubleTuple.of(2.0, 1.0));   // returns true
+     * pair.reversed().reversed().equals(pair);            // returns true
      * }</pre>
      *
-     * @return a tuple of the same arity with the elements in reverse order
+     * @return the reversed tuple
      */
     @Override
     public abstract TP reversed();
@@ -698,60 +536,37 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     /**
      * Tests whether any element equals {@code value}. An empty tuple returns {@code false}.
      * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
-     * and {@code -0.0} is distinct from {@code +0.0}.
+     * and negative zero is distinct from positive zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * boolean hasTwo = tuple.contains(2.0);    // true
-     * boolean hasFive = tuple.contains(5.0);   // false
-     *
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * boolean has1_5 = pair.contains(1.5);   // true
-     * boolean has3_5 = pair.contains(3.5);   // false
-     *
-     * // NaN is equal to NaN under Double.compare semantics
-     * DoubleTuple.DoubleTuple2 nanTuple = DoubleTuple.of(1.0, Double.NaN);
-     * boolean hasNaN = nanTuple.contains(Double.NaN);   // true
-     *
-     * // -0.0 and +0.0 are NOT equal under Double.compare semantics
-     * DoubleTuple.DoubleTuple1 negZero = DoubleTuple.of(-0.0);
-     * boolean hasNegZero = negZero.contains(-0.0);   // true
-     * boolean hasPosZero = negZero.contains(0.0);    // false
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * pair.contains(1.0);                                // returns true
+     * pair.contains(10.0);                               // returns false
+     * DoubleTuple.of().contains(1.0);                    // returns false
+     * DoubleTuple.of(Double.NaN).contains(Double.NaN);   // returns true
+     * DoubleTuple.of(-0.0).contains(0.0);                // returns false
      * }</pre>
      *
-     * @param value the double value to search for
-     * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+     * @param value the value to search for
+     * @return {@code true} if an element equals {@code value}, otherwise {@code false}
      * @see Double#compare(double, double)
      */
     public abstract boolean contains(double value);
 
     /**
-     * Returns a new array of length {@link #arity()} in tuple order.
-     * Changes to the returned array do not affect this tuple.
+     * Returns a new array of length {@link #arity()} in tuple order. Changing the array
+     * leaves this tuple unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * double[] array = tuple.toArray();   // [1.0, 2.0, 3.0]
-     *
-     * // Modifying the returned array does not affect the original tuple
-     * array[0] = 5.0;
-     * double first = tuple._1;   // still 1.0
-     *
-     * // Empty tuple returns a zero-length array
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * double[] emptyArray = empty.toArray();
-     * int len = emptyArray.length;   // 0
-     *
-     * // Successive calls return independent copies
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * double[] copy1 = pair.toArray();
-     * double[] copy2 = pair.toArray();
-     * boolean same = (copy1 == copy2);   // false
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * double[] values = pair.toArray();
+     * values[0] = 2.0;
+     * assert pair._1 == 1.0;
      * }</pre>
      *
-     * @return a new double array containing all tuple elements
+     * @return a new array containing the elements in tuple order
      * @see #toList()
      * @see #stream()
      */
@@ -763,22 +578,13 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * DoubleList list = tuple.toList();
-     * int size = list.size();       // 3
-     * double first = list.get(0);   // 1.0
-     *
-     * // Mutating the list does not affect the original tuple
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * DoubleList pairList = pair.toList();
-     * pairList.add(3.0);   // pairList now has 3 elements; tuple still has 2
-     *
-     * // Empty tuple produces an empty list
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * int emptySize = empty.toList().size();   // 0
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * DoubleList values = pair.toList();
+     * values.add(3.0);   // adds a third element to the list
+     * assert values.size() == 3 && pair.arity() == 2;
      * }</pre>
      *
-     * @return a new DoubleList containing all tuple elements
+     * @return a new mutable list containing the elements in tuple order
      * @see #toArray()
      * @see #stream()
      */
@@ -787,137 +593,100 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * Invokes {@code action} once per element in tuple order. If the action throws, the exception
-     * propagates immediately and no remaining elements are visited. An empty tuple still checks
-     * for a {@code null} action but never invokes it.
+     * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+     * If the action throws, the exception propagates immediately and iteration stops.
+     * An empty tuple checks for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Accumulate elements into an array
-     * double[] acc = {0.0};
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * tuple.forEach(d -> acc[0] += d);
-     * double total = acc[0];   // 6.0
-     *
-     * // Print each element in order
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * pair.forEach(d -> System.out.print(d + " "));   // prints "1.5 2.5 "
-     *
-     * // Empty tuple: consumer is never called
-     * int[] count = {0};
-     * DoubleTuple.of().forEach(d -> count[0]++);   // action not invoked (empty tuple)
-     * int callCount = count[0];                                   // 0
-     *
-     * // null action throws IllegalArgumentException
-     * // tuple.forEach(null);   // throws IllegalArgumentException
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * DoubleList seen = new DoubleList();
+     * pair.forEach(seen::add);          // visits the elements in order
+     * seen.equals(pair.toList());       // returns true
+     * DoubleTuple.of().forEach(null);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param <E> the type of exception that may be thrown by the action
-     * @param action the action to be performed for each element; must not be {@code null}
+     * @param <E> the type of exception the action may throw
+     * @param action the non-null action to invoke for each element
      * @throws IllegalArgumentException if {@code action} is {@code null}
-     * @throws E if {@code action} throws while processing a tuple element
+     * @throws E if the action throws an exception
      * @see #stream()
+     * @see #accept(Throwables.Consumer)
      */
     public abstract <E extends Exception> void forEach(Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a fresh sequential {@link DoubleStream} in tuple order. Each call creates an
-     * independent stream, including after a previous stream has been consumed.
+     * Returns a sequential {@link DoubleStream} in tuple order.
+     * Each call returns an independent stream.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-     * double sum = tuple.stream().sum();   // 6.0
-     *
-     * // Filter elements greater than a threshold
-     * DoubleTuple.DoubleTuple3 t = DoubleTuple.of(1.0, 2.0, 3.0);
-     * long count = t.stream().filter(d -> d > 1.5).count();   // 2
-     *
-     * // Empty tuple produces an empty stream
-     * DoubleTuple<?> empty = DoubleTuple.of();
-     * long emptyCount = empty.stream().count();   // 0
-     *
-     * // Map and collect
-     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-     * double[] doubled = pair.stream().map(d -> d * 2).toArray();   // [3.0, 5.0]
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * pair.stream().count();               // returns 2L
+     * DoubleTuple.of().stream().count();   // returns 0L
      * }</pre>
      *
-     * @return a DoubleStream containing all tuple elements
+     * @return a sequential stream of elements in tuple order
      * @see #toArray()
      * @see #toList()
+     * @see #forEach(Throwables.DoubleConsumer)
      */
     public DoubleStream stream() {
         return DoubleStream.of(toArray());
     }
 
     /**
-     * Returns a content-based hash code consistent with {@link #equals(Object)}.
-     * Element hashes use {@link Double#hashCode(double)} so all NaNs hash alike and
-     * the two signed zeros have different element hashes.
+     * Returns a hash code based on the elements in tuple order.
+     * Element hashes are derived from {@link Double#hashCode(double)}.
+     * All NaNs hash alike, and the two signed zeros have distinct element hashes. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Equal tuples always have the same hash code
-     * DoubleTuple.DoubleTuple3 a = DoubleTuple.of(1.0, 2.0, 3.0);
-     * DoubleTuple.DoubleTuple3 b = DoubleTuple.of(1.0, 2.0, 3.0);
-     * boolean sameHash = (a.hashCode() == b.hashCode()); // true
-     *
-     * // +0.0 and -0.0 are bit-pattern distinct, so their hashes differ
-     * DoubleTuple.DoubleTuple1 pos = DoubleTuple.of(0.0);
-     * DoubleTuple.DoubleTuple1 neg = DoubleTuple.of(-0.0);
-     * boolean differentHash = (pos.hashCode() != neg.hashCode()); // true
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * assert pair.hashCode() == DoubleTuple.of(1.0, 2.0).hashCode();
+     * DoubleTuple.of().hashCode();   // returns 1
+     * assert DoubleTuple.of(Double.NaN).hashCode() == DoubleTuple.of(-Double.NaN).hashCode();
      * }</pre>
      *
-     * @return a hash code value for this tuple
+     * @return a hash code consistent with {@link #equals(Object)}
      * @see #equals(Object)
      */
     @Override
     public abstract int hashCode();
 
     /**
-     * Returns whether {@code obj} is a {@code DoubleTuple} of the same arity with equal
-     * elements in the same order. Tuples of different primitive types are distinct.
-     * As in {@link Double#compare(double, double)}, all NaNs compare equal and
-     * {@code -0.0} differs from {@code +0.0}.
+     * Tests whether {@code obj} is a {@code DoubleTuple} with the same arity and equal elements in the same order.
+     * Tuples of different primitive types are distinct.
+     * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Two tuples with identical elements are equal
-     * DoubleTuple.DoubleTuple3 a = DoubleTuple.of(1.0, 2.0, 3.0);
-     * DoubleTuple.DoubleTuple3 b = DoubleTuple.of(1.0, 2.0, 3.0);
-     * boolean equal = a.equals(b);   // true
-     *
-     * // Different arity -> not equal even if element values overlap
-     * DoubleTuple.DoubleTuple2 c = DoubleTuple.of(1.0, 2.0);
-     * boolean diffArity = a.equals(c);   // false
-     *
-     * // null is never equal
-     * boolean equalsNull = a.equals(null);   // false
-     *
-     * // NaN == NaN under these semantics
-     * DoubleTuple.DoubleTuple1 nan1 = DoubleTuple.of(Double.NaN);
-     * DoubleTuple.DoubleTuple1 nan2 = DoubleTuple.of(Double.NaN);
-     * boolean nanEqual = nan1.equals(nan2);   // true
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * pair.equals(DoubleTuple.of(1.0, 2.0));              // returns true
+     * pair.equals(DoubleTuple.of());                      // returns false
+     * pair.equals(DoubleTuple.of(2.0, 1.0));              // returns false
+     * pair.equals(null);                                  // returns false
+     * DoubleTuple.of(-0.0).equals(DoubleTuple.of(0.0));   // returns false
      * }</pre>
      *
-     * @param obj the object to be compared for equality with this tuple
-     * @return {@code true} if the specified object is equal to this tuple, {@code false} otherwise
+     * @param obj the object to compare with this tuple
+     * @return {@code true} if the tuples are equal, otherwise {@code false}
      * @see #hashCode()
      */
     @Override
     public abstract boolean equals(Object obj);
 
     /**
-     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
-     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
+     * An empty tuple is formatted as {@code "()"}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * DoubleTuple.of(1.0, 2.0, 3.0).toString();   // returns "(1.0, 2.0, 3.0)"
-     * DoubleTuple.of().toString();   // returns "()"
+     * DoubleTuple.of(1.0, 2.0).toString();   // returns "(1.0, 2.0)"
+     * DoubleTuple.of().toString();           // returns "()"
      * }</pre>
      *
-     * @return a string representation of this tuple
+     * @return the string representation of this tuple
      */
     @Override
     public abstract String toString();
@@ -1139,19 +908,24 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      */
     public static final class DoubleTuple0 extends DoubleTuple<DoubleTuple0> {
 
-        /** The shared empty double tuple. */
+        /** The shared empty {@code double} tuple. */
         private static final DoubleTuple0 EMPTY = new DoubleTuple0();
 
         /**
-         * Package-private constructor for the shared empty tuple instance.
+         * Constructs an empty tuple.
          */
         DoubleTuple0() {
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 0.
+         * Returns the number of elements in this tuple, which is always {@code 0}.
          *
-         * @return 0
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().arity();   // returns 0
+         * }</pre>
+         *
+         * @return {@code 0}
          */
         @Override
         public int arity() {
@@ -1159,11 +933,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().min();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #max()
          */
         @Override
         public double min() throws NoSuchElementException {
@@ -1171,11 +950,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().max();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #min()
          */
         @Override
         public double max() throws NoSuchElementException {
@@ -1183,10 +967,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of all elements in this tuple.
-         * For an empty tuple, the sum is {@code 0.0}.
+         * Returns {@code 0.0} because this tuple has no elements.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().sum();   // returns 0.0
+         * }</pre>
          *
          * @return {@code 0.0}
+         * @see #average()
          */
         @Override
         public double sum() {
@@ -1194,10 +983,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the average of all elements in this tuple.
-         * Since this tuple is empty, this method always returns an empty {@code OptionalDouble}.
+         * Returns an empty {@link OptionalDouble} because this tuple has no elements.
          *
-         * @return an empty {@code OptionalDouble}
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().average().isEmpty();   // returns true
+         * }</pre>
+         *
+         * @return {@link OptionalDouble#empty()}
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -1205,11 +999,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this tuple as a {@code double}.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().median();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #lowerMedian()
          */
         @Override
         public double median() throws NoSuchElementException {
@@ -1217,11 +1016,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().lowerMedian();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #median()
          */
         @Override
         public double lowerMedian() throws NoSuchElementException {
@@ -1229,10 +1033,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns this empty tuple instance.
-         * Since this tuple has no elements, reversing has no effect.
+         * Returns this tuple because it has no elements.
          *
-         * @return this {@code DoubleTuple0} instance
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.DoubleTuple0 empty = DoubleTuple.of();
+         * assert empty.reversed() == empty;
+         * }</pre>
+         *
+         * @return {@code this}
          */
         @Override
         public DoubleTuple0 reversed() {
@@ -1240,11 +1049,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Since this tuple is empty, this method always returns {@code false}.
+         * Returns {@code false} because this tuple has no elements.
          *
-         * @param value the double value to search for
-         * @return {@code false} always, because the tuple is empty
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().contains(1.0);   // returns false
+         * }</pre>
+         *
+         * @param value the value to search for
+         * @return {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -1300,7 +1113,12 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this empty tuple.
+         * Returns the string {@code "()"} for this empty tuple.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.of().toString();   // returns "()"
+         * }</pre>
          *
          * @return {@code "()"}
          */
@@ -1312,60 +1130,52 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     }
 
     /**
-     * An immutable tuple containing one {@code double} value.
+     * An immutable tuple of one {@code double} value.
      *
      * <p>The public final field {@link #_1} holds the only value.
      * {@link #reversed()} returns this instance.</p>
      *
-     * <p>{@link #min()}, {@link #max()}, {@link #sum()}, {@link #median()}, and {@link #lowerMedian()} return
-     * {@code _1} directly, and {@link #average()} wraps {@code _1} in an {@link OptionalDouble}
-     * (all preserving {@code -0.0}).</p>
+     * <p>{@link #min()}, {@link #max()}, {@link #sum()}, and {@link #lowerMedian()} return the value of {@code _1}.
+     * Both {@link #median()} and {@link #average()} use its {@code double} value. All preserve negative zero.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple1 tuple = DoubleTuple.of(42.0);
-     * double value = tuple._1;  // 42.0
-     * double min = tuple.min();  // 42.0
-     * double max = tuple.max();  // 42.0
-     * assert tuple.reversed() == tuple;
+     * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);
+     * assert single._1 == 1.0;
+     * assert single.reversed() == single;
      * }</pre>
      *
      * @see DoubleTuple#of(double)
      */
     public static final class DoubleTuple1 extends DoubleTuple<DoubleTuple1> {
 
-        /** The single double value stored in this tuple. */
+        /** The only {@code double} value in this tuple. */
         public final double _1;
 
         /**
-         * Package-private no-arg constructor that initializes the element to zero.
+         * Constructs a tuple with its element set to {@code 0.0}.
          */
         DoubleTuple1() {
             this(0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified value.
+         * Constructs a tuple with the specified value.
          *
-         * @param _1 the double value to store in the tuple
+         * @param _1 the first {@code double} value
          */
         DoubleTuple1(final double _1) {
             this._1 = _1;
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 1.
+         * Returns the number of elements in this tuple, which is always {@code 1}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(3.14);
-         * int arity = t.arity();   // 1
-         *
-         * // arity is fixed regardless of element value
-         * DoubleTuple.DoubleTuple1 zero = DoubleTuple.of(0.0);
-         * int arityZero = zero.arity();   // 1
+         * DoubleTuple.of(1.0).arity();   // returns 1
          * }</pre>
          *
-         * @return 1
+         * @return {@code 1}
          */
         @Override
         public int arity() {
@@ -1373,23 +1183,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value in this tuple, which is the single element.
+         * Returns the only element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(3.14);
-         * double min = t.min();   // 3.14
-         *
-         * // Negative value
-         * DoubleTuple.DoubleTuple1 neg = DoubleTuple.of(-5.0);
-         * double minNeg = neg.min();   // -5.0
-         *
-         * // NaN element: min() returns NaN
-         * DoubleTuple.DoubleTuple1 nan = DoubleTuple.of(Double.NaN);
-         * double minNaN = nan.min();   // NaN
+         * DoubleTuple.of(1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the value of {@code _1}
+         * @return {@code _1}
+         * @see #max()
          */
         @Override
         public double min() {
@@ -1397,23 +1199,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value in this tuple, which is the single element.
+         * Returns the only element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(3.14);
-         * double max = t.max();   // 3.14
-         *
-         * // Positive infinity
-         * DoubleTuple.DoubleTuple1 inf = DoubleTuple.of(Double.POSITIVE_INFINITY);
-         * double maxInf = inf.max();   // Double.POSITIVE_INFINITY
-         *
-         * // NaN element: max() returns NaN
-         * DoubleTuple.DoubleTuple1 nan = DoubleTuple.of(Double.NaN);
-         * double maxNaN = nan.max();   // NaN
+         * DoubleTuple.of(1.0).max();   // returns 1.0
          * }</pre>
          *
-         * @return the value of {@code _1}
+         * @return {@code _1}
+         * @see #min()
          */
         @Override
         public double max() {
@@ -1421,24 +1215,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of elements in this tuple, which is the single element.
+         * Returns the only element as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(3.5);
-         * double s = t.sum();   // 3.5
-         *
-         * DoubleTuple.DoubleTuple1 neg = DoubleTuple.of(-1.5);
-         * double sn = neg.sum();   // -1.5
-         *
-         * DoubleTuple.DoubleTuple1 nan = DoubleTuple.of(Double.NaN);
-         * double snan = nan.sum();   // NaN
-         *
-         * DoubleTuple.DoubleTuple1 inf = DoubleTuple.of(Double.POSITIVE_INFINITY);
-         * double sinf = inf.sum();   // Infinity
+         * DoubleTuple.of(1.0).sum();   // returns 1.0
          * }</pre>
          *
-         * @return the value of {@code _1}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -1446,24 +1232,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the average of elements in this tuple, which is the single element.
+         * Returns an {@link OptionalDouble} containing the only element converted to {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(3.5);
-         * t.average();   // returns OptionalDouble.of(3.5)
-         *
-         * DoubleTuple.DoubleTuple1 neg = DoubleTuple.of(-1.5);
-         * neg.average();   // returns OptionalDouble.of(-1.5)
-         *
-         * DoubleTuple.DoubleTuple1 nan = DoubleTuple.of(Double.NaN);
-         * nan.average();   // returns OptionalDouble.of(Double.NaN)
-         *
-         * DoubleTuple.DoubleTuple1 inf = DoubleTuple.of(Double.POSITIVE_INFINITY);
-         * inf.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * DoubleTuple.of(1.0).average().getAsDouble();   // returns 1.0
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the value of {@code _1}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -1471,15 +1249,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this one-element tuple (the element itself).
+         * Returns the only element as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(42.0);
-         * double median = t.median();   // 42.0
+         * DoubleTuple.of(1.0).median();   // returns 1.0
          * }</pre>
          *
-         * @return {@code _1}
+         * @return {@code (double) _1}
          * @see #lowerMedian()
          */
         @Override
@@ -1488,23 +1265,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this one-element tuple, which is the element itself.
+         * Returns the only element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(7.5);
-         * double median = t.lowerMedian();   // 7.5
-         *
-         * // Zero is a valid element
-         * DoubleTuple.DoubleTuple1 zero = DoubleTuple.of(0.0);
-         * double medianZero = zero.lowerMedian();   // 0.0
-         *
-         * // NaN element: lowerMedian() returns NaN
-         * DoubleTuple.DoubleTuple1 nan = DoubleTuple.of(Double.NaN);
-         * double medianNaN = nan.lowerMedian();   // NaN
+         * DoubleTuple.of(1.0).lowerMedian();   // returns 1.0
          * }</pre>
          *
-         * @return the value of {@code _1}
+         * @return {@code _1}
+         * @see #median()
          */
         @Override
         public double lowerMedian() {
@@ -1512,9 +1281,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns this tuple because reversing one element leaves it unchanged.
+         * Returns this tuple because its only element stays in place.
          *
-         * @return this instance
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);
+         * assert single.reversed() == single;
+         * }</pre>
+         *
+         * @return {@code this}
          */
         @Override
         public DoubleTuple1 reversed() {
@@ -1522,25 +1297,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Uses {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(5.0);
-         * boolean found = t.contains(5.0);    // true
-         * boolean miss  = t.contains(3.0);    // false
-         *
-         * // NaN matches NaN (Double.compare semantics)
-         * boolean hasNaN = DoubleTuple.of(Double.NaN).contains(Double.NaN);   // true
-         *
-         * // -0.0 and +0.0 are distinct (Double.compare(-0.0, 0.0) != 0)
-         * boolean negZero = DoubleTuple.of(-0.0).contains(0.0);   // false
+         * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);
+         * single.contains(1.0);    // returns true
+         * single.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if {@code _1} equals {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -1558,24 +1327,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on its single element.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 t = DoubleTuple.of(5.0);
-         * int h = t.hashCode();   // content-based hash code
-         *
-         * // equal tuples have equal hash codes
-         * boolean sameHash = DoubleTuple.of(5.0).hashCode() == DoubleTuple.of(5.0).hashCode(); // true
-         *
-         * // NaN has a consistent hash code
-         * int nanHash = DoubleTuple.of(Double.NaN).hashCode();   // canonical NaN hash code
-         *
-         * // negative value
-         * int negHash = DoubleTuple.of(-1.5).hashCode();   // differs from DoubleTuple.of(1.5).hashCode()
+         * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);
+         * assert single.hashCode() == DoubleTuple.of(1.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1583,27 +1344,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
+         * Tests whether {@code obj} is a {@code DoubleTuple1} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple1 a = DoubleTuple.of(5.0);
-         * DoubleTuple.DoubleTuple1 b = DoubleTuple.of(5.0);
-         * boolean eq  = a.equals(b);                     // true
-         * boolean neq = a.equals(DoubleTuple.of(3.0));   // false
-         *
-         * // same instance is always equal to itself
-         * boolean self = a.equals(a);   // true
-         *
-         * // NaN is equal to NaN (Double.compare semantics)
-         * boolean nanEq = DoubleTuple.of(Double.NaN).equals(DoubleTuple.of(Double.NaN));   // true
-         *
-         * // null and different types are never equal
-         * boolean nullEq = a.equals(null);   // false
+         * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);
+         * var copy = DoubleTuple.of(1.0);
+         * single.equals(copy);               // returns true
+         * single.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple1 with equal value
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -1617,19 +1371,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the single element enclosed in parentheses.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * String s1 = DoubleTuple.of(5.0).toString();    // "(5.0)"
-         * String s2 = DoubleTuple.of(-1.5).toString();   // "(-1.5)"
-         *
-         * // NaN and Infinity are represented using Java's standard double string form
-         * String sNaN = DoubleTuple.of(Double.NaN).toString();                // "(NaN)"
-         * String sInf = DoubleTuple.of(Double.POSITIVE_INFINITY).toString();  // "(Infinity)"
+         * DoubleTuple.of(1.0).toString();   // returns "(1.0)"
          * }</pre>
          *
-         * @return {@code "(_1)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1658,37 +1407,32 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple2 t = DoubleTuple.of(1.5, 2.5);
-     * double first = t._1;  // 1.5
-     * double second = t._2;  // 2.5
-     * double sum = t.sum();  // 4.0
-     * double min = t.min();  // 1.5
-     * double max = t.max();  // 2.5
-     * t.average();  // OptionalDouble.of(2.0)
-     * assert t.map((a, b) -> a < b);
+     * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+     * assert pair.map((a, b) -> a < b);
+     * assert pair.map(t -> t.arity()) == 2;
      * }</pre>
      *
      * @see DoubleTuple#of(double, double)
      */
     public static final class DoubleTuple2 extends DoubleTuple<DoubleTuple2> {
 
-        /** The first double value in this tuple. */
+        /** The first {@code double} value in this tuple. */
         public final double _1;
-        /** The second double value in this tuple. */
+        /** The second {@code double} value in this tuple. */
         public final double _2;
 
         /**
-         * Package-private no-arg constructor that initializes all elements to zero.
+         * Constructs a tuple with all elements set to {@code 0.0}.
          */
         DoubleTuple2() {
             this(0, 0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first double value
-         * @param _2 the second double value
+         * @param _1 the first {@code double} value
+         * @param _2 the second {@code double} value
          */
         DoubleTuple2(final double _1, final double _2) {
             this._1 = _1;
@@ -1696,18 +1440,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 2.
+         * Returns the number of elements in this tuple, which is always {@code 2}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple2 t = DoubleTuple.of(1.0, 2.0);
-         * int n = t.arity();   // 2
-         *
-         * // arity is independent of the stored values
-         * int n2 = DoubleTuple.of(Double.NaN, Double.POSITIVE_INFINITY).arity();   // 2
+         * DoubleTuple.of(1.0, 2.0).arity();   // returns 2
          * }</pre>
          *
-         * @return 2
+         * @return {@code 2}
          */
         @Override
         public int arity() {
@@ -1715,26 +1455,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value among the two elements.
-         * If either element is {@code NaN}, the result is {@code NaN}, and {@code -0.0} is
-         * treated as less than {@code +0.0}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * double m1 = DoubleTuple.of(1.0, 2.0).min();    // 1.0
-         * double m2 = DoubleTuple.of(2.0, 1.0).min();    // 1.0
-         *
-         * // negative values
-         * double m3 = DoubleTuple.of(-3.0, -1.0).min();  // -3.0
-         *
-         * // NaN propagates
-         * double mNaN = DoubleTuple.of(Double.NaN, 2.0).min();   // NaN
-         *
-         * // Infinity
-         * double mInf = DoubleTuple.of(Double.NEGATIVE_INFINITY, 0.0).min();   // -Infinity
+         * DoubleTuple.of(2.0, 1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the smaller of {@code _1} and {@code _2}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public double min() {
@@ -1742,26 +1472,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value among the two elements.
-         * If either element is {@code NaN}, the result is {@code NaN}, and {@code +0.0} is
-         * treated as greater than {@code -0.0}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * double m1 = DoubleTuple.of(1.0, 2.0).max();    // 2.0
-         * double m2 = DoubleTuple.of(2.0, 1.0).max();    // 2.0
-         *
-         * // negative values
-         * double m3 = DoubleTuple.of(-3.0, -1.0).max();  // -1.0
-         *
-         * // NaN propagates
-         * double mNaN = DoubleTuple.of(Double.NaN, 2.0).max();   // NaN
-         *
-         * // Infinity
-         * double mInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 0.0).max();   // Infinity
+         * DoubleTuple.of(2.0, 1.0).max();   // returns 2.0
          * }</pre>
          *
-         * @return the larger of {@code _1} and {@code _2}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public double max() {
@@ -1769,28 +1489,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of the two elements.
-         * If either element is {@code NaN} the result is {@code NaN}.
-         * <p>
-         * For two elements, direct addition starting at positive zero gives the same result as
-         * the compensated summation described by {@link DoubleTuple#sum()}. For example,
-         * {@code DoubleTuple.of(15.9, 29.7).sum()} and {@code DoubleTuple.of(29.7, 15.9).sum()} are both
-         * {@code 45.6}. Two negative zeros sum to positive zero.
-         * </p>
+         * Returns the sum of the elements as a {@code double}.
+         * A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * double s1 = DoubleTuple.of(3.0, 4.0).sum();    // 7.0
-         * double s2 = DoubleTuple.of(-1.0, -3.0).sum();  // -4.0
-         *
-         * // NaN propagates
-         * double sNaN = DoubleTuple.of(Double.NaN, 1.0).sum();   // NaN
-         *
-         * // overflow produces Infinity
-         * double sInf = DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).sum();   // Infinity
+         * DoubleTuple.of(1.0, 2.0).sum();   // returns 3.0
          * }</pre>
          *
-         * @return the sum of {@code _1} and {@code _2}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -1801,27 +1510,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of both elements. A {@code NaN} input or two opposite
-         * infinities yield {@code NaN}. Two negative zeros yield {@code +0.0} here and
-         * {@code -0.0} from {@link #median()}.
-         *
-         * <p>If adding two finite values overflows, the operands are halved before addition.
-         * For example, {@code DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).average()}
-         * contains {@code Double.MAX_VALUE}.</p>
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * Finite values yield a finite mean even if {@link #sum()} overflows.
+         * For two negative zeros, the mean is positive zero and {@link #median()} is negative zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(3.0, 4.0).average();    // returns OptionalDouble.of(3.5)
-         * DoubleTuple.of(-1.0, -3.0).average();  // returns OptionalDouble.of(-2.0)
-         *
-         * // NaN propagates
-         * DoubleTuple.of(Double.NaN, 1.0).average();   // returns OptionalDouble.of(Double.NaN)
-         *
-         * // two Infinities of the same sign
-         * DoubleTuple.of(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY).average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * DoubleTuple.of(1.0, 2.0).average().getAsDouble();     // returns 1.5
+         * DoubleTuple.of(-0.0, -0.0).average().getAsDouble();   // returns 0.0
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the average of {@code _1} and {@code _2}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -1830,18 +1531,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of both elements, preserving {@code -0.0} when
-         * both elements are negative zero. In that case {@link #average()} contains {@code +0.0}.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
+         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(3.0, 7.0).median();    // 5.0
-         * DoubleTuple.of(10.0, 30.0).median();  // 20.0
-         * DoubleTuple.of(-5.0, 5.0).median();   // 0.0
+         * DoubleTuple.of(2.0, 1.0).median();     // returns 1.5
+         * DoubleTuple.of(-0.0, -0.0).median();   // returns -0.0
          * }</pre>
          *
-         * @return the midpoint of {@code _1} and {@code _2}, avoiding overflow for finite
-         *         inputs and returning {@code NaN} for opposite infinities or any {@code NaN} input
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -1850,25 +1550,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this pair: the smaller of the two values under
-         * {@link Double#compare(double, double)}.
+         * Returns the lower of the two middle elements in sorted order.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * double med1 = DoubleTuple.of(3.0, 4.0).lowerMedian();   // 3.0  (lower of the two)
-         * double med2 = DoubleTuple.of(4.0, 3.0).lowerMedian();   // 3.0  (order does not matter)
-         *
-         * // negative values - still returns the lesser
-         * double med3 = DoubleTuple.of(-3.0, -1.0).lowerMedian();   // -3.0
-         *
-         * // NaN is ordered above finite values
-         * double medNaN = DoubleTuple.of(3.0, Double.NaN).lowerMedian();   // 3.0
-         *
-         * // equal values
-         * double medEq = DoubleTuple.of(2.5, 2.5).lowerMedian();   // 2.5
+         * DoubleTuple.of(2.0, 1.0).lowerMedian();   // returns 1.0
          * }</pre>
          *
-         * @return the lower of {@code _1} and {@code _2} according to {@link Double#compare(double, double)}
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -1881,20 +1571,12 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-         * DoubleTuple.DoubleTuple2 reversed = tuple.reversed();   // (4.0, 3.0)
-         *
-         * // negative values
-         * DoubleTuple.DoubleTuple2 r2 = DoubleTuple.of(-1.5, -2.5).reversed();   // (-2.5, -1.5)
-         *
-         * // NaN is preserved in the reversed position
-         * DoubleTuple.DoubleTuple2 r3 = DoubleTuple.of(Double.NaN, 1.0).reversed();   // (1.0, NaN)
-         *
-         * // Infinity is preserved in the reversed position
-         * DoubleTuple.DoubleTuple2 r4 = DoubleTuple.of(Double.POSITIVE_INFINITY, 0.0).reversed();   // (0.0, Infinity)
+         * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+         * assert pair.reversed()._1 == pair._2;
+         * assert pair.reversed()._2 == pair._1;
          * }</pre>
          *
-         * @return a new DoubleTuple.DoubleTuple2 with (_2, _1)
+         * @return a new tuple containing {@code (_2, _1)}
          */
         @Override
         public DoubleTuple2 reversed() {
@@ -1902,27 +1584,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Comparisons use {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple2 t = DoubleTuple.of(3.0, 4.0);
-         * boolean f1 = t.contains(3.0);   // true
-         * boolean f2 = t.contains(4.0);   // true
-         * boolean f3 = t.contains(5.0);   // false
-         *
-         * // NaN matches NaN (Double.compare semantics)
-         * boolean hasNaN = DoubleTuple.of(Double.NaN, 1.0).contains(Double.NaN);   // true
-         *
-         * // -0.0 and +0.0 are distinct
-         * boolean negZero = DoubleTuple.of(-0.0, 1.0).contains(0.0);   // false
+         * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+         * pair.contains(1.0);    // returns true
+         * pair.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if {@code _1} or {@code _2} equals {@code value},
-         *         {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -1935,28 +1609,24 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.DoubleBiConsumer) accept} to pass both elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple2 t = DoubleTuple.of(3.0, 4.0);
-         * double[] sum = {0};
-         * t.forEach(v -> sum[0] += v);   // sum[0] == 7.0 after the call
-         *
-         * // elements are visited in declaration order: _1 first, then _2
-         * java.util.List<Double> list = new java.util.ArrayList<>();
-         * DoubleTuple.of(-1.5, 2.5).forEach(list::add);   // list == [-1.5, 2.5]
-         *
-         * // NaN is passed through as-is
-         * DoubleTuple.of(Double.NaN, 1.0).forEach(v -> {
-         *     assert Double.isNaN(v) || v == 1.0;
-         * });
+         * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+         * DoubleList seen = new DoubleList();
+         * pair.forEach(seen::add);      // visits the elements in order
+         * seen.equals(pair.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -1967,38 +1637,26 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Invokes {@code action} once with both elements ({@code _1}, {@code _2}).
-         * <p>
-         * This is the element-unpacking overload for pairs. It differs from
-         * {@link #accept(Throwables.Consumer)}, which receives this tuple object, and from
-         * {@link #forEach(Throwables.DoubleConsumer)}, which invokes a consumer once per element.
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole pair as one argument.
+         * Use {@link #forEach(Throwables.DoubleConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-         * tuple.accept((a, b) -> System.out.println(a + " + " + b + " = " + (a + b)));
-         * // Prints: 3.0 + 4.0 = 7.0
-         *
-         * DoubleTuple.DoubleTuple2 coordinates = DoubleTuple.of(10.5, 20.3);
-         * coordinates.accept((x, y) -> System.out.printf("Point: (%.1f, %.1f)%n", x, y));  // Prints: Point: (10.5, 20.3)
-         *
-         * // accumulating a result via a mutable container
-         * double[] product = {1.0};
-         * DoubleTuple.of(-2.0, 3.5).accept((a, b) -> product[0] = a * b);   // product[0] == -7.0
-         *
-         * // NaN is passed to the consumer unchanged
-         * boolean[] sawNaN = {false};
-         * DoubleTuple.of(Double.NaN, 1.0).accept((a, b) -> sawNaN[0] = Double.isNaN(a));   // sawNaN[0] == true
+         * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+         * StringBuilder text = new StringBuilder();
+         * pair.accept((a, b) -> text.append(a).append(", ").append(b));   // appends "1.0, 2.0"
+         * text.toString().equals("1.0, 2.0");                             // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the bi-consumer to apply to both elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives both elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.DoubleConsumer)
          * @see #map(Throwables.DoubleBiFunction)
-         * @see #accept(Throwables.Consumer)
+         * @see #filter(Throwables.DoubleBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.DoubleBiConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -2007,40 +1665,26 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Applies {@code mapper} to both elements ({@code _1}, {@code _2}) and returns the result.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole pair as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-         * double product = tuple.map((a, b) -> a * b);   // 12.0
-         *
-         * DoubleTuple.DoubleTuple2 dimensions = DoubleTuple.of(5.0, 3.0);
-         * String description = dimensions.map((w, h) -> String.format("%.0f x %.0f", w, h));
-         * // Returns: "5 x 3"
-         *
-         * DoubleTuple.DoubleTuple2 point = DoubleTuple.of(3.0, 4.0);
-         * Double distance = point.map((x, y) -> Math.sqrt(x * x + y * y));   // 5.0
-         *
-         * // mapper may return null
-         * String nullResult = DoubleTuple.of(1.0, 2.0).map((a, b) -> null);   // null
-         *
-         * // negative operands
-         * double diff = DoubleTuple.of(-3.0, 1.5).map((a, b) -> a + b);   // -1.5
+         * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+         * double sum = pair.map((a, b) -> a + b);
+         * assert sum == 3.0;
+         * pair.map((a, b) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the bi-function to apply to both elements, must not be {@code null}
-         * @return the result of applying the bi-function to both elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives both elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.DoubleBiConsumer)
          * @see #filter(Throwables.DoubleBiPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.DoubleBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -2050,44 +1694,27 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns an {@link Optional} containing this pair if {@code predicate} holds for
-         * ({@code _1}, {@code _2}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole pair as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-         * Optional<DoubleTuple.DoubleTuple2> result = tuple.filter((a, b) -> a + b > 5);
-         * // Returns: Optional containing tuple (since 3.0 + 4.0 = 7.0 > 5)
-         *
-         * DoubleTuple.DoubleTuple2 small = DoubleTuple.of(1.0, 2.0);
-         * Optional<DoubleTuple.DoubleTuple2> empty = small.filter((a, b) -> a + b > 10);
-         * // Returns: Optional.empty() (since 1.0 + 2.0 = 3.0 is not > 10)
-         *
-         * DoubleTuple.DoubleTuple2 point = DoubleTuple.of(3.0, 4.0);
-         * Optional<DoubleTuple.DoubleTuple2> inRange = point.filter((x, y) -> x >= 0 && y >= 0);
-         * // Returns: Optional containing point (both coordinates are positive)
-         *
-         * // negative values: predicate evaluates correctly
-         * Optional<DoubleTuple.DoubleTuple2> neg = DoubleTuple.of(-1.0, -2.0).filter((a, b) -> a < 0 && b < 0);
-         * // Returns: Optional containing (-1.0, -2.0)
-         *
-         * // when predicate always returns false, result is empty
-         * Optional<DoubleTuple.DoubleTuple2> none = DoubleTuple.of(1.0, 2.0).filter((a, b) -> false);
-         * // Returns: Optional.empty()
+         * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+         * pair.filter((a, b) -> a < b).isPresent();   // returns true
+         * pair.filter((a, b) -> a > b).isEmpty();     // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the bi-predicate to test both elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives both elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws while testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.DoubleBiConsumer)
          * @see #map(Throwables.DoubleBiFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<DoubleTuple2> filter(final Throwables.DoubleBiPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -2096,23 +1723,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on both elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * int h = DoubleTuple.of(3.0, 4.0).hashCode();   // content-based hash code
-         *
-         * // equal tuples always have equal hash codes
-         * boolean same = DoubleTuple.of(3.0, 4.0).hashCode() == DoubleTuple.of(3.0, 4.0).hashCode(); // true
-         *
-         * // order matters: (3.0, 4.0) and (4.0, 3.0) have different hash codes
-         * boolean diff = DoubleTuple.of(3.0, 4.0).hashCode() != DoubleTuple.of(4.0, 3.0).hashCode(); // true
-         *
-         * // NaN has a consistent hash code
-         * int nanHash = DoubleTuple.of(Double.NaN, 1.0).hashCode();   // canonical NaN hash code
+         * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+         * assert pair.hashCode() == DoubleTuple.of(1.0, 2.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2120,26 +1740,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
+         * Tests whether {@code obj} is a {@code DoubleTuple2} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple2 a = DoubleTuple.of(3.0, 4.0);
-         * DoubleTuple.DoubleTuple2 b = DoubleTuple.of(3.0, 4.0);
-         * boolean eq  = a.equals(b);   // true
-         *
-         * // order matters
-         * boolean neq = a.equals(DoubleTuple.of(4.0, 3.0));   // false
-         *
-         * // NaN equals NaN (Double.compare semantics)
-         * boolean nanEq = DoubleTuple.of(Double.NaN, 1.0).equals(DoubleTuple.of(Double.NaN, 1.0));   // true
-         *
-         * // null and different types are never equal
-         * boolean nullEq = a.equals(null);   // false
+         * DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(1.0, 2.0);
+         * var copy = DoubleTuple.of(1.0, 2.0);
+         * pair.equals(copy);               // returns true
+         * pair.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple2 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2153,19 +1767,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * String s1 = DoubleTuple.of(3.0, 4.0).toString();    // "(3.0, 4.0)"
-         * String s2 = DoubleTuple.of(-1.5, 2.5).toString();   // "(-1.5, 2.5)"
-         *
-         * // NaN and Infinity use Java's standard double string forms
-         * String sNaN = DoubleTuple.of(Double.NaN, 1.0).toString();                                      // "(NaN, 1.0)"
-         * String sInf = DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).toString();   // "(Infinity, -Infinity)"
+         * DoubleTuple.of(1.0, 2.0).toString();   // returns "(1.0, 2.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2194,41 +1803,35 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(10.0, 20.0, 30.0);
-     * double first = tuple._1;  // 10.0
-     * double second = tuple._2;  // 20.0
-     * double third = tuple._3;  // 30.0
-     *
-     * double min = tuple.min();  // 10.0
-     * double max = tuple.max();  // 30.0
-     * OptionalDouble avg = tuple.average();  // OptionalDouble.of(20.0)
-     * assert tuple.map((a, b, c) -> a < b && b < c);
+     * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+     * assert triple.map((a, b, c) -> a < b && b < c);
+     * assert triple.map(t -> t.arity()) == 3;
      * }</pre>
      *
      * @see DoubleTuple#of(double, double, double)
      */
     public static final class DoubleTuple3 extends DoubleTuple<DoubleTuple3> {
 
-        /** The first double value in this tuple. */
+        /** The first {@code double} value in this tuple. */
         public final double _1;
-        /** The second double value in this tuple. */
+        /** The second {@code double} value in this tuple. */
         public final double _2;
-        /** The third double value in this tuple. */
+        /** The third {@code double} value in this tuple. */
         public final double _3;
 
         /**
-         * Package-private no-arg constructor that initializes all elements to zero.
+         * Constructs a tuple with all elements set to {@code 0.0}.
          */
         DoubleTuple3() {
             this(0, 0, 0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first double value
-         * @param _2 the second double value
-         * @param _3 the third double value
+         * @param _1 the first {@code double} value
+         * @param _2 the second {@code double} value
+         * @param _3 the third {@code double} value
          */
         DoubleTuple3(final double _1, final double _2, final double _3) {
             this._1 = _1;
@@ -2237,18 +1840,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 3.
+         * Returns the number of elements in this tuple, which is always {@code 3}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple3 t = DoubleTuple.of(1.0, 2.0, 3.0);
-         * int n = t.arity();   // 3
-         *
-         * // arity is independent of the stored values
-         * int n2 = DoubleTuple.of(Double.NaN, Double.POSITIVE_INFINITY, -1.0).arity();   // 3
+         * DoubleTuple.of(1.0, 2.0, 3.0).arity();   // returns 3
          * }</pre>
          *
-         * @return 3
+         * @return {@code 3}
          */
         @Override
         public int arity() {
@@ -2256,23 +1855,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value among the three elements.
-         * If any element is {@code NaN}, the result is {@code NaN}, and {@code -0.0} is
-         * treated as less than {@code +0.0}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * double m1 = DoubleTuple.of(1.0, 2.0, 3.0).min();     // 1.0
-         * double m2 = DoubleTuple.of(-5.0, 0.0, 3.0).min();    // -5.0
-         *
-         * // NaN propagates
-         * double mNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0).min();   // NaN
-         *
-         * // Infinity
-         * double mInf = DoubleTuple.of(Double.NEGATIVE_INFINITY, 0.0, 1.0).min();   // -Infinity
+         * DoubleTuple.of(3.0, 2.0, 1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the smallest of {@code _1}, {@code _2}, and {@code _3}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public double min() {
@@ -2280,23 +1872,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value among the three elements.
-         * If any element is {@code NaN}, the result is {@code NaN}, and {@code +0.0} is
-         * treated as greater than {@code -0.0}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * double m1 = DoubleTuple.of(1.0, 2.0, 3.0).max();     // 3.0
-         * double m2 = DoubleTuple.of(-5.0, 0.0, 3.0).max();    // 3.0
-         *
-         * // NaN propagates
-         * double mNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0).max();   // NaN
-         *
-         * // Infinity
-         * double mInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 0.0, 1.0).max();   // Infinity
+         * DoubleTuple.of(3.0, 2.0, 1.0).max();   // returns 3.0
          * }</pre>
          *
-         * @return the largest of {@code _1}, {@code _2}, and {@code _3}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public double max() {
@@ -2304,22 +1889,18 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of the three elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code double}.
+         * A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * double s1 = DoubleTuple.of(1.0, 2.0, 3.0).sum();    // 6.0
-         * double s2 = DoubleTuple.of(-1.0, -1.0, -1.0).sum(); // -3.0
-         *
-         * // NaN propagates
-         * double sNaN = DoubleTuple.of(Double.NaN, 1.0, 2.0).sum();   // NaN
-         *
-         * // overflow produces Infinity
-         * double sInf = DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE).sum();   // Infinity
+         * DoubleTuple.of(1.0, 2.0, 3.0).sum();          // returns 6.0
+         * DoubleTuple.of(1.0E16, 1.0, -1.0E16).sum();   // returns 1.0
          * }</pre>
          *
-         * @return the sum of {@code _1}, {@code _2}, and {@code _3}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -2334,22 +1915,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the three elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * Finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0).average();    // returns OptionalDouble.of(2.0)
-         * DoubleTuple.of(-1.0, 0.0, 1.0).average();   // returns OptionalDouble.of(0.0)
-         *
-         * // NaN propagates
-         * DoubleTuple.of(Double.NaN, 1.0, 2.0).average();   // returns OptionalDouble.of(Double.NaN)
-         *
-         * // all-negative
-         * DoubleTuple.of(-1.0, -1.0, -1.0).average();   // returns OptionalDouble.of(-1.0)
+         * DoubleTuple.of(1.0, 2.0, 3.0).average().getAsDouble();   // returns 2.0
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the average of {@code _1}, {@code _2}, and {@code _3}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -2359,20 +1935,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this triple as a {@code double}.
-         * <p>
-         * With three elements, the middle value when sorted under {@link Double#compare(double, double)}
-         * is both the lower median and the statistical median.
-         * </p>
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0).median();    // 2.0
-         * DoubleTuple.of(3.0, 1.0, 2.0).median();    // 2.0
-         * DoubleTuple.of(-5.0, -10.0, 0.0).median(); // -5.0
+         * DoubleTuple.of(3.0, 2.0, 1.0).median();   // returns 2.0
          * }</pre>
          *
-         * @return the middle value when sorted
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -2381,22 +1952,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this triple: the middle value under
-         * {@link Double#compare(double, double)} ordering.
+         * Returns the middle element in sorted order.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * double med1 = DoubleTuple.of(1.0, 2.0, 3.0).lowerMedian();   // 2.0
-         * double med2 = DoubleTuple.of(-5.0, 0.0, 3.0).lowerMedian();  // 0.0
-         *
-         * // NaN sorts as largest (Double.compare semantics)
-         * double medNaN = DoubleTuple.of(1.0, 3.0, Double.NaN).lowerMedian();   // 3.0
-         *
-         * // duplicate middle value
-         * double medDup = DoubleTuple.of(2.0, 2.0, 5.0).lowerMedian();   // 2.0
+         * DoubleTuple.of(3.0, 2.0, 1.0).lowerMedian();   // returns 2.0
          * }</pre>
          *
-         * @return the middle value when the three elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -2409,20 +1973,12 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-         * DoubleTuple.DoubleTuple3 reversed = tuple.reversed();   // (3.0, 2.0, 1.0)
-         *
-         * // negative values preserved
-         * DoubleTuple.DoubleTuple3 r2 = DoubleTuple.of(-1.0, 0.0, 1.0).reversed();   // (1.0, 0.0, -1.0)
-         *
-         * // NaN preserved in reversed position
-         * DoubleTuple.DoubleTuple3 r3 = DoubleTuple.of(Double.NaN, 1.0, 2.0).reversed();   // (2.0, 1.0, NaN)
-         *
-         * // Infinity preserved in reversed position
-         * DoubleTuple.DoubleTuple3 r4 = DoubleTuple.of(Double.POSITIVE_INFINITY, 0.0, -1.0).reversed();   // (-1.0, 0.0, Infinity)
+         * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+         * assert triple.reversed()._1 == triple._3;
+         * assert triple.reversed()._3 == triple._1;
          * }</pre>
          *
-         * @return a new DoubleTuple.DoubleTuple3 with (_3, _2, _1)
+         * @return a new tuple containing {@code (_3, _2, _1)}
          */
         @Override
         public DoubleTuple3 reversed() {
@@ -2430,26 +1986,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Comparisons use {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple3 t = DoubleTuple.of(1.0, 2.0, 3.0);
-         * boolean f1 = t.contains(2.0);   // true
-         * boolean f2 = t.contains(4.0);   // false
-         *
-         * // NaN matches NaN (Double.compare semantics)
-         * boolean hasNaN = DoubleTuple.of(Double.NaN, 1.0, 2.0).contains(Double.NaN);   // true
-         *
-         * // -0.0 and +0.0 are distinct
-         * boolean negZero = DoubleTuple.of(-0.0, 1.0, 2.0).contains(0.0);   // false
+         * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+         * triple.contains(1.0);    // returns true
+         * triple.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if any of {@code _1}, {@code _2}, {@code _3} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -2462,27 +2011,24 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.DoubleTriConsumer) accept} to pass all three elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple3 t = DoubleTuple.of(1.0, 2.0, 3.0);
-         * double[] sum = {0};
-         * t.forEach(v -> sum[0] += v);   // sum[0] == 6.0 after the call
-         *
-         * // elements are visited in declaration order: _1, _2, _3
-         * java.util.List<Double> list = new java.util.ArrayList<>();
-         * DoubleTuple.of(-1.5, 0.0, 2.5).forEach(list::add);   // list == [-1.5, 0.0, 2.5]
-         *
-         * // NaN is passed through as-is
-         * int[] count = {0};
-         * DoubleTuple.of(Double.NaN, 1.0, 2.0).forEach(v -> count[0]++);   // count[0] == 3
+         * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+         * DoubleList seen = new DoubleList();
+         * triple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(triple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -2494,40 +2040,26 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Invokes {@code action} once with all three elements ({@code _1}, {@code _2}, {@code _3}).
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #accept(Throwables.Consumer)} (whole tuple) and
-         * {@link #forEach(Throwables.DoubleConsumer)} (one call per element).
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole triple as one argument.
+         * Use {@link #forEach(Throwables.DoubleConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-         * tuple.accept((a, b, c) -> System.out.println("Sum: " + (a + b + c)));  // Prints: Sum: 6.0
-         *
-         * DoubleTuple.DoubleTuple3 dimensions = DoubleTuple.of(5.0, 3.0, 2.0);
-         * dimensions.accept((l, w, h) -> System.out.printf("Volume: %.1f%n", l * w * h));  // Prints: Volume: 30.0
-         *
-         * DoubleTuple.DoubleTuple3 rgb = DoubleTuple.of(0.5, 0.7, 0.3);
-         * rgb.accept((r, g, b) -> System.out.printf("Color: RGB(%.1f, %.1f, %.1f)%n", r, g, b));  // Prints: Color: RGB(0.5, 0.7, 0.3)
-         *
-         * // accumulating into a mutable container; negative values
-         * double[] result = {0};
-         * DoubleTuple.of(-1.0, -2.0, -3.0).accept((a, b, c) -> result[0] = a + b + c);   // result[0] == -6.0
-         *
-         * // detecting NaN in any position
-         * boolean[] hasNaN = {false};
-         * DoubleTuple.of(Double.NaN, 1.0, 2.0).accept((a, b, c) -> hasNaN[0] = Double.isNaN(a));   // hasNaN[0] == true
+         * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+         * StringBuilder text = new StringBuilder();
+         * triple.accept((a, b, c) -> text.append(a).append(", ").append(b).append(", ").append(c));   // appends "1.0, 2.0, 3.0"
+         * text.toString().equals("1.0, 2.0, 3.0");                                                    // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the tri-consumer to apply to all three elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives the three elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.DoubleConsumer)
          * @see #map(Throwables.DoubleTriFunction)
-         * @see #accept(Throwables.Consumer)
+         * @see #filter(Throwables.DoubleTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.DoubleTriConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -2536,41 +2068,26 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Applies {@code mapper} to all three elements ({@code _1}, {@code _2}, {@code _3}) and returns the result.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole triple as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-         * double product = tuple.map((a, b, c) -> a * b * c);   // 6.0
-         *
-         * DoubleTuple.DoubleTuple3 dimensions = DoubleTuple.of(5.0, 3.0, 2.0);
-         * String description = dimensions.map((l, w, h) ->
-         *     String.format("Box: %.0f x %.0f x %.0f", l, w, h));
-         * // Returns: "Box: 5 x 3 x 2"
-         *
-         * DoubleTuple.DoubleTuple3 point = DoubleTuple.of(1.0, 2.0, 2.0);
-         * Double distance = point.map((x, y, z) -> Math.sqrt(x*x + y*y + z*z));   // 3.0
-         *
-         * // mapper may return null
-         * String nullResult = DoubleTuple.of(1.0, 2.0, 3.0).map((a, b, c) -> null);   // null
-         *
-         * // negative operands
-         * double sum = DoubleTuple.of(-1.0, -2.0, -3.0).map((a, b, c) -> a + b + c);   // -6.0
+         * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+         * double sum = triple.map((a, b, c) -> a + b + c);
+         * assert sum == 6.0;
+         * triple.map((a, b, c) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the tri-function to apply to all three elements, must not be {@code null}
-         * @return the result of applying the tri-function to all three elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives the three elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.DoubleTriConsumer)
          * @see #filter(Throwables.DoubleTriPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.DoubleTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -2580,44 +2097,27 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns an {@link Optional} containing this triple if {@code predicate} holds for
-         * ({@code _1}, {@code _2}, {@code _3}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole triple as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-         * Optional<DoubleTuple.DoubleTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
-         * // Returns: Optional containing tuple (since 1.0 + 2.0 + 3.0 = 6.0 > 5)
-         *
-         * DoubleTuple.DoubleTuple3 small = DoubleTuple.of(1.0, 1.0, 1.0);
-         * Optional<DoubleTuple.DoubleTuple3> empty = small.filter((a, b, c) -> a + b + c > 10);
-         * // Returns: Optional.empty() (since 1.0 + 1.0 + 1.0 = 3.0 is not > 10)
-         *
-         * DoubleTuple.DoubleTuple3 dimensions = DoubleTuple.of(5.0, 3.0, 2.0);
-         * Optional<DoubleTuple.DoubleTuple3> valid = dimensions.filter((l, w, h) -> l > 0 && w > 0 && h > 0);
-         * // Returns: Optional containing dimensions (all values are positive)
-         *
-         * // negative values: predicate evaluates correctly
-         * Optional<DoubleTuple.DoubleTuple3> neg = DoubleTuple.of(-1.0, -2.0, -3.0).filter((a, b, c) -> a < 0);
-         * // Returns: Optional containing (-1.0, -2.0, -3.0)
-         *
-         * // when predicate always returns false, result is empty
-         * Optional<DoubleTuple.DoubleTuple3> none = DoubleTuple.of(1.0, 2.0, 3.0).filter((a, b, c) -> false);
-         * // Returns: Optional.empty()
+         * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+         * triple.filter((a, b, c) -> a < b && b < c).isPresent();   // returns true
+         * triple.filter((a, b, c) -> a > b && b > c).isEmpty();     // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the tri-predicate to test all three elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives the three elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws while testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.DoubleTriConsumer)
          * @see #map(Throwables.DoubleTriFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<DoubleTuple3> filter(final Throwables.DoubleTriPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -2626,24 +2126,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on all three elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * int h = DoubleTuple.of(1.0, 2.0, 3.0).hashCode();
-         * // content-based hash combining all three elements in order
-         *
-         * // equal tuples always have equal hash codes
-         * boolean same = DoubleTuple.of(1.0, 2.0, 3.0).hashCode() == DoubleTuple.of(1.0, 2.0, 3.0).hashCode(); // true
-         *
-         * // These permutations have different hash codes; other unequal tuples can collide
-         * boolean diff = DoubleTuple.of(1.0, 2.0, 3.0).hashCode() != DoubleTuple.of(3.0, 2.0, 1.0).hashCode(); // true
-         *
-         * // NaN has a consistent hash code
-         * int nanHash = DoubleTuple.of(Double.NaN, 1.0, 2.0).hashCode();
+         * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+         * assert triple.hashCode() == DoubleTuple.of(1.0, 2.0, 3.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2652,26 +2144,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
+         * Tests whether {@code obj} is a {@code DoubleTuple3} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple3 a = DoubleTuple.of(1.0, 2.0, 3.0);
-         * DoubleTuple.DoubleTuple3 b = DoubleTuple.of(1.0, 2.0, 3.0);
-         * boolean eq  = a.equals(b);   // true
-         *
-         * // order matters
-         * boolean neq = a.equals(DoubleTuple.of(3.0, 2.0, 1.0));   // false
-         *
-         * // NaN equals NaN (Double.compare semantics)
-         * boolean nanEq = DoubleTuple.of(Double.NaN, 1.0, 2.0).equals(DoubleTuple.of(Double.NaN, 1.0, 2.0));   // true
-         *
-         * // null and different types are never equal
-         * boolean nullEq = a.equals(null);   // false
+         * DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
+         * var copy = DoubleTuple.of(1.0, 2.0, 3.0);
+         * triple.equals(copy);               // returns true
+         * triple.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple3 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2685,19 +2171,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * String s1 = DoubleTuple.of(1.0, 2.0, 3.0).toString();    // "(1.0, 2.0, 3.0)"
-         * String s2 = DoubleTuple.of(-1.5, 0.0, 1.5).toString();   // "(-1.5, 0.0, 1.5)"
-         *
-         * // NaN and Infinity use Java's standard double string forms
-         * String sNaN = DoubleTuple.of(Double.NaN, 1.0, 2.0).toString();                                     // "(NaN, 1.0, 2.0)"
-         * String sInf = DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0).toString();  // "(Infinity, -Infinity, 0.0)"
+         * DoubleTuple.of(1.0, 2.0, 3.0).toString();   // returns "(1.0, 2.0, 3.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2723,40 +2204,38 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0);
-     * double first = tuple._1;  // 10.0
-     * double fourth = tuple._4;  // 40.0
-     * double lowerMed = tuple.lowerMedian();  // 20.0
-     * double med = tuple.median();  // 25.0
+     * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
+     * assert tuple._1 == 1.0;
+     * assert tuple.reversed()._1 == tuple._4;
      * }</pre>
      *
      * @see DoubleTuple#of(double, double, double, double)
      */
     public static final class DoubleTuple4 extends DoubleTuple<DoubleTuple4> {
 
-        /** The first double value in this tuple. */
+        /** The first {@code double} value in this tuple. */
         public final double _1;
-        /** The second double value in this tuple. */
+        /** The second {@code double} value in this tuple. */
         public final double _2;
-        /** The third double value in this tuple. */
+        /** The third {@code double} value in this tuple. */
         public final double _3;
-        /** The fourth double value in this tuple. */
+        /** The fourth {@code double} value in this tuple. */
         public final double _4;
 
         /**
-         * Package-private no-arg constructor that initializes all elements to zero.
+         * Constructs a tuple with all elements set to {@code 0.0}.
          */
         DoubleTuple4() {
             this(0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first double value
-         * @param _2 the second double value
-         * @param _3 the third double value
-         * @param _4 the fourth double value
+         * @param _1 the first {@code double} value
+         * @param _2 the second {@code double} value
+         * @param _3 the third {@code double} value
+         * @param _4 the fourth {@code double} value
          */
         DoubleTuple4(final double _1, final double _2, final double _3, final double _4) {
             this._1 = _1;
@@ -2766,17 +2245,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 4.
+         * Returns the number of elements in this tuple, which is always {@code 4}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * t.arity(); // returns 4
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(-1.0, 0.0, 1.0, Double.NaN);
-         * t2.arity(); // returns 4
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0).arity();   // returns 4
          * }</pre>
          *
-         * @return 4
+         * @return {@code 4}
          */
         @Override
         public int arity() {
@@ -2784,23 +2260,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value among the four elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0} is
-         * treated as less than {@code +0.0}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5);
-         * t.min(); // returns 1.0
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(-5.0, -3.0, -1.0, -2.0);
-         * t2.min(); // returns -5.0
-         * DoubleTuple.DoubleTuple4 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0);
-         * Double.isNaN(tNaN.min()); // returns true (NaN propagates)
-         * DoubleTuple.DoubleTuple4 tInf = DoubleTuple.of(1.0, Double.NEGATIVE_INFINITY, 3.0, 4.0);
-         * tInf.min(); // returns Double.NEGATIVE_INFINITY
+         * DoubleTuple.of(4.0, 3.0, 2.0, 1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the smallest of {@code _1}, {@code _2}, {@code _3}, and {@code _4}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public double min() {
@@ -2808,23 +2277,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value among the four elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0} is
-         * treated as greater than {@code -0.0}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5);
-         * t.max(); // returns 4.0
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(-5.0, -3.0, -1.0, -2.0);
-         * t2.max(); // returns -1.0
-         * DoubleTuple.DoubleTuple4 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0);
-         * Double.isNaN(tNaN.max()); // returns true (NaN propagates)
-         * DoubleTuple.DoubleTuple4 tInf = DoubleTuple.of(1.0, Double.POSITIVE_INFINITY, 3.0, 4.0);
-         * tInf.max(); // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(4.0, 3.0, 2.0, 1.0).max();   // returns 4.0
          * }</pre>
          *
-         * @return the largest of {@code _1}, {@code _2}, {@code _3}, and {@code _4}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public double max() {
@@ -2832,22 +2294,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of the four elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code double}.
+         * A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * t.sum(); // returns 10.0
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(-1.0, -2.0, 3.0, 4.0);
-         * t2.sum(); // returns 4.0
-         * DoubleTuple.DoubleTuple4 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0);
-         * Double.isNaN(tNaN.sum()); // returns true
-         * DoubleTuple.DoubleTuple4 tInf = DoubleTuple.of(1.0, Double.POSITIVE_INFINITY, 3.0, 4.0);
-         * tInf.sum(); // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0).sum();   // returns 10.0
          * }</pre>
          *
-         * @return the sum of {@code _1}, {@code _2}, {@code _3}, and {@code _4}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -2862,22 +2319,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the four elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * Finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * t.average(); // returns OptionalDouble.of(2.5)
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(-2.0, -1.0, 1.0, 2.0);
-         * t2.average(); // returns OptionalDouble.of(0.0)
-         * DoubleTuple.DoubleTuple4 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0);
-         * Double.isNaN(tNaN.average().getAsDouble()); // returns true
-         * DoubleTuple.DoubleTuple4 tSame = DoubleTuple.of(3.0, 3.0, 3.0, 3.0);
-         * tSame.average(); // returns OptionalDouble.of(3.0)
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0).average().getAsDouble();   // returns 2.5
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the average of {@code _1}, {@code _2}, {@code _3}, and {@code _4}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -2887,18 +2339,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the overflow-safe mean of the two middle values in
-         * {@link Double#compare(double, double)} order. If those values are opposite
-         * infinities, the result is {@code NaN}.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
+         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0).median();   // 2.5
-         * DoubleTuple.of(4.0, 1.0, 3.0, 2.0).median();   // 2.5
-         * DoubleTuple.of(Double.NEGATIVE_INFINITY, 2.0, 3.0, Double.POSITIVE_INFINITY).median();   // 2.5
+         * DoubleTuple.of(4.0, 3.0, 2.0, 1.0).median();   // returns 2.5
          * }</pre>
          *
-         * @return the arithmetic mean of the two middle values
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -2907,16 +2357,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this quadruple: the lower of the two middle values under
-         * {@link Double#compare(double, double)} ordering.
+         * Returns the lower of the two middle elements in sorted order.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0).lowerMedian();   // 2.0
-         * DoubleTuple.of(4.0, 1.0, 3.0, 2.0).lowerMedian();   // 2.0
+         * DoubleTuple.of(4.0, 3.0, 2.0, 1.0).lowerMedian();   // returns 2.0
          * }</pre>
          *
-         * @return the lower of the two middle double values when sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -2930,18 +2379,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * DoubleTuple.DoubleTuple4 reversed = tuple.reversed();   // (4.0, 3.0, 2.0, 1.0)
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(-1.5, 0.0, 2.5, -3.0);
-         * t2.reversed().toString(); // returns "(-3.0, 2.5, 0.0, -1.5)"
-         * // NaN survives reversal: (1.0, NaN, 3.0, 4.0) reversed = (4.0, 3.0, NaN, 1.0)
-         * DoubleTuple.DoubleTuple4 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0);
-         * Double.isNaN(tNaN.reversed()._3); // returns true
-         * // Duplicates: (5.0, 5.0, 6.0, 6.0) reversed = (6.0, 6.0, 5.0, 5.0)
-         * DoubleTuple.DoubleTuple4 tDup = DoubleTuple.of(5.0, 5.0, 6.0, 6.0);
-         * tDup.reversed().toString(); // returns "(6.0, 6.0, 5.0, 5.0)"
+         * assert tuple.reversed()._1 == tuple._4;
+         * assert tuple.reversed()._4 == tuple._1;
          * }</pre>
          *
-         * @return a new DoubleTuple.DoubleTuple4 with (_4, _3, _2, _1)
+         * @return a new tuple containing {@code (_4, _3, _2, _1)}
          */
         @Override
         public DoubleTuple4 reversed() {
@@ -2949,26 +2391,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Comparisons use {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * t.contains(3.0); // returns true
-         * t.contains(5.0); // returns false
-         * // NaN matches NaN
-         * DoubleTuple.DoubleTuple4 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0);
-         * tNaN.contains(Double.NaN); // returns true
-         * // +0.0 does not match -0.0
-         * DoubleTuple.DoubleTuple4 tZero = DoubleTuple.of(1.0, -0.0, 3.0, 4.0);
-         * tZero.contains(0.0); // returns false
+         * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
+         * tuple.contains(1.0);    // returns true
+         * tuple.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if any of {@code _1} through {@code _4} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -2983,22 +2418,23 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * double[] sum = {0.0};
-         * t.forEach(v -> sum[0] += v);
-         * assert sum[0] == 10.0; // (elements visited in order: 1.0, 2.0, 3.0, 4.0)
-         * // null action throws IllegalArgumentException
-         * // t.forEach(null); // throws IllegalArgumentException
+         * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
+         * DoubleList seen = new DoubleList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -3011,16 +2447,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on all four elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * assert t1.hashCode() == t2.hashCode();   // equal tuples have equal hash codes
+         * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
+         * assert tuple.hashCode() == DoubleTuple.of(1.0, 2.0, 3.0, 4.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3030,28 +2466,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Double#compare(double, double)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0} is not equal to {@code -0.0}.
+         * Tests whether {@code obj} is a {@code DoubleTuple4} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * t1.equals(t2); // returns true
-         * DoubleTuple.DoubleTuple4 t3 = DoubleTuple.of(1.0, 2.0, 3.0, 5.0);
-         * t1.equals(t3);            // returns false (last element differs)
-         * t1.equals(null);          // returns false
-         * t1.equals("not a tuple"); // returns false
-         *
-         * // NaN equals NaN; +0.0 is not equal to -0.0
-         * DoubleTuple.DoubleTuple4 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0);
-         * withNaN.equals(DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0)); // returns true
-         * DoubleTuple.of(0.0, 1.0, 2.0, 3.0).equals(DoubleTuple.of(-0.0, 1.0, 2.0, 3.0)); // returns false
+         * DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
+         * var copy = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
+         * tuple.equals(copy);               // returns true
+         * tuple.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple4 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3065,17 +2493,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple4 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-         * t.toString(); // returns "(1.0, 2.0, 3.0, 4.0)"
-         * DoubleTuple.DoubleTuple4 t2 = DoubleTuple.of(-1.5, 0.0, 3.5, -2.0);
-         * t2.toString(); // returns "(-1.5, 0.0, 3.5, -2.0)"
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0).toString();   // returns "(1.0, 2.0, 3.0, 4.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3101,42 +2526,41 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0);
-     * double first = tuple._1;  // 10.0
-     * double fifth = tuple._5;  // 50.0
-     * double sum = tuple.sum();  // 150.0
+     * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
+     * assert tuple._1 == 1.0;
+     * assert tuple.reversed()._1 == tuple._5;
      * }</pre>
      *
      * @see DoubleTuple#of(double, double, double, double, double)
      */
     public static final class DoubleTuple5 extends DoubleTuple<DoubleTuple5> {
 
-        /** The first double value in this tuple. */
+        /** The first {@code double} value in this tuple. */
         public final double _1;
-        /** The second double value in this tuple. */
+        /** The second {@code double} value in this tuple. */
         public final double _2;
-        /** The third double value in this tuple. */
+        /** The third {@code double} value in this tuple. */
         public final double _3;
-        /** The fourth double value in this tuple. */
+        /** The fourth {@code double} value in this tuple. */
         public final double _4;
-        /** The fifth double value in this tuple. */
+        /** The fifth {@code double} value in this tuple. */
         public final double _5;
 
         /**
-         * Package-private no-arg constructor that initializes all elements to zero.
+         * Constructs a tuple with all elements set to {@code 0.0}.
          */
         DoubleTuple5() {
             this(0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first double value
-         * @param _2 the second double value
-         * @param _3 the third double value
-         * @param _4 the fourth double value
-         * @param _5 the fifth double value
+         * @param _1 the first {@code double} value
+         * @param _2 the second {@code double} value
+         * @param _3 the third {@code double} value
+         * @param _4 the fourth {@code double} value
+         * @param _5 the fifth {@code double} value
          */
         DoubleTuple5(final double _1, final double _2, final double _3, final double _4, final double _5) {
             this._1 = _1;
@@ -3147,17 +2571,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 5.
+         * Returns the number of elements in this tuple, which is always {@code 5}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * t.arity(); // returns 5
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(-1.0, 0.0, 1.0, Double.NaN, Double.POSITIVE_INFINITY);
-         * t2.arity(); // returns 5
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0).arity();   // returns 5
          * }</pre>
          *
-         * @return 5
+         * @return {@code 5}
          */
         @Override
         public int arity() {
@@ -3165,23 +2586,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value among the five elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0} is
-         * treated as less than {@code +0.0}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 2.0);
-         * t.min(); // returns 1.0
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(-5.0, -3.0, -1.0, -2.0, -4.0);
-         * t2.min(); // returns -5.0
-         * DoubleTuple.DoubleTuple5 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0);
-         * Double.isNaN(tNaN.min()); // returns true (NaN propagates)
-         * DoubleTuple.DoubleTuple5 tInf = DoubleTuple.of(1.0, Double.NEGATIVE_INFINITY, 3.0, 4.0, 5.0);
-         * tInf.min(); // returns Double.NEGATIVE_INFINITY
+         * DoubleTuple.of(5.0, 4.0, 3.0, 2.0, 1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _5}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public double min() {
@@ -3189,23 +2603,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value among the five elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0} is
-         * treated as greater than {@code -0.0}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 2.0);
-         * t.max(); // returns 4.0
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(-5.0, -3.0, -1.0, -2.0, -4.0);
-         * t2.max(); // returns -1.0
-         * DoubleTuple.DoubleTuple5 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0);
-         * Double.isNaN(tNaN.max()); // returns true (NaN propagates)
-         * DoubleTuple.DoubleTuple5 tInf = DoubleTuple.of(1.0, Double.POSITIVE_INFINITY, 3.0, 4.0, 5.0);
-         * tInf.max(); // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(5.0, 4.0, 3.0, 2.0, 1.0).max();   // returns 5.0
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _5}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public double max() {
@@ -3213,22 +2620,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of the five elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code double}.
+         * A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * t.sum(); // returns 15.0
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(-1.0, -2.0, 3.0, 4.0, 5.0);
-         * t2.sum(); // returns 9.0
-         * DoubleTuple.DoubleTuple5 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0);
-         * Double.isNaN(tNaN.sum()); // returns true
-         * DoubleTuple.DoubleTuple5 tInf = DoubleTuple.of(1.0, Double.POSITIVE_INFINITY, 3.0, 4.0, 5.0);
-         * tInf.sum(); // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0).sum();   // returns 15.0
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _5}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -3243,22 +2645,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the five elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * Finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * t.average(); // returns OptionalDouble.of(3.0)
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(-2.0, -1.0, 0.0, 1.0, 2.0);
-         * t2.average(); // returns OptionalDouble.of(0.0)
-         * DoubleTuple.DoubleTuple5 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0);
-         * Double.isNaN(tNaN.average().getAsDouble()); // returns true
-         * DoubleTuple.DoubleTuple5 tSame = DoubleTuple.of(4.0, 4.0, 4.0, 4.0, 4.0);
-         * tSame.average(); // returns OptionalDouble.of(4.0)
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0).average().getAsDouble();   // returns 3.0
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the average of {@code _1} through {@code _5}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -3268,16 +2665,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this quintuple: the middle element under
-         * {@link Double#compare(double, double)} ordering.
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0).median();   // 3.0
-         * DoubleTuple.of(5.0, 1.0, 4.0, 2.0, 3.0).median();   // 3.0
+         * DoubleTuple.of(5.0, 4.0, 3.0, 2.0, 1.0).median();   // returns 3.0
          * }</pre>
          *
-         * @return the middle double value when sorted
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3286,16 +2682,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this quintuple: the middle value under
-         * {@link Double#compare(double, double)} ordering.
+         * Returns the middle element in sorted order.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0).lowerMedian();   // 3.0
-         * DoubleTuple.of(5.0, 1.0, 4.0, 2.0, 3.0).lowerMedian();   // 3.0
+         * DoubleTuple.of(5.0, 4.0, 3.0, 2.0, 1.0).lowerMedian();   // returns 3.0
          * }</pre>
          *
-         * @return the middle double value when sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3309,18 +2704,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * DoubleTuple.DoubleTuple5 reversed = tuple.reversed();   // (5.0, 4.0, 3.0, 2.0, 1.0)
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(-1.5, 0.0, 2.5, -3.0, 1.0);
-         * t2.reversed().toString(); // returns "(1.0, -3.0, 2.5, 0.0, -1.5)"
-         * // NaN survives reversal: (1.0, NaN, 3.0, 4.0, 5.0) reversed = (5.0, 4.0, 3.0, NaN, 1.0)
-         * DoubleTuple.DoubleTuple5 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0);
-         * Double.isNaN(tNaN.reversed()._4); // returns true
-         * // Duplicates: (5.0, 5.0, 6.0, 6.0, 7.0) reversed = (7.0, 6.0, 6.0, 5.0, 5.0)
-         * DoubleTuple.DoubleTuple5 tDup = DoubleTuple.of(5.0, 5.0, 6.0, 6.0, 7.0);
-         * tDup.reversed().toString(); // returns "(7.0, 6.0, 6.0, 5.0, 5.0)"
+         * assert tuple.reversed()._1 == tuple._5;
+         * assert tuple.reversed()._5 == tuple._1;
          * }</pre>
          *
-         * @return a new DoubleTuple.DoubleTuple5 with (_5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_5, _4, _3, _2, _1)}
          */
         @Override
         public DoubleTuple5 reversed() {
@@ -3328,26 +2716,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Comparisons use {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * t.contains(3.0); // returns true
-         * t.contains(6.0); // returns false
-         * // NaN matches NaN
-         * DoubleTuple.DoubleTuple5 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0);
-         * tNaN.contains(Double.NaN); // returns true
-         * // +0.0 does not match -0.0
-         * DoubleTuple.DoubleTuple5 tZero = DoubleTuple.of(1.0, -0.0, 3.0, 4.0, 5.0);
-         * tZero.contains(0.0); // returns false
+         * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
+         * tuple.contains(1.0);    // returns true
+         * tuple.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if any of {@code _1} through {@code _5} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -3362,22 +2743,23 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * double[] sum = {0.0};
-         * t.forEach(v -> sum[0] += v);
-         * assert sum[0] == 15.0; // (elements visited in order: 1.0, 2.0, 3.0, 4.0, 5.0)
-         * // null action throws IllegalArgumentException
-         * // t.forEach(null); // throws IllegalArgumentException
+         * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
+         * DoubleList seen = new DoubleList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -3391,16 +2773,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on all five elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * assert t1.hashCode() == t2.hashCode();   // equal tuples have equal hash codes
+         * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
+         * assert tuple.hashCode() == DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3411,28 +2793,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Double#compare(double, double)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0} is not equal to {@code -0.0}.
+         * Tests whether {@code obj} is a {@code DoubleTuple5} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * t1.equals(t2); // returns true
-         * DoubleTuple.DoubleTuple5 t3 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 6.0);
-         * t1.equals(t3);            // returns false (last element differs)
-         * t1.equals(null);          // returns false
-         * t1.equals("not a tuple"); // returns false
-         *
-         * // NaN equals NaN; +0.0 is not equal to -0.0
-         * DoubleTuple.DoubleTuple5 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0);
-         * withNaN.equals(DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0)); // returns true
-         * DoubleTuple.of(0.0, 1.0, 2.0, 3.0, 4.0).equals(DoubleTuple.of(-0.0, 1.0, 2.0, 3.0, 4.0)); // returns false
+         * DoubleTuple.DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
+         * var copy = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
+         * tuple.equals(copy);               // returns true
+         * tuple.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple5 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3446,17 +2820,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple5 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-         * t.toString(); // returns "(1.0, 2.0, 3.0, 4.0, 5.0)"
-         * DoubleTuple.DoubleTuple5 t2 = DoubleTuple.of(-1.5, 0.0, 3.5, -2.0, 1.0);
-         * t2.toString(); // returns "(-1.5, 0.0, 3.5, -2.0, 1.0)"
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0).toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3482,45 +2853,44 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0);
-     * double first = tuple._1;  // 10.0
-     * double sixth = tuple._6;  // 60.0
-     * DoubleTuple.DoubleTuple6 reversed = tuple.reversed();  // (60.0, 50.0, 40.0, 30.0, 20.0, 10.0)
+     * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+     * assert tuple._1 == 1.0;
+     * assert tuple.reversed()._1 == tuple._6;
      * }</pre>
      *
      * @see DoubleTuple#of(double, double, double, double, double, double)
      */
     public static final class DoubleTuple6 extends DoubleTuple<DoubleTuple6> {
 
-        /** The first double value in this tuple. */
+        /** The first {@code double} value in this tuple. */
         public final double _1;
-        /** The second double value in this tuple. */
+        /** The second {@code double} value in this tuple. */
         public final double _2;
-        /** The third double value in this tuple. */
+        /** The third {@code double} value in this tuple. */
         public final double _3;
-        /** The fourth double value in this tuple. */
+        /** The fourth {@code double} value in this tuple. */
         public final double _4;
-        /** The fifth double value in this tuple. */
+        /** The fifth {@code double} value in this tuple. */
         public final double _5;
-        /** The sixth double value in this tuple. */
+        /** The sixth {@code double} value in this tuple. */
         public final double _6;
 
         /**
-         * Package-private no-arg constructor that initializes all elements to zero.
+         * Constructs a tuple with all elements set to {@code 0.0}.
          */
         DoubleTuple6() {
             this(0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first double value
-         * @param _2 the second double value
-         * @param _3 the third double value
-         * @param _4 the fourth double value
-         * @param _5 the fifth double value
-         * @param _6 the sixth double value
+         * @param _1 the first {@code double} value
+         * @param _2 the second {@code double} value
+         * @param _3 the third {@code double} value
+         * @param _4 the fourth {@code double} value
+         * @param _5 the fifth {@code double} value
+         * @param _6 the sixth {@code double} value
          */
         DoubleTuple6(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6) {
             this._1 = _1;
@@ -3532,17 +2902,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 6.
+         * Returns the number of elements in this tuple, which is always {@code 6}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * t.arity(); // returns 6
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(-1.0, 0.0, 1.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY);
-         * t2.arity(); // returns 6
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).arity();   // returns 6
          * }</pre>
          *
-         * @return 6
+         * @return {@code 6}
          */
         @Override
         public int arity() {
@@ -3550,23 +2917,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value among the six elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0} is
-         * treated as less than {@code +0.0}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 2.0, 0.5);
-         * t.min(); // returns 0.5
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(-5.0, -3.0, -1.0, -2.0, -4.0, -6.0);
-         * t2.min(); // returns -6.0
-         * DoubleTuple.DoubleTuple6 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0);
-         * Double.isNaN(tNaN.min()); // returns true (NaN propagates)
-         * DoubleTuple.DoubleTuple6 tInf = DoubleTuple.of(1.0, Double.NEGATIVE_INFINITY, 3.0, 4.0, 5.0, 6.0);
-         * tInf.min(); // returns Double.NEGATIVE_INFINITY
+         * DoubleTuple.of(6.0, 5.0, 4.0, 3.0, 2.0, 1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _6}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public double min() {
@@ -3574,23 +2934,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value among the six elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0} is
-         * treated as greater than {@code -0.0}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 2.0, 0.5);
-         * t.max(); // returns 4.0
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(-5.0, -3.0, -1.0, -2.0, -4.0, -6.0);
-         * t2.max(); // returns -1.0
-         * DoubleTuple.DoubleTuple6 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0);
-         * Double.isNaN(tNaN.max()); // returns true (NaN propagates)
-         * DoubleTuple.DoubleTuple6 tInf = DoubleTuple.of(1.0, Double.POSITIVE_INFINITY, 3.0, 4.0, 5.0, 6.0);
-         * tInf.max(); // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(6.0, 5.0, 4.0, 3.0, 2.0, 1.0).max();   // returns 6.0
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _6}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public double max() {
@@ -3598,22 +2951,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of the six elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code double}.
+         * A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * t.sum(); // returns 21.0
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(-1.0, -2.0, 3.0, 4.0, 5.0, 6.0);
-         * t2.sum(); // returns 15.0
-         * DoubleTuple.DoubleTuple6 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0);
-         * Double.isNaN(tNaN.sum()); // returns true
-         * DoubleTuple.DoubleTuple6 tInf = DoubleTuple.of(1.0, Double.POSITIVE_INFINITY, 3.0, 4.0, 5.0, 6.0);
-         * tInf.sum(); // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).sum();   // returns 21.0
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _6}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -3628,22 +2976,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the six elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * Finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * t.average(); // returns OptionalDouble.of(3.5)
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(-2.0, -1.0, 0.0, 1.0, 2.0, 3.0);
-         * t2.average(); // returns OptionalDouble.of(0.5)
-         * DoubleTuple.DoubleTuple6 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0);
-         * Double.isNaN(tNaN.average().getAsDouble()); // returns true
-         * DoubleTuple.DoubleTuple6 tSame = DoubleTuple.of(5.0, 5.0, 5.0, 5.0, 5.0, 5.0);
-         * tSame.average(); // returns OptionalDouble.of(5.0)
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).average().getAsDouble();   // returns 3.5
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the average of {@code _1} through {@code _6}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -3653,18 +2996,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this 6-element tuple as a {@code double}:
-         * the overflow-safe arithmetic mean of the two middle values when the six elements are sorted
-         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
-         * If the middle values are opposite infinities, the result is {@code NaN}.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
+         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).median();   // 3.5
-         * DoubleTuple.of(6.0, 1.0, 4.0, 2.0, 5.0, 3.0).median();   // 3.5
+         * DoubleTuple.of(6.0, 5.0, 4.0, 3.0, 2.0, 1.0).median();   // returns 3.5
          * }</pre>
          *
-         * @return the statistical median of the six elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3673,16 +3014,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted
-         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         * Returns the lower of the two middle elements in sorted order.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).lowerMedian();   // 3.0
-         * DoubleTuple.of(6.0, 1.0, 4.0, 2.0, 5.0, 3.0).lowerMedian();   // 3.0
+         * DoubleTuple.of(6.0, 5.0, 4.0, 3.0, 2.0, 1.0).lowerMedian();   // returns 3.0
          * }</pre>
          *
-         * @return the lower-median double value when the six elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3696,18 +3036,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * DoubleTuple.DoubleTuple6 reversed = tuple.reversed();   // (6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(-1.5, 0.0, 2.5, -3.0, 1.0, 4.0);
-         * t2.reversed().toString(); // returns "(4.0, 1.0, -3.0, 2.5, 0.0, -1.5)"
-         * // NaN survives reversal: (1.0, NaN, 3.0, 4.0, 5.0, 6.0) reversed = (6.0, 5.0, 4.0, 3.0, NaN, 1.0)
-         * DoubleTuple.DoubleTuple6 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0);
-         * Double.isNaN(tNaN.reversed()._5); // returns true
-         * // Duplicates: (5.0, 5.0, 6.0, 6.0, 7.0, 7.0) reversed = (7.0, 7.0, 6.0, 6.0, 5.0, 5.0)
-         * DoubleTuple.DoubleTuple6 tDup = DoubleTuple.of(5.0, 5.0, 6.0, 6.0, 7.0, 7.0);
-         * tDup.reversed().toString(); // returns "(7.0, 7.0, 6.0, 6.0, 5.0, 5.0)"
+         * assert tuple.reversed()._1 == tuple._6;
+         * assert tuple.reversed()._6 == tuple._1;
          * }</pre>
          *
-         * @return a new DoubleTuple.DoubleTuple6 with (_6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_6, _5, _4, _3, _2, _1)}
          */
         @Override
         public DoubleTuple6 reversed() {
@@ -3715,26 +3048,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Comparisons use {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * t.contains(5.0); // returns true
-         * t.contains(7.0); // returns false
-         * // NaN matches NaN
-         * DoubleTuple.DoubleTuple6 tNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0);
-         * tNaN.contains(Double.NaN); // returns true
-         * // +0.0 does not match -0.0
-         * DoubleTuple.DoubleTuple6 tZero = DoubleTuple.of(1.0, -0.0, 3.0, 4.0, 5.0, 6.0);
-         * tZero.contains(0.0); // returns false
+         * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+         * tuple.contains(1.0);    // returns true
+         * tuple.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if any of {@code _1} through {@code _6} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -3749,22 +3075,23 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * double[] sum = {0.0};
-         * t.forEach(v -> sum[0] += v);
-         * assert sum[0] == 21.0; // (elements visited in order: 1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
-         * // null action throws IllegalArgumentException
-         * // t.forEach(null); // throws IllegalArgumentException
+         * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+         * DoubleList seen = new DoubleList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -3779,16 +3106,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on all six elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * assert t1.hashCode() == t2.hashCode();   // equal tuples have equal hash codes
+         * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+         * assert tuple.hashCode() == DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3800,28 +3127,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Double#compare(double, double)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0} is not equal to {@code -0.0}.
+         * Tests whether {@code obj} is a {@code DoubleTuple6} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * t1.equals(t2); // returns true
-         * DoubleTuple.DoubleTuple6 t3 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 7.0);
-         * t1.equals(t3);            // returns false (last element differs)
-         * t1.equals(null);          // returns false
-         * t1.equals("not a tuple"); // returns false
-         *
-         * // NaN equals NaN; +0.0 is not equal to -0.0
-         * DoubleTuple.DoubleTuple6 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * withNaN.equals(DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0)); // returns true
-         * DoubleTuple.of(0.0, 1.0, 2.0, 3.0, 4.0, 5.0).equals(DoubleTuple.of(-0.0, 1.0, 2.0, 3.0, 4.0, 5.0)); // returns false
+         * DoubleTuple.DoubleTuple6 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+         * var copy = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+         * tuple.equals(copy);               // returns true
+         * tuple.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple6 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3835,17 +3154,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple6 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * t.toString(); // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)"
-         * DoubleTuple.DoubleTuple6 t2 = DoubleTuple.of(-1.5, 0.0, 3.5, -2.0, 1.0, 4.0);
-         * t2.toString(); // returns "(-1.5, 0.0, 3.5, -2.0, 1.0, 4.0)"
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5, _6)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3871,48 +3187,47 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0);
-     * double first = tuple._1;  // 10.0
-     * double seventh = tuple._7;  // 70.0
-     * double[] array = tuple.toArray();  // [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0]
+     * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
+     * assert tuple._1 == 1.0;
+     * assert tuple.reversed()._1 == tuple._7;
      * }</pre>
      *
      * @see DoubleTuple#of(double, double, double, double, double, double, double)
      */
     public static final class DoubleTuple7 extends DoubleTuple<DoubleTuple7> {
 
-        /** The first double value in this tuple. */
+        /** The first {@code double} value in this tuple. */
         public final double _1;
-        /** The second double value in this tuple. */
+        /** The second {@code double} value in this tuple. */
         public final double _2;
-        /** The third double value in this tuple. */
+        /** The third {@code double} value in this tuple. */
         public final double _3;
-        /** The fourth double value in this tuple. */
+        /** The fourth {@code double} value in this tuple. */
         public final double _4;
-        /** The fifth double value in this tuple. */
+        /** The fifth {@code double} value in this tuple. */
         public final double _5;
-        /** The sixth double value in this tuple. */
+        /** The sixth {@code double} value in this tuple. */
         public final double _6;
-        /** The seventh double value in this tuple. */
+        /** The seventh {@code double} value in this tuple. */
         public final double _7;
 
         /**
-         * Package-private no-arg constructor that initializes all elements to zero.
+         * Constructs a tuple with all elements set to {@code 0.0}.
          */
         DoubleTuple7() {
             this(0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first double value
-         * @param _2 the second double value
-         * @param _3 the third double value
-         * @param _4 the fourth double value
-         * @param _5 the fifth double value
-         * @param _6 the sixth double value
-         * @param _7 the seventh double value
+         * @param _1 the first {@code double} value
+         * @param _2 the second {@code double} value
+         * @param _3 the third {@code double} value
+         * @param _4 the fourth {@code double} value
+         * @param _5 the fifth {@code double} value
+         * @param _6 the sixth {@code double} value
+         * @param _7 the seventh {@code double} value
          */
         DoubleTuple7(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6, final double _7) {
             this._1 = _1;
@@ -3925,17 +3240,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 7.
+         * Returns the number of elements in this tuple, which is always {@code 7}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * t.arity(); // returns 7
-         * DoubleTuple.DoubleTuple7 t2 = DoubleTuple.of(-1.0, 0.0, 1.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 2.5);
-         * t2.arity(); // returns 7
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0).arity();   // returns 7
          * }</pre>
          *
-         * @return 7
+         * @return {@code 7}
          */
         @Override
         public int arity() {
@@ -3943,26 +3255,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value among the seven elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0} is
-         * treated as less than {@code +0.0}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 9.0, 2.0, 6.0);
-         * double m = t.min();   // returns 1.0
-         *
-         * DoubleTuple.DoubleTuple7 neg = DoubleTuple.of(-5.0, -3.0, -1.0, 0.0, 2.0, 4.0, 6.0);
-         * double mn = neg.min();   // returns -5.0
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(Double.NaN, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * assert Double.isNaN(withNaN.min());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple7 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * double mi = withInf.min();   // returns 1.0
+         * DoubleTuple.of(7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _7}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public double min() {
@@ -3970,26 +3272,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value among the seven elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0} is
-         * treated as greater than {@code -0.0}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 9.0, 2.0, 6.0);
-         * double m = t.max();   // returns 9.0
-         *
-         * DoubleTuple.DoubleTuple7 neg = DoubleTuple.of(-5.0, -3.0, -1.0, 0.0, 2.0, 4.0, 6.0);
-         * double mx = neg.max();   // returns 6.0
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, Double.NaN);
-         * assert Double.isNaN(withNaN.max());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple7 withNegInf = DoubleTuple.of(Double.NEGATIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * double mx2 = withNegInf.max();   // returns 6.0
+         * DoubleTuple.of(7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).max();   // returns 7.0
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _7}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public double max() {
@@ -3997,25 +3289,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of the seven elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code double}.
+         * A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * double s = t.sum();   // returns 28.0
-         *
-         * DoubleTuple.DoubleTuple7 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0);
-         * double sn = neg.sum();   // returns -28.0
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * assert Double.isNaN(withNaN.sum());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple7 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * double si = withInf.sum();   // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0).sum();   // returns 28.0
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _7}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -4030,25 +3314,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the seven elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * Finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * t.average();   // returns OptionalDouble.of(4.0)  (28.0 / 7)
-         *
-         * DoubleTuple.DoubleTuple7 neg = DoubleTuple.of(-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0);
-         * neg.average();   // returns OptionalDouble.of(0.0)
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(1.0, 2.0, Double.NaN, 4.0, 5.0, 6.0, 7.0);
-         * assert Double.isNaN(withNaN.average().getAsDouble());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple7 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-         * withInf.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0).average().getAsDouble();   // returns 4.0
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the average of {@code _1} through {@code _7}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -4058,17 +3334,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this 7-element tuple as a {@code double}:
-         * the middle value when the seven elements are sorted
-         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0).median();   // 4.0
-         * DoubleTuple.of(7.0, 1.0, 5.0, 2.0, 6.0, 3.0, 4.0).median();   // 4.0
+         * DoubleTuple.of(7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).median();   // returns 4.0
          * }</pre>
          *
-         * @return the statistical median of the seven elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4077,16 +3351,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted
-         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         * Returns the middle element in sorted order.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0).lowerMedian();   // 4.0
-         * DoubleTuple.of(7.0, 1.0, 5.0, 2.0, 6.0, 3.0, 4.0).lowerMedian();   // 4.0
+         * DoubleTuple.of(7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).lowerMedian();   // returns 4.0
          * }</pre>
          *
-         * @return the lower-median double value when the seven elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4100,19 +3373,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * DoubleTuple.DoubleTuple7 reversed = tuple.reversed();   // (7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-         *
-         * DoubleTuple.DoubleTuple7 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0);
-         * DoubleTuple.DoubleTuple7 revNeg = neg.reversed();   // (-7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0)
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * DoubleTuple.DoubleTuple7 revNaN = withNaN.reversed();   // (7.0, 6.0, 5.0, 4.0, 3.0, 2.0, NaN)
-         *
-         * DoubleTuple.DoubleTuple7 dups = DoubleTuple.of(1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 5.0);
-         * DoubleTuple.DoubleTuple7 revDups = dups.reversed();   // (5.0, 5.0, 4.0, 3.0, 2.0, 1.0, 1.0)
+         * assert tuple.reversed()._1 == tuple._7;
+         * assert tuple.reversed()._7 == tuple._1;
          * }</pre>
          *
-         * @return a new DoubleTuple.DoubleTuple7 with (_7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public DoubleTuple7 reversed() {
@@ -4120,27 +3385,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Comparisons use {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * boolean found = t.contains(4.0);      // returns true
-         * boolean notFound = t.contains(8.0);   // returns false
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(1.0, 2.0, Double.NaN, 4.0, 5.0, 6.0, 7.0);
-         * boolean hasNaN = withNaN.contains(Double.NaN);   // returns true (NaN matches NaN)
-         *
-         * DoubleTuple.DoubleTuple7 withNeg = DoubleTuple.of(1.0, 2.0, 3.0, -4.0, 5.0, 6.0, 7.0);
-         * boolean hasNeg = withNeg.contains(-4.0);   // returns true
-         * boolean notNeg = withNeg.contains(4.0);    // returns false
+         * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
+         * tuple.contains(1.0);    // returns true
+         * tuple.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if any of {@code _1} through {@code _7} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -4156,29 +3413,23 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * double[] sum = {0.0};
-         * t.forEach(v -> sum[0] += v);   // sum[0] == 28.0
-         *
-         * java.util.List<Double> list = new java.util.ArrayList<>();
-         * t.forEach(v -> list.add(v));   // list == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
-         *
-         * DoubleTuple.DoubleTuple7 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0);
-         * double[] sumNeg = {0.0};
-         * neg.forEach(v -> sumNeg[0] += v);   // sumNeg[0] == -28.0
-         *
-         * DoubleTuple.DoubleTuple7 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * // t2.forEach(null);   // throws IllegalArgumentException
+         * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
+         * DoubleList seen = new DoubleList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -4194,27 +3445,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on all seven elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * DoubleTuple.DoubleTuple7 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * assert t1.hashCode() == t2.hashCode();   // equal tuples have equal hash codes
-         *
-         * DoubleTuple.DoubleTuple7 t3 = DoubleTuple.of(7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * DoubleTuple.DoubleTuple7 withNaN2 = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * assert withNaN.hashCode() == withNaN2.hashCode();   // NaN has consistent hash
-         *
-         * DoubleTuple.DoubleTuple7 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0);
-         * DoubleTuple.DoubleTuple7 neg2 = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0);
-         * assert neg.hashCode() == neg2.hashCode();   // negative values hash consistently
+         * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
+         * assert tuple.hashCode() == DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -4227,31 +3467,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Double#compare(double, double)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0} is not equal to {@code -0.0}.
+         * Tests whether {@code obj} is a {@code DoubleTuple7} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * DoubleTuple.DoubleTuple7 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * assert t1.equals(t2);   // same values -> equal
-         *
-         * DoubleTuple.DoubleTuple7 t3 = DoubleTuple.of(7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0);
-         * assert !(t1.equals(t3));   // different order -> not equal
-         *
-         * assert !(t1.equals(null));       // null -> not equal
-         * assert !(t1.equals("string"));   // wrong type -> not equal
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * DoubleTuple.DoubleTuple7 withNaN2 = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * assert withNaN.equals(withNaN2);   // NaN equals NaN via Double.compare semantics
-         * DoubleTuple.of(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
-         *     .equals(DoubleTuple.of(-0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0)); // returns false
+         * DoubleTuple.DoubleTuple7 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
+         * var copy = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
+         * tuple.equals(copy);               // returns true
+         * tuple.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple7 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4266,24 +3495,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple7 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * String s = t.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)"
-         *
-         * DoubleTuple.DoubleTuple7 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0);
-         * String sn = neg.toString();   // returns "(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0)"
-         *
-         * DoubleTuple.DoubleTuple7 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * String sNaN = withNaN.toString();   // returns "(NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)"
-         *
-         * DoubleTuple.DoubleTuple7 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * String sInf = withInf.toString();   // returns "(Infinity, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)"
+         * var tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
+         * tuple.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5, _6, _7)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -4309,10 +3529,9 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0);
-     * double first = tuple._1;  // 10.0
-     * double eighth = tuple._8;  // 80.0
-     * DoubleList list = tuple.toList();
+     * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+     * assert tuple._1 == 1.0;
+     * assert tuple.reversed()._1 == tuple._8;
      * }</pre>
      *
      * @see DoubleTuple#of(double, double, double, double, double, double, double, double)
@@ -4321,41 +3540,41 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     @Deprecated
     public static final class DoubleTuple8 extends DoubleTuple<DoubleTuple8> {
 
-        /** The first double value in this tuple. */
+        /** The first {@code double} value in this tuple. */
         public final double _1;
-        /** The second double value in this tuple. */
+        /** The second {@code double} value in this tuple. */
         public final double _2;
-        /** The third double value in this tuple. */
+        /** The third {@code double} value in this tuple. */
         public final double _3;
-        /** The fourth double value in this tuple. */
+        /** The fourth {@code double} value in this tuple. */
         public final double _4;
-        /** The fifth double value in this tuple. */
+        /** The fifth {@code double} value in this tuple. */
         public final double _5;
-        /** The sixth double value in this tuple. */
+        /** The sixth {@code double} value in this tuple. */
         public final double _6;
-        /** The seventh double value in this tuple. */
+        /** The seventh {@code double} value in this tuple. */
         public final double _7;
-        /** The eighth double value in this tuple. */
+        /** The eighth {@code double} value in this tuple. */
         public final double _8;
 
         /**
-         * Package-private no-arg constructor that initializes all elements to zero.
+         * Constructs a tuple with all elements set to {@code 0.0}.
          */
         DoubleTuple8() {
             this(0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first double value
-         * @param _2 the second double value
-         * @param _3 the third double value
-         * @param _4 the fourth double value
-         * @param _5 the fifth double value
-         * @param _6 the sixth double value
-         * @param _7 the seventh double value
-         * @param _8 the eighth double value
+         * @param _1 the first {@code double} value
+         * @param _2 the second {@code double} value
+         * @param _3 the third {@code double} value
+         * @param _4 the fourth {@code double} value
+         * @param _5 the fifth {@code double} value
+         * @param _6 the sixth {@code double} value
+         * @param _7 the seventh {@code double} value
+         * @param _8 the eighth {@code double} value
          */
         DoubleTuple8(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6, final double _7, final double _8) {
             this._1 = _1;
@@ -4369,18 +3588,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 8.
+         * Returns the number of elements in this tuple, which is always {@code 8}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * int n = t.arity();   // returns 8
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0);
-         * int n2 = neg.arity();   // returns 8
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).arity();   // returns 8
          * }</pre>
          *
-         * @return 8
+         * @return {@code 8}
          */
         @Override
         public int arity() {
@@ -4388,26 +3603,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value among the eight elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0} is
-         * treated as less than {@code +0.0}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 9.0, 2.0, 6.0, 0.5);
-         * double m = t.min();   // returns 0.5
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-5.0, -3.0, -1.0, 0.0, 2.0, 4.0, 6.0, 8.0);
-         * double mn = neg.min();   // returns -5.0
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(Double.NaN, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * assert Double.isNaN(withNaN.min());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple8 withInf = DoubleTuple.of(Double.NEGATIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * double mi = withInf.min();   // returns Double.NEGATIVE_INFINITY
+         * DoubleTuple.of(8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _8}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public double min() {
@@ -4415,26 +3620,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value among the eight elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0} is
-         * treated as greater than {@code -0.0}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 9.0, 2.0, 6.0, 0.5);
-         * double m = t.max();   // returns 9.0
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-5.0, -3.0, -1.0, 0.0, 2.0, 4.0, 6.0, 8.0);
-         * double mx = neg.max();   // returns 8.0
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, Double.NaN);
-         * assert Double.isNaN(withNaN.max());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple8 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * double mx2 = withInf.max();   // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).max();   // returns 8.0
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _8}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public double max() {
@@ -4442,25 +3637,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of the eight elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code double}.
+         * A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * double s = t.sum();   // returns 36.0
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0);
-         * double sn = neg.sum();   // returns -36.0
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * assert Double.isNaN(withNaN.sum());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple8 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * double si = withInf.sum();   // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).sum();   // returns 36.0
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _8}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -4475,25 +3662,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the eight elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * Finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * t.average();   // returns OptionalDouble.of(4.5)  (36.0 / 8)
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-4.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0);
-         * neg.average();   // returns OptionalDouble.of(0.0)
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(1.0, 2.0, Double.NaN, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * assert Double.isNaN(withNaN.average().getAsDouble());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple8 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-         * withInf.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).average().getAsDouble();   // returns 4.5
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the average of {@code _1} through {@code _8}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -4503,18 +3682,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this 8-element tuple as a {@code double}:
-         * the overflow-safe arithmetic mean of the two middle values when the eight elements are sorted
-         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
-         * If the middle values are opposite infinities, the result is {@code NaN}.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
+         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).median();   // 4.5
-         * DoubleTuple.of(8.0, 1.0, 6.0, 2.0, 7.0, 3.0, 5.0, 4.0).median();   // 4.5
+         * DoubleTuple.of(8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).median();   // returns 4.5
          * }</pre>
          *
-         * @return the statistical median of the eight elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4523,16 +3700,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted
-         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         * Returns the lower of the two middle elements in sorted order.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).lowerMedian();   // 4.0
-         * DoubleTuple.of(8.0, 1.0, 6.0, 2.0, 7.0, 3.0, 5.0, 4.0).lowerMedian();   // 4.0
+         * DoubleTuple.of(8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).lowerMedian();   // returns 4.0
          * }</pre>
          *
-         * @return the lower-median double value when the eight elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4546,19 +3722,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * DoubleTuple.DoubleTuple8 reversed = tuple.reversed();   // (8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0);
-         * DoubleTuple.DoubleTuple8 revNeg = neg.reversed();   // (-8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0)
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * DoubleTuple.DoubleTuple8 revNaN = withNaN.reversed();   // (8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, NaN)
-         *
-         * DoubleTuple.DoubleTuple8 dups = DoubleTuple.of(1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 5.0, 5.0);
-         * DoubleTuple.DoubleTuple8 revDups = dups.reversed();   // (5.0, 5.0, 5.0, 4.0, 3.0, 2.0, 1.0, 1.0)
+         * assert tuple.reversed()._1 == tuple._8;
+         * assert tuple.reversed()._8 == tuple._1;
          * }</pre>
          *
-         * @return a new DoubleTuple.DoubleTuple8 with (_8, _7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public DoubleTuple8 reversed() {
@@ -4566,27 +3734,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Comparisons use {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * boolean found = t.contains(5.0);      // returns true
-         * boolean notFound = t.contains(9.0);   // returns false
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(1.0, 2.0, Double.NaN, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * boolean hasNaN = withNaN.contains(Double.NaN);   // returns true (NaN matches NaN)
-         *
-         * DoubleTuple.DoubleTuple8 withNeg = DoubleTuple.of(1.0, 2.0, 3.0, -4.0, 5.0, 6.0, 7.0, 8.0);
-         * boolean hasNeg = withNeg.contains(-4.0);   // returns true
-         * boolean notNeg = withNeg.contains(4.0);    // returns false
+         * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+         * tuple.contains(1.0);    // returns true
+         * tuple.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if any of {@code _1} through {@code _8} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -4603,29 +3763,23 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * double[] sum = {0.0};
-         * t.forEach(v -> sum[0] += v);   // sum[0] == 36.0
-         *
-         * java.util.List<Double> list = new java.util.ArrayList<>();
-         * t.forEach(v -> list.add(v));   // list == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0);
-         * double[] sumNeg = {0.0};
-         * neg.forEach(v -> sumNeg[0] += v);   // sumNeg[0] == -36.0
-         *
-         * DoubleTuple.DoubleTuple8 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * // t2.forEach(null);   // throws IllegalArgumentException
+         * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+         * DoubleList seen = new DoubleList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -4642,27 +3796,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on all eight elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * DoubleTuple.DoubleTuple8 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * assert t1.hashCode() == t2.hashCode();   // equal tuples have equal hash codes
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * DoubleTuple.DoubleTuple8 withNaN2 = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * assert withNaN.hashCode() == withNaN2.hashCode();   // NaN has consistent hash
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0);
-         * DoubleTuple.DoubleTuple8 neg2 = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0);
-         * assert neg.hashCode() == neg2.hashCode();   // negative values hash consistently
-         *
-         * DoubleTuple.DoubleTuple8 t3 = DoubleTuple.of(8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
+         * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+         * assert tuple.hashCode() == DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -4676,31 +3819,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Double#compare(double, double)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0} is not equal to {@code -0.0}.
+         * Tests whether {@code obj} is a {@code DoubleTuple8} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * DoubleTuple.DoubleTuple8 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * assert t1.equals(t2);   // same values -> equal
-         *
-         * DoubleTuple.DoubleTuple8 t3 = DoubleTuple.of(8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0);
-         * assert !(t1.equals(t3));   // different order -> not equal
-         *
-         * assert !(t1.equals(null));       // null -> not equal
-         * assert !(t1.equals("string"));   // wrong type -> not equal
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * DoubleTuple.DoubleTuple8 withNaN2 = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * assert withNaN.equals(withNaN2);   // NaN equals NaN via Double.compare semantics
-         * DoubleTuple.of(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)
-         *     .equals(DoubleTuple.of(-0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)); // returns false
+         * DoubleTuple.DoubleTuple8 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+         * var copy = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+         * tuple.equals(copy);               // returns true
+         * tuple.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple8 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4715,24 +3847,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple8 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * String s = t.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)"
-         *
-         * DoubleTuple.DoubleTuple8 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0);
-         * String sn = neg.toString();   // returns "(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0)"
-         *
-         * DoubleTuple.DoubleTuple8 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * String sNaN = withNaN.toString();   // returns "(NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)"
-         *
-         * DoubleTuple.DoubleTuple8 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * String sInf = withInf.toString();   // returns "(Infinity, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)"
+         * var tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+         * tuple.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5, _6, _7, _8)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -4758,10 +3881,9 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0);
-     * double first = tuple._1;  // 10.0
-     * double ninth = tuple._9;  // 90.0
-     * int arity = tuple.arity();  // 9
+     * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
+     * assert tuple._1 == 1.0;
+     * assert tuple.reversed()._1 == tuple._9;
      * }</pre>
      *
      * @see DoubleTuple#of(double, double, double, double, double, double, double, double, double)
@@ -4770,44 +3892,44 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     @Deprecated
     public static final class DoubleTuple9 extends DoubleTuple<DoubleTuple9> {
 
-        /** The first double value in this tuple. */
+        /** The first {@code double} value in this tuple. */
         public final double _1;
-        /** The second double value in this tuple. */
+        /** The second {@code double} value in this tuple. */
         public final double _2;
-        /** The third double value in this tuple. */
+        /** The third {@code double} value in this tuple. */
         public final double _3;
-        /** The fourth double value in this tuple. */
+        /** The fourth {@code double} value in this tuple. */
         public final double _4;
-        /** The fifth double value in this tuple. */
+        /** The fifth {@code double} value in this tuple. */
         public final double _5;
-        /** The sixth double value in this tuple. */
+        /** The sixth {@code double} value in this tuple. */
         public final double _6;
-        /** The seventh double value in this tuple. */
+        /** The seventh {@code double} value in this tuple. */
         public final double _7;
-        /** The eighth double value in this tuple. */
+        /** The eighth {@code double} value in this tuple. */
         public final double _8;
-        /** The ninth double value in this tuple. */
+        /** The ninth {@code double} value in this tuple. */
         public final double _9;
 
         /**
-         * Package-private no-arg constructor that initializes all elements to zero.
+         * Constructs a tuple with all elements set to {@code 0.0}.
          */
         DoubleTuple9() {
             this(0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor that creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first double value
-         * @param _2 the second double value
-         * @param _3 the third double value
-         * @param _4 the fourth double value
-         * @param _5 the fifth double value
-         * @param _6 the sixth double value
-         * @param _7 the seventh double value
-         * @param _8 the eighth double value
-         * @param _9 the ninth double value
+         * @param _1 the first {@code double} value
+         * @param _2 the second {@code double} value
+         * @param _3 the third {@code double} value
+         * @param _4 the fourth {@code double} value
+         * @param _5 the fifth {@code double} value
+         * @param _6 the sixth {@code double} value
+         * @param _7 the seventh {@code double} value
+         * @param _8 the eighth {@code double} value
+         * @param _9 the ninth {@code double} value
          */
         DoubleTuple9(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6, final double _7, final double _8,
                 final double _9) {
@@ -4823,18 +3945,14 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 9.
+         * Returns the number of elements in this tuple, which is always {@code 9}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * int n = t.arity();   // returns 9
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0);
-         * int n2 = neg.arity();   // returns 9
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0).arity();   // returns 9
          * }</pre>
          *
-         * @return 9
+         * @return {@code 9}
          */
         @Override
         public int arity() {
@@ -4842,26 +3960,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the minimum value among the nine elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0} is
-         * treated as less than {@code +0.0}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 9.0, 2.0, 6.0, 0.5, 7.0);
-         * double m = t.min();   // returns 0.5
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-5.0, -3.0, -1.0, 0.0, 2.0, 4.0, 6.0, 8.0, 10.0);
-         * double mn = neg.min();   // returns -5.0
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(Double.NaN, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * assert Double.isNaN(withNaN.min());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple9 withInf = DoubleTuple.of(Double.NEGATIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * double mi = withInf.min();   // returns Double.NEGATIVE_INFINITY
+         * DoubleTuple.of(9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).min();   // returns 1.0
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _9}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public double min() {
@@ -4869,26 +3977,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the maximum value among the nine elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0} is
-         * treated as greater than {@code -0.0}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t = DoubleTuple.of(3.0, 1.0, 4.0, 1.5, 9.0, 2.0, 6.0, 0.5, 7.0);
-         * double m = t.max();   // returns 9.0
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-5.0, -3.0, -1.0, 0.0, 2.0, 4.0, 6.0, 8.0, 10.0);
-         * double mx = neg.max();   // returns 10.0
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, Double.NaN);
-         * assert Double.isNaN(withNaN.max());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple9 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * double mx2 = withInf.max();   // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).max();   // returns 9.0
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _9}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public double max() {
@@ -4896,25 +3994,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the sum of the nine elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code double}.
+         * A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * double s = t.sum();   // returns 45.0
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0);
-         * double sn = neg.sum();   // returns -45.0
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(1.0, Double.NaN, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * assert Double.isNaN(withNaN.sum());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple9 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * double si = withInf.sum();   // returns Double.POSITIVE_INFINITY
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0).sum();   // returns 45.0
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _9}
+         * @return the sum of the elements
+         * @see #average()
+         * @see DoubleTuple#sum()
          */
         @Override
         public double sum() {
@@ -4929,25 +4019,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the nine elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * Finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * t.average();   // returns OptionalDouble.of(5.0)  (45.0 / 9)
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0);
-         * neg.average();   // returns OptionalDouble.of(0.0)
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(1.0, 2.0, Double.NaN, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * assert Double.isNaN(withNaN.average().getAsDouble());   // NaN propagates
-         *
-         * DoubleTuple.DoubleTuple9 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-         * withInf.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0).average().getAsDouble();   // returns 5.0
          * }</pre>
          *
-         * @return an {@code OptionalDouble} containing the average of {@code _1} through {@code _9}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see DoubleTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -4957,17 +4039,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the statistical median of this 9-element tuple as a {@code double}:
-         * the middle value when the nine elements are sorted
-         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0).median();   // 5.0
-         * DoubleTuple.of(9.0, 1.0, 7.0, 2.0, 8.0, 3.0, 6.0, 4.0, 5.0).median();   // 5.0
+         * DoubleTuple.of(9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).median();   // returns 5.0
          * }</pre>
          *
-         * @return the statistical median of the nine elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4976,16 +4056,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted
-         * under {@link Double#compare(double, double)} ordering ({@code NaN} largest, {@code -0.0} before {@code 0.0}).
+         * Returns the middle element in sorted order.
+         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0).lowerMedian();   // 5.0
-         * DoubleTuple.of(9.0, 1.0, 7.0, 2.0, 8.0, 3.0, 6.0, 4.0, 5.0).lowerMedian();   // 5.0
+         * DoubleTuple.of(9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0).lowerMedian();   // returns 5.0
          * }</pre>
          *
-         * @return the lower-median double value when the nine elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4999,19 +4078,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * DoubleTuple.DoubleTuple9 reversed = tuple.reversed();   // (9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0);
-         * DoubleTuple.DoubleTuple9 revNeg = neg.reversed();   // (-9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0)
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * DoubleTuple.DoubleTuple9 revNaN = withNaN.reversed();   // (9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, NaN)
-         *
-         * DoubleTuple.DoubleTuple9 dups = DoubleTuple.of(1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 5.0, 6.0, 6.0);
-         * DoubleTuple.DoubleTuple9 revDups = dups.reversed();   // (6.0, 6.0, 5.0, 5.0, 4.0, 3.0, 2.0, 1.0, 1.0)
+         * assert tuple.reversed()._1 == tuple._9;
+         * assert tuple.reversed()._9 == tuple._1;
          * }</pre>
          *
-         * @return a new DoubleTuple.DoubleTuple9 with (_9, _8, _7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public DoubleTuple9 reversed() {
@@ -5019,27 +4090,19 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Checks if this tuple contains the specified double value.
-         * Comparisons use {@link Double#compare(double, double)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0} does not match {@code -0.0}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * boolean found = t.contains(5.0);       // returns true
-         * boolean notFound = t.contains(10.0);   // returns false
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(1.0, 2.0, Double.NaN, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * boolean hasNaN = withNaN.contains(Double.NaN);   // returns true (NaN matches NaN)
-         *
-         * DoubleTuple.DoubleTuple9 withNeg = DoubleTuple.of(1.0, 2.0, 3.0, -4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * boolean hasNeg = withNeg.contains(-4.0);   // returns true
-         * boolean notNeg = withNeg.contains(4.0);    // returns false
+         * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
+         * tuple.contains(1.0);    // returns true
+         * tuple.contains(10.0);   // returns false
          * }</pre>
          *
-         * @param value the double value to search for
-         * @return {@code true} if any of {@code _1} through {@code _9} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -5056,29 +4119,23 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * double[] sum = {0.0};
-         * t.forEach(v -> sum[0] += v);   // sum[0] == 45.0
-         *
-         * java.util.List<Double> list = new java.util.ArrayList<>();
-         * t.forEach(v -> list.add(v));   // list == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0);
-         * double[] sumNeg = {0.0};
-         * neg.forEach(v -> sumNeg[0] += v);   // sumNeg[0] == -45.0
-         *
-         * DoubleTuple.DoubleTuple9 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * // t2.forEach(null);   // throws IllegalArgumentException
+         * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
+         * DoubleList seen = new DoubleList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -5096,27 +4153,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code for this tuple based on all nine elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * DoubleTuple.DoubleTuple9 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * assert t1.hashCode() == t2.hashCode();   // equal tuples have equal hash codes
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * DoubleTuple.DoubleTuple9 withNaN2 = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * assert withNaN.hashCode() == withNaN2.hashCode();   // NaN has consistent hash
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0);
-         * DoubleTuple.DoubleTuple9 neg2 = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0);
-         * assert neg.hashCode() == neg2.hashCode();   // negative values hash consistently
-         *
-         * DoubleTuple.DoubleTuple9 t3 = DoubleTuple.of(9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
+         * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
+         * assert tuple.hashCode() == DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -5131,31 +4177,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Double#compare(double, double)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0} is not equal to {@code -0.0}.
+         * Tests whether {@code obj} is a {@code DoubleTuple9} with equal elements in the same order.
+         * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t1 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * DoubleTuple.DoubleTuple9 t2 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * assert t1.equals(t2);   // same values -> equal
-         *
-         * DoubleTuple.DoubleTuple9 t3 = DoubleTuple.of(9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0);
-         * assert !(t1.equals(t3));   // different order -> not equal
-         *
-         * assert !(t1.equals(null));       // null -> not equal
-         * assert !(t1.equals("string"));   // wrong type -> not equal
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * DoubleTuple.DoubleTuple9 withNaN2 = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * assert withNaN.equals(withNaN2);   // NaN equals NaN via Double.compare semantics
-         * DoubleTuple.of(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
-         *     .equals(DoubleTuple.of(-0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)); // returns false
+         * DoubleTuple.DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
+         * var copy = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
+         * tuple.equals(copy);               // returns true
+         * tuple.equals(DoubleTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a DoubleTuple.DoubleTuple9 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -5170,24 +4205,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * DoubleTuple.DoubleTuple9 t = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * String s = t.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"
-         *
-         * DoubleTuple.DoubleTuple9 neg = DoubleTuple.of(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0);
-         * String sn = neg.toString();   // returns "(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0)"
-         *
-         * DoubleTuple.DoubleTuple9 withNaN = DoubleTuple.of(Double.NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * String sNaN = withNaN.toString();   // returns "(NaN, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"
-         *
-         * DoubleTuple.DoubleTuple9 withInf = DoubleTuple.of(Double.POSITIVE_INFINITY, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-         * String sInf = withInf.toString();   // returns "(Infinity, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"
+         * var tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
+         * tuple.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5, _6, _7, _8, _9)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {

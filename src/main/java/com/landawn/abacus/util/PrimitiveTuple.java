@@ -76,13 +76,22 @@ import com.landawn.abacus.util.u.Optional;
 public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements Immutable
         permits BooleanTuple, ByteTuple, CharTuple, DoubleTuple, FloatTuple, IntTuple, LongTuple, ShortTuple {
 
+    /**
+     * Initializes the base class of a primitive tuple family.
+     */
     PrimitiveTuple() {
     }
 
     /**
-     * Returns the fixed number of elements stored by this tuple type.
+     * Returns the number of elements in this tuple. Each concrete tuple type has a fixed arity.
      *
-     * @return the number of elements in this tuple
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.of().arity();       // returns 0
+     * IntTuple.of(1, 2).arity();   // returns 2
+     * }</pre>
+     *
+     * @return the number of elements, from zero to nine
      * @see #isEmpty()
      */
     public abstract int arity();
@@ -96,7 +105,7 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
      * IntTuple.of(1, 2).isEmpty();   // returns false
      * }</pre>
      *
-     * @return {@code true} if this tuple has arity zero; {@code false} otherwise
+     * @return {@code true} if this tuple has arity zero, otherwise {@code false}
      * @see #arity()
      */
     public boolean isEmpty() {
@@ -104,10 +113,16 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
     }
 
     /**
-     * Returns a tuple of the same primitive type and arity in reverse element order.
-     * Empty and single-element tuples return themselves. Larger tuples return a tuple with elements
-     * in reverse order, which may be a cached or newly created instance; callers must not rely on
-     * reference identity.
+     * Returns a tuple of the same primitive type and arity with the elements in reverse order.
+     * Empty and single-element tuples return themselves. For larger tuples, the result may
+     * be a cached or newly created instance.
+     *
+     * <p><b>Usage Examples:</b></p>
+     * <pre>{@code
+     * IntTuple.IntTuple2 pair = IntTuple.of(1, 2);
+     * pair.reversed().equals(IntTuple.of(2, 1));   // returns true
+     * pair.reversed().reversed().equals(pair);     // returns true
+     * }</pre>
      *
      * @return the reversed tuple
      */
@@ -125,20 +140,20 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
     }
 
     /**
-     * Passes this tuple to the given action.
-     * The action is invoked exactly once, including when this tuple has arity zero.
+     * Invokes {@code action} once with this tuple, even when the tuple is empty.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
      * int[] sum = {0};
-     * pair.accept(t -> sum[0] = t._1 + t._2);   // sum[0] becomes 30
+     * pair.accept(t -> sum[0] = t._1 + t._2);   // sets sum[0] to 30
+     * assert sum[0] == 30;
      * }</pre>
      *
-     * @param <E> the type of exception that may be thrown by the action
-     * @param action the action to invoke with this tuple as its input, must not be {@code null}
+     * @param <E> the type of exception the action may throw
+     * @param action the non-null action that receives this tuple
      * @throws IllegalArgumentException if {@code action} is {@code null}
-     * @throws E if {@code action} throws when invoked with this tuple
+     * @throws E if the action throws an exception
      * @see #map(Throwables.Function)
      * @see #filter(Throwables.Predicate)
      */
@@ -149,21 +164,22 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
     }
 
     /**
-     * Applies the supplied mapper to this tuple and returns the result.
-     * The mapper is invoked exactly once, including when this tuple has arity zero.
+     * Applies {@code mapper} once to this tuple and returns the result, even when the tuple is empty.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
-     * String formatted = pair.map(t -> t._1 + ":" + t._2);   // returns "10:20"
+     * String text = pair.map(t -> t._1 + ":" + t._2);
+     * text.equals("10:20");   // returns true
+     * pair.map(t -> null);    // returns null
      * }</pre>
      *
-     * @param <U> the type of the result produced by the mapping function
-     * @param <E> the type of exception that may be thrown by the mapper
-     * @param mapper the function to apply with this tuple as its input, must not be {@code null}
-     * @return the value produced by the mapper; may be {@code null} if the mapper returns {@code null}
+     * @param <U> the result type
+     * @param <E> the type of exception the mapping function may throw
+     * @param mapper the non-null mapping function that receives this tuple
+     * @return the result of the mapping function, which may be {@code null}
      * @throws IllegalArgumentException if {@code mapper} is {@code null}
-     * @throws E if {@code mapper} throws when applied to this tuple
+     * @throws E if the mapping function throws an exception
      * @see #accept(Throwables.Consumer)
      * @see #filter(Throwables.Predicate)
      */
@@ -175,23 +191,24 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
     }
 
     /**
-     * Tests this tuple with the given predicate and returns it wrapped in an {@link Optional}
-     * if the predicate is satisfied, or an empty {@link Optional} otherwise.
-     * The predicate is invoked exactly once, including when this tuple has arity zero.
+     * Returns an {@link Optional} containing this tuple if it matches {@code predicate}.
+     * The predicate runs once, even for an empty tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
-     * pair.filter(t -> t.sum() > 15).isPresent();   // returns true
-     * pair.filter(t -> t.sum() > 50).isEmpty();     // returns true
+     * pair.filter(t -> t.sum() > 15).isPresent();           // returns true
+     * pair.filter(t -> t.sum() > 50).isEmpty();             // returns true
+     * IntTuple.of().filter(t -> t.isEmpty()).isPresent();   // returns true
      * }</pre>
      *
-     * @param <E> the type of exception that may be thrown by the predicate
-     * @param predicate the predicate to evaluate against this tuple, must not be {@code null}
-     * @return an {@link Optional} containing this tuple if the predicate returns {@code true};
+     * @param <E> the type of exception the predicate may throw
+     * @param predicate the non-null predicate that receives this tuple
+     * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
      *         otherwise {@link Optional#empty()}
      * @throws IllegalArgumentException if {@code predicate} is {@code null}
-     * @throws E if {@code predicate} throws while testing this tuple
+     * @throws E if the predicate throws an exception
+     * @see #accept(Throwables.Consumer)
      * @see #map(Throwables.Function)
      * @see #toOptional()
      */
@@ -204,16 +221,16 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
     }
 
     /**
-     * Returns this tuple wrapped in a non-empty {@link Optional}.
-     * A tuple with arity zero is still a value, so its optional is also non-empty.
+     * Returns a present {@link Optional} containing this tuple, even when the tuple is empty.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * IntTuple.IntTuple2 pair = IntTuple.of(10, 20);
-     * Optional<IntTuple.IntTuple2> opt = pair.toOptional();   // non-empty Optional containing pair
+     * assert pair.toOptional().get() == pair;
+     * IntTuple.of().toOptional().isPresent();   // returns true
      * }</pre>
      *
-     * @return an {@link Optional} containing this tuple; never empty
+     * @return an {@link Optional} containing this tuple
      * @see #filter(Throwables.Predicate)
      */
     public Optional<TP> toOptional() {

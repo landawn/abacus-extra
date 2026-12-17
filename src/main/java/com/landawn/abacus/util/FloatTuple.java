@@ -54,10 +54,10 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
  * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
- * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
- * {@link FloatTuple2} and {@link FloatTuple3} also offer overloads that pass the values as
- * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
- * always returns a present optional.</p>
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback exactly once,
+ * even when the tuple is empty. {@link FloatTuple2} and {@link FloatTuple3} also offer overloads
+ * that pass the values as separate primitive arguments. {@link #toOptional()} always returns
+ * a present optional, including for an empty tuple.</p>
  *
  * <h2>Numeric behavior</h2>
  * <p>{@link #min()} and {@link #max()} follow {@link Math#min(float, float)} and
@@ -85,7 +85,8 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
  * {@link NoSuchElementException}.</p>
  *
- * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @param <TP> the concrete tuple type returned by {@link #reversed()}, wrapped by {@link #filter(Throwables.Predicate)}
+ *        and {@link #toOptional()}, and passed to whole-tuple callbacks
  * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
@@ -101,9 +102,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         permits FloatTuple0, FloatTuple1, FloatTuple2, FloatTuple3, FloatTuple4, FloatTuple5, FloatTuple6, FloatTuple7, FloatTuple8, FloatTuple9 {
 
     /**
-     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
-     * This constructor is not intended for direct use. Use the static factory methods
-     * such as {@link #of(float)}, {@link #of(float, float)}, etc., to create tuple instances.
+     * Initializes the base class of the nested {@code float} tuple types.
      */
     FloatTuple() {
     }
@@ -117,250 +116,170 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * empty.arity();   // returns 0
      * }</pre>
      *
-     * @return the immutable tuple of arity zero
+     * @return the shared tuple of arity zero
      */
     public static FloatTuple0 of() {
         return FloatTuple0.EMPTY;
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple1 containing a single float value.
+     * Creates a new {@link FloatTuple1} containing one {@code float} value.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple1 single = FloatTuple.of(3.14f);
-     * assert single._1 == 3.14f;
-     * single.arity();                                  // returns 1
-     *
-     * // Edge: NaN is a valid element
-     * FloatTuple.FloatTuple1 nanTuple = FloatTuple.of(Float.NaN);
-     * Float.isNaN(nanTuple._1);                        // returns true
-     *
-     * // Edge: positive infinity
-     * FloatTuple.FloatTuple1 infTuple = FloatTuple.of(Float.POSITIVE_INFINITY);
-     * assert infTuple._1 == Float.POSITIVE_INFINITY;
-     *
-     * // Edge: single-element operations all delegate to _1
-     * FloatTuple.of(5.0f).min();                       // returns 5.0f
-     * FloatTuple.of(5.0f).max();                       // returns 5.0f
+     * FloatTuple.FloatTuple1 single = FloatTuple.of(1.0f);
+     * assert single._1 == 1.0f;
      * }</pre>
      *
-     * @param _1 the float value to store in the tuple
-     * @return a new FloatTuple.FloatTuple1 containing the specified value
+     * @param _1 the first {@code float} value
+     * @return a new tuple containing the specified value
      */
     public static FloatTuple1 of(final float _1) {
         return new FloatTuple1(_1);
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple2 containing two float values.
+     * Creates a new {@link FloatTuple2} containing two {@code float} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.5f, 2.5f);
-     * assert pair._1 == 1.5f;
-     * assert pair._2 == 2.5f;
-     *
-     * // Reverse produces a new tuple with elements swapped
-     * assert pair.reversed()._1 == 2.5f;
-     *
-     * // Edge: NaN element - min/max propagate NaN
-     * FloatTuple.FloatTuple2 nanPair = FloatTuple.of(1.0f, Float.NaN);
-     * Float.isNaN(nanPair.min());                      // returns true
-     *
-     * // Edge: infinity element
-     * FloatTuple.of(1.0f, Float.POSITIVE_INFINITY).max();  // returns Float.POSITIVE_INFINITY
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * assert pair._1 == 1.0f;
+     * assert pair._2 == 2.0f;
      * }</pre>
      *
-     * @param _1 the first float value
-     * @param _2 the second float value
-     * @return a new FloatTuple.FloatTuple2 containing the specified values
+     * @param _1 the first {@code float} value
+     * @param _2 the second {@code float} value
+     * @return a new tuple containing the specified values
      */
     public static FloatTuple2 of(final float _1, final float _2) {
         return new FloatTuple2(_1, _2);
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple3 containing three float values.
+     * Creates a new {@link FloatTuple3} containing three {@code float} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+     * assert triple._1 == 1.0f;
      * assert triple._3 == 3.0f;
-     * triple.sum();                                    // returns 6.0f
-     *
-     * // Median of three: middle value when sorted
-     * FloatTuple.of(30.0f, 10.0f, 20.0f).lowerMedian();    // returns 20.0f
-     *
-     * // Edge: NaN propagates through sum
-     * FloatTuple.of(1.0f, Float.NaN, 3.0f).sum();     // returns NaN (NaN propagates)
-     *
-     * // Edge: reversed triple
-     * assert FloatTuple.of(1.0f, 2.0f, 3.0f).reversed()._1 == 3.0f;
      * }</pre>
      *
-     * @param _1 the first float value
-     * @param _2 the second float value
-     * @param _3 the third float value
-     * @return a new FloatTuple.FloatTuple3 containing the specified values
+     * @param _1 the first {@code float} value
+     * @param _2 the second {@code float} value
+     * @param _3 the third {@code float} value
+     * @return a new tuple containing the specified values
      */
     public static FloatTuple3 of(final float _1, final float _2, final float _3) {
         return new FloatTuple3(_1, _2, _3);
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple4 containing four float values.
+     * Creates a new {@link FloatTuple4} containing four {@code float} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * FloatTuple.FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+     * assert tuple._1 == 1.0f;
      * assert tuple._4 == 4.0f;
-     * tuple.sum();                                     // returns 10.0f
-     *
-     * // Lower median of four (even count): lower middle value when sorted
-     * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).lowerMedian(); // returns 2.0f
-     *
-     * // Edge: all negative values
-     * FloatTuple.of(-4.0f, -1.0f, -3.0f, -2.0f).min(); // returns -4.0f
-     *
-     * // Edge: NaN propagates through average
-     * Double.isNaN(FloatTuple.of(1.0f, Float.NaN, 3.0f, 4.0f).average().getAsDouble()); // returns true
      * }</pre>
      *
-     * @param _1 the first float value
-     * @param _2 the second float value
-     * @param _3 the third float value
-     * @param _4 the fourth float value
-     * @return a new FloatTuple.FloatTuple4 containing the specified values
+     * @param _1 the first {@code float} value
+     * @param _2 the second {@code float} value
+     * @param _3 the third {@code float} value
+     * @param _4 the fourth {@code float} value
+     * @return a new tuple containing the specified values
      */
     public static FloatTuple4 of(final float _1, final float _2, final float _3, final float _4) {
         return new FloatTuple4(_1, _2, _3, _4);
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple5 containing five float values.
+     * Creates a new {@link FloatTuple5} containing five {@code float} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * FloatTuple.FloatTuple5 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-     * tuple.lowerMedian();                                  // returns 3.0f
-     * tuple.average();                                 // returns OptionalDouble.of(3.0)
-     *
-     * // Reverse produces a new tuple
-     * assert tuple.reversed()._1 == 5.0f;
-     *
-     * // Edge: NaN propagates through max
-     * Float.isNaN(FloatTuple.of(1.0f, 2.0f, Float.NaN, 4.0f, 5.0f).max()); // returns true
-     *
-     * // Edge: infinity - max is infinity
-     * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, Float.POSITIVE_INFINITY).max(); // returns Float.POSITIVE_INFINITY
+     * assert tuple._1 == 1.0f;
+     * assert tuple._5 == 5.0f;
      * }</pre>
      *
-     * @param _1 the first float value
-     * @param _2 the second float value
-     * @param _3 the third float value
-     * @param _4 the fourth float value
-     * @param _5 the fifth float value
-     * @return a new FloatTuple.FloatTuple5 containing the specified values
+     * @param _1 the first {@code float} value
+     * @param _2 the second {@code float} value
+     * @param _3 the third {@code float} value
+     * @param _4 the fourth {@code float} value
+     * @param _5 the fifth {@code float} value
+     * @return a new tuple containing the specified values
      */
     public static FloatTuple5 of(final float _1, final float _2, final float _3, final float _4, final float _5) {
         return new FloatTuple5(_1, _2, _3, _4, _5);
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple6 containing six float values.
+     * Creates a new {@link FloatTuple6} containing six {@code float} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * FloatTuple.FloatTuple6 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-     * tuple.sum();                                     // returns 21.0f
-     * tuple.average();                                 // returns OptionalDouble.of(3.5)
-     *
-     * // Lower median of six (even count): lower middle value when sorted
-     * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).lowerMedian();  // returns 3.0f
-     *
-     * // Edge: NaN in sum
-     * Float.isNaN(FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, Float.NaN).sum()); // returns true
-     *
-     * // Edge: contains check with a specific value
-     * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).contains(4.0f); // returns true
+     * assert tuple._1 == 1.0f;
+     * assert tuple._6 == 6.0f;
      * }</pre>
      *
-     * @param _1 the first float value
-     * @param _2 the second float value
-     * @param _3 the third float value
-     * @param _4 the fourth float value
-     * @param _5 the fifth float value
-     * @param _6 the sixth float value
-     * @return a new FloatTuple.FloatTuple6 containing the specified values
+     * @param _1 the first {@code float} value
+     * @param _2 the second {@code float} value
+     * @param _3 the third {@code float} value
+     * @param _4 the fourth {@code float} value
+     * @param _5 the fifth {@code float} value
+     * @param _6 the sixth {@code float} value
+     * @return a new tuple containing the specified values
      */
     public static FloatTuple6 of(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6) {
         return new FloatTuple6(_1, _2, _3, _4, _5, _6);
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple7 containing seven float values.
+     * Creates a new {@link FloatTuple7} containing seven {@code float} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * FloatTuple.FloatTuple7 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-     * tuple.lowerMedian();                                  // returns 4.0f
-     * tuple.sum();                                     // returns 28.0f
-     *
-     * // Reverse produces a new tuple with elements in opposite order
-     * FloatTuple.FloatTuple7 reversed = tuple.reversed();
-     * assert reversed._1 == 7.0f;
-     * assert reversed._7 == 1.0f;
-     *
-     * // Edge: NaN propagates through min
-     * Float.isNaN(FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, Float.NaN).min()); // returns true
-     *
-     * // Edge: negative infinity is the minimum
-     * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, Float.NEGATIVE_INFINITY).min(); // returns Float.NEGATIVE_INFINITY
+     * assert tuple._1 == 1.0f;
+     * assert tuple._7 == 7.0f;
      * }</pre>
      *
-     * @param _1 the first float value
-     * @param _2 the second float value
-     * @param _3 the third float value
-     * @param _4 the fourth float value
-     * @param _5 the fifth float value
-     * @param _6 the sixth float value
-     * @param _7 the seventh float value
-     * @return a new FloatTuple.FloatTuple7 containing the specified values
+     * @param _1 the first {@code float} value
+     * @param _2 the second {@code float} value
+     * @param _3 the third {@code float} value
+     * @param _4 the fourth {@code float} value
+     * @param _5 the fifth {@code float} value
+     * @param _6 the sixth {@code float} value
+     * @param _7 the seventh {@code float} value
+     * @return a new tuple containing the specified values
      */
     public static FloatTuple7 of(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7) {
         return new FloatTuple7(_1, _2, _3, _4, _5, _6, _7);
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple8 containing eight float values.
+     * Creates a new {@link FloatTuple8} containing eight {@code float} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * FloatTuple.FloatTuple8 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-     * assert tuple.toArray().length == 8;
-     * tuple.sum();                                     // returns 36.0f
-     *
-     * // Lower median of eight (even count): lower middle value when sorted
-     * tuple.lowerMedian();                                  // returns 4.0f
-     *
-     * // Edge: contains check
-     * tuple.contains(8.0f);                            // returns true
-     * tuple.contains(9.0f);                            // returns false
-     *
-     * // Edge: NaN element - average produces NaN
-     * Double.isNaN(FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, Float.NaN).average().getAsDouble()); // returns true
+     * assert tuple._1 == 1.0f;
+     * assert tuple._8 == 8.0f;
      * }</pre>
      *
-     * @param _1 the first float value
-     * @param _2 the second float value
-     * @param _3 the third float value
-     * @param _4 the fourth float value
-     * @param _5 the fifth float value
-     * @param _6 the sixth float value
-     * @param _7 the seventh float value
-     * @param _8 the eighth float value
-     * @return a new FloatTuple.FloatTuple8 containing the specified values
+     * @param _1 the first {@code float} value
+     * @param _2 the second {@code float} value
+     * @param _3 the third {@code float} value
+     * @param _4 the fourth {@code float} value
+     * @param _5 the fifth {@code float} value
+     * @param _6 the sixth {@code float} value
+     * @param _7 the seventh {@code float} value
+     * @param _8 the eighth {@code float} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for eight {@code float} values.
      */
     @Deprecated
@@ -370,36 +289,25 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * Creates a FloatTuple.FloatTuple9 containing nine float values.
+     * Creates a new {@link FloatTuple9} containing nine {@code float} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * FloatTuple.FloatTuple9 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-     * tuple.sum();                                     // returns 45.0f
-     * tuple.lowerMedian();                                  // returns 5.0f
-     *
-     * // Reverse produces a new tuple with elements in opposite order
-     * FloatTuple.FloatTuple9 reversed = tuple.reversed();
-     * assert reversed._1 == 9.0f;
-     * assert reversed._9 == 1.0f;
-     *
-     * // Edge: NaN propagates through sum
-     * Float.isNaN(FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, Float.NaN, 6.0f, 7.0f, 8.0f, 9.0f).sum()); // returns true
-     *
-     * // Edge: infinity - max is infinity
-     * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, Float.POSITIVE_INFINITY).max(); // returns Float.POSITIVE_INFINITY
+     * assert tuple._1 == 1.0f;
+     * assert tuple._9 == 9.0f;
      * }</pre>
      *
-     * @param _1 the first float value
-     * @param _2 the second float value
-     * @param _3 the third float value
-     * @param _4 the fourth float value
-     * @param _5 the fifth float value
-     * @param _6 the sixth float value
-     * @param _7 the seventh float value
-     * @param _8 the eighth float value
-     * @param _9 the ninth float value
-     * @return a new FloatTuple.FloatTuple9 containing the specified values
+     * @param _1 the first {@code float} value
+     * @param _2 the second {@code float} value
+     * @param _3 the third {@code float} value
+     * @param _4 the fourth {@code float} value
+     * @param _5 the fifth {@code float} value
+     * @param _6 the sixth {@code float} value
+     * @param _7 the seventh {@code float} value
+     * @param _8 the eighth {@code float} value
+     * @param _9 the ninth {@code float} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for nine {@code float} values.
      */
     @Deprecated
@@ -410,8 +318,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
 
     /**
      * Copies up to nine values into a tuple whose arity is determined by the array length.
-     * A null or empty array yields the shared empty tuple. Later writes to the array do
-     * not change the tuple.
+     * A {@code null} or empty array yields the shared empty tuple. Subsequent changes to the
+     * array leave the tuple unchanged.
      *
      * <p>Because the arity depends on the array length at runtime, this method returns
      * {@code FloatTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
@@ -428,7 +336,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * FloatTuple.from(new float[10]);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param values the values in encounter order, or {@code null} for an empty tuple
+     * @param values the values in array order, or {@code null} for an empty tuple
      * @return the tuple of the corresponding arity
      * @throws IllegalArgumentException if the array has more than nine elements
      * @deprecated Prefer the {@code of(...)} overloads when the arity is known.
@@ -453,105 +361,72 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * Returns the smallest element using {@link Math#min(float, float)}.
-     * Any {@code NaN} produces {@code NaN}, and {@code -0.0f} sorts before {@code +0.0f}.
+     * Returns the smallest element in this tuple.
+     * As in {@link Math#min(float, float)}, any {@code NaN} produces {@code NaN},
+     * and negative zero is less than positive zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(3.0f, 1.0f, 2.0f).min();          // returns 1.0f
-     * FloatTuple.of(2.5f, 1.5f).min();                // returns 1.5f
-     *
-     * // Edge: NaN propagates - any NaN element makes result NaN
-     * Float.isNaN(FloatTuple.of(1.0f, Float.NaN).min());           // returns true
-     *
-     * // Edge: negative infinity is the minimum
-     * FloatTuple.of(0.0f, Float.NEGATIVE_INFINITY).min();           // returns Float.NEGATIVE_INFINITY
-     *
-     * // Edge: empty tuple throws NoSuchElementException
-     * FloatTuple.of().min();                        // throws NoSuchElementException
+     * FloatTuple.of(3.0f, 1.0f, 2.0f).min();   // returns 1.0f
+     * FloatTuple.of(1.0f, Float.NaN).min();    // returns Float.NaN
+     * FloatTuple.of().min();                   // throws NoSuchElementException
      * }</pre>
      *
-     * @return the minimum float value in this tuple
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the smallest element
+     * @throws NoSuchElementException if this tuple is empty
      * @see #max()
      * @see #median()
      * @see #lowerMedian()
-     * @see Math#min(float, float)
      */
     public abstract float min() throws NoSuchElementException;
 
     /**
-     * Returns the largest element using {@link Math#max(float, float)}.
-     * Any {@code NaN} produces {@code NaN}, and {@code +0.0f} sorts after {@code -0.0f}.
+     * Returns the largest element in this tuple.
+     * As in {@link Math#max(float, float)}, any {@code NaN} produces {@code NaN},
+     * and negative zero is less than positive zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(3.0f, 1.0f, 2.0f).max();          // returns 3.0f
-     * FloatTuple.of(1.5f, 2.5f).max();                // returns 2.5f
-     *
-     * // Edge: NaN propagates - any NaN element makes result NaN
-     * Float.isNaN(FloatTuple.of(1.0f, Float.NaN).max());           // returns true
-     *
-     * // Edge: positive infinity is the maximum
-     * FloatTuple.of(1.0f, Float.POSITIVE_INFINITY).max();           // returns Float.POSITIVE_INFINITY
-     *
-     * // Edge: empty tuple throws NoSuchElementException
-     * FloatTuple.of().max();                        // throws NoSuchElementException
+     * FloatTuple.of(3.0f, 1.0f, 2.0f).max();   // returns 3.0f
+     * FloatTuple.of(1.0f, Float.NaN).max();    // returns Float.NaN
+     * FloatTuple.of().max();                   // throws NoSuchElementException
      * }</pre>
      *
-     * @return the maximum float value in this tuple
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the largest element
+     * @throws NoSuchElementException if this tuple is empty
      * @see #min()
      * @see #median()
      * @see #lowerMedian()
-     * @see Math#max(float, float)
      */
     public abstract float max() throws NoSuchElementException;
 
     /**
-     * Returns the sum of all float values in this tuple.
-     * <p>
-     * For an empty tuple, returns {@code 0.0f}. A single-element tuple returns {@code _1} directly,
-     * preserving {@code -0.0f}. If any element is {@code NaN},
-     * the result is {@code NaN}. Infinities follow standard IEEE-754 addition rules
-     * (e.g. {@code +INF + -INF} produces {@code NaN}).
-     * </p>
-     * <p>
-     * For arities two and above, the result matches {@link N#sum(float...)}. Pairs can use direct
-     * {@code float} addition starting at positive zero. Longer tuples use compensated (Kahan-Babuska /
-     * Neumaier) summation in {@code double} precision and narrow the total to {@code float}.
-     * This can differ from plain left-to-right {@code float} addition such as
-     * {@code _1 + _2 + ...} and generally reduces rounding error: {@code FloatTuple.of(1.0f, 1.0E38f, -1.0E38f).sum()}
-     * is {@code 1.0f}, whereas {@code 1.0f + 1.0E38f + -1.0E38f} is {@code 0.0f}.
-     * Narrowing the compensated {@code double} total to {@code float} is a second rounding, so even without
-     * cancellation the result is not always the correctly rounded {@code float} sum:
-     * {@code FloatTuple.of(1.0f, 0x1p-24f, 0x1p-60f).sum()} is {@code 1.0f}, although the exact total rounds to
-     * {@code 1.0000001f}.
-     * A finite double total can exceed {@link Float#MAX_VALUE} in magnitude and still round
-     * back to the largest finite float of the same sign. At half an ulp beyond that limit
-     * ({@code Float.MAX_VALUE + 0x1p103d} in magnitude) or farther, it rounds to infinity.
-     * For example, {@code FloatTuple.of(Float.MAX_VALUE, Float.MAX_VALUE).sum()} is {@code Infinity}.
-     * The sign of a zero result is not preserved at arity two or above:
-     * {@code FloatTuple.of(-0.0f, -0.0f).sum()} is {@code +0.0f}, whereas plain IEEE-754 addition of two
-     * negative zeros yields {@code -0.0f}.
-     * </p>
+     * Returns the sum of the elements as a {@code float}.
+     * A single element retains its sign, including {@code -0.0f}. For two or more elements,
+     * summation starts at positive zero and matches {@link N#sum(float...)}. A tuple of two
+     * negative zeros therefore sums to positive zero.
+     *
+     * <p>Pairs use direct addition. For three or more elements, {@link #sumToDouble()} uses
+     * compensated summation and the result is rounded to {@code float}. Compensation reduces
+     * rounding error, but the order of the elements can affect the result. Rounding twice can
+     * also affect the last bit. For example, {@code FloatTuple.of(1.0f, 0x1p-24f, 0x1p-60f).sum()}
+     * returns {@code 1.0f}, though the exact sum rounds to {@code 1.0000001f}.</p>
+     *
+     * <p>A finite total at least half an ulp beyond {@link Float#MAX_VALUE} in magnitude
+     * rounds to infinity of the corresponding sign. A smaller excess rounds to the largest
+     * finite value of that sign. A {@code NaN} or infinities of both signs yield {@code NaN}.
+     * Otherwise an infinite element determines the sign of the infinite sum.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(1.0f, 2.0f, 3.0f).sum();          // returns 6.0f
-     * FloatTuple.of(1.5f, 2.5f).sum();                // returns 4.0f
-     *
-     * // Edge: empty tuple returns 0.0f (no exception)
-     * FloatTuple.of().sum();            // returns 0.0f
-     *
-     * // Edge: NaN propagates through sum
-     * Float.isNaN(FloatTuple.of(1.0f, Float.NaN).sum());           // returns true
-     *
-     * // Edge: infinity
-     * FloatTuple.of(1.0f, Float.POSITIVE_INFINITY).sum();          // returns Float.POSITIVE_INFINITY
+     * FloatTuple.of(1.0f, 2.0f, 3.0f).sum();                   // returns 6.0f
+     * FloatTuple.of().sum();                                   // returns 0.0f
+     * FloatTuple.of(1.0f, 1.0E38f, -1.0E38f).sum();            // returns 1.0f
+     * FloatTuple.of(Float.MAX_VALUE, Float.MAX_VALUE).sum();   // returns Float.POSITIVE_INFINITY
+     * FloatTuple.of(1.0f, Float.NaN).sum();                    // returns Float.NaN
      * }</pre>
      *
-     * @return the sum of all float values in this tuple, or {@code 0.0f} if empty
+     * @return the sum, or {@code 0.0f} if this tuple is empty
      * @see #sumToDouble()
      * @see #average()
      */
@@ -570,8 +445,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(16_777_216f, 1f).sumToDouble();   // returns 16777217.0
-     * FloatTuple.of(16_777_216f, 1f).sum();           // returns 16777216.0f
+     * FloatTuple.of(16_777_216f, 1f).sumToDouble();                    // returns 16777217.0
+     * FloatTuple.of(16_777_216f, 1f).sum();                            // returns 16777216.0f
      * FloatTuple.of(Float.MAX_VALUE, Float.MAX_VALUE).sumToDouble();   // returns 6.805646932770577E38
      * }</pre>
      *
@@ -583,154 +458,100 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     public abstract double sumToDouble();
 
     /**
-     * Returns the arithmetic mean of all float values in this tuple.
-     * <p>
-     * The computation uses {@code double} precision, and the returned {@code OptionalDouble} is empty
-     * if this tuple has no elements. A single-element tuple widens {@code _1} directly, preserving
-     * {@code -0.0}. If any element is {@code NaN}, the mean is {@code NaN}.
-     * Infinities follow standard IEEE-754 rules.
-     * </p>
-     * <p>
-     * Widening each {@code float} to {@code double} preserves its actual binary value, not the decimal
-     * spelling used to create it. For example, {@code FloatTuple.of(0.1f).average().getAsDouble()}
-     * is {@code 0.10000000149011612}, not {@code 0.1d}. The result is not narrowed back to {@code float}.
-     * </p>
-     * <p>
-     * Unlike {@link #sum()}, the mean is not reported as infinity merely because the total exceeds the
-     * {@code float} range: {@code FloatTuple.of(Float.MAX_VALUE, Float.MAX_VALUE)} has a {@code sum()} of
-     * {@code Infinity} but its {@code average()} contains {@code 3.4028234663852886E38}. As with {@code sum()},
-     * the sign of a zero result is not preserved at arity two or above.
-     * The mean divides {@link #sumToDouble()} by the number of elements, as
-     * {@link N#average(float...)} does. For example, {@code FloatTuple.of(1.0f, 1.0E38f, -1.0E38f).average()}
-     * contains {@code 0.3333333333333333}.
-     * </p>
+     * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+     * A single element is converted directly to {@code double}, preserving negative zero
+     * and the exact binary value of the {@code float}. For example, the mean of a single
+     * {@code 0.1f} is {@code 0.10000000149011612}.
+     *
+     * <p>For two or more elements, the mean is {@link #sumToDouble()} divided by the arity,
+     * as in {@link N#average(float...)}. A finite input always gives a finite mean, even if
+     * {@link #sum()} overflows. Averaging two or more negative zeros gives positive zero.</p>
+     *
+     * <p>A {@code NaN} or infinities of both signs yield {@code NaN}. Otherwise an infinite
+     * element determines the sign of the infinite mean.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(1.0f, 2.0f, 3.0f).average();      // returns OptionalDouble.of(2.0)
-     * FloatTuple.of(1.0f, 2.0f).average();            // returns OptionalDouble.of(1.5)
-     *
-     * // Edge: empty tuple returns an empty OptionalDouble
-     * FloatTuple.of().average();        // returns OptionalDouble.empty()
-     *
-     * // Edge: NaN propagates - result is Double NaN
-     * Double.isNaN(FloatTuple.of(1.0f, Float.NaN).average().getAsDouble());      // returns true
-     *
-     * // Edge: infinity
-     * FloatTuple.of(1.0f, Float.POSITIVE_INFINITY).average();      // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+     * FloatTuple.of(1.0f, 2.0f).average().getAsDouble();   // returns 1.5
+     * FloatTuple.of().average().isEmpty();                 // returns true
+     * var tuple = FloatTuple.of(Float.MAX_VALUE, Float.MAX_VALUE);
+         * tuple.average().getAsDouble();                            // returns (double) Float.MAX_VALUE
+     * FloatTuple.of(1.0f, Float.NaN).average().getAsDouble();   // returns Double.NaN
      * }</pre>
      *
-     * @return the average of all float values in this tuple as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if this tuple is empty
+     * @return the arithmetic mean, or {@link OptionalDouble#empty()} if this tuple is empty
      * @see #sum()
      * @see #sumToDouble()
      */
     public abstract OptionalDouble average();
 
     /**
-     * Returns the conventional statistical median of this tuple as a {@code double}.
-     * <p>
-     * Elements are ordered with {@link Float#compare(float, float)} semantics ({@code NaN} largest;
-     * {@code -0.0f} less than {@code +0.0f}). For an odd arity, this is the middle value when sorted.
-     * For an even arity, this is the arithmetic mean of the two middle values. That differs from
-     * {@link #lowerMedian()}, which returns a {@code float} and, for even arities, only the lower
-     * middle element.
-     * </p>
-     * <p>
-     * Both middle values are widened to {@code double} before addition, so the midpoint of
+     * Returns the statistical median as a {@code double}.
+     * For odd arities, the result is the middle element in sorted order. For even arities,
+     * the result is the arithmetic mean of the two middle elements. Use {@link #lowerMedian()}
+     * to select the lower of those elements.
+     *
+     * <p>Ordering follows {@link Float#compare(float, float)}. Negative zero precedes positive zero,
+     * and all NaNs sort after positive infinity.</p>
+     *
+     * <p>Both middle values are widened to {@code double} before addition, so the midpoint of
      * two finite floats cannot overflow. A pair of negative zeros has a negative-zero midpoint.
-     * Opposite infinities in the middle yield {@code NaN} even if the tuple contains
-     * no {@code NaN}. Input {@code NaN} values count toward the arity and sort last. They yield
-     * a {@code NaN} median if one occupies a middle position. {@link #min()} and {@link #max()}
-     * propagate any {@code NaN}.
-     * </p>
+     * The result is
+     * {@code NaN} if a middle value is {@code NaN} or the two middle values are opposite
+     * infinities. Both {@link #min()} and {@link #max()} propagate any {@code NaN}.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple3 t3 = FloatTuple.of(30.0f, 10.0f, 20.0f);
-     * double median = t3.median();   // 20.0
-     *
-     * FloatTuple.FloatTuple4 t4 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-     * double evenMedian = t4.median();   // 2.5 (mean of 2.0f and 3.0f)
-     *
-     * FloatTuple.FloatTuple2 pair = FloatTuple.of(10.0f, 30.0f);
-     * double pairMedian = pair.median();   // 20.0
-     *
-     * FloatTuple.FloatTuple1 single = FloatTuple.of(7.0f);
-     * double singleMedian = single.median();   // 7.0
-     *
-     * FloatTuple<?> empty = FloatTuple.of();
-     * // empty.median();   // throws NoSuchElementException
+     * FloatTuple.of(3.0f, 1.0f, 2.0f).median();         // returns 2.0
+     * FloatTuple.of(4.0f, 1.0f, 3.0f, 2.0f).median();   // returns 2.5
+     * FloatTuple.of(1.0f, Float.NaN, 2.0f).median();    // returns 2.0
+     * FloatTuple.of().median();                         // throws NoSuchElementException
      * }</pre>
      *
-     * @return the statistical median as a {@code double}
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the statistical median
+     * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
+     * @see #average()
      */
     public abstract double median() throws NoSuchElementException;
 
     /**
-     * Returns the lower median of this tuple as a {@code float}.
-     * <p>
-     * Ordering uses {@link Float#compare(float, float)} ({@code NaN} largest; {@code -0.0f} less than
-     * {@code +0.0f}). For an odd arity, this is the middle value when sorted. For an even arity, this is
-     * the lower of the two middle values (not their average). Prefer {@link #median()} for the
-     * conventional statistical median as a {@code double}.
-     * </p>
+     * Returns the lower median as a {@code float}.
+     * For odd arities, the result is the middle element in sorted order. For even arities,
+     * the result is the lower of the two middle elements. Use {@link #median()} for their mean.
+     *
+     * <p>Ordering follows {@link Float#compare(float, float)}. Negative zero precedes positive zero,
+     * and all NaNs sort after positive infinity.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Odd number of elements - returns middle value in sorted order
-     * FloatTuple.FloatTuple3 tuple3 = FloatTuple.of(30.0f, 10.0f, 20.0f);
-     * float median = tuple3.lowerMedian();   // 20.0f (sorted: 10.0f, 20.0f, 30.0f)
-     *
-     * // Even number of elements - returns lower middle value
-     * FloatTuple.FloatTuple4 tuple4 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-     * float median2 = tuple4.lowerMedian();   // 2.0f
-     *
-     * // NaN sorts as the largest value (Float.compare semantics)
-     * FloatTuple.FloatTuple3 nanTuple = FloatTuple.of(1.0f, Float.NaN, 2.0f);
-     * float medNaN = nanTuple.lowerMedian();   // 2.0f
-     *
-     * // Empty tuple throws NoSuchElementException
-     * FloatTuple<?> empty = FloatTuple.of();
-     * // empty.lowerMedian();   // throws NoSuchElementException
+     * FloatTuple.of(3.0f, 1.0f, 2.0f).lowerMedian();         // returns 2.0f
+     * FloatTuple.of(4.0f, 1.0f, 3.0f, 2.0f).lowerMedian();   // returns 2.0f
+     * FloatTuple.of(1.0f, Float.NaN, 2.0f).lowerMedian();    // returns 2.0f
+     * FloatTuple.of().lowerMedian();                         // throws NoSuchElementException
      * }</pre>
      *
-     * @return the lower-median element (middle when sorted for odd arity; lower-middle for even arity)
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the lower median
+     * @throws NoSuchElementException if this tuple is empty
+     * @see #median()
      * @see #min()
      * @see #max()
-     * @see #median()
      * @see N#lowerMedian(float...)
      */
     public abstract float lowerMedian() throws NoSuchElementException;
 
     /**
-     * Returns a tuple with the elements in reverse order.
-     * <p>
-     * Empty and single-element tuples return themselves. Larger tuples return a new instance
-     * without changing the original. For example, a tuple
-     * (1.0f, 2.0f, 3.0f) becomes (3.0f, 2.0f, 1.0f) when reversed.
-     * </p>
+     * Returns a tuple of the same type and arity with the elements in reverse order.
+     * Empty and single-element tuples return themselves. Larger tuples return a new instance.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.FloatTuple3 t = FloatTuple.of(1.0f, 2.0f, 3.0f);
-     * FloatTuple.FloatTuple3 r = t.reversed();
-     * assert r._1 == 3.0f;
-     * assert r._3 == 1.0f;
-     *
-     * // Original is unchanged
-     * assert t._1 == 1.0f;
-     *
-     * // Edge: single-element tuple reversed is the same element
-     * assert FloatTuple.of(5.0f).reversed()._1 == 5.0f;
-     *
-     * // Edge: empty tuple reverses to itself
-     * FloatTuple.of().reversed().arity(); // returns 0
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * pair.reversed().equals(FloatTuple.of(2.0f, 1.0f));   // returns true
+     * pair.reversed().reversed().equals(pair);             // returns true
      * }</pre>
      *
-     * @return a tuple of the same arity with the elements in reverse order
+     * @return the reversed tuple
      */
     @Override
     public abstract TP reversed();
@@ -738,50 +559,37 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     /**
      * Tests whether any element equals {@code value}. An empty tuple returns {@code false}.
      * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
-     * and {@code -0.0f} is distinct from {@code +0.0f}.
+     * and negative zero is distinct from positive zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(1.0f, 2.0f, 3.0f).contains(2.0f);  // returns true
-     * FloatTuple.of(1.0f, 2.0f, 3.0f).contains(5.0f);  // returns false
-     *
-     * // Edge: NaN is found when NaN is present (Float.compare semantics: NaN == NaN)
-     * FloatTuple.of(1.0f, Float.NaN).contains(Float.NaN);          // returns true
-     *
-     * // Edge: empty tuple never contains any value
-     * FloatTuple.of().contains(0.0f);               // returns false
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * pair.contains(1.0f);                            // returns true
+     * pair.contains(10.0f);                           // returns false
+     * FloatTuple.of().contains(1.0f);                 // returns false
+     * FloatTuple.of(Float.NaN).contains(Float.NaN);   // returns true
+     * FloatTuple.of(-0.0f).contains(0.0f);            // returns false
      * }</pre>
      *
-     * @param value the float value to search for
-     * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+     * @param value the value to search for
+     * @return {@code true} if an element equals {@code value}, otherwise {@code false}
      * @see Float#compare(float, float)
      */
     public abstract boolean contains(float value);
 
     /**
-     * Returns a new array of length {@link #arity()} in tuple order.
-     * Changes to the returned array do not affect this tuple.
+     * Returns a new array of length {@link #arity()} in tuple order. Changing the array
+     * leaves this tuple unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * float[] a = FloatTuple.of(1.0f, 2.0f, 3.0f).toArray();
-     * assert a.length == 3;
-     * assert a[0] == 1.0f;
-     *
-     * // Mutating the returned array does not affect the tuple
-     * FloatTuple.FloatTuple2 t = FloatTuple.of(1.0f, 2.0f);
-     * float[] copy = t.toArray();
-     * copy[0] = 99.0f;
-     * assert t._1 == 1.0f;
-     *
-     * // Edge: empty tuple returns a zero-length array (not null)
-     * assert FloatTuple.of().toArray().length == 0;
-     *
-     * // Edge: single element
-     * assert Float.isNaN(FloatTuple.of(Float.NaN).toArray()[0]); // NaN element is preserved
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * float[] values = pair.toArray();
+     * values[0] = 2.0f;
+     * assert pair._1 == 1.0f;
      * }</pre>
      *
-     * @return a new float array containing all tuple elements
+     * @return a new array containing the elements in tuple order
      * @see #toList()
      * @see #stream()
      */
@@ -793,24 +601,13 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatList list = FloatTuple.of(1.0f, 2.0f, 3.0f).toList();
-     * list.size();                                     // returns 3
-     * list.get(0);                                     // returns 1.0f
-     *
-     * // Mutating the returned list does not affect the tuple
-     * FloatTuple.FloatTuple2 t = FloatTuple.of(1.5f, 2.5f);
-     * FloatList l = t.toList();
-     * l.add(4.0f);                                    // modifies the copy, not the tuple
-     * t.arity();                                      // still returns 2
-     *
-     * // Edge: empty tuple returns an empty list (not null)
-     * FloatTuple.of().toList().size(); // returns 0
-     *
-     * // Edge: NaN element is preserved in the list
-     * Float.isNaN(FloatTuple.of(Float.NaN).toList().get(0));        // returns true
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * FloatList values = pair.toList();
+     * values.add(3.0f);   // adds a third element to the list
+     * assert values.size() == 3 && pair.arity() == 2;
      * }</pre>
      *
-     * @return a new FloatList containing all tuple elements
+     * @return a new mutable list containing the elements in tuple order
      * @see #toArray()
      * @see #stream()
      */
@@ -819,126 +616,100 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * Invokes {@code action} once per element in tuple order. If the action throws, the exception
-     * propagates immediately and no remaining elements are visited. An empty tuple still checks
-     * for a {@code null} action but never invokes it.
+     * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+     * If the action throws, the exception propagates immediately and iteration stops.
+     * An empty tuple checks for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Collect elements into a list in encounter order
-     * FloatList collected = FloatList.of();
-     * FloatTuple.of(1.0f, 2.0f, 3.0f).forEach(collected::add); // adds each value to collected
-     * collected.size();                                        // returns 3
-     * collected.get(0);                                        // returns 1.0f
-     *
-     * // Action receives elements left-to-right
-     * FloatTuple.of(1.5f, 2.5f).forEach(f -> System.out.print(f + " ")); // prints "1.5 2.5 "
-     *
-     * // Edge: empty tuple - action is never invoked
-     * FloatList empty = FloatList.of();
-     * FloatTuple.of().forEach(empty::add); // action not invoked (empty tuple)
-     * empty.size();                                      // returns 0
-     *
-     * // Edge: NaN element is passed to the action as-is
-     * FloatList nanList = FloatList.of();
-     * FloatTuple.of(Float.NaN).forEach(nanList::add); // adds the NaN element to nanList
-     * Float.isNaN(nanList.get(0));                    // returns true
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * FloatList seen = new FloatList();
+     * pair.forEach(seen::add);         // visits the elements in order
+     * seen.equals(pair.toList());      // returns true
+     * FloatTuple.of().forEach(null);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param <E> the type of exception that may be thrown by the action
-     * @param action the action to be performed for each element; must not be {@code null}
+     * @param <E> the type of exception the action may throw
+     * @param action the non-null action to invoke for each element
      * @throws IllegalArgumentException if {@code action} is {@code null}
-     * @throws E if {@code action} throws while processing a tuple element
+     * @throws E if the action throws an exception
      * @see #stream()
+     * @see #accept(Throwables.Consumer)
      */
     public abstract <E extends Exception> void forEach(Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a fresh sequential {@link FloatStream} in tuple order. Each call creates an
-     * independent stream, including after a previous stream has been consumed.
+     * Returns a sequential {@link FloatStream} in tuple order.
+     * Each call returns an independent stream.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(1.0f, 2.0f, 3.0f).stream().sum();                   // returns 6.0
-     * FloatTuple.of(1.5f, 2.5f).stream().filter(f -> f > 2.0f).count(); // returns 1
-     *
-     * // Edge: empty tuple produces an empty stream
-     * FloatTuple.of().stream().count();             // returns 0
-     *
-     * // Edge: NaN element is streamed as-is
-     * FloatTuple.of(Float.NaN).stream().count();                    // returns 1
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * pair.stream().count();              // returns 2L
+     * FloatTuple.of().stream().count();   // returns 0L
      * }</pre>
      *
-     * @return a FloatStream containing all tuple elements
+     * @return a sequential stream of elements in tuple order
      * @see #toArray()
      * @see #toList()
+     * @see #forEach(Throwables.FloatConsumer)
      */
     public FloatStream stream() {
         return FloatStream.of(toArray());
     }
 
     /**
-     * Returns a content-based hash code consistent with {@link #equals(Object)}.
-     * Element hashes use {@link Float#hashCode(float)} so all NaNs hash alike and
-     * the two signed zeros have different element hashes.
+     * Returns a hash code based on the elements in tuple order.
+     * Element hashes are derived from {@link Float#hashCode(float)}.
+     * All NaNs hash alike, and the two signed zeros have distinct element hashes. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Equal tuples have equal hash codes
-     * assert FloatTuple.of(1.0f, 2.0f).hashCode() == FloatTuple.of(1.0f, 2.0f).hashCode(); // passes
-     *
-     * // Edge: NaN hashes to a canonical non-zero value
-     * assert FloatTuple.of(Float.NaN).hashCode() == FloatTuple.of(Float.NaN).hashCode(); // passes
-     *
-     * // Edge: empty tuple has a stable hash code
-     * assert FloatTuple.of().hashCode() == FloatTuple.of().hashCode(); // passes
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * assert pair.hashCode() == FloatTuple.of(1.0f, 2.0f).hashCode();
+     * FloatTuple.of().hashCode();   // returns 1
+     * assert FloatTuple.of(Float.NaN).hashCode() == FloatTuple.of(-Float.NaN).hashCode();
      * }</pre>
      *
-     * @return a hash code value for this tuple
+     * @return a hash code consistent with {@link #equals(Object)}
      * @see #equals(Object)
      */
     @Override
     public abstract int hashCode();
 
     /**
-     * Returns whether {@code obj} is a {@code FloatTuple} of the same arity with equal
-     * elements in the same order. Tuples of different primitive types are distinct.
-     * As in {@link Float#compare(float, float)}, all NaNs compare equal and
-     * {@code -0.0f} differs from {@code +0.0f}.
+     * Tests whether {@code obj} is a {@code FloatTuple} with the same arity and equal elements in the same order.
+     * Tuples of different primitive types are distinct.
+     * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Same arity and same element values
-     * FloatTuple.of(1.0f, 2.0f).equals(FloatTuple.of(1.0f, 2.0f));   // returns true
-     *
-     * // Different element order - not equal
-     * FloatTuple.of(1.0f, 2.0f).equals(FloatTuple.of(2.0f, 1.0f));   // returns false
-     *
-     * // Edge: different arity - never equal even if elements overlap
-     * FloatTuple.of(1.0f).equals(FloatTuple.of(1.0f, 0.0f));          // returns false
-     *
-     * // Edge: NaN is equal to NaN (Float.compare semantics)
-     * FloatTuple.of(Float.NaN).equals(FloatTuple.of(Float.NaN));       // returns true
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * pair.equals(FloatTuple.of(1.0f, 2.0f));             // returns true
+     * pair.equals(FloatTuple.of());                       // returns false
+     * pair.equals(FloatTuple.of(2.0f, 1.0f));             // returns false
+     * pair.equals(null);                                  // returns false
+     * FloatTuple.of(-0.0f).equals(FloatTuple.of(0.0f));   // returns false
      * }</pre>
      *
-     * @param obj the object to be compared for equality with this tuple
-     * @return {@code true} if the specified object is equal to this tuple, {@code false} otherwise
+     * @param obj the object to compare with this tuple
+     * @return {@code true} if the tuples are equal, otherwise {@code false}
      * @see #hashCode()
      */
     @Override
     public abstract boolean equals(Object obj);
 
     /**
-     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
-     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
+     * An empty tuple is formatted as {@code "()"}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(1.0f, 2.0f, 3.0f).toString();   // returns "(1.0, 2.0, 3.0)"
-     * FloatTuple.of().toString();   // returns "()"
+     * FloatTuple.of(1.0f, 2.0f).toString();   // returns "(1.0, 2.0)"
+     * FloatTuple.of().toString();             // returns "()"
      * }</pre>
      *
-     * @return a string representation of this tuple
+     * @return the string representation of this tuple
      */
     @Override
     public abstract String toString();
@@ -1039,19 +810,24 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      */
     public static final class FloatTuple0 extends FloatTuple<FloatTuple0> {
 
-        /** The shared empty float tuple. */
+        /** The shared empty {@code float} tuple. */
         private static final FloatTuple0 EMPTY = new FloatTuple0();
 
         /**
-         * Package-private constructor for internal use.
+         * Constructs an empty tuple.
          */
         FloatTuple0() {
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 0.
+         * Returns the number of elements in this tuple, which is always {@code 0}.
          *
-         * @return 0
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().arity();   // returns 0
+         * }</pre>
+         *
+         * @return {@code 0}
          */
         @Override
         public int arity() {
@@ -1059,11 +835,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().min();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #max()
          */
         @Override
         public float min() throws NoSuchElementException {
@@ -1071,11 +852,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().max();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #min()
          */
         @Override
         public float max() throws NoSuchElementException {
@@ -1083,10 +869,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all elements in this tuple.
-         * For an empty tuple, the sum is {@code 0.0f}.
+         * Returns {@code 0.0f} because this tuple has no elements.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().sum();   // returns 0.0f
+         * }</pre>
          *
          * @return {@code 0.0f}
+         * @see #average()
          */
         @Override
         public float sum() {
@@ -1102,10 +893,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all elements in this tuple.
-         * Since this tuple is empty, this method always returns an empty {@code OptionalDouble}.
+         * Returns an empty {@link OptionalDouble} because this tuple has no elements.
          *
-         * @return an empty {@code OptionalDouble}
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().average().isEmpty();   // returns true
+         * }</pre>
+         *
+         * @return {@link OptionalDouble#empty()}
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -1113,11 +909,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this tuple as a {@code double}.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().median();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #lowerMedian()
          */
         @Override
         public double median() throws NoSuchElementException {
@@ -1125,11 +926,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().lowerMedian();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #median()
          */
         @Override
         public float lowerMedian() throws NoSuchElementException {
@@ -1137,10 +943,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns this empty tuple instance.
-         * Since this tuple has no elements, reversing has no effect.
+         * Returns this tuple because it has no elements.
          *
-         * @return this {@code FloatTuple0} instance
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.FloatTuple0 empty = FloatTuple.of();
+         * assert empty.reversed() == empty;
+         * }</pre>
+         *
+         * @return {@code this}
          */
         @Override
         public FloatTuple0 reversed() {
@@ -1148,11 +959,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Since this tuple is empty, this method always returns {@code false}.
+         * Returns {@code false} because this tuple has no elements.
          *
-         * @param value the float value to search for
-         * @return {@code false} always, because the tuple is empty
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().contains(1.0f);   // returns false
+         * }</pre>
+         *
+         * @param value the value to search for
+         * @return {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -1208,7 +1023,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this empty tuple.
+         * Returns the string {@code "()"} for this empty tuple.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().toString();   // returns "()"
+         * }</pre>
          *
          * @return {@code "()"}
          */
@@ -1220,61 +1040,52 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     }
 
     /**
-     * An immutable tuple containing one {@code float} value.
+     * An immutable tuple of one {@code float} value.
      *
      * <p>The public final field {@link #_1} holds the only value.
      * {@link #reversed()} returns this instance.</p>
      *
-     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
-     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     * <p>{@link #min()}, {@link #max()}, {@link #sum()}, and {@link #lowerMedian()} return the value of {@code _1}.
+     * Both {@link #median()} and {@link #average()} use its {@code double} value. All preserve negative zero.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple1 tuple = FloatTuple.of(42.0f);
-     * float value = tuple._1;  // 42.0f
-     * float min = tuple.min();  // 42.0f
-     * float max = tuple.max();  // 42.0f
-     * assert tuple.reversed() == tuple;
+     * FloatTuple.FloatTuple1 single = FloatTuple.of(1.0f);
+     * assert single._1 == 1.0f;
+     * assert single.reversed() == single;
      * }</pre>
      *
      * @see FloatTuple#of(float)
      */
     public static final class FloatTuple1 extends FloatTuple<FloatTuple1> {
 
-        /** The single float value in this tuple. */
+        /** The only {@code float} value in this tuple. */
         public final float _1;
 
         /**
-         * Package-private no-arg constructor; the element is initialized to {@code 0.0f}.
+         * Constructs a tuple with its element set to {@code 0.0f}.
          */
         FloatTuple1() {
             this(0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified element.
+         * Constructs a tuple with the specified value.
          *
-         * @param _1 the float value to store in the tuple
+         * @param _1 the first {@code float} value
          */
         FloatTuple1(final float _1) {
             this._1 = _1;
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 1.
+         * Returns the number of elements in this tuple, which is always {@code 1}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(3.0f).arity();                     // returns 1
-         * FloatTuple.of(Float.NaN).arity();                // returns 1
-         *
-         * // Edge: arity is always 1 regardless of value
-         * FloatTuple.of(Float.POSITIVE_INFINITY).arity();  // returns 1
-         *
-         * // Edge: compare to empty tuple arity
-         * FloatTuple.of().arity();         // returns 0
+         * FloatTuple.of(1.0f).arity();   // returns 1
          * }</pre>
          *
-         * @return 1
+         * @return {@code 1}
          */
         @Override
         public int arity() {
@@ -1282,21 +1093,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value in this tuple, which is the single element.
+         * Returns the only element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(3.0f).min();                       // returns 3.0f
-         * FloatTuple.of(-1.5f).min();                      // returns -1.5f
-         *
-         * // Edge: NaN - single-element min is the element itself
-         * Float.isNaN(FloatTuple.of(Float.NaN).min());     // returns true
-         *
-         * // Edge: infinity
-         * FloatTuple.of(Float.NEGATIVE_INFINITY).min();    // returns Float.NEGATIVE_INFINITY
+         * FloatTuple.of(1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the value of {@code _1}
+         * @return {@code _1}
+         * @see #max()
          */
         @Override
         public float min() {
@@ -1304,21 +1109,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value in this tuple, which is the single element.
+         * Returns the only element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(3.0f).max();                       // returns 3.0f
-         * FloatTuple.of(-1.5f).max();                      // returns -1.5f
-         *
-         * // Edge: NaN - single-element max is the element itself
-         * Float.isNaN(FloatTuple.of(Float.NaN).max());     // returns true
-         *
-         * // Edge: infinity
-         * FloatTuple.of(Float.POSITIVE_INFINITY).max();    // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(1.0f).max();   // returns 1.0f
          * }</pre>
          *
-         * @return the value of {@code _1}
+         * @return {@code _1}
+         * @see #min()
          */
         @Override
         public float max() {
@@ -1326,24 +1125,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of elements in this tuple, which is the single element.
+         * Returns the only element as a {@code float}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple1 t = FloatTuple.of(2.5f);
-         * float s = t.sum();   // returns 2.5f
-         *
-         * FloatTuple.FloatTuple1 neg = FloatTuple.of(-3.0f);
-         * float ns = neg.sum();   // returns -3.0f
-         *
-         * FloatTuple.FloatTuple1 inf = FloatTuple.of(Float.POSITIVE_INFINITY);
-         * float is = inf.sum();   // returns Float.POSITIVE_INFINITY
-         *
-         * FloatTuple.FloatTuple1 nan = FloatTuple.of(Float.NaN);
-         * float ns2 = nan.sum();   // returns NaN
+         * FloatTuple.of(1.0f).sum();   // returns 1.0f
          * }</pre>
          *
-         * @return the value of {@code _1}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -1359,24 +1151,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of elements in this tuple, which is the single element.
+         * Returns an {@link OptionalDouble} containing the only element converted to {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple1 t = FloatTuple.of(4.0f);
-         * t.average();   // returns OptionalDouble.of(4.0)
-         *
-         * FloatTuple.FloatTuple1 neg = FloatTuple.of(-1.0f);
-         * neg.average();   // returns OptionalDouble.of(-1.0)
-         *
-         * FloatTuple.FloatTuple1 inf = FloatTuple.of(Float.POSITIVE_INFINITY);
-         * inf.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
-         *
-         * FloatTuple.FloatTuple1 nan = FloatTuple.of(Float.NaN);
-         * nan.average();   // returns OptionalDouble.of(Double.NaN)
+         * FloatTuple.of(1.0f).average().getAsDouble();   // returns 1.0
          * }</pre>
          *
-         * @return the value of {@code _1} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -1384,13 +1168,11 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this one-element tuple as a {@code double}
-         * (the element itself, widened).
+         * Returns the only element as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple1 t = FloatTuple.of(42.0f);
-         * double median = t.median();   // 42.0
+         * FloatTuple.of(1.0f).median();   // returns 1.0
          * }</pre>
          *
          * @return {@code (double) _1}
@@ -1402,23 +1184,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this one-element tuple, which is the element itself.
+         * Returns the only element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple1 t = FloatTuple.of(7.5f);
-         * float median = t.lowerMedian();   // 7.5f
-         *
-         * // Zero is a valid element
-         * FloatTuple.FloatTuple1 zero = FloatTuple.of(0.0f);
-         * float medianZero = zero.lowerMedian();   // 0.0f
-         *
-         * // NaN element: lowerMedian() returns NaN
-         * FloatTuple.FloatTuple1 nan = FloatTuple.of(Float.NaN);
-         * float medianNaN = nan.lowerMedian();   // NaN
+         * FloatTuple.of(1.0f).lowerMedian();   // returns 1.0f
          * }</pre>
          *
-         * @return the value of {@code _1}
+         * @return {@code _1}
+         * @see #median()
          */
         @Override
         public float lowerMedian() {
@@ -1426,9 +1200,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns this tuple because reversing one element leaves it unchanged.
+         * Returns this tuple because its only element stays in place.
          *
-         * @return this instance
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.FloatTuple1 single = FloatTuple.of(1.0f);
+         * assert single.reversed() == single;
+         * }</pre>
+         *
+         * @return {@code this}
          */
         @Override
         public FloatTuple1 reversed() {
@@ -1436,26 +1216,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Uses {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple1 t = FloatTuple.of(1.5f);
-         * boolean found = t.contains(1.5f);     // returns true
-         * boolean missing = t.contains(2.0f);   // returns false
-         *
-         * FloatTuple.FloatTuple1 nanTuple = FloatTuple.of(Float.NaN);
-         * boolean nanFound = nanTuple.contains(Float.NaN);   // returns true (NaN matches NaN)
-         *
-         * FloatTuple.FloatTuple1 infTuple = FloatTuple.of(Float.POSITIVE_INFINITY);
-         * boolean infFound = infTuple.contains(Float.POSITIVE_INFINITY);        // returns true
-         * boolean negInfMissing = infTuple.contains(Float.NEGATIVE_INFINITY);   // returns false
+         * FloatTuple.FloatTuple1 single = FloatTuple.of(1.0f);
+         * single.contains(1.0f);    // returns true
+         * single.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if {@code _1} equals {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -1473,24 +1246,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on its single element.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple1 t = FloatTuple.of(1.0f);
-         * int h = t.hashCode();   // content-based hash code
-         *
-         * FloatTuple.FloatTuple1 same = FloatTuple.of(1.0f);
-         * boolean sameHash = (t.hashCode() == same.hashCode()); // returns true
-         *
-         * FloatTuple.FloatTuple1 neg = FloatTuple.of(-1.0f);
-         * boolean diffHash = (t.hashCode() != neg.hashCode()); // returns true
-         *
-         * FloatTuple.FloatTuple1 nanTuple = FloatTuple.of(Float.NaN);
-         * int nanHash = nanTuple.hashCode();   // canonical NaN hash code
+         * FloatTuple.FloatTuple1 single = FloatTuple.of(1.0f);
+         * assert single.hashCode() == FloatTuple.of(1.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1498,26 +1263,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
+         * Tests whether {@code obj} is a {@code FloatTuple1} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple1 t1 = FloatTuple.of(2.0f);
-         * FloatTuple.FloatTuple1 t2 = FloatTuple.of(2.0f);
-         * boolean equal = t1.equals(t2);   // returns true
-         *
-         * FloatTuple.FloatTuple1 t3 = FloatTuple.of(3.0f);
-         * boolean notEqual = t1.equals(t3);   // returns false
-         *
-         * boolean notSameType = t1.equals(FloatTuple.of(2.0f, 0.0f));   // returns false
-         *
-         * FloatTuple.FloatTuple1 nanA = FloatTuple.of(Float.NaN);
-         * FloatTuple.FloatTuple1 nanB = FloatTuple.of(Float.NaN);
-         * boolean nanEqual = nanA.equals(nanB);   // returns true (NaN matches NaN via Float.compare)
+         * FloatTuple.FloatTuple1 single = FloatTuple.of(1.0f);
+         * var copy = FloatTuple.of(1.0f);
+         * single.equals(copy);              // returns true
+         * single.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple1 with equal value
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -1531,24 +1290,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the single element enclosed in parentheses.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple1 t = FloatTuple.of(1.0f);
-         * String s = t.toString();   // returns "(1.0)"
-         *
-         * FloatTuple.FloatTuple1 neg = FloatTuple.of(-3.5f);
-         * String ns = neg.toString();   // returns "(-3.5)"
-         *
-         * FloatTuple.FloatTuple1 inf = FloatTuple.of(Float.POSITIVE_INFINITY);
-         * String is = inf.toString();   // returns "(Infinity)"
-         *
-         * FloatTuple.FloatTuple1 nan = FloatTuple.of(Float.NaN);
-         * String ns2 = nan.toString();   // returns "(NaN)"
+         * FloatTuple.of(1.0f).toString();   // returns "(1.0)"
          * }</pre>
          *
-         * @return {@code "(_1)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1577,37 +1326,32 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple2 t = FloatTuple.of(1.5f, 2.5f);
-     * float first = t._1;  // 1.5f
-     * float second = t._2;  // 2.5f
-     * float sum = t.sum();  // 4.0f
-     * float min = t.min();  // 1.5f
-     * float max = t.max();  // 2.5f
-     * t.average();  // OptionalDouble.of(2.0)
-     * assert t.map((a, b) -> a < b);
+     * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+     * assert pair.map((a, b) -> a < b);
+     * assert pair.map(t -> t.arity()) == 2;
      * }</pre>
      *
      * @see FloatTuple#of(float, float)
      */
     public static final class FloatTuple2 extends FloatTuple<FloatTuple2> {
 
-        /** The first float value in this tuple. */
+        /** The first {@code float} value in this tuple. */
         public final float _1;
-        /** The second float value in this tuple. */
+        /** The second {@code float} value in this tuple. */
         public final float _2;
 
         /**
-         * Package-private no-arg constructor; all elements are initialized to {@code 0.0f}.
+         * Constructs a tuple with all elements set to {@code 0.0f}.
          */
         FloatTuple2() {
             this(0, 0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified elements.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first float value
-         * @param _2 the second float value
+         * @param _1 the first {@code float} value
+         * @param _2 the second {@code float} value
          */
         FloatTuple2(final float _1, final float _2) {
             this._1 = _1;
@@ -1615,24 +1359,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 2.
+         * Returns the number of elements in this tuple, which is always {@code 2}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t = FloatTuple.of(1.0f, 2.0f);
-         * int n = t.arity();   // returns 2
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-1.0f, -2.0f);
-         * int n2 = neg.arity();   // returns 2
-         *
-         * FloatTuple.FloatTuple2 nan = FloatTuple.of(Float.NaN, Float.NaN);
-         * int n3 = nan.arity();   // returns 2
-         *
-         * FloatTuple.FloatTuple2 inf = FloatTuple.of(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY);
-         * int n4 = inf.arity();   // returns 2
+         * FloatTuple.of(1.0f, 2.0f).arity();   // returns 2
          * }</pre>
          *
-         * @return 2
+         * @return {@code 2}
          */
         @Override
         public int arity() {
@@ -1640,26 +1374,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value among the two elements.
-         * If either element is {@code NaN}, the result is {@code NaN}, and {@code -0.0f} is
-         * treated as less than {@code +0.0f}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t = FloatTuple.of(3.0f, 1.5f);
-         * float mn = t.min();   // returns 1.5f
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-5.0f, -1.0f);
-         * float mnNeg = neg.min();   // returns -5.0f
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 0.0f);
-         * float mnInf = infT.min();   // returns 0.0f
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * float mnNan = nanT.min();   // returns NaN
+         * FloatTuple.of(2.0f, 1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the smaller of {@code _1} and {@code _2}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public float min() {
@@ -1667,26 +1391,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value among the two elements.
-         * If either element is {@code NaN}, the result is {@code NaN}, and {@code +0.0f} is
-         * treated as greater than {@code -0.0f}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t = FloatTuple.of(3.0f, 1.5f);
-         * float mx = t.max();   // returns 3.0f
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-5.0f, -1.0f);
-         * float mxNeg = neg.max();   // returns -1.0f
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 0.0f);
-         * float mxInf = infT.max();   // returns Float.POSITIVE_INFINITY
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * float mxNan = nanT.max();   // returns NaN
+         * FloatTuple.of(2.0f, 1.0f).max();   // returns 2.0f
          * }</pre>
          *
-         * @return the larger of {@code _1} and {@code _2}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public float max() {
@@ -1694,26 +1408,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the two elements rounded to a {@code float}. A {@code NaN}
-         * input or two opposite infinities yield {@code NaN}. Two negative zeros yield
-         * {@code +0.0f}. Use {@link #sumToDouble()} for a wider result.
+         * Returns the sum of the elements as a {@code float}.
+         * The total is rounded to a {@code float}. A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t = FloatTuple.of(1.5f, 2.5f);
-         * float s = t.sum();   // returns 4.0f
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-3.0f, 1.0f);
-         * float ns = neg.sum();   // returns -2.0f
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f);
-         * float is = infT.sum();   // returns Float.POSITIVE_INFINITY
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * float nanS = nanT.sum();   // returns NaN
+         * FloatTuple.of(1.0f, 2.0f).sum();   // returns 3.0f
          * }</pre>
          *
-         * @return the sum of {@code _1} and {@code _2}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -1733,26 +1439,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the two elements using {@link #sumToDouble()}.
-         * A {@code NaN} input or two opposite infinities yield {@code NaN}. Two negative
-         * zeros yield {@code +0.0} here and {@code -0.0} from {@link #median()}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The mean uses {@link #sumToDouble()}, so finite values yield a finite mean even if {@link #sum()} overflows.
+         * For two negative zeros, the mean is positive zero and {@link #median()} is negative zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t = FloatTuple.of(1.0f, 3.0f);
-         * t.average();   // returns OptionalDouble.of(2.0)
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-3.0f, -1.0f);
-         * neg.average();   // returns OptionalDouble.of(-2.0)
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
-         * infT.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * nanT.average();   // returns OptionalDouble.of(Double.NaN)
+         * FloatTuple.of(1.0f, 2.0f).average().getAsDouble();     // returns 1.5
+         * FloatTuple.of(-0.0f, -0.0f).average().getAsDouble();   // returns 0.0
          * }</pre>
          *
-         * @return the average of {@code _1} and {@code _2} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -1760,18 +1459,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of both elements, preserving {@code -0.0} when
-         * both elements are negative zero. In that case {@link #average()} contains {@code +0.0}.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
+         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(3.0f, 7.0f).median();    // 5.0
-         * FloatTuple.of(10.0f, 20.0f).median();  // 15.0
-         * FloatTuple.of(-5.0f, 5.0f).median();   // 0.0
+         * FloatTuple.of(2.0f, 1.0f).median();     // returns 1.5
+         * FloatTuple.of(-0.0f, -0.0f).median();   // returns -0.0
          * }</pre>
          *
-         * @return {@code ((double) _1 + (double) _2) / 2d}; both operands are widened before addition
-         *         so finite {@code float} values cannot overflow the intermediate sum
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -1780,25 +1478,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this pair: the smaller of the two values under
-         * {@link Float#compare(float, float)}.
+         * Returns the lower of the two middle elements in sorted order.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * float med1 = FloatTuple.of(3.0f, 4.0f).lowerMedian();   // 3.0f  (lower of the two)
-         * float med2 = FloatTuple.of(4.0f, 3.0f).lowerMedian();   // 3.0f  (order does not matter)
-         *
-         * // negative values - still returns the lesser
-         * float med3 = FloatTuple.of(-3.0f, -1.0f).lowerMedian();   // -3.0f
-         *
-         * // NaN is ordered above finite values
-         * float medNaN = FloatTuple.of(3.0f, Float.NaN).lowerMedian();   // 3.0f
-         *
-         * // equal values
-         * float medEq = FloatTuple.of(2.5f, 2.5f).lowerMedian();   // 2.5f
+         * FloatTuple.of(2.0f, 1.0f).lowerMedian();   // returns 1.0f
          * }</pre>
          *
-         * @return the lower of {@code _1} and {@code _2} according to {@link Float#compare(float, float)}
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -1811,20 +1499,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 tuple = FloatTuple.of(1.5f, 2.5f);
-         * FloatTuple.FloatTuple2 reversed = tuple.reversed();   // returns (2.5, 1.5)
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-3.0f, 4.0f);
-         * FloatTuple.FloatTuple2 negRev = neg.reversed();   // returns (4.0, -3.0)
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * FloatTuple.FloatTuple2 nanRev = nanT.reversed();   // returns (1.0, NaN)
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(0.0f, Float.POSITIVE_INFINITY);
-         * FloatTuple.FloatTuple2 infRev = infT.reversed();   // returns (Infinity, 0.0)
+         * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+         * assert pair.reversed()._1 == pair._2;
+         * assert pair.reversed()._2 == pair._1;
          * }</pre>
          *
-         * @return a new FloatTuple.FloatTuple2 with (_2, _1)
+         * @return a new tuple containing {@code (_2, _1)}
          */
         @Override
         public FloatTuple2 reversed() {
@@ -1832,27 +1512,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Comparisons use {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t = FloatTuple.of(1.0f, 2.0f);
-         * boolean found = t.contains(2.0f);     // returns true
-         * boolean missing = t.contains(3.0f);   // returns false
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * boolean nanFound = nanT.contains(Float.NaN);   // returns true
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 0.0f);
-         * boolean infFound = infT.contains(Float.POSITIVE_INFINITY);        // returns true
-         * boolean negInfMissing = infT.contains(Float.NEGATIVE_INFINITY);   // returns false
+         * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+         * pair.contains(1.0f);    // returns true
+         * pair.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if {@code _1} or {@code _2} equals {@code value},
-         *         {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -1865,31 +1537,24 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.FloatBiConsumer) accept} to pass both elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t = FloatTuple.of(1.0f, 2.0f);
-         * java.util.List<Float> list = new java.util.ArrayList<>();
-         * t.forEach(list::add);   // list becomes [1.0f, 2.0f]
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-3.0f, 5.0f);
-         * float[] sum = {0f};
-         * neg.forEach(v -> sum[0] += v);   // sum[0] becomes 2.0f
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * java.util.List<Float> nanList = new java.util.ArrayList<>();
-         * nanT.forEach(nanList::add);   // nanList contains [NaN, 1.0f]
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 2.0f);
-         * java.util.List<Float> infList = new java.util.ArrayList<>();
-         * infT.forEach(infList::add);   // infList contains [Infinity, 2.0f]
+         * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+         * FloatList seen = new FloatList();
+         * pair.forEach(seen::add);      // visits the elements in order
+         * seen.equals(pair.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -1900,39 +1565,26 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Invokes {@code action} once with both elements ({@code _1}, {@code _2}).
-         * <p>
-         * This is the element-unpacking overload for pairs. It differs from
-         * {@link #accept(Throwables.Consumer)}, which receives this tuple object, and from
-         * {@link #forEach(Throwables.FloatConsumer)}, which invokes a consumer once per element.
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole pair as one argument.
+         * Use {@link #forEach(Throwables.FloatConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-         * tuple.accept((a, b) -> System.out.println(a + " + " + b + " = " + (a + b)));
-         * // Prints: 3.0 + 4.0 = 7.0
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-1.0f, -2.0f);
-         * float[] result = {0f};
-         * neg.accept((a, b) -> result[0] = a + b);   // result[0] becomes -3.0f
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * float[] nanResult = {0f};
-         * nanT.accept((a, b) -> nanResult[0] = a + b);   // nanResult[0] is NaN
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f);
-         * float[] infResult = {0f};
-         * infT.accept((a, b) -> infResult[0] = a + b);   // infResult[0] is Float.POSITIVE_INFINITY
+         * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+         * StringBuilder text = new StringBuilder();
+         * pair.accept((a, b) -> text.append(a).append(", ").append(b));   // appends "1.0, 2.0"
+         * text.toString().equals("1.0, 2.0");                             // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the bi-consumer to apply to both elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives both elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.FloatConsumer)
          * @see #map(Throwables.FloatBiFunction)
-         * @see #accept(Throwables.Consumer)
+         * @see #filter(Throwables.FloatBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.FloatBiConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -1941,36 +1593,26 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Applies {@code mapper} to both elements ({@code _1}, {@code _2}) and returns the result.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole pair as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-         * float product = tuple.map((a, b) -> a * b);   // returns 12.0f
-         *
-         * FloatTuple.FloatTuple2 point = FloatTuple.of(3.0f, 4.0f);
-         * Double distance = point.map((x, y) -> Math.sqrt(x * x + y * y));   // returns 5.0
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, 1.0f);
-         * float nanProd = nanT.map((a, b) -> a * b);   // returns NaN
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 2.0f);
-         * float infProd = infT.map((a, b) -> a * b);   // returns Float.POSITIVE_INFINITY
+         * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+         * float sum = pair.map((a, b) -> a + b);
+         * assert sum == 3.0f;
+         * pair.map((a, b) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the bi-function to apply to both elements, must not be {@code null}
-         * @return the result of applying the bi-function to both elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives both elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.FloatBiConsumer)
          * @see #filter(Throwables.FloatBiPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.FloatBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -1980,40 +1622,27 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns an {@link Optional} containing this pair if {@code predicate} holds for
-         * ({@code _1}, {@code _2}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole pair as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-         * Optional<FloatTuple.FloatTuple2> result = tuple.filter((a, b) -> a + b > 5);
-         * // result.isPresent() returns true (since 3.0f + 4.0f = 7.0f > 5)
-         *
-         * FloatTuple.FloatTuple2 small = FloatTuple.of(1.0f, 2.0f);
-         * Optional<FloatTuple.FloatTuple2> empty = small.filter((a, b) -> a + b > 10);
-         * // empty.isPresent() returns false (since 1.0f + 2.0f = 3.0f is not > 10)
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-1.0f, -2.0f);
-         * Optional<FloatTuple.FloatTuple2> negResult = neg.filter((a, b) -> a < 0 && b < 0);
-         * // negResult.isPresent() returns true (both are negative)
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f);
-         * Optional<FloatTuple.FloatTuple2> infResult = infT.filter((a, b) -> Float.isInfinite(a));
-         * // infResult.isPresent() returns true
+         * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+         * pair.filter((a, b) -> a < b).isPresent();   // returns true
+         * pair.filter((a, b) -> a > b).isEmpty();     // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the bi-predicate to test both elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives both elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws while testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.FloatBiConsumer)
          * @see #map(Throwables.FloatBiFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<FloatTuple2> filter(final Throwables.FloatBiPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -2022,25 +1651,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on both elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t1 = FloatTuple.of(1.0f, 2.0f);
-         * FloatTuple.FloatTuple2 t2 = FloatTuple.of(1.0f, 2.0f);
-         * boolean sameHash = (t1.hashCode() == t2.hashCode()); // returns true
-         *
-         * FloatTuple.FloatTuple2 t3 = FloatTuple.of(2.0f, 1.0f);
-         * boolean diffHash = (t1.hashCode() != t3.hashCode()); // returns true (order matters)
-         *
-         * FloatTuple.FloatTuple2 nanT = FloatTuple.of(Float.NaN, Float.NaN);
-         * int nanHash = nanT.hashCode();   // consistent hash for NaN values
-         *
-         * FloatTuple.FloatTuple2 infT = FloatTuple.of(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY);
-         * int infHash = infT.hashCode();   // consistent hash for infinity values
+         * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+         * assert pair.hashCode() == FloatTuple.of(1.0f, 2.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2048,26 +1668,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
+         * Tests whether {@code obj} is a {@code FloatTuple2} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t1 = FloatTuple.of(1.0f, 2.0f);
-         * FloatTuple.FloatTuple2 t2 = FloatTuple.of(1.0f, 2.0f);
-         * boolean equal = t1.equals(t2);   // returns true
-         *
-         * FloatTuple.FloatTuple2 t3 = FloatTuple.of(2.0f, 1.0f);
-         * boolean notEqual = t1.equals(t3);   // returns false (different order)
-         *
-         * boolean notSameType = t1.equals(FloatTuple.of(1.0f, 2.0f, 0.0f));   // returns false
-         *
-         * FloatTuple.FloatTuple2 nanA = FloatTuple.of(Float.NaN, 1.0f);
-         * FloatTuple.FloatTuple2 nanB = FloatTuple.of(Float.NaN, 1.0f);
-         * boolean nanEqual = nanA.equals(nanB);   // returns true (NaN matches NaN via Float.compare)
+         * FloatTuple.FloatTuple2 pair = FloatTuple.of(1.0f, 2.0f);
+         * var copy = FloatTuple.of(1.0f, 2.0f);
+         * pair.equals(copy);              // returns true
+         * pair.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple2 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2081,24 +1695,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple2 t = FloatTuple.of(1.0f, 2.0f);
-         * String s = t.toString();   // returns "(1.0, 2.0)"
-         *
-         * FloatTuple.FloatTuple2 neg = FloatTuple.of(-3.5f, 4.5f);
-         * String ns = neg.toString();   // returns "(-3.5, 4.5)"
-         *
-         * FloatTuple.FloatTuple2 inf = FloatTuple.of(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY);
-         * String is = inf.toString();   // returns "(Infinity, -Infinity)"
-         *
-         * FloatTuple.FloatTuple2 nan = FloatTuple.of(Float.NaN, 0.0f);
-         * String ns2 = nan.toString();   // returns "(NaN, 0.0)"
+         * FloatTuple.of(1.0f, 2.0f).toString();   // returns "(1.0, 2.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2127,41 +1731,35 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple3 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f);
-     * float first = tuple._1;  // 10.0f
-     * float second = tuple._2;  // 20.0f
-     * float third = tuple._3;  // 30.0f
-     *
-     * float min = tuple.min();  // 10.0f
-     * float max = tuple.max();  // 30.0f
-     * OptionalDouble avg = tuple.average();  // OptionalDouble.of(20.0)
-     * assert tuple.map((a, b, c) -> a < b && b < c);
+     * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+     * assert triple.map((a, b, c) -> a < b && b < c);
+     * assert triple.map(t -> t.arity()) == 3;
      * }</pre>
      *
      * @see FloatTuple#of(float, float, float)
      */
     public static final class FloatTuple3 extends FloatTuple<FloatTuple3> {
 
-        /** The first float value in this tuple. */
+        /** The first {@code float} value in this tuple. */
         public final float _1;
-        /** The second float value in this tuple. */
+        /** The second {@code float} value in this tuple. */
         public final float _2;
-        /** The third float value in this tuple. */
+        /** The third {@code float} value in this tuple. */
         public final float _3;
 
         /**
-         * Package-private no-arg constructor; all elements are initialized to {@code 0.0f}.
+         * Constructs a tuple with all elements set to {@code 0.0f}.
          */
         FloatTuple3() {
             this(0, 0, 0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified elements.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first float value
-         * @param _2 the second float value
-         * @param _3 the third float value
+         * @param _1 the first {@code float} value
+         * @param _2 the second {@code float} value
+         * @param _3 the third {@code float} value
          */
         FloatTuple3(final float _1, final float _2, final float _3) {
             this._1 = _1;
@@ -2170,24 +1768,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 3.
+         * Returns the number of elements in this tuple, which is always {@code 3}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * int n = t.arity();   // returns 3
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f);
-         * int n2 = neg.arity();   // returns 3
-         *
-         * FloatTuple.FloatTuple3 nan = FloatTuple.of(Float.NaN, Float.NaN, Float.NaN);
-         * int n3 = nan.arity();   // returns 3
-         *
-         * FloatTuple.FloatTuple3 mixed = FloatTuple.of(0.0f, Float.POSITIVE_INFINITY, Float.NaN);
-         * int n4 = mixed.arity();   // returns 3
+         * FloatTuple.of(1.0f, 2.0f, 3.0f).arity();   // returns 3
          * }</pre>
          *
-         * @return 3
+         * @return {@code 3}
          */
         @Override
         public int arity() {
@@ -2195,26 +1783,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value among the three elements.
-         * If any element is {@code NaN}, the result is {@code NaN}, and {@code -0.0f} is
-         * treated as less than {@code +0.0f}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t = FloatTuple.of(3.0f, 1.0f, 2.0f);
-         * float mn = t.min();   // returns 1.0f
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-5.0f, -1.0f, -3.0f);
-         * float mnNeg = neg.min();   // returns -5.0f
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 0.0f, 1.0f);
-         * float mnInf = infT.min();   // returns 0.0f
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * float mnNan = nanT.min();   // returns NaN
+         * FloatTuple.of(3.0f, 2.0f, 1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the smallest of {@code _1}, {@code _2}, and {@code _3}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public float min() {
@@ -2222,26 +1800,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value among the three elements.
-         * If any element is {@code NaN}, the result is {@code NaN}, and {@code +0.0f} is
-         * treated as greater than {@code -0.0f}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t = FloatTuple.of(3.0f, 1.0f, 2.0f);
-         * float mx = t.max();   // returns 3.0f
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-5.0f, -1.0f, -3.0f);
-         * float mxNeg = neg.max();   // returns -1.0f
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 0.0f, 1.0f);
-         * float mxInf = infT.max();   // returns Float.POSITIVE_INFINITY
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * float mxNan = nanT.max();   // returns NaN
+         * FloatTuple.of(3.0f, 2.0f, 1.0f).max();   // returns 3.0f
          * }</pre>
          *
-         * @return the largest of {@code _1}, {@code _2}, and {@code _3}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public float max() {
@@ -2249,25 +1817,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the three elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code float}.
+         * The total is rounded to a {@code float}. A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * float s = t.sum();   // returns 6.0f
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f);
-         * float ns = neg.sum();   // returns -6.0f
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f);
-         * float is = infT.sum();   // returns Float.POSITIVE_INFINITY
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * float nanS = nanT.sum();   // returns NaN
+         * FloatTuple.of(1.0f, 2.0f, 3.0f).sum();          // returns 6.0f
+         * FloatTuple.of(1.0f, 1.0E38f, -1.0E38f).sum();   // returns 1.0f
          * }</pre>
          *
-         * @return the sum of {@code _1}, {@code _2}, and {@code _3}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -2283,25 +1845,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the three elements as an {@code OptionalDouble}.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The mean uses {@link #sumToDouble()}, so finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * t.average();   // returns OptionalDouble.of(2.0)
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-3.0f, 0.0f, 3.0f);
-         * neg.average();   // returns OptionalDouble.of(0.0)
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
-         * infT.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * nanT.average();   // returns OptionalDouble.of(Double.NaN)
+         * FloatTuple.of(1.0f, 2.0f, 3.0f).average().getAsDouble();   // returns 2.0
          * }</pre>
          *
-         * @return the average of {@code _1}, {@code _2}, and {@code _3} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -2309,21 +1863,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this triple as a {@code double}.
-         * <p>
-         * With three elements the middle value when sorted is both the lower median and the
-         * statistical median; the return type is still {@code double} for API consistency with
-         * even-arity tuples.
-         * </p>
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f).median();    // 2.0
-         * FloatTuple.of(3.0f, 1.0f, 2.0f).median();    // 2.0
-         * FloatTuple.of(-5.0f, -10.0f, 0.0f).median(); // -5.0
+         * FloatTuple.of(3.0f, 2.0f, 1.0f).median();   // returns 2.0
          * }</pre>
          *
-         * @return the middle value when sorted, as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -2333,22 +1881,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this triple: the middle value under
-         * {@link Float#compare(float, float)} ordering.
+         * Returns the middle element in sorted order.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * float med1 = FloatTuple.of(1.0f, 2.0f, 3.0f).lowerMedian();   // 2.0f
-         * float med2 = FloatTuple.of(-5.0f, 0.0f, 3.0f).lowerMedian();  // 0.0f
-         *
-         * // NaN sorts as largest (Float.compare semantics)
-         * float medNaN = FloatTuple.of(1.0f, 3.0f, Float.NaN).lowerMedian();   // 3.0f
-         *
-         * // duplicate middle value
-         * float medDup = FloatTuple.of(2.0f, 2.0f, 5.0f).lowerMedian();   // 2.0f
+         * FloatTuple.of(3.0f, 2.0f, 1.0f).lowerMedian();   // returns 2.0f
          * }</pre>
          *
-         * @return the middle value when the three elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -2361,20 +1902,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * FloatTuple.FloatTuple3 reversed = tuple.reversed();   // returns (3.0, 2.0, 1.0)
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-1.0f, 0.0f, 1.0f);
-         * FloatTuple.FloatTuple3 negRev = neg.reversed();   // returns (1.0, 0.0, -1.0)
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * FloatTuple.FloatTuple3 nanRev = nanT.reversed();   // returns (2.0, 1.0, NaN)
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(0.0f, Float.POSITIVE_INFINITY, 1.0f);
-         * FloatTuple.FloatTuple3 infRev = infT.reversed();   // returns (1.0, Infinity, 0.0)
+         * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * assert triple.reversed()._1 == triple._3;
+         * assert triple.reversed()._3 == triple._1;
          * }</pre>
          *
-         * @return a new FloatTuple.FloatTuple3 with (_3, _2, _1)
+         * @return a new tuple containing {@code (_3, _2, _1)}
          */
         @Override
         public FloatTuple3 reversed() {
@@ -2382,27 +1915,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Comparisons use {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * boolean found = t.contains(2.0f);     // returns true
-         * boolean missing = t.contains(4.0f);   // returns false
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * boolean nanFound = nanT.contains(Float.NaN);   // returns true
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 0.0f, 1.0f);
-         * boolean infFound = infT.contains(Float.POSITIVE_INFINITY);        // returns true
-         * boolean negInfMissing = infT.contains(Float.NEGATIVE_INFINITY);   // returns false
+         * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * triple.contains(1.0f);    // returns true
+         * triple.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if any of {@code _1}, {@code _2}, {@code _3} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -2415,31 +1940,24 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.FloatTriConsumer) accept} to pass all three elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * java.util.List<Float> list = new java.util.ArrayList<>();
-         * t.forEach(list::add);   // list becomes [1.0f, 2.0f, 3.0f]
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-1.0f, 0.0f, 1.0f);
-         * float[] sum = {0f};
-         * neg.forEach(v -> sum[0] += v);   // sum[0] becomes 0.0f
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * java.util.List<Float> nanList = new java.util.ArrayList<>();
-         * nanT.forEach(nanList::add);   // nanList contains [NaN, 1.0f, 2.0f]
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 2.0f, 3.0f);
-         * java.util.List<Float> infList = new java.util.ArrayList<>();
-         * infT.forEach(infList::add);   // infList contains [Infinity, 2.0f, 3.0f]
+         * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * FloatList seen = new FloatList();
+         * triple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(triple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -2451,38 +1969,26 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Invokes {@code action} once with all three elements ({@code _1}, {@code _2}, {@code _3}).
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #accept(Throwables.Consumer)} (whole tuple) and
-         * {@link #forEach(Throwables.FloatConsumer)} (one call per element).
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole triple as one argument.
+         * Use {@link #forEach(Throwables.FloatConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * tuple.accept((a, b, c) -> System.out.println("Sum: " + (a + b + c)));  // Prints: Sum: 6.0
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f);
-         * float[] result = {0f};
-         * neg.accept((a, b, c) -> result[0] = a + b + c);   // result[0] becomes -6.0f
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * float[] nanResult = {0f};
-         * nanT.accept((a, b, c) -> nanResult[0] = a + b + c);   // nanResult[0] is NaN
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f);
-         * float[] infResult = {0f};
-         * infT.accept((a, b, c) -> infResult[0] = a + b + c);   // infResult[0] is Float.POSITIVE_INFINITY
+         * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * StringBuilder text = new StringBuilder();
+         * triple.accept((a, b, c) -> text.append(a).append(", ").append(b).append(", ").append(c));   // appends "1.0, 2.0, 3.0"
+         * text.toString().equals("1.0, 2.0, 3.0");                                                    // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the tri-consumer to apply to all three elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives the three elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.FloatConsumer)
          * @see #map(Throwables.FloatTriFunction)
-         * @see #accept(Throwables.Consumer)
+         * @see #filter(Throwables.FloatTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.FloatTriConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -2491,36 +1997,26 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Applies {@code mapper} to all three elements ({@code _1}, {@code _2}, {@code _3}) and returns the result.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole triple as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * float product = tuple.map((a, b, c) -> a * b * c);   // returns 6.0f
-         *
-         * FloatTuple.FloatTuple3 point = FloatTuple.of(1.0f, 2.0f, 2.0f);
-         * Double distance = point.map((x, y, z) -> Math.sqrt(x*x + y*y + z*z));   // returns 3.0
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * float nanProd = nanT.map((a, b, c) -> a * b * c);   // returns NaN
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f);
-         * float infProd = infT.map((a, b, c) -> a * b * c);   // returns Float.POSITIVE_INFINITY
+         * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * float sum = triple.map((a, b, c) -> a + b + c);
+         * assert sum == 6.0f;
+         * triple.map((a, b, c) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the tri-function to apply to all three elements, must not be {@code null}
-         * @return the result of applying the tri-function to all three elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives the three elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.FloatTriConsumer)
          * @see #filter(Throwables.FloatTriPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.FloatTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -2530,40 +2026,27 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns an {@link Optional} containing this triple if {@code predicate} holds for
-         * ({@code _1}, {@code _2}, {@code _3}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole triple as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * Optional<FloatTuple.FloatTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
-         * // result.isPresent() returns true (since 1.0f + 2.0f + 3.0f = 6.0f > 5)
-         *
-         * FloatTuple.FloatTuple3 small = FloatTuple.of(1.0f, 1.0f, 1.0f);
-         * Optional<FloatTuple.FloatTuple3> empty = small.filter((a, b, c) -> a + b + c > 10);
-         * // empty.isPresent() returns false (since 1.0f + 1.0f + 1.0f = 3.0f is not > 10)
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f);
-         * Optional<FloatTuple.FloatTuple3> negResult = neg.filter((a, b, c) -> a < 0 && b < 0 && c < 0);
-         * // negResult.isPresent() returns true (all are negative)
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f);
-         * Optional<FloatTuple.FloatTuple3> infResult = infT.filter((a, b, c) -> Float.isInfinite(a));
-         * // infResult.isPresent() returns true
+         * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * triple.filter((a, b, c) -> a < b && b < c).isPresent();   // returns true
+         * triple.filter((a, b, c) -> a > b && b > c).isEmpty();     // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the tri-predicate to test all three elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives the three elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws while testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.FloatTriConsumer)
          * @see #map(Throwables.FloatTriFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<FloatTuple3> filter(final Throwables.FloatTriPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -2572,25 +2055,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on all three elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * FloatTuple.FloatTuple3 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * boolean sameHash = (t1.hashCode() == t2.hashCode()); // returns true
-         *
-         * FloatTuple.FloatTuple3 t3 = FloatTuple.of(3.0f, 2.0f, 1.0f);
-         * boolean diffHash = (t1.hashCode() != t3.hashCode()); // returns true (order matters)
-         *
-         * FloatTuple.FloatTuple3 nanT = FloatTuple.of(Float.NaN, Float.NaN, Float.NaN);
-         * int nanHash = nanT.hashCode();   // consistent hash for NaN values
-         *
-         * FloatTuple.FloatTuple3 infT = FloatTuple.of(Float.POSITIVE_INFINITY, 0.0f, Float.NEGATIVE_INFINITY);
-         * int infHash = infT.hashCode();   // consistent hash for infinity values
+         * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * assert triple.hashCode() == FloatTuple.of(1.0f, 2.0f, 3.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2599,26 +2073,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
+         * Tests whether {@code obj} is a {@code FloatTuple3} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * FloatTuple.FloatTuple3 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * boolean equal = t1.equals(t2);   // returns true
-         *
-         * FloatTuple.FloatTuple3 t3 = FloatTuple.of(3.0f, 2.0f, 1.0f);
-         * boolean notEqual = t1.equals(t3);   // returns false (different order)
-         *
-         * boolean notSameType = t1.equals(FloatTuple.of(1.0f, 2.0f));   // returns false
-         *
-         * FloatTuple.FloatTuple3 nanA = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * FloatTuple.FloatTuple3 nanB = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * boolean nanEqual = nanA.equals(nanB);   // returns true (NaN matches NaN via Float.compare)
+         * FloatTuple.FloatTuple3 triple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * var copy = FloatTuple.of(1.0f, 2.0f, 3.0f);
+         * triple.equals(copy);              // returns true
+         * triple.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple3 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2632,24 +2100,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple3 t = FloatTuple.of(1.0f, 2.0f, 3.0f);
-         * String s = t.toString();   // returns "(1.0, 2.0, 3.0)"
-         *
-         * FloatTuple.FloatTuple3 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f);
-         * String ns = neg.toString();   // returns "(-1.0, -2.0, -3.0)"
-         *
-         * FloatTuple.FloatTuple3 inf = FloatTuple.of(Float.POSITIVE_INFINITY, 0.0f, Float.NEGATIVE_INFINITY);
-         * String is = inf.toString();   // returns "(Infinity, 0.0, -Infinity)"
-         *
-         * FloatTuple.FloatTuple3 nan = FloatTuple.of(Float.NaN, 1.0f, 2.0f);
-         * String ns2 = nan.toString();   // returns "(NaN, 1.0, 2.0)"
+         * FloatTuple.of(1.0f, 2.0f, 3.0f).toString();   // returns "(1.0, 2.0, 3.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2675,40 +2133,38 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple4 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f);
-     * float first = tuple._1;  // 10.0f
-     * float fourth = tuple._4;  // 40.0f
-     * float lowerMed = tuple.lowerMedian();  // 20.0f
-     * double med = tuple.median();  // 25.0
+     * FloatTuple.FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+     * assert tuple._1 == 1.0f;
+     * assert tuple.reversed()._1 == tuple._4;
      * }</pre>
      *
      * @see FloatTuple#of(float, float, float, float)
      */
     public static final class FloatTuple4 extends FloatTuple<FloatTuple4> {
 
-        /** The first float value in this tuple. */
+        /** The first {@code float} value in this tuple. */
         public final float _1;
-        /** The second float value in this tuple. */
+        /** The second {@code float} value in this tuple. */
         public final float _2;
-        /** The third float value in this tuple. */
+        /** The third {@code float} value in this tuple. */
         public final float _3;
-        /** The fourth float value in this tuple. */
+        /** The fourth {@code float} value in this tuple. */
         public final float _4;
 
         /**
-         * Package-private no-arg constructor; all elements are initialized to {@code 0.0f}.
+         * Constructs a tuple with all elements set to {@code 0.0f}.
          */
         FloatTuple4() {
             this(0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified elements.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first float value
-         * @param _2 the second float value
-         * @param _3 the third float value
-         * @param _4 the fourth float value
+         * @param _1 the first {@code float} value
+         * @param _2 the second {@code float} value
+         * @param _3 the third {@code float} value
+         * @param _4 the fourth {@code float} value
          */
         FloatTuple4(final float _1, final float _2, final float _3, final float _4) {
             this._1 = _1;
@@ -2718,18 +2174,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 4.
+         * Returns the number of elements in this tuple, which is always {@code 4}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * int n = t.arity();   // returns 4
-         *
-         * FloatTuple.FloatTuple4 neg = FloatTuple.of(-1.5f, -2.5f, -3.5f, -4.5f);
-         * int n2 = neg.arity();   // returns 4
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).arity();   // returns 4
          * }</pre>
          *
-         * @return 4
+         * @return {@code 4}
          */
         @Override
         public int arity() {
@@ -2737,26 +2189,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value among the four elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0f} is
-         * treated as less than {@code +0.0f}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(3.0f, 1.0f, 4.0f, 2.0f);
-         * float m = t.min();   // returns 1.0f
-         *
-         * FloatTuple.FloatTuple4 dups = FloatTuple.of(5.0f, 5.0f, 5.0f, 5.0f);
-         * float m2 = dups.min();   // returns 5.0f
-         *
-         * FloatTuple.FloatTuple4 withNeg = FloatTuple.of(-3.0f, 1.0f, 2.0f, -1.0f);
-         * float m3 = withNeg.min();   // returns -3.0f
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f);
-         * float m4 = withNaN.min();   // returns NaN
+         * FloatTuple.of(4.0f, 3.0f, 2.0f, 1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the smallest of {@code _1}, {@code _2}, {@code _3}, and {@code _4}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public float min() {
@@ -2764,26 +2206,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value among the four elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0f} is
-         * treated as greater than {@code -0.0f}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(3.0f, 1.0f, 4.0f, 2.0f);
-         * float m = t.max();   // returns 4.0f
-         *
-         * FloatTuple.FloatTuple4 dups = FloatTuple.of(5.0f, 5.0f, 5.0f, 5.0f);
-         * float m2 = dups.max();   // returns 5.0f
-         *
-         * FloatTuple.FloatTuple4 withNeg = FloatTuple.of(-3.0f, -1.0f, -2.0f, -4.0f);
-         * float m3 = withNeg.max();   // returns -1.0f
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f);
-         * float m4 = withNaN.max();   // returns NaN
+         * FloatTuple.of(4.0f, 3.0f, 2.0f, 1.0f).max();   // returns 4.0f
          * }</pre>
          *
-         * @return the largest of {@code _1}, {@code _2}, {@code _3}, and {@code _4}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public float max() {
@@ -2791,25 +2223,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the four elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code float}.
+         * The total is rounded to a {@code float}. A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * float s = t.sum();   // returns 10.0f
-         *
-         * FloatTuple.FloatTuple4 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f);
-         * float s2 = neg.sum();   // returns -10.0f
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f);
-         * float s3 = withNaN.sum();   // returns NaN
-         *
-         * FloatTuple.FloatTuple4 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f);
-         * float s4 = withInf.sum();   // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).sum();   // returns 10.0f
          * }</pre>
          *
-         * @return the sum of {@code _1}, {@code _2}, {@code _3}, and {@code _4}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -2825,25 +2250,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the four elements as an {@code OptionalDouble}.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The mean uses {@link #sumToDouble()}, so finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * t.average();   // returns OptionalDouble.of(2.5)
-         *
-         * FloatTuple.FloatTuple4 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f);
-         * neg.average();   // returns OptionalDouble.of(-2.5)
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f);
-         * withNaN.average();   // returns OptionalDouble.of(Double.NaN)
-         *
-         * FloatTuple.FloatTuple4 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f);
-         * withInf.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).average().getAsDouble();   // returns 2.5
          * }</pre>
          *
-         * @return the average of {@code _1}, {@code _2}, {@code _3}, and {@code _4} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -2851,18 +2268,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the mean of the two middle values in {@link Float#compare(float, float)}
-         * order, widening both to {@code double} before addition. If those values are
-         * opposite infinities, the result is {@code NaN}.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
+         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).median();   // 2.5
-         * FloatTuple.of(4.0f, 1.0f, 3.0f, 2.0f).median();   // 2.5
-         * FloatTuple.of(Float.NEGATIVE_INFINITY, 2.0f, 3.0f, Float.POSITIVE_INFINITY).median();   // 2.5
+         * FloatTuple.of(4.0f, 3.0f, 2.0f, 1.0f).median();   // returns 2.5
          * }</pre>
          *
-         * @return the arithmetic mean of the two middle values as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -2871,16 +2286,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this quadruple: the lower of the two middle values under
-         * {@link Float#compare(float, float)} ordering.
+         * Returns the lower of the two middle elements in sorted order.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).lowerMedian();   // 2.0f
-         * FloatTuple.of(4.0f, 1.0f, 3.0f, 2.0f).lowerMedian();   // 2.0f
+         * FloatTuple.of(4.0f, 3.0f, 2.0f, 1.0f).lowerMedian();   // returns 2.0f
          * }</pre>
          *
-         * @return the lower of the two middle float values when sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -2893,24 +2307,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * FloatTuple.FloatTuple4 r = t.reversed();
-         * // r._1 == 4.0f, r._2 == 3.0f, r._3 == 2.0f, r._4 == 1.0f
-         *
-         * FloatTuple.FloatTuple4 dups = FloatTuple.of(1.5f, 1.5f, 2.5f, 2.5f);
-         * FloatTuple.FloatTuple4 r2 = dups.reversed();
-         * // r2._1 == 2.5f, r2._2 == 2.5f, r2._3 == 1.5f, r2._4 == 1.5f
-         *
-         * FloatTuple.FloatTuple4 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f);
-         * FloatTuple.FloatTuple4 r3 = neg.reversed();
-         * // r3._1 == -4.0f, r3._2 == -3.0f, r3._3 == -2.0f, r3._4 == -1.0f
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f);
-         * FloatTuple.FloatTuple4 r4 = withNaN.reversed();
-         * // r4._1 == 3.0f, r4._4 is NaN
+         * FloatTuple.FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+         * assert tuple.reversed()._1 == tuple._4;
+         * assert tuple.reversed()._4 == tuple._1;
          * }</pre>
          *
-         * @return a new FloatTuple.FloatTuple4 with (_4, _3, _2, _1)
+         * @return a new tuple containing {@code (_4, _3, _2, _1)}
          */
         @Override
         public FloatTuple4 reversed() {
@@ -2918,27 +2320,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Comparisons use {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * boolean b1 = t.contains(2.0f);   // returns true
-         * boolean b2 = t.contains(5.0f);   // returns false
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f);
-         * boolean b3 = withNaN.contains(Float.NaN);   // returns true
-         *
-         * FloatTuple.FloatTuple4 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f);
-         * boolean b4 = withInf.contains(Float.POSITIVE_INFINITY);   // returns true
-         * boolean b5 = withInf.contains(Float.NEGATIVE_INFINITY);   // returns false
+         * FloatTuple.FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+         * tuple.contains(1.0f);    // returns true
+         * tuple.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if any of {@code _1} through {@code _4} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -2953,28 +2347,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * java.util.List<Float> list = new java.util.ArrayList<>();
-         * t.forEach(e -> list.add(e));   // list becomes [1.0, 2.0, 3.0, 4.0]
-         *
-         * float[] sum = {0.0f};
-         * t.forEach(e -> sum[0] += e);   // sum[0] == 10.0f
-         *
-         * FloatTuple.FloatTuple4 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f);
-         * java.util.List<Float> neg2 = new java.util.ArrayList<>();
-         * neg.forEach(e -> neg2.add(e));   // neg2 becomes [-1.0, -2.0, -3.0, -4.0]
-         *
-         * // forEach(null) throws IllegalArgumentException
+         * FloatTuple.FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+         * FloatList seen = new FloatList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -2987,26 +2376,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on all four elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * FloatTuple.FloatTuple4 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * boolean same = (t1.hashCode() == t2.hashCode()); // returns true
-         *
-         * FloatTuple.FloatTuple4 t3 = FloatTuple.of(4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true (different order)
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f);
-         * int h = withNaN.hashCode();   // well-defined (NaN values use the canonical NaN hash)
-         *
-         * FloatTuple.FloatTuple4 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f);
-         * boolean distinct = (neg.hashCode() != t1.hashCode()); // returns true
-         * boolean unequal = !neg.equals(t1);                    // returns true
+         * FloatTuple.FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+         * assert tuple.hashCode() == FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3016,27 +2395,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Float#compare(float, float)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0f} is not equal to {@code -0.0f}.
+         * Tests whether {@code obj} is a {@code FloatTuple4} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * FloatTuple.FloatTuple4 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * boolean eq = t1.equals(t2);   // returns true
-         *
-         * FloatTuple.FloatTuple4 t3 = FloatTuple.of(4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean ne = t1.equals(t3);   // returns false
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f);
-         * boolean nanEq = withNaN.equals(FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f));   // returns true
-         *
-         * boolean notEq = t1.equals("not a tuple");   // returns false
+         * FloatTuple.FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+         * var copy = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple4 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3050,24 +2422,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple4 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-         * String s = t.toString();   // returns "(1.0, 2.0, 3.0, 4.0)"
-         *
-         * FloatTuple.FloatTuple4 neg = FloatTuple.of(-1.5f, -2.5f, -3.5f, -4.5f);
-         * String s2 = neg.toString();   // returns "(-1.5, -2.5, -3.5, -4.5)"
-         *
-         * FloatTuple.FloatTuple4 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f);
-         * String s3 = withNaN.toString();   // returns "(NaN, 1.0, 2.0, 3.0)"
-         *
-         * FloatTuple.FloatTuple4 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 0.0f, 0.0f);
-         * String s4 = withInf.toString();   // returns "(Infinity, -Infinity, 0.0, 0.0)"
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).toString();   // returns "(1.0, 2.0, 3.0, 4.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3093,42 +2455,41 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple5 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f);
-     * float first = tuple._1;  // 10.0f
-     * float fifth = tuple._5;  // 50.0f
-     * float sum = tuple.sum();  // 150.0f
+     * FloatTuple.FloatTuple5 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
+     * assert tuple._1 == 1.0f;
+     * assert tuple.reversed()._1 == tuple._5;
      * }</pre>
      *
      * @see FloatTuple#of(float, float, float, float, float)
      */
     public static final class FloatTuple5 extends FloatTuple<FloatTuple5> {
 
-        /** The first float value in this tuple. */
+        /** The first {@code float} value in this tuple. */
         public final float _1;
-        /** The second float value in this tuple. */
+        /** The second {@code float} value in this tuple. */
         public final float _2;
-        /** The third float value in this tuple. */
+        /** The third {@code float} value in this tuple. */
         public final float _3;
-        /** The fourth float value in this tuple. */
+        /** The fourth {@code float} value in this tuple. */
         public final float _4;
-        /** The fifth float value in this tuple. */
+        /** The fifth {@code float} value in this tuple. */
         public final float _5;
 
         /**
-         * Package-private no-arg constructor; all elements are initialized to {@code 0.0f}.
+         * Constructs a tuple with all elements set to {@code 0.0f}.
          */
         FloatTuple5() {
             this(0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified elements.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first float value
-         * @param _2 the second float value
-         * @param _3 the third float value
-         * @param _4 the fourth float value
-         * @param _5 the fifth float value
+         * @param _1 the first {@code float} value
+         * @param _2 the second {@code float} value
+         * @param _3 the third {@code float} value
+         * @param _4 the fourth {@code float} value
+         * @param _5 the fifth {@code float} value
          */
         FloatTuple5(final float _1, final float _2, final float _3, final float _4, final float _5) {
             this._1 = _1;
@@ -3139,18 +2500,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 5.
+         * Returns the number of elements in this tuple, which is always {@code 5}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * int n = t.arity();   // returns 5
-         *
-         * FloatTuple.FloatTuple5 neg = FloatTuple.of(-1.5f, -2.5f, -3.5f, -4.5f, -5.5f);
-         * int n2 = neg.arity();   // returns 5
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f).arity();   // returns 5
          * }</pre>
          *
-         * @return 5
+         * @return {@code 5}
          */
         @Override
         public int arity() {
@@ -3158,26 +2515,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value among the five elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0f} is
-         * treated as less than {@code +0.0f}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(3.0f, 1.0f, 5.0f, 2.0f, 4.0f);
-         * float m = t.min();   // returns 1.0f
-         *
-         * FloatTuple.FloatTuple5 dups = FloatTuple.of(7.0f, 7.0f, 7.0f, 7.0f, 7.0f);
-         * float m2 = dups.min();   // returns 7.0f
-         *
-         * FloatTuple.FloatTuple5 withNeg = FloatTuple.of(-5.0f, 1.0f, 2.0f, 3.0f, 4.0f);
-         * float m3 = withNeg.min();   // returns -5.0f
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f);
-         * float m4 = withNaN.min();   // returns NaN
+         * FloatTuple.of(5.0f, 4.0f, 3.0f, 2.0f, 1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _5}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public float min() {
@@ -3185,26 +2532,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value among the five elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0f} is
-         * treated as greater than {@code -0.0f}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(3.0f, 1.0f, 5.0f, 2.0f, 4.0f);
-         * float m = t.max();   // returns 5.0f
-         *
-         * FloatTuple.FloatTuple5 dups = FloatTuple.of(7.0f, 7.0f, 7.0f, 7.0f, 7.0f);
-         * float m2 = dups.max();   // returns 7.0f
-         *
-         * FloatTuple.FloatTuple5 withNeg = FloatTuple.of(-5.0f, -1.0f, -2.0f, -3.0f, -4.0f);
-         * float m3 = withNeg.max();   // returns -1.0f
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f);
-         * float m4 = withNaN.max();   // returns NaN
+         * FloatTuple.of(5.0f, 4.0f, 3.0f, 2.0f, 1.0f).max();   // returns 5.0f
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _5}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public float max() {
@@ -3212,25 +2549,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the five elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code float}.
+         * The total is rounded to a {@code float}. A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * float s = t.sum();   // returns 15.0f
-         *
-         * FloatTuple.FloatTuple5 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f);
-         * float s2 = neg.sum();   // returns -15.0f
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f);
-         * float s3 = withNaN.sum();   // returns NaN
-         *
-         * FloatTuple.FloatTuple5 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f);
-         * float s4 = withInf.sum();   // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f).sum();   // returns 15.0f
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _5}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -3246,25 +2576,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the five elements as an {@code OptionalDouble}.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The mean uses {@link #sumToDouble()}, so finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * t.average();   // returns OptionalDouble.of(3.0)
-         *
-         * FloatTuple.FloatTuple5 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f);
-         * neg.average();   // returns OptionalDouble.of(-3.0)
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f);
-         * withNaN.average();   // returns OptionalDouble.of(Double.NaN)
-         *
-         * FloatTuple.FloatTuple5 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f);
-         * withInf.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f).average().getAsDouble();   // returns 3.0
          * }</pre>
          *
-         * @return the average of {@code _1} through {@code _5} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -3272,19 +2594,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this quintuple as a {@code double}.
-         * <p>
-         * With five elements the middle value when sorted under {@link Float#compare(float, float)}
-         * is both the lower median and the statistical median.
-         * </p>
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f).median();   // 3.0
-         * FloatTuple.of(5.0f, 1.0f, 4.0f, 2.0f, 3.0f).median();   // 3.0
+         * FloatTuple.of(5.0f, 4.0f, 3.0f, 2.0f, 1.0f).median();   // returns 3.0
          * }</pre>
          *
-         * @return the middle value when sorted, as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3293,16 +2611,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this quintuple: the middle value under
-         * {@link Float#compare(float, float)} ordering.
+         * Returns the middle element in sorted order.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f).lowerMedian();   // 3.0f
-         * FloatTuple.of(5.0f, 1.0f, 4.0f, 2.0f, 3.0f).lowerMedian();   // 3.0f
+         * FloatTuple.of(5.0f, 4.0f, 3.0f, 2.0f, 1.0f).lowerMedian();   // returns 3.0f
          * }</pre>
          *
-         * @return the middle float value when sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3315,24 +2632,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * FloatTuple.FloatTuple5 r = t.reversed();
-         * // r._1 == 5.0f, r._2 == 4.0f, r._3 == 3.0f, r._4 == 2.0f, r._5 == 1.0f
-         *
-         * FloatTuple.FloatTuple5 dups = FloatTuple.of(1.5f, 1.5f, 2.5f, 2.5f, 3.5f);
-         * FloatTuple.FloatTuple5 r2 = dups.reversed();
-         * // r2._1 == 3.5f, r2._5 == 1.5f
-         *
-         * FloatTuple.FloatTuple5 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f);
-         * FloatTuple.FloatTuple5 r3 = neg.reversed();
-         * // r3._1 == -5.0f, r3._5 == -1.0f
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f);
-         * FloatTuple.FloatTuple5 r4 = withNaN.reversed();
-         * // r4._1 == 4.0f, r4._5 is NaN
+         * FloatTuple.FloatTuple5 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
+         * assert tuple.reversed()._1 == tuple._5;
+         * assert tuple.reversed()._5 == tuple._1;
          * }</pre>
          *
-         * @return a new FloatTuple.FloatTuple5 with (_5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_5, _4, _3, _2, _1)}
          */
         @Override
         public FloatTuple5 reversed() {
@@ -3340,27 +2645,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Comparisons use {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * boolean b1 = t.contains(3.0f);   // returns true
-         * boolean b2 = t.contains(6.0f);   // returns false
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f);
-         * boolean b3 = withNaN.contains(Float.NaN);   // returns true
-         *
-         * FloatTuple.FloatTuple5 withInf = FloatTuple.of(Float.NEGATIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f);
-         * boolean b4 = withInf.contains(Float.NEGATIVE_INFINITY);   // returns true
-         * boolean b5 = withInf.contains(Float.POSITIVE_INFINITY);   // returns false
+         * FloatTuple.FloatTuple5 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
+         * tuple.contains(1.0f);    // returns true
+         * tuple.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if any of {@code _1} through {@code _5} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -3375,28 +2672,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * java.util.List<Float> list = new java.util.ArrayList<>();
-         * t.forEach(e -> list.add(e));   // list becomes [1.0, 2.0, 3.0, 4.0, 5.0]
-         *
-         * float[] sum = {0.0f};
-         * t.forEach(e -> sum[0] += e);   // sum[0] == 15.0f
-         *
-         * FloatTuple.FloatTuple5 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f);
-         * java.util.List<Float> neg2 = new java.util.ArrayList<>();
-         * neg.forEach(e -> neg2.add(e));   // neg2 becomes [-1.0, -2.0, -3.0, -4.0, -5.0]
-         *
-         * // forEach(null) throws IllegalArgumentException
+         * FloatTuple.FloatTuple5 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
+         * FloatList seen = new FloatList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -3410,25 +2702,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on all five elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * FloatTuple.FloatTuple5 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * boolean same = (t1.hashCode() == t2.hashCode()); // returns true
-         *
-         * FloatTuple.FloatTuple5 t3 = FloatTuple.of(5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f);
-         * int h = withNaN.hashCode();   // well-defined (NaN values use the canonical NaN hash)
-         *
-         * FloatTuple.FloatTuple5 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f);
-         * int h2 = neg.hashCode();   // well-defined, differs from positive counterpart
+         * FloatTuple.FloatTuple5 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
+         * assert tuple.hashCode() == FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3439,27 +2722,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Float#compare(float, float)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0f} is not equal to {@code -0.0f}.
+         * Tests whether {@code obj} is a {@code FloatTuple5} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * FloatTuple.FloatTuple5 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * boolean eq = t1.equals(t2);   // returns true
-         *
-         * FloatTuple.FloatTuple5 t3 = FloatTuple.of(5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean ne = t1.equals(t3);   // returns false
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f);
-         * boolean nanEq = withNaN.equals(FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f));   // returns true
-         *
-         * boolean notEq = t1.equals("not a tuple");   // returns false
+         * FloatTuple.FloatTuple5 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
+         * var copy = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple5 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3473,24 +2749,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple5 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * String s = t.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0)"
-         *
-         * FloatTuple.FloatTuple5 neg = FloatTuple.of(-1.5f, -2.5f, -3.5f, -4.5f, -5.5f);
-         * String s2 = neg.toString();   // returns "(-1.5, -2.5, -3.5, -4.5, -5.5)"
-         *
-         * FloatTuple.FloatTuple5 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f);
-         * String s3 = withNaN.toString();   // returns "(NaN, 1.0, 2.0, 3.0, 4.0)"
-         *
-         * FloatTuple.FloatTuple5 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 0.0f, 0.0f, 1.0f);
-         * String s4 = withInf.toString();   // returns "(Infinity, -Infinity, 0.0, 0.0, 1.0)"
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f).toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3516,45 +2782,44 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple6 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f);
-     * float first = tuple._1;  // 10.0f
-     * float sixth = tuple._6;  // 60.0f
-     * FloatTuple.FloatTuple6 reversed = tuple.reversed();  // (60.0, 50.0, 40.0, 30.0, 20.0, 10.0)
+     * FloatTuple.FloatTuple6 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
+     * assert tuple._1 == 1.0f;
+     * assert tuple.reversed()._1 == tuple._6;
      * }</pre>
      *
      * @see FloatTuple#of(float, float, float, float, float, float)
      */
     public static final class FloatTuple6 extends FloatTuple<FloatTuple6> {
 
-        /** The first float value in this tuple. */
+        /** The first {@code float} value in this tuple. */
         public final float _1;
-        /** The second float value in this tuple. */
+        /** The second {@code float} value in this tuple. */
         public final float _2;
-        /** The third float value in this tuple. */
+        /** The third {@code float} value in this tuple. */
         public final float _3;
-        /** The fourth float value in this tuple. */
+        /** The fourth {@code float} value in this tuple. */
         public final float _4;
-        /** The fifth float value in this tuple. */
+        /** The fifth {@code float} value in this tuple. */
         public final float _5;
-        /** The sixth float value in this tuple. */
+        /** The sixth {@code float} value in this tuple. */
         public final float _6;
 
         /**
-         * Package-private no-arg constructor; all elements are initialized to {@code 0.0f}.
+         * Constructs a tuple with all elements set to {@code 0.0f}.
          */
         FloatTuple6() {
             this(0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified elements.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first float value
-         * @param _2 the second float value
-         * @param _3 the third float value
-         * @param _4 the fourth float value
-         * @param _5 the fifth float value
-         * @param _6 the sixth float value
+         * @param _1 the first {@code float} value
+         * @param _2 the second {@code float} value
+         * @param _3 the third {@code float} value
+         * @param _4 the fourth {@code float} value
+         * @param _5 the fifth {@code float} value
+         * @param _6 the sixth {@code float} value
          */
         FloatTuple6(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6) {
             this._1 = _1;
@@ -3566,18 +2831,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 6.
+         * Returns the number of elements in this tuple, which is always {@code 6}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * int n = t.arity();   // returns 6
-         *
-         * FloatTuple.FloatTuple6 neg = FloatTuple.of(-1.5f, -2.5f, -3.5f, -4.5f, -5.5f, -6.5f);
-         * int n2 = neg.arity();   // returns 6
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).arity();   // returns 6
          * }</pre>
          *
-         * @return 6
+         * @return {@code 6}
          */
         @Override
         public int arity() {
@@ -3585,26 +2846,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value among the six elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0f} is
-         * treated as less than {@code +0.0f}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(3.0f, 1.0f, 6.0f, 2.0f, 5.0f, 4.0f);
-         * float m = t.min();   // returns 1.0f
-         *
-         * FloatTuple.FloatTuple6 dups = FloatTuple.of(9.0f, 9.0f, 9.0f, 9.0f, 9.0f, 9.0f);
-         * float m2 = dups.min();   // returns 9.0f
-         *
-         * FloatTuple.FloatTuple6 withNeg = FloatTuple.of(-6.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * float m3 = withNeg.min();   // returns -6.0f
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * float m4 = withNaN.min();   // returns NaN
+         * FloatTuple.of(6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _6}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public float min() {
@@ -3612,26 +2863,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value among the six elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0f} is
-         * treated as greater than {@code -0.0f}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(3.0f, 1.0f, 6.0f, 2.0f, 5.0f, 4.0f);
-         * float m = t.max();   // returns 6.0f
-         *
-         * FloatTuple.FloatTuple6 dups = FloatTuple.of(9.0f, 9.0f, 9.0f, 9.0f, 9.0f, 9.0f);
-         * float m2 = dups.max();   // returns 9.0f
-         *
-         * FloatTuple.FloatTuple6 withNeg = FloatTuple.of(-6.0f, -5.0f, -4.0f, -3.0f, -2.0f, -1.0f);
-         * float m3 = withNeg.max();   // returns -1.0f
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * float m4 = withNaN.max();   // returns NaN
+         * FloatTuple.of(6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).max();   // returns 6.0f
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _6}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public float max() {
@@ -3639,25 +2880,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the six elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code float}.
+         * The total is rounded to a {@code float}. A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * float s = t.sum();   // returns 21.0f
-         *
-         * FloatTuple.FloatTuple6 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f);
-         * float s2 = neg.sum();   // returns -21.0f
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * float s3 = withNaN.sum();   // returns NaN
-         *
-         * FloatTuple.FloatTuple6 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * float s4 = withInf.sum();   // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).sum();   // returns 21.0f
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _6}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -3673,25 +2907,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the six elements as an {@code OptionalDouble}.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The mean uses {@link #sumToDouble()}, so finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * t.average();   // returns OptionalDouble.of(3.5)
-         *
-         * FloatTuple.FloatTuple6 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f);
-         * neg.average();   // returns OptionalDouble.of(-3.5)
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * withNaN.average();   // returns OptionalDouble.of(Double.NaN)
-         *
-         * FloatTuple.FloatTuple6 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * withInf.average();   // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).average().getAsDouble();   // returns 3.5
          * }</pre>
          *
-         * @return the average of {@code _1} through {@code _6} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -3699,18 +2925,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 6-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle values when the six elements are sorted
-         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
-         * If the middle values are opposite infinities, the result is {@code NaN}.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
+         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).median();   // 3.5
-         * FloatTuple.of(6.0f, 1.0f, 4.0f, 2.0f, 5.0f, 3.0f).median();   // 3.5
+         * FloatTuple.of(6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).median();   // returns 3.5
          * }</pre>
          *
-         * @return the statistical median of the six elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3719,16 +2943,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted
-         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         * Returns the lower of the two middle elements in sorted order.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).lowerMedian();   // 3.0f
-         * FloatTuple.of(6.0f, 1.0f, 4.0f, 2.0f, 5.0f, 3.0f).lowerMedian();   // 3.0f
+         * FloatTuple.of(6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).lowerMedian();   // returns 3.0f
          * }</pre>
          *
-         * @return the lower-median float value when the six elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3741,24 +2964,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * FloatTuple.FloatTuple6 r = t.reversed();
-         * // r._1 == 6.0f, r._2 == 5.0f, r._3 == 4.0f, r._4 == 3.0f, r._5 == 2.0f, r._6 == 1.0f
-         *
-         * FloatTuple.FloatTuple6 dups = FloatTuple.of(1.5f, 1.5f, 2.5f, 2.5f, 3.5f, 3.5f);
-         * FloatTuple.FloatTuple6 r2 = dups.reversed();
-         * // r2._1 == 3.5f, r2._6 == 1.5f
-         *
-         * FloatTuple.FloatTuple6 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f);
-         * FloatTuple.FloatTuple6 r3 = neg.reversed();
-         * // r3._1 == -6.0f, r3._6 == -1.0f
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * FloatTuple.FloatTuple6 r4 = withNaN.reversed();
-         * // r4._1 == 5.0f, r4._6 is NaN
+         * FloatTuple.FloatTuple6 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
+         * assert tuple.reversed()._1 == tuple._6;
+         * assert tuple.reversed()._6 == tuple._1;
          * }</pre>
          *
-         * @return a new FloatTuple.FloatTuple6 with (_6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_6, _5, _4, _3, _2, _1)}
          */
         @Override
         public FloatTuple6 reversed() {
@@ -3766,27 +2977,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Comparisons use {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * boolean b1 = t.contains(4.0f);   // returns true
-         * boolean b2 = t.contains(7.0f);   // returns false
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * boolean b3 = withNaN.contains(Float.NaN);   // returns true
-         *
-         * FloatTuple.FloatTuple6 withInf = FloatTuple.of(Float.NEGATIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * boolean b4 = withInf.contains(Float.NEGATIVE_INFINITY);   // returns true
-         * boolean b5 = withInf.contains(Float.POSITIVE_INFINITY);   // returns false
+         * FloatTuple.FloatTuple6 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
+         * tuple.contains(1.0f);    // returns true
+         * tuple.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if any of {@code _1} through {@code _6} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -3801,28 +3004,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * java.util.List<Float> list = new java.util.ArrayList<>();
-         * t.forEach(e -> list.add(e));   // list becomes [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-         *
-         * float[] sum = {0.0f};
-         * t.forEach(e -> sum[0] += e);   // sum[0] == 21.0f
-         *
-         * FloatTuple.FloatTuple6 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f);
-         * java.util.List<Float> neg2 = new java.util.ArrayList<>();
-         * neg.forEach(e -> neg2.add(e));   // neg2 becomes [-1.0, -2.0, -3.0, -4.0, -5.0, -6.0]
-         *
-         * // forEach(null) throws IllegalArgumentException
+         * FloatTuple.FloatTuple6 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
+         * FloatList seen = new FloatList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -3837,26 +3035,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on all six elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * FloatTuple.FloatTuple6 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * boolean same = (t1.hashCode() == t2.hashCode()); // returns true
-         *
-         * FloatTuple.FloatTuple6 t3 = FloatTuple.of(6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * int h = withNaN.hashCode();   // well-defined (NaN values use the canonical NaN hash)
-         *
-         * FloatTuple.FloatTuple6 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f);
-         * boolean distinct = (neg.hashCode() != t1.hashCode()); // returns true
-         * boolean unequal = !neg.equals(t1);                    // returns true
+         * FloatTuple.FloatTuple6 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
+         * assert tuple.hashCode() == FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3868,27 +3056,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Float#compare(float, float)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0f} is not equal to {@code -0.0f}.
+         * Tests whether {@code obj} is a {@code FloatTuple6} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * FloatTuple.FloatTuple6 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * boolean eq = t1.equals(t2);   // returns true
-         *
-         * FloatTuple.FloatTuple6 t3 = FloatTuple.of(6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean ne = t1.equals(t3);   // returns false
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * boolean nanEq = withNaN.equals(FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f));   // returns true
-         *
-         * boolean notEq = t1.equals("not a tuple");   // returns false
+         * FloatTuple.FloatTuple6 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
+         * var copy = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple6 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3902,24 +3083,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple6 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * String s = t.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)"
-         *
-         * FloatTuple.FloatTuple6 neg = FloatTuple.of(-1.5f, -2.5f, -3.5f, -4.5f, -5.5f, -6.5f);
-         * String s2 = neg.toString();   // returns "(-1.5, -2.5, -3.5, -4.5, -5.5, -6.5)"
-         *
-         * FloatTuple.FloatTuple6 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * String s3 = withNaN.toString();   // returns "(NaN, 1.0, 2.0, 3.0, 4.0, 5.0)"
-         *
-         * FloatTuple.FloatTuple6 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 0.0f, 0.0f, 1.0f, 2.0f);
-         * String s4 = withInf.toString();   // returns "(Infinity, -Infinity, 0.0, 0.0, 1.0, 2.0)"
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5, _6)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3945,48 +3116,47 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple7 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f);
-     * float first = tuple._1;  // 10.0f
-     * float seventh = tuple._7;  // 70.0f
-     * float[] array = tuple.toArray();  // [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0]
+     * FloatTuple.FloatTuple7 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+     * assert tuple._1 == 1.0f;
+     * assert tuple.reversed()._1 == tuple._7;
      * }</pre>
      *
      * @see FloatTuple#of(float, float, float, float, float, float, float)
      */
     public static final class FloatTuple7 extends FloatTuple<FloatTuple7> {
 
-        /** The first float value in this tuple. */
+        /** The first {@code float} value in this tuple. */
         public final float _1;
-        /** The second float value in this tuple. */
+        /** The second {@code float} value in this tuple. */
         public final float _2;
-        /** The third float value in this tuple. */
+        /** The third {@code float} value in this tuple. */
         public final float _3;
-        /** The fourth float value in this tuple. */
+        /** The fourth {@code float} value in this tuple. */
         public final float _4;
-        /** The fifth float value in this tuple. */
+        /** The fifth {@code float} value in this tuple. */
         public final float _5;
-        /** The sixth float value in this tuple. */
+        /** The sixth {@code float} value in this tuple. */
         public final float _6;
-        /** The seventh float value in this tuple. */
+        /** The seventh {@code float} value in this tuple. */
         public final float _7;
 
         /**
-         * Package-private no-arg constructor; all elements are initialized to {@code 0.0f}.
+         * Constructs a tuple with all elements set to {@code 0.0f}.
          */
         FloatTuple7() {
             this(0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified elements.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first float value
-         * @param _2 the second float value
-         * @param _3 the third float value
-         * @param _4 the fourth float value
-         * @param _5 the fifth float value
-         * @param _6 the sixth float value
-         * @param _7 the seventh float value
+         * @param _1 the first {@code float} value
+         * @param _2 the second {@code float} value
+         * @param _3 the third {@code float} value
+         * @param _4 the fourth {@code float} value
+         * @param _5 the fifth {@code float} value
+         * @param _6 the sixth {@code float} value
+         * @param _7 the seventh {@code float} value
          */
         FloatTuple7(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7) {
             this._1 = _1;
@@ -3999,18 +3169,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 7.
+         * Returns the number of elements in this tuple, which is always {@code 7}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * int n = t.arity();   // returns 7
-         *
-         * FloatTuple.FloatTuple7 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f);
-         * int n2 = neg.arity();   // returns 7
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).arity();   // returns 7
          * }</pre>
          *
-         * @return 7
+         * @return {@code 7}
          */
         @Override
         public int arity() {
@@ -4018,26 +3184,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value among the seven elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0f} is
-         * treated as less than {@code +0.0f}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(3.0f, 1.0f, 4.0f, 1.5f, 9.0f, 2.6f, 5.3f);
-         * float mn = t.min(); // returns 1.0f
-         *
-         * FloatTuple.FloatTuple7 neg = FloatTuple.of(-3.0f, -1.0f, -4.0f, -1.5f, -9.0f, -2.6f, -5.3f);
-         * float negMn = neg.min(); // returns -9.0f
-         *
-         * FloatTuple.FloatTuple7 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * float nanMn = withNaN.min(); // returns NaN
-         *
-         * FloatTuple.FloatTuple7 withInf = FloatTuple.of(Float.NEGATIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * float infMn = withInf.min(); // returns Float.NEGATIVE_INFINITY
+         * FloatTuple.of(7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _7}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public float min() {
@@ -4045,26 +3201,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value among the seven elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0f} is
-         * treated as greater than {@code -0.0f}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(3.0f, 1.0f, 4.0f, 1.5f, 9.0f, 2.6f, 5.3f);
-         * float mx = t.max(); // returns 9.0f
-         *
-         * FloatTuple.FloatTuple7 neg = FloatTuple.of(-3.0f, -1.0f, -4.0f, -1.5f, -9.0f, -2.6f, -5.3f);
-         * float negMx = neg.max(); // returns -1.0f
-         *
-         * FloatTuple.FloatTuple7 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * float nanMx = withNaN.max(); // returns NaN
-         *
-         * FloatTuple.FloatTuple7 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * float infMx = withInf.max(); // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).max();   // returns 7.0f
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _7}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public float max() {
@@ -4072,25 +3218,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the seven elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code float}.
+         * The total is rounded to a {@code float}. A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * float s = t.sum(); // returns 28.0f
-         *
-         * FloatTuple.FloatTuple7 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f);
-         * float negS = neg.sum(); // returns -28.0f
-         *
-         * FloatTuple.FloatTuple7 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * float nanS = withNaN.sum(); // returns NaN
-         *
-         * FloatTuple.FloatTuple7 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * float infS = withInf.sum(); // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).sum();   // returns 28.0f
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _7}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -4106,25 +3245,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the seven elements as an {@code OptionalDouble}.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The mean uses {@link #sumToDouble()}, so finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * t.average(); // returns OptionalDouble.of(4.0)
-         *
-         * FloatTuple.FloatTuple7 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f);
-         * neg.average(); // returns OptionalDouble.of(-4.0)
-         *
-         * FloatTuple.FloatTuple7 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * withNaN.average(); // returns OptionalDouble.of(Double.NaN)
-         *
-         * FloatTuple.FloatTuple7 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-         * withInf.average(); // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).average().getAsDouble();   // returns 4.0
          * }</pre>
          *
-         * @return the average of {@code _1} through {@code _7} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -4132,17 +3263,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 7-element tuple as a {@code double}:
-         * the middle value when the seven elements are sorted
-         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).median();   // 4.0
-         * FloatTuple.of(7.0f, 1.0f, 5.0f, 2.0f, 6.0f, 3.0f, 4.0f).median();   // 4.0
+         * FloatTuple.of(7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).median();   // returns 4.0
          * }</pre>
          *
-         * @return the statistical median of the seven elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4151,16 +3280,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted
-         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         * Returns the middle element in sorted order.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).lowerMedian();   // 4.0f
-         * FloatTuple.of(7.0f, 1.0f, 5.0f, 2.0f, 6.0f, 3.0f, 4.0f).lowerMedian();   // 4.0f
+         * FloatTuple.of(7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).lowerMedian();   // returns 4.0f
          * }</pre>
          *
-         * @return the lower-median float value when the seven elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4173,20 +3301,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * FloatTuple.FloatTuple7 reversed = t.reversed(); // returns (7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-         *
-         * FloatTuple.FloatTuple7 dup = FloatTuple.of(1.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 5.0f);
-         * FloatTuple.FloatTuple7 dupRev = dup.reversed(); // returns (5.0, 5.0, 4.0, 3.0, 2.0, 1.0, 1.0)
-         *
-         * FloatTuple.FloatTuple7 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, Float.NaN, Float.POSITIVE_INFINITY, -6.0f, -7.0f);
-         * float revFirst = neg.reversed()._1; // returns -7.0f
-         *
-         * FloatTuple.FloatTuple7 same = FloatTuple.of(5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f);
-         * FloatTuple.FloatTuple7 sameRev = same.reversed(); // returns (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0)
+         * FloatTuple.FloatTuple7 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+         * assert tuple.reversed()._1 == tuple._7;
+         * assert tuple.reversed()._7 == tuple._1;
          * }</pre>
          *
-         * @return a new FloatTuple.FloatTuple7 with (_7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public FloatTuple7 reversed() {
@@ -4194,27 +3314,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Comparisons use {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * boolean has3 = t.contains(3.0f); // returns true
-         * boolean has8 = t.contains(8.0f); // returns false
-         *
-         * FloatTuple.FloatTuple7 withNaN = FloatTuple.of(1.0f, 2.0f, Float.NaN, 4.0f, 5.0f, 6.0f, 7.0f);
-         * boolean hasNaN = withNaN.contains(Float.NaN); // returns true
-         *
-         * FloatTuple.FloatTuple7 withInf = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, Float.POSITIVE_INFINITY);
-         * boolean hasInf = withInf.contains(Float.POSITIVE_INFINITY); // returns true
-         * boolean hasMissing = withInf.contains(-1.0f);               // returns false
+         * FloatTuple.FloatTuple7 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+         * tuple.contains(1.0f);    // returns true
+         * tuple.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if any of {@code _1} through {@code _7} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -4230,30 +3342,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * float[] collected = new float[7];
-         * int[] idx = {0};
-         * t.forEach(v -> collected[idx[0]++] = v); // collected == {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f}
-         *
-         * float[] sum = {0.0f};
-         * t.forEach(v -> sum[0] += v); // sum[0] == 28.0f
-         *
-         * // null action throws IllegalArgumentException
-         * // t.forEach(null); // throws IllegalArgumentException
-         *
-         * FloatTuple.FloatTuple7 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f);
-         * float[] negSum = {0.0f};
-         * neg.forEach(v -> negSum[0] += v); // negSum[0] == -28.0f
+         * FloatTuple.FloatTuple7 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+         * FloatList seen = new FloatList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -4269,26 +3374,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on all seven elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * FloatTuple.FloatTuple7 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * boolean sameHash = t1.hashCode() == t2.hashCode(); // returns true (equal tuples)
-         *
-         * FloatTuple.FloatTuple7 t3 = FloatTuple.of(7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
-         *
-         * FloatTuple.FloatTuple7 nanTuple = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * int nanHash = nanTuple.hashCode(); // well-defined (NaN values use the canonical NaN hash)
-         *
-         * FloatTuple.FloatTuple7 negZero = FloatTuple.of(-0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * FloatTuple.FloatTuple7 posZero = FloatTuple.of(0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * boolean zeroDiff = negZero.hashCode() != posZero.hashCode(); // returns true (-0.0 vs +0.0)
+         * FloatTuple.FloatTuple7 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+         * assert tuple.hashCode() == FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -4301,28 +3396,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Float#compare(float, float)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0f} is not equal to {@code -0.0f}.
+         * Tests whether {@code obj} is a {@code FloatTuple7} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * FloatTuple.FloatTuple7 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * boolean eq = t1.equals(t2); // returns true
-         *
-         * FloatTuple.FloatTuple7 t3 = FloatTuple.of(7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean neq = t1.equals(t3); // returns false (different order)
-         *
-         * FloatTuple.FloatTuple7 nanTuple1 = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * FloatTuple.FloatTuple7 nanTuple2 = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * boolean nanEq = nanTuple1.equals(nanTuple2); // returns true (NaN equals NaN via Float.compare)
-         *
-         * boolean nullEq = t1.equals(null); // returns false
+         * FloatTuple.FloatTuple7 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+         * var copy = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple7 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4337,24 +3424,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple7 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * String s = t.toString(); // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)"
-         *
-         * FloatTuple.FloatTuple7 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f);
-         * String negS = neg.toString(); // returns "(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0)"
-         *
-         * FloatTuple.FloatTuple7 special = FloatTuple.of(Float.NaN, Float.POSITIVE_INFINITY, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-         * String specS = special.toString(); // returns "(NaN, Infinity, 0.0, 0.0, 0.0, 0.0, 0.0)"
-         *
-         * FloatTuple.FloatTuple7 zeros = FloatTuple.of(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-         * String zeroS = zeros.toString(); // returns "(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)"
+         * var tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+         * tuple.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5, _6, _7)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -4380,10 +3458,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple8 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f);
-     * float first = tuple._1;  // 10.0f
-     * float eighth = tuple._8;  // 80.0f
-     * FloatList list = tuple.toList();
+     * FloatTuple.FloatTuple8 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+     * assert tuple._1 == 1.0f;
+     * assert tuple.reversed()._1 == tuple._8;
      * }</pre>
      *
      * @see FloatTuple#of(float, float, float, float, float, float, float, float)
@@ -4392,41 +3469,41 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     @Deprecated
     public static final class FloatTuple8 extends FloatTuple<FloatTuple8> {
 
-        /** The first float value in this tuple. */
+        /** The first {@code float} value in this tuple. */
         public final float _1;
-        /** The second float value in this tuple. */
+        /** The second {@code float} value in this tuple. */
         public final float _2;
-        /** The third float value in this tuple. */
+        /** The third {@code float} value in this tuple. */
         public final float _3;
-        /** The fourth float value in this tuple. */
+        /** The fourth {@code float} value in this tuple. */
         public final float _4;
-        /** The fifth float value in this tuple. */
+        /** The fifth {@code float} value in this tuple. */
         public final float _5;
-        /** The sixth float value in this tuple. */
+        /** The sixth {@code float} value in this tuple. */
         public final float _6;
-        /** The seventh float value in this tuple. */
+        /** The seventh {@code float} value in this tuple. */
         public final float _7;
-        /** The eighth float value in this tuple. */
+        /** The eighth {@code float} value in this tuple. */
         public final float _8;
 
         /**
-         * Package-private no-arg constructor; all elements are initialized to {@code 0.0f}.
+         * Constructs a tuple with all elements set to {@code 0.0f}.
          */
         FloatTuple8() {
             this(0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified elements.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first float value
-         * @param _2 the second float value
-         * @param _3 the third float value
-         * @param _4 the fourth float value
-         * @param _5 the fifth float value
-         * @param _6 the sixth float value
-         * @param _7 the seventh float value
-         * @param _8 the eighth float value
+         * @param _1 the first {@code float} value
+         * @param _2 the second {@code float} value
+         * @param _3 the third {@code float} value
+         * @param _4 the fourth {@code float} value
+         * @param _5 the fifth {@code float} value
+         * @param _6 the sixth {@code float} value
+         * @param _7 the seventh {@code float} value
+         * @param _8 the eighth {@code float} value
          */
         FloatTuple8(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7, final float _8) {
             this._1 = _1;
@@ -4440,24 +3517,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 8.
+         * Returns the number of elements in this tuple, which is always {@code 8}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * int a = t.arity(); // returns 8
-         *
-         * FloatTuple.FloatTuple8 zeros = FloatTuple.of(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-         * int za = zeros.arity(); // returns 8
-         *
-         * FloatTuple.FloatTuple8 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f);
-         * int na = neg.arity(); // returns 8
-         *
-         * FloatTuple.FloatTuple8 mixed = FloatTuple.of(Float.NaN, Float.POSITIVE_INFINITY, 0.0f, -0.0f, 1.0f, 2.0f, 3.0f, 4.0f);
-         * int ma = mixed.arity(); // returns 8
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).arity();   // returns 8
          * }</pre>
          *
-         * @return 8
+         * @return {@code 8}
          */
         @Override
         public int arity() {
@@ -4465,26 +3532,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value among the eight elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0f} is
-         * treated as less than {@code +0.0f}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(3.0f, 1.0f, 4.0f, 1.5f, 9.0f, 2.6f, 5.3f, 8.0f);
-         * float mn = t.min(); // returns 1.0f
-         *
-         * FloatTuple.FloatTuple8 neg = FloatTuple.of(-3.0f, -1.0f, -4.0f, -1.5f, -9.0f, -2.6f, -5.3f, -8.0f);
-         * float negMn = neg.min(); // returns -9.0f
-         *
-         * FloatTuple.FloatTuple8 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * float nanMn = withNaN.min(); // returns NaN
-         *
-         * FloatTuple.FloatTuple8 withInf = FloatTuple.of(Float.NEGATIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * float infMn = withInf.min(); // returns Float.NEGATIVE_INFINITY
+         * FloatTuple.of(8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _8}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public float min() {
@@ -4492,26 +3549,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value among the eight elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0f} is
-         * treated as greater than {@code -0.0f}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(3.0f, 1.0f, 4.0f, 1.5f, 9.0f, 2.6f, 5.3f, 8.0f);
-         * float mx = t.max(); // returns 9.0f
-         *
-         * FloatTuple.FloatTuple8 neg = FloatTuple.of(-3.0f, -1.0f, -4.0f, -1.5f, -9.0f, -2.6f, -5.3f, -8.0f);
-         * float negMx = neg.max(); // returns -1.0f
-         *
-         * FloatTuple.FloatTuple8 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * float nanMx = withNaN.max(); // returns NaN
-         *
-         * FloatTuple.FloatTuple8 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * float infMx = withInf.max(); // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).max();   // returns 8.0f
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _8}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public float max() {
@@ -4519,25 +3566,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the eight elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code float}.
+         * The total is rounded to a {@code float}. A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * float s = t.sum(); // returns 36.0f
-         *
-         * FloatTuple.FloatTuple8 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f);
-         * float negS = neg.sum(); // returns -36.0f
-         *
-         * FloatTuple.FloatTuple8 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * float nanS = withNaN.sum(); // returns NaN
-         *
-         * FloatTuple.FloatTuple8 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * float infS = withInf.sum(); // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).sum();   // returns 36.0f
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _8}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -4553,25 +3593,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the eight elements as an {@code OptionalDouble}.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The mean uses {@link #sumToDouble()}, so finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * t.average(); // returns OptionalDouble.of(4.5)
-         *
-         * FloatTuple.FloatTuple8 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f);
-         * neg.average(); // returns OptionalDouble.of(-4.5)
-         *
-         * FloatTuple.FloatTuple8 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * withNaN.average(); // returns OptionalDouble.of(Double.NaN)
-         *
-         * FloatTuple.FloatTuple8 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-         * withInf.average(); // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).average().getAsDouble();   // returns 4.5
          * }</pre>
          *
-         * @return the average of {@code _1} through {@code _8} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -4579,18 +3611,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 8-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle values when the eight elements are sorted
-         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
-         * If the middle values are opposite infinities, the result is {@code NaN}.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
+         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).median();   // 4.5
-         * FloatTuple.of(8.0f, 1.0f, 6.0f, 2.0f, 7.0f, 3.0f, 5.0f, 4.0f).median();   // 4.5
+         * FloatTuple.of(8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).median();   // returns 4.5
          * }</pre>
          *
-         * @return the statistical median of the eight elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4599,16 +3629,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted
-         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         * Returns the lower of the two middle elements in sorted order.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).lowerMedian();   // 4.0f
-         * FloatTuple.of(8.0f, 1.0f, 6.0f, 2.0f, 7.0f, 3.0f, 5.0f, 4.0f).lowerMedian();   // 4.0f
+         * FloatTuple.of(8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).lowerMedian();   // returns 4.0f
          * }</pre>
          *
-         * @return the lower-median float value when the eight elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4621,20 +3650,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * FloatTuple.FloatTuple8 reversed = t.reversed(); // returns (8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-         *
-         * FloatTuple.FloatTuple8 dup = FloatTuple.of(1.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 5.0f, 6.0f);
-         * FloatTuple.FloatTuple8 dupRev = dup.reversed(); // returns (6.0, 5.0, 5.0, 4.0, 3.0, 2.0, 1.0, 1.0)
-         *
-         * FloatTuple.FloatTuple8 withSpecial = FloatTuple.of(Float.NaN, Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, Float.NEGATIVE_INFINITY);
-         * float revFirst = withSpecial.reversed()._1; // returns Float.NEGATIVE_INFINITY
-         *
-         * FloatTuple.FloatTuple8 same = FloatTuple.of(5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f);
-         * FloatTuple.FloatTuple8 sameRev = same.reversed(); // returns (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0)
+         * FloatTuple.FloatTuple8 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+         * assert tuple.reversed()._1 == tuple._8;
+         * assert tuple.reversed()._8 == tuple._1;
          * }</pre>
          *
-         * @return a new FloatTuple.FloatTuple8 with (_8, _7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public FloatTuple8 reversed() {
@@ -4642,27 +3663,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Comparisons use {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * boolean has3 = t.contains(3.0f); // returns true
-         * boolean has9 = t.contains(9.0f); // returns false
-         *
-         * FloatTuple.FloatTuple8 withNaN = FloatTuple.of(1.0f, 2.0f, Float.NaN, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * boolean hasNaN = withNaN.contains(Float.NaN); // returns true
-         *
-         * FloatTuple.FloatTuple8 withInf = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, Float.POSITIVE_INFINITY);
-         * boolean hasInf = withInf.contains(Float.POSITIVE_INFINITY); // returns true
-         * boolean hasMissing = withInf.contains(-1.0f);               // returns false
+         * FloatTuple.FloatTuple8 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+         * tuple.contains(1.0f);    // returns true
+         * tuple.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if any of {@code _1} through {@code _8} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -4679,30 +3692,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * float[] collected = new float[8];
-         * int[] idx = {0};
-         * t.forEach(v -> collected[idx[0]++] = v); // collected == {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f}
-         *
-         * float[] sum = {0.0f};
-         * t.forEach(v -> sum[0] += v); // sum[0] == 36.0f
-         *
-         * // null action throws IllegalArgumentException
-         * // t.forEach(null); // throws IllegalArgumentException
-         *
-         * FloatTuple.FloatTuple8 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f);
-         * float[] negSum = {0.0f};
-         * neg.forEach(v -> negSum[0] += v); // negSum[0] == -36.0f
+         * FloatTuple.FloatTuple8 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+         * FloatList seen = new FloatList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -4719,26 +3725,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on all eight elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * FloatTuple.FloatTuple8 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * boolean sameHash = t1.hashCode() == t2.hashCode(); // returns true (equal tuples)
-         *
-         * FloatTuple.FloatTuple8 t3 = FloatTuple.of(8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
-         *
-         * FloatTuple.FloatTuple8 nanTuple = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * int nanHash = nanTuple.hashCode(); // well-defined (NaN values use the canonical NaN hash)
-         *
-         * FloatTuple.FloatTuple8 negZero = FloatTuple.of(-0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * FloatTuple.FloatTuple8 posZero = FloatTuple.of(0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * boolean zeroDiff = negZero.hashCode() != posZero.hashCode(); // returns true (-0.0 vs +0.0)
+         * FloatTuple.FloatTuple8 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+         * assert tuple.hashCode() == FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -4752,28 +3748,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Float#compare(float, float)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0f} is not equal to {@code -0.0f}.
+         * Tests whether {@code obj} is a {@code FloatTuple8} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * FloatTuple.FloatTuple8 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * boolean eq = t1.equals(t2); // returns true
-         *
-         * FloatTuple.FloatTuple8 t3 = FloatTuple.of(8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean neq = t1.equals(t3); // returns false (different order)
-         *
-         * FloatTuple.FloatTuple8 nanTuple1 = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * FloatTuple.FloatTuple8 nanTuple2 = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * boolean nanEq = nanTuple1.equals(nanTuple2); // returns true (NaN equals NaN via Float.compare)
-         *
-         * boolean nullEq = t1.equals(null); // returns false
+         * FloatTuple.FloatTuple8 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+         * var copy = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple8 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4788,24 +3776,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple8 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * String s = t.toString(); // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)"
-         *
-         * FloatTuple.FloatTuple8 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f);
-         * String negS = neg.toString(); // returns "(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0)"
-         *
-         * FloatTuple.FloatTuple8 special = FloatTuple.of(Float.NaN, Float.POSITIVE_INFINITY, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-         * String specS = special.toString(); // returns "(NaN, Infinity, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)"
-         *
-         * FloatTuple.FloatTuple8 zeros = FloatTuple.of(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-         * String zeroS = zeros.toString(); // returns "(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)"
+         * var tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
+         * tuple.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5, _6, _7, _8)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -4831,10 +3810,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * FloatTuple.FloatTuple9 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f, 90.0f);
-     * float first = tuple._1;  // 10.0f
-     * float ninth = tuple._9;  // 90.0f
-     * int arity = tuple.arity();  // 9
+     * FloatTuple.FloatTuple9 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+     * assert tuple._1 == 1.0f;
+     * assert tuple.reversed()._1 == tuple._9;
      * }</pre>
      *
      * @see FloatTuple#of(float, float, float, float, float, float, float, float, float)
@@ -4843,44 +3821,44 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     @Deprecated
     public static final class FloatTuple9 extends FloatTuple<FloatTuple9> {
 
-        /** The first float value in this tuple. */
+        /** The first {@code float} value in this tuple. */
         public final float _1;
-        /** The second float value in this tuple. */
+        /** The second {@code float} value in this tuple. */
         public final float _2;
-        /** The third float value in this tuple. */
+        /** The third {@code float} value in this tuple. */
         public final float _3;
-        /** The fourth float value in this tuple. */
+        /** The fourth {@code float} value in this tuple. */
         public final float _4;
-        /** The fifth float value in this tuple. */
+        /** The fifth {@code float} value in this tuple. */
         public final float _5;
-        /** The sixth float value in this tuple. */
+        /** The sixth {@code float} value in this tuple. */
         public final float _6;
-        /** The seventh float value in this tuple. */
+        /** The seventh {@code float} value in this tuple. */
         public final float _7;
-        /** The eighth float value in this tuple. */
+        /** The eighth {@code float} value in this tuple. */
         public final float _8;
-        /** The ninth float value in this tuple. */
+        /** The ninth {@code float} value in this tuple. */
         public final float _9;
 
         /**
-         * Package-private no-arg constructor; all elements are initialized to {@code 0.0f}.
+         * Constructs a tuple with all elements set to {@code 0.0f}.
          */
         FloatTuple9() {
             this(0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified elements.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first float value
-         * @param _2 the second float value
-         * @param _3 the third float value
-         * @param _4 the fourth float value
-         * @param _5 the fifth float value
-         * @param _6 the sixth float value
-         * @param _7 the seventh float value
-         * @param _8 the eighth float value
-         * @param _9 the ninth float value
+         * @param _1 the first {@code float} value
+         * @param _2 the second {@code float} value
+         * @param _3 the third {@code float} value
+         * @param _4 the fourth {@code float} value
+         * @param _5 the fifth {@code float} value
+         * @param _6 the sixth {@code float} value
+         * @param _7 the seventh {@code float} value
+         * @param _8 the eighth {@code float} value
+         * @param _9 the ninth {@code float} value
          */
         FloatTuple9(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7, final float _8,
                 final float _9) {
@@ -4896,24 +3874,14 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 9.
+         * Returns the number of elements in this tuple, which is always {@code 9}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * int a = t.arity(); // returns 9
-         *
-         * FloatTuple.FloatTuple9 zeros = FloatTuple.of(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-         * int za = zeros.arity(); // returns 9
-         *
-         * FloatTuple.FloatTuple9 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f, -9.0f);
-         * int na = neg.arity(); // returns 9
-         *
-         * FloatTuple.FloatTuple9 mixed = FloatTuple.of(Float.NaN, Float.POSITIVE_INFINITY, 0.0f, -0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-         * int ma = mixed.arity(); // returns 9
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f).arity();   // returns 9
          * }</pre>
          *
-         * @return 9
+         * @return {@code 9}
          */
         @Override
         public int arity() {
@@ -4921,26 +3889,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum value among the nine elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code -0.0f} is
-         * treated as less than {@code +0.0f}.
+         * Returns the smallest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(3.0f, 1.0f, 4.0f, 1.5f, 9.0f, 2.6f, 5.3f, 8.0f, 7.0f);
-         * float mn = t.min(); // returns 1.0f
-         *
-         * FloatTuple.FloatTuple9 neg = FloatTuple.of(-3.0f, -1.0f, -4.0f, -1.5f, -9.0f, -2.6f, -5.3f, -8.0f, -7.0f);
-         * float negMn = neg.min(); // returns -9.0f
-         *
-         * FloatTuple.FloatTuple9 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * float nanMn = withNaN.min(); // returns NaN
-         *
-         * FloatTuple.FloatTuple9 withInf = FloatTuple.of(Float.NEGATIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * float infMn = withInf.min(); // returns Float.NEGATIVE_INFINITY
+         * FloatTuple.of(9.0f, 8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).min();   // returns 1.0f
          * }</pre>
          *
-         * @return the smallest of {@code _1} through {@code _9}
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public float min() {
@@ -4948,26 +3906,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum value among the nine elements.
-         * Any {@code NaN} element causes the result to be {@code NaN}, and {@code +0.0f} is
-         * treated as greater than {@code -0.0f}.
+         * Returns the largest element in this tuple.
+         * Any {@code NaN} produces {@code NaN}. Negative zero is less than positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(3.0f, 1.0f, 4.0f, 1.5f, 9.0f, 2.6f, 5.3f, 8.0f, 7.0f);
-         * float mx = t.max(); // returns 9.0f
-         *
-         * FloatTuple.FloatTuple9 neg = FloatTuple.of(-3.0f, -1.0f, -4.0f, -1.5f, -9.0f, -2.6f, -5.3f, -8.0f, -7.0f);
-         * float negMx = neg.max(); // returns -1.0f
-         *
-         * FloatTuple.FloatTuple9 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * float nanMx = withNaN.max(); // returns NaN
-         *
-         * FloatTuple.FloatTuple9 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * float infMx = withInf.max(); // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(9.0f, 8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).max();   // returns 9.0f
          * }</pre>
          *
-         * @return the largest of {@code _1} through {@code _9}
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public float max() {
@@ -4975,25 +3923,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of the nine elements.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the sum of the elements as a {@code float}.
+         * The total is rounded to a {@code float}. A {@code NaN} or infinities of both signs yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * float s = t.sum(); // returns 45.0f
-         *
-         * FloatTuple.FloatTuple9 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f, -9.0f);
-         * float negS = neg.sum(); // returns -45.0f
-         *
-         * FloatTuple.FloatTuple9 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * float nanS = withNaN.sum(); // returns NaN
-         *
-         * FloatTuple.FloatTuple9 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * float infS = withInf.sum(); // returns Float.POSITIVE_INFINITY
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f).sum();   // returns 45.0f
          * }</pre>
          *
-         * @return the sum of {@code _1} through {@code _9}
+         * @return the sum of the elements
+         * @see #sumToDouble()
+         * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -5009,25 +3950,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the nine elements as an {@code OptionalDouble}.
-         * If any element is {@code NaN}, the result is {@code NaN}.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The mean uses {@link #sumToDouble()}, so finite values yield a finite mean even if {@link #sum()} overflows.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * t.average(); // returns OptionalDouble.of(5.0)
-         *
-         * FloatTuple.FloatTuple9 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f, -9.0f);
-         * neg.average(); // returns OptionalDouble.of(-5.0)
-         *
-         * FloatTuple.FloatTuple9 withNaN = FloatTuple.of(Float.NaN, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * withNaN.average(); // returns OptionalDouble.of(Double.NaN)
-         *
-         * FloatTuple.FloatTuple9 withInf = FloatTuple.of(Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-         * withInf.average(); // returns OptionalDouble.of(Double.POSITIVE_INFINITY)
+         * var tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+         * tuple.average().getAsDouble();   // returns 5.0
          * }</pre>
          *
-         * @return the average of {@code _1} through {@code _9} as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -5035,17 +3969,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 9-element tuple as a {@code double}:
-         * the middle value when the nine elements are sorted
-         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f).median();   // 5.0
-         * FloatTuple.of(9.0f, 1.0f, 7.0f, 2.0f, 8.0f, 3.0f, 6.0f, 4.0f, 5.0f).median();   // 5.0
+         * FloatTuple.of(9.0f, 8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).median();   // returns 5.0
          * }</pre>
          *
-         * @return the statistical median of the nine elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -5054,16 +3986,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted
-         * under {@link Float#compare(float, float)} ordering ({@code NaN} largest, {@code -0.0f} before {@code 0.0f}).
+         * Returns the middle element in sorted order.
+         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f).lowerMedian();   // 5.0f
-         * FloatTuple.of(9.0f, 1.0f, 7.0f, 2.0f, 8.0f, 3.0f, 6.0f, 4.0f, 5.0f).lowerMedian();   // 5.0f
+         * FloatTuple.of(9.0f, 8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f).lowerMedian();   // returns 5.0f
          * }</pre>
          *
-         * @return the lower-median float value when the nine elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -5076,20 +4007,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * FloatTuple.FloatTuple9 reversed = t.reversed(); // returns (9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
-         *
-         * FloatTuple.FloatTuple9 dup = FloatTuple.of(1.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 5.0f, 6.0f, 7.0f);
-         * FloatTuple.FloatTuple9 dupRev = dup.reversed(); // returns (7.0, 6.0, 5.0, 5.0, 4.0, 3.0, 2.0, 1.0, 1.0)
-         *
-         * FloatTuple.FloatTuple9 withSpecial = FloatTuple.of(Float.NaN, Float.POSITIVE_INFINITY, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, Float.NEGATIVE_INFINITY);
-         * float revFirst = withSpecial.reversed()._1; // returns Float.NEGATIVE_INFINITY
-         *
-         * FloatTuple.FloatTuple9 same = FloatTuple.of(5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f);
-         * FloatTuple.FloatTuple9 sameRev = same.reversed(); // returns (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0)
+         * FloatTuple.FloatTuple9 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+         * assert tuple.reversed()._1 == tuple._9;
+         * assert tuple.reversed()._9 == tuple._1;
          * }</pre>
          *
-         * @return a new FloatTuple.FloatTuple9 with (_9, _8, _7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public FloatTuple9 reversed() {
@@ -5097,27 +4020,19 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified float value.
-         * Comparisons use {@link Float#compare(float, float)} semantics, so {@code NaN}
-         * matches {@code NaN} and {@code +0.0f} does not match {@code -0.0f}.
+         * Tests whether any element equals {@code value}.
+         * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
+         * and negative zero is distinct from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * boolean has3 = t.contains(3.0f);   // returns true
-         * boolean has10 = t.contains(10.0f); // returns false
-         *
-         * FloatTuple.FloatTuple9 withNaN = FloatTuple.of(1.0f, 2.0f, Float.NaN, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * boolean hasNaN = withNaN.contains(Float.NaN); // returns true
-         *
-         * FloatTuple.FloatTuple9 withInf = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, Float.POSITIVE_INFINITY);
-         * boolean hasInf = withInf.contains(Float.POSITIVE_INFINITY); // returns true
-         * boolean hasMissing = withInf.contains(-1.0f);               // returns false
+         * FloatTuple.FloatTuple9 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+         * tuple.contains(1.0f);    // returns true
+         * tuple.contains(10.0f);   // returns false
          * }</pre>
          *
-         * @param value the float value to search for
-         * @return {@code true} if any of {@code _1} through {@code _9} equals
-         *         {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -5134,30 +4049,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * float[] collected = new float[9];
-         * int[] idx = {0};
-         * t.forEach(v -> collected[idx[0]++] = v); // collected == {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f}
-         *
-         * float[] sum = {0.0f};
-         * t.forEach(v -> sum[0] += v); // sum[0] == 45.0f
-         *
-         * // null action throws IllegalArgumentException
-         * // t.forEach(null); // throws IllegalArgumentException
-         *
-         * FloatTuple.FloatTuple9 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f, -9.0f);
-         * float[] negSum = {0.0f};
-         * neg.forEach(v -> negSum[0] += v); // negSum[0] == -45.0f
+         * FloatTuple.FloatTuple9 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+         * FloatList seen = new FloatList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to perform; must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -5175,26 +4083,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code for this tuple based on all nine elements.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * FloatTuple.FloatTuple9 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * boolean sameHash = t1.hashCode() == t2.hashCode(); // returns true (equal tuples)
-         *
-         * FloatTuple.FloatTuple9 t3 = FloatTuple.of(9.0f, 8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // returns true (order matters)
-         *
-         * FloatTuple.FloatTuple9 nanTuple = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * int nanHash = nanTuple.hashCode(); // well-defined (NaN values use the canonical NaN hash)
-         *
-         * FloatTuple.FloatTuple9 negZero = FloatTuple.of(-0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * FloatTuple.FloatTuple9 posZero = FloatTuple.of(0.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * boolean zeroDiff = negZero.hashCode() != posZero.hashCode(); // returns true (-0.0 vs +0.0)
+         * FloatTuple.FloatTuple9 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+         * assert tuple.hashCode() == FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f).hashCode();
          * }</pre>
          *
-         * @return the hash code
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -5209,28 +4107,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Element equality follows {@link Float#compare(float, float)} / {@code N.equals} semantics:
-         * {@code NaN} equals {@code NaN}, and {@code +0.0f} is not equal to {@code -0.0f}.
+         * Tests whether {@code obj} is a {@code FloatTuple9} with equal elements in the same order.
+         * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t1 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * FloatTuple.FloatTuple9 t2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * boolean eq = t1.equals(t2); // returns true
-         *
-         * FloatTuple.FloatTuple9 t3 = FloatTuple.of(9.0f, 8.0f, 7.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f);
-         * boolean neq = t1.equals(t3); // returns false (different order)
-         *
-         * FloatTuple.FloatTuple9 nanTuple1 = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * FloatTuple.FloatTuple9 nanTuple2 = FloatTuple.of(Float.NaN, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * boolean nanEq = nanTuple1.equals(nanTuple2); // returns true (NaN equals NaN via Float.compare)
-         *
-         * boolean nullEq = t1.equals(null); // returns false
+         * FloatTuple.FloatTuple9 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+         * var copy = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(FloatTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a FloatTuple.FloatTuple9 with equal elements
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -5245,24 +4135,15 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * FloatTuple.FloatTuple9 t = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-         * String s = t.toString(); // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"
-         *
-         * FloatTuple.FloatTuple9 neg = FloatTuple.of(-1.0f, -2.0f, -3.0f, -4.0f, -5.0f, -6.0f, -7.0f, -8.0f, -9.0f);
-         * String negS = neg.toString(); // returns "(-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0)"
-         *
-         * FloatTuple.FloatTuple9 special = FloatTuple.of(Float.NaN, Float.POSITIVE_INFINITY, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-         * String specS = special.toString(); // returns "(NaN, Infinity, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)"
-         *
-         * FloatTuple.FloatTuple9 zeros = FloatTuple.of(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-         * String zeroS = zeros.toString(); // returns "(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)"
+         * var tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
+         * tuple.toString();   // returns "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"
          * }</pre>
          *
-         * @return {@code "(_1, _2, _3, _4, _5, _6, _7, _8, _9)"}
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {

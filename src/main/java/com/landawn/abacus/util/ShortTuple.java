@@ -54,10 +54,10 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
  * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
- * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
- * {@link ShortTuple2} and {@link ShortTuple3} also offer overloads that pass the values as
- * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
- * always returns a present optional.</p>
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback exactly once,
+ * even when the tuple is empty. {@link ShortTuple2} and {@link ShortTuple3} also offer overloads
+ * that pass the values as separate primitive arguments. {@link #toOptional()} always returns
+ * a present optional, including for an empty tuple.</p>
  *
  * <h2>Numeric behavior</h2>
  * <p>Signed {@code short} values range from {@code -32768} to {@code 32767}.
@@ -74,7 +74,8 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
  * {@link NoSuchElementException}.</p>
  *
- * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @param <TP> the concrete tuple type returned by {@link #reversed()}, wrapped by {@link #filter(Throwables.Predicate)}
+ *        and {@link #toOptional()}, and passed to whole-tuple callbacks
  * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
@@ -90,9 +91,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         permits ShortTuple0, ShortTuple1, ShortTuple2, ShortTuple3, ShortTuple4, ShortTuple5, ShortTuple6, ShortTuple7, ShortTuple8, ShortTuple9 {
 
     /**
-     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
-     * This constructor is not intended for direct use. Use the static factory methods
-     * such as {@link #of(short)}, {@link #of(short, short)}, etc., to create tuple instances.
+     * Initializes the base class of the nested {@code short} tuple types.
      */
     ShortTuple() {
     }
@@ -106,259 +105,170 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * empty.arity();   // returns 0
      * }</pre>
      *
-     * @return the immutable tuple of arity zero
+     * @return the shared tuple of arity zero
      */
     public static ShortTuple0 of() {
         return ShortTuple0.EMPTY;
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple1 containing a single short value.
+     * Creates a new {@link ShortTuple1} containing one {@code short} value.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 42);
-     * short val = t._1;                  // returns 42
-     * int arity = t.arity();             // returns 1
-     *
-     * // Edge: zero value
-     * ShortTuple.ShortTuple1 zero = ShortTuple.of((short) 0);
-     * assert zero._1 == 0;
-     *
-     * // Edge: minimum short value
-     * ShortTuple.ShortTuple1 minVal = ShortTuple.of(Short.MIN_VALUE);
-     * assert minVal._1 == -32768;
+     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 1);
+     * assert single._1 == 1;
      * }</pre>
      *
-     * @param _1 the short value to store in the tuple
-     * @return a new ShortTuple.ShortTuple1 containing the specified value
+     * @param _1 the first {@code short} value
+     * @return a new tuple containing the specified value
      */
     public static ShortTuple1 of(final short _1) {
         return new ShortTuple1(_1);
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple2 containing two short values.
+     * Creates a new {@link ShortTuple2} containing two {@code short} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
      * assert pair._1 == 1;
      * assert pair._2 == 2;
-     * pair.sum();                        // returns 3
-     *
-     * // Edge: negative values
-     * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) 5);
-     * neg.sum();                         // returns 0
-     * neg.min();                         // returns -5
-     *
-     * // Edge: equal values
-     * ShortTuple.ShortTuple2 same = ShortTuple.of((short) 10, (short) 10);
-     * same.min();                        // returns 10
-     * same.max();                        // returns 10
      * }</pre>
      *
-     * @param _1 the first short value
-     * @param _2 the second short value
-     * @return a new ShortTuple.ShortTuple2 containing the specified values
+     * @param _1 the first {@code short} value
+     * @param _2 the second {@code short} value
+     * @return a new tuple containing the specified values
      */
     public static ShortTuple2 of(final short _1, final short _2) {
         return new ShortTuple2(_1, _2);
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple3 containing three short values.
+     * Creates a new {@link ShortTuple3} containing three {@code short} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * t.sum();                           // returns 6
-     * t.average();                       // returns OptionalDouble.of(2.0)
-     * t.toString();                      // returns "(1, 2, 3)"
-     *
-     * // Edge: unsorted input - min/max/median still correct
-     * ShortTuple.ShortTuple3 unordered = ShortTuple.of((short) 3, (short) 1, (short) 2);
-     * unordered.min();                   // returns 1
-     * unordered.max();                   // returns 3
-     * unordered.lowerMedian();                // returns 2
-     *
-     * // Edge: all negative
-     * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -3, (short) -1, (short) -2);
-     * neg.min();                         // returns -3
-     * neg.max();                         // returns -1
+     * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+     * assert triple._1 == 1;
+     * assert triple._3 == 3;
      * }</pre>
      *
-     * @param _1 the first short value
-     * @param _2 the second short value
-     * @param _3 the third short value
-     * @return a new ShortTuple.ShortTuple3 containing the specified values
+     * @param _1 the first {@code short} value
+     * @param _2 the second {@code short} value
+     * @param _3 the third {@code short} value
+     * @return a new tuple containing the specified values
      */
     public static ShortTuple3 of(final short _1, final short _2, final short _3) {
         return new ShortTuple3(_1, _2, _3);
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple4 containing four short values.
+     * Creates a new {@link ShortTuple4} containing four {@code short} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-     * assert t._1 == 1;
-     * assert t._4 == 4;
-     * t.sum();                           // returns 10
-     * t.average();                       // returns OptionalDouble.of(2.5)
-     *
-     * // Edge: even arity - lowerMedian returns lower middle
-     * t.lowerMedian();                        // returns 2 (lower of the two middle values when sorted)
-     *
-     * // Edge: boundary short values
-     * ShortTuple.ShortTuple4 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, (short) 0, Short.MAX_VALUE);
-     * bounds.min();                      // returns -32768
-     * bounds.max();                      // returns 32767
+     * ShortTuple.ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+     * assert tuple._1 == 1;
+     * assert tuple._4 == 4;
      * }</pre>
      *
-     * @param _1 the first short value
-     * @param _2 the second short value
-     * @param _3 the third short value
-     * @param _4 the fourth short value
-     * @return a new ShortTuple.ShortTuple4 containing the specified values
+     * @param _1 the first {@code short} value
+     * @param _2 the second {@code short} value
+     * @param _3 the third {@code short} value
+     * @param _4 the fourth {@code short} value
+     * @return a new tuple containing the specified values
      */
     public static ShortTuple4 of(final short _1, final short _2, final short _3, final short _4) {
         return new ShortTuple4(_1, _2, _3, _4);
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple5 containing five short values.
+     * Creates a new {@link ShortTuple5} containing five {@code short} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-     * assert t._5 == 5;
-     * t.arity();                         // returns 5
-     * t.sum();                           // returns 15
-     * t.lowerMedian();                        // returns 3
-     *
-     * // Edge: reverse preserves all elements
-     * ShortTuple.ShortTuple5 rev = t.reversed();
-     * assert rev._1 == 5;
-     * assert rev._5 == 1;
-     *
-     * // Edge: contains check
-     * t.contains((short) 3);             // returns true
-     * t.contains((short) 9);             // returns false
+     * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+     * assert tuple._1 == 1;
+     * assert tuple._5 == 5;
      * }</pre>
      *
-     * @param _1 the first short value
-     * @param _2 the second short value
-     * @param _3 the third short value
-     * @param _4 the fourth short value
-     * @param _5 the fifth short value
-     * @return a new ShortTuple.ShortTuple5 containing the specified values
+     * @param _1 the first {@code short} value
+     * @param _2 the second {@code short} value
+     * @param _3 the third {@code short} value
+     * @param _4 the fourth {@code short} value
+     * @param _5 the fifth {@code short} value
+     * @return a new tuple containing the specified values
      */
     public static ShortTuple5 of(final short _1, final short _2, final short _3, final short _4, final short _5) {
         return new ShortTuple5(_1, _2, _3, _4, _5);
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple6 containing six short values.
+     * Creates a new {@link ShortTuple6} containing six {@code short} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-     * assert t._6 == 6;
-     * t.arity();                         // returns 6
-     * t.sum();                           // returns 21
-     *
-     * // Edge: even arity - lowerMedian returns lower middle value
-     * t.lowerMedian();                        // returns 3 (lower of middle pair [3,4] when sorted)
-     *
-     * // Edge: toArray has correct length
-     * assert t.toArray().length == 6;
-     *
-     * // Edge: stream count
-     * t.stream().count();                // returns 6
+     * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+     * assert tuple._1 == 1;
+     * assert tuple._6 == 6;
      * }</pre>
      *
-     * @param _1 the first short value
-     * @param _2 the second short value
-     * @param _3 the third short value
-     * @param _4 the fourth short value
-     * @param _5 the fifth short value
-     * @param _6 the sixth short value
-     * @return a new ShortTuple.ShortTuple6 containing the specified values
+     * @param _1 the first {@code short} value
+     * @param _2 the second {@code short} value
+     * @param _3 the third {@code short} value
+     * @param _4 the fourth {@code short} value
+     * @param _5 the fifth {@code short} value
+     * @param _6 the sixth {@code short} value
+     * @return a new tuple containing the specified values
      */
     public static ShortTuple6 of(final short _1, final short _2, final short _3, final short _4, final short _5, final short _6) {
         return new ShortTuple6(_1, _2, _3, _4, _5, _6);
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple7 containing seven short values.
+     * Creates a new {@link ShortTuple7} containing seven {@code short} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple7 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
-     * assert t._7 == 7;
-     * t.arity();                         // returns 7
-     * t.sum();                           // returns 28
-     *
-     * // Edge: odd arity median is true middle element
-     * t.lowerMedian();                        // returns 4
-     *
-     * // Edge: reverse has correct endpoints
-     * ShortTuple.ShortTuple7 rev = t.reversed();
-     * assert rev._1 == 7;
-     * assert rev._7 == 1;
-     *
-     * // Edge: toList size
-     * t.toList().size();                 // returns 7
+     * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+     * assert tuple._1 == 1;
+     * assert tuple._7 == 7;
      * }</pre>
      *
-     * @param _1 the first short value
-     * @param _2 the second short value
-     * @param _3 the third short value
-     * @param _4 the fourth short value
-     * @param _5 the fifth short value
-     * @param _6 the sixth short value
-     * @param _7 the seventh short value
-     * @return a new ShortTuple.ShortTuple7 containing the specified values
+     * @param _1 the first {@code short} value
+     * @param _2 the second {@code short} value
+     * @param _3 the third {@code short} value
+     * @param _4 the fourth {@code short} value
+     * @param _5 the fifth {@code short} value
+     * @param _6 the sixth {@code short} value
+     * @param _7 the seventh {@code short} value
+     * @return a new tuple containing the specified values
      */
     public static ShortTuple7 of(final short _1, final short _2, final short _3, final short _4, final short _5, final short _6, final short _7) {
         return new ShortTuple7(_1, _2, _3, _4, _5, _6, _7);
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple8 containing eight short values.
+     * Creates a new {@link ShortTuple8} containing eight {@code short} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple8 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
-     *         (short) 5, (short) 6, (short) 7, (short) 8);
-     * assert t._8 == 8;
-     * t.arity();                         // returns 8
-     * t.sum();                           // returns 36
-     *
-     * // Edge: even arity - lowerMedian returns lower middle value
-     * t.lowerMedian();                        // returns 4 (lower of middle pair [4,5] when sorted)
-     *
-     * // Edge: contains boundary
-     * t.contains((short) 1);             // returns true
-     * t.contains((short) 9);             // returns false
-     *
-     * // Edge: reverse endpoints
-     * ShortTuple.ShortTuple8 rev = t.reversed();
-     * assert rev._1 == 8;
-     * assert rev._8 == 1;
+     * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+     * assert tuple._1 == 1;
+     * assert tuple._8 == 8;
      * }</pre>
      *
-     * @param _1 the first short value
-     * @param _2 the second short value
-     * @param _3 the third short value
-     * @param _4 the fourth short value
-     * @param _5 the fifth short value
-     * @param _6 the sixth short value
-     * @param _7 the seventh short value
-     * @param _8 the eighth short value
-     * @return a new ShortTuple.ShortTuple8 containing the specified values
+     * @param _1 the first {@code short} value
+     * @param _2 the second {@code short} value
+     * @param _3 the third {@code short} value
+     * @param _4 the fourth {@code short} value
+     * @param _5 the fifth {@code short} value
+     * @param _6 the sixth {@code short} value
+     * @param _7 the seventh {@code short} value
+     * @param _8 the eighth {@code short} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for eight {@code short} values.
      */
     @Deprecated
@@ -368,38 +278,25 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * Creates a ShortTuple.ShortTuple9 containing nine short values.
+     * Creates a new {@link ShortTuple9} containing nine {@code short} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple9 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5,
-     *         (short) 6, (short) 7, (short) 8, (short) 9);
-     * assert t._9 == 9;
-     * t.arity();                         // returns 9
-     * t.sum();                           // returns 45
-     *
-     * // Edge: odd arity median is the true middle element
-     * t.lowerMedian();                        // returns 5
-     *
-     * // Edge: reverse endpoints
-     * ShortTuple.ShortTuple9 rev = t.reversed();
-     * assert rev._1 == 9;
-     * assert rev._9 == 1;
-     *
-     * // Edge: toArray length
-     * assert t.toArray().length == 9;
+     * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+     * assert tuple._1 == 1;
+     * assert tuple._9 == 9;
      * }</pre>
      *
-     * @param _1 the first short value
-     * @param _2 the second short value
-     * @param _3 the third short value
-     * @param _4 the fourth short value
-     * @param _5 the fifth short value
-     * @param _6 the sixth short value
-     * @param _7 the seventh short value
-     * @param _8 the eighth short value
-     * @param _9 the ninth short value
-     * @return a new ShortTuple.ShortTuple9 containing the specified values
+     * @param _1 the first {@code short} value
+     * @param _2 the second {@code short} value
+     * @param _3 the third {@code short} value
+     * @param _4 the fourth {@code short} value
+     * @param _5 the fifth {@code short} value
+     * @param _6 the sixth {@code short} value
+     * @param _7 the seventh {@code short} value
+     * @param _8 the eighth {@code short} value
+     * @param _9 the ninth {@code short} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for nine {@code short} values.
      */
     @Deprecated
@@ -410,8 +307,8 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
 
     /**
      * Copies up to nine values into a tuple whose arity is determined by the array length.
-     * A null or empty array yields the shared empty tuple. Later writes to the array do
-     * not change the tuple.
+     * A {@code null} or empty array yields the shared empty tuple. Subsequent changes to the
+     * array leave the tuple unchanged.
      *
      * <p>Because the arity depends on the array length at runtime, this method returns
      * {@code ShortTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
@@ -428,7 +325,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * ShortTuple.from(new short[10]);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param values the values in encounter order, or {@code null} for an empty tuple
+     * @param values the values in array order, or {@code null} for an empty tuple
      * @return the tuple of the corresponding arity
      * @throws IllegalArgumentException if the array has more than nine elements
      * @deprecated Prefer the {@code of(...)} overloads when the arity is known.
@@ -453,30 +350,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * Returns the minimum (smallest) short value in this tuple.
-     * <p>
-     * For a single-element tuple, returns that element. Uses signed short comparison.
-     * </p>
+     * Returns the smallest element in this tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 3, (short) 1, (short) 2);
-     * t.min();                           // returns 1
-     *
-     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 42);
-     * single.min();                      // returns 42
-     *
-     * // Edge: negative values
-     * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -3, (short) -2);
-     * neg.min();                         // returns -3
-     *
-     * // Edge: empty tuple throws
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.min();                       // throws NoSuchElementException
+     * ShortTuple.of((short) 3, (short) 1, (short) 2).min();   // returns 1
+     * ShortTuple.of().min();                                  // throws NoSuchElementException
      * }</pre>
      *
-     * @return the minimum short value in this tuple
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the smallest element
+     * @throws NoSuchElementException if this tuple is empty
      * @see #max()
      * @see #median()
      * @see #lowerMedian()
@@ -484,30 +367,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     public abstract short min() throws NoSuchElementException;
 
     /**
-     * Returns the maximum (largest) short value in this tuple.
-     * <p>
-     * For a single-element tuple, returns that element. Uses signed short comparison.
-     * </p>
+     * Returns the largest element in this tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 3, (short) 1, (short) 2);
-     * t.max();                           // returns 3
-     *
-     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 42);
-     * single.max();                      // returns 42
-     *
-     * // Edge: negative values
-     * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -3, (short) -2);
-     * neg.max();                         // returns -1
-     *
-     * // Edge: empty tuple throws
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.max();                       // throws NoSuchElementException
+     * ShortTuple.of((short) 3, (short) 1, (short) 2).max();   // returns 3
+     * ShortTuple.of().max();                                  // throws NoSuchElementException
      * }</pre>
      *
-     * @return the maximum short value in this tuple
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the largest element
+     * @throws NoSuchElementException if this tuple is empty
      * @see #min()
      * @see #median()
      * @see #lowerMedian()
@@ -515,166 +384,91 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     public abstract short max() throws NoSuchElementException;
 
     /**
-     * Returns the sum of all short values in this tuple as an {@code int}.
-     * <p>
-     * With at most nine signed {@code short} values, the total always fits in an
-     * {@code int}. An empty tuple has a sum of zero.
-     * </p>
+     * Returns the sum of the elements as an {@code int}.
+     * Each signed {@code short} value is widened to {@code int} before addition.
+     * The sum of at most nine such values always fits in an {@code int}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * t.sum();                           // returns 6  (int, not short)
-     *
-     * // result can exceed the short range; returned as int (not truncated)
-     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 20000, (short) 20000);
-     * pair.sum();                        // returns 40000
-     *
-     * // Edge: empty tuple returns 0
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.sum();                       // returns 0
-     *
-     * // Edge: negative values cancel
-     * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) 5);
-     * neg.sum();                         // returns 0
+     * ShortTuple.of((short) 1, (short) 2, (short) 3).sum();   // returns 6
+     * ShortTuple.of().sum();                                  // returns 0
+     * ShortTuple.of((short) 30_000, (short) 20_000).sum();    // returns 50000
      * }</pre>
      *
-     * @return the sum of all short values in this tuple as an {@code int}; {@code 0} for an empty tuple
+     * @return the sum, or {@code 0} if this tuple is empty
      * @see #average()
      */
     public abstract int sum();
 
     /**
-     * Returns the average of all short values in this tuple as an {@code OptionalDouble}.
-     * <p>
-     * The exact {@code int} sum is divided by the arity in {@code double} precision.
-     * An empty tuple yields {@link OptionalDouble#empty()}.
-     * </p>
+     * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+     * The exact sum is divided by the arity in {@code double} precision.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-     * t.average();                       // returns OptionalDouble.of(2.5)
-     *
-     * ShortTuple.ShortTuple3 whole = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * whole.average();                   // returns OptionalDouble.of(2.0)
-     *
-     * // Edge: single element
-     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 7);
-     * single.average();                  // returns OptionalDouble.of(7.0)
-     *
-     * // Edge: empty tuple returns an empty OptionalDouble
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.average();                   // returns OptionalDouble.empty()
+     * ShortTuple.of((short) 1, (short) 2).average().getAsDouble();   // returns 1.5
+     * ShortTuple.of().average().isEmpty();                           // returns true
      * }</pre>
      *
-     * @return the average of all short values in this tuple as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if this tuple is empty
+     * @return the arithmetic mean, or {@link OptionalDouble#empty()} if this tuple is empty
      * @see #sum()
      */
     public abstract OptionalDouble average();
 
     /**
-     * Returns the conventional statistical median of this tuple as a {@code double}.
-     * <p>
-     * Elements are ordered by signed numeric value. For an odd arity, this is the middle value when
-     * sorted. For an even arity, this is the arithmetic mean of the two middle values. That differs
-     * from {@link #lowerMedian()}, which returns a {@code short} and, for even arities, the lower
-     * middle element only.
-     * </p>
+     * Returns the statistical median as a {@code double}.
+     * For odd arities, the result is the middle element in sorted order. For even arities,
+     * the result is the arithmetic mean of the two middle elements. Use {@link #lowerMedian()}
+     * to select the lower of those elements.
+     * The result is exact for both odd and even arities.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t3 = ShortTuple.of((short) 30, (short) 10, (short) 20);
-     * double median = t3.median();   // 20.0 (middle of sorted: 10, 20, 30)
-     *
-     * // even arity: mean of the two middle values
-     * ShortTuple.ShortTuple4 t4 = ShortTuple.of((short) 10, (short) 20, (short) 30, (short) 40);
-     * double evenMedian = t4.median();   // 25.0 (mean of 20 and 30)
-     *
-     * // pair
-     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 10, (short) 30);
-     * double pairMedian = pair.median();   // 20.0
-     *
-     * // single element
-     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 7);
-     * double singleMedian = single.median();   // 7.0
-     *
-     * // empty tuple -> throws NoSuchElementException
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.median();   // throws NoSuchElementException
+     * ShortTuple.of((short) 3, (short) 1, (short) 2).median();              // returns 2.0
+     * ShortTuple.of((short) 4, (short) 1, (short) 3, (short) 2).median();   // returns 2.5
+     * ShortTuple.of().median();                                             // throws NoSuchElementException
      * }</pre>
      *
-     * @return the statistical median as a {@code double}
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the statistical median
+     * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
+     * @see #average()
      */
     public abstract double median() throws NoSuchElementException;
 
     /**
-     * Returns the lower median of this tuple as a signed {@code short}.
-     * <p>
-     * Elements are ordered by signed numeric value. For an odd arity, this is the middle value when
-     * sorted. For an even arity, this is the lower of the two middle values when sorted
-     * (not their average). Prefer {@link #median()} when you need the conventional statistical
-     * median as a {@code double}.
-     * </p>
+     * Returns the lower median as a {@code short}.
+     * For odd arities, the result is the middle element in sorted order. For even arities,
+     * the result is the lower of the two middle elements. Use {@link #median()} for their mean.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // odd number of elements: exact middle of sorted sequence
-     * ShortTuple.ShortTuple3 t3 = ShortTuple.of((short) 30, (short) 10, (short) 20);
-     * short median = t3.lowerMedian();   // 20 (sorted: 10, 20, 30; index 1)
-     *
-     * // even number of elements: lower middle of sorted sequence
-     * ShortTuple.ShortTuple4 t4 = ShortTuple.of((short) 10, (short) 20, (short) 30, (short) 40);
-     * short evenMedian = t4.lowerMedian();   // 20 (sorted: 10, [20], 30, 40; lower of the two middles)
-     *
-     * // single element
-     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 7);
-     * short singleMedian = single.lowerMedian();   // 7
-     *
-     * // negative values
-     * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -30, (short) -10, (short) -20);
-     * short negMedian = neg.lowerMedian();   // -20 (sorted: -30, -20, -10)
-     *
-     * // empty tuple -> throws NoSuchElementException
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.lowerMedian();   // throws NoSuchElementException
+     * ShortTuple.of((short) 3, (short) 1, (short) 2).lowerMedian();              // returns 2
+     * ShortTuple.of((short) 4, (short) 1, (short) 3, (short) 2).lowerMedian();   // returns 2
+     * ShortTuple.of().lowerMedian();                                             // throws NoSuchElementException
      * }</pre>
      *
-     * @return the lower-median short (middle when sorted for odd arity; lower-middle when sorted for even arity)
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the lower median
+     * @throws NoSuchElementException if this tuple is empty
+     * @see #median()
      * @see #min()
      * @see #max()
-     * @see #median()
      * @see N#lowerMedian(short...)
      */
     public abstract short lowerMedian() throws NoSuchElementException;
 
     /**
-     * Returns a tuple of the same type with the elements in reverse order.
+     * Returns a tuple of the same type and arity with the elements in reverse order.
      * Empty and single-element tuples return themselves. Larger tuples return a new instance.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
-     * ShortTuple.ShortTuple2 rev2 = pair.reversed();
-     * assert rev2._1 == 2;
-     * assert rev2._2 == 1;
-     *
-     * ShortTuple.ShortTuple3 t3 = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * ShortTuple.ShortTuple3 rev3 = t3.reversed();
-     * rev3.toString();                   // returns "(3, 2, 1)"
-     *
-     * ShortTuple.ShortTuple1 t1 = ShortTuple.of((short) 9);
-     * assert t1.reversed() == t1;
-     *
-     * // Edge: empty tuple - returns the same instance
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.reversed().arity();           // returns 0
+     * pair.reversed().equals(ShortTuple.of((short) 2, (short) 1));   // returns true
+     * pair.reversed().reversed().equals(pair);                       // returns true
      * }</pre>
      *
-     * @return a tuple of the same arity with the elements in reverse order
+     * @return the reversed tuple
      */
     @Override
     public abstract TP reversed();
@@ -684,53 +478,30 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * t.contains((short) 2);             // returns true
-     * t.contains((short) 5);             // returns false
-     *
-     * // Duplicate values - still found
-     * ShortTuple.ShortTuple2 dup = ShortTuple.of((short) 10, (short) 10);
-     * dup.contains((short) 10);          // returns true
-     *
-     * // Edge: empty tuple never contains anything
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.contains((short) 0);         // returns false
-     *
-     * // Edge: negative value search
-     * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -1, (short) -2);
-     * neg.contains((short) -1);          // returns true
-     * neg.contains((short) 1);           // returns false
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+     * pair.contains((short) 1);              // returns true
+     * pair.contains((short) 10);             // returns false
+     * ShortTuple.of().contains((short) 1);   // returns false
      * }</pre>
      *
-     * @param value the short value to search for
-     * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+     * @param value the value to search for
+     * @return {@code true} if an element equals {@code value}, otherwise {@code false}
      */
     public abstract boolean contains(short value);
 
     /**
-     * Returns a new array of length {@link #arity()} in tuple order. Changes to the returned
-     * array do not affect this tuple.
+     * Returns a new array of length {@link #arity()} in tuple order. Changing the array
+     * leaves this tuple unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * short[] a = t.toArray();         // returns [1, 2, 3]
-     * a[0] = 99;                       // does NOT modify the tuple - it is a defensive copy
-     * assert t._1 == 1;
-     *
-     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 10, (short) 20);
-     * pair.toArray();                    // returns [10, 20]
-     *
-     * // Edge: empty tuple returns zero-length array
-     * ShortTuple<?> empty = ShortTuple.of();
-     * assert empty.toArray().length == 0;
-     *
-     * // Edge: single element
-     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 5);
-     * single.toArray();                  // returns [5]
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+     * short[] values = pair.toArray();
+     * values[0] = (short) 2;
+     * assert pair._1 == 1;
      * }</pre>
      *
-     * @return a new {@code short[]} array containing all tuple elements in order
+     * @return a new array containing the elements in tuple order
      * @see #toList()
      * @see #stream()
      */
@@ -742,24 +513,13 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * ShortList list = t.toList();
-     * list.size();                       // returns 3
-     * list.get(0);                       // returns 1
-     *
-     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 10, (short) 20);
-     * pair.toList().get(1);              // returns 20
-     *
-     * // Edge: empty tuple gives empty list
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.toList().size();             // returns 0
-     *
-     * // Edge: list is mutable but independent - adding does not affect tuple
-     * list.add((short) 4);               // modifies the copy, not the tuple
-     * t.arity();                         // still returns 3
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+     * ShortList values = pair.toList();
+     * values.add((short) 3);   // adds a third element to the list
+     * assert values.size() == 3 && pair.arity() == 2;
      * }</pre>
      *
-     * @return a new {@code ShortList} containing all tuple elements in order
+     * @return a new mutable list containing the elements in tuple order
      * @see #toArray()
      * @see #stream()
      */
@@ -768,139 +528,97 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * Invokes {@code action} once per element in tuple order. If the action throws, the exception
-     * propagates immediately and no remaining elements are visited. An empty tuple still checks
-     * for a {@code null} action but never invokes it.
+     * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+     * If the action throws, the exception propagates immediately and iteration stops.
+     * An empty tuple checks for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     *
-     * // Accumulate sum externally
-     * java.util.concurrent.atomic.AtomicInteger total = new java.util.concurrent.atomic.AtomicInteger();
-     * t.forEach(v -> total.addAndGet(v));   // adds each value to total
-     * total.get();                          // returns 6
-     *
-     * // Collect visited values
-     * java.util.List<Short> visited = new java.util.ArrayList<>();
-     * t.forEach(v -> visited.add(v));   // collects each value into visited
-     * java.util.List<Short> expected = java.util.List.of((short) 1, (short) 2, (short) 3);
-     * assert visited.equals(expected);   // same encounter order as the tuple
-     *
-     * // Edge: empty tuple - consumer is never called
-     * ShortTuple<?> empty = ShortTuple.of();
-     * java.util.concurrent.atomic.AtomicInteger cnt = new java.util.concurrent.atomic.AtomicInteger();
-     * empty.forEach(v -> cnt.incrementAndGet());   // action not invoked (empty tuple)
-     * cnt.get();                                   // returns 0
-     *
-     * // Edge: null action throws
-     * // t.forEach(null);                   // throws IllegalArgumentException
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+     * ShortList seen = new ShortList();
+     * pair.forEach(seen::add);         // visits the elements in order
+     * seen.equals(pair.toList());      // returns true
+     * ShortTuple.of().forEach(null);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param <E> the type of exception that may be thrown by the action
-     * @param action the action to be performed for each element, must not be {@code null}
+     * @param <E> the type of exception the action may throw
+     * @param action the non-null action to invoke for each element
      * @throws IllegalArgumentException if {@code action} is {@code null}
-     * @throws E if {@code action} throws while processing an element of this tuple
+     * @throws E if the action throws an exception
      * @see #stream()
+     * @see #accept(Throwables.Consumer)
      */
     public abstract <E extends Exception> void forEach(Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a fresh sequential {@link ShortStream} in tuple order. Each call creates an
-     * independent stream, including after a previous stream has been consumed.
+     * Returns a sequential {@link ShortStream} in tuple order.
+     * Each call returns an independent stream.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * t.stream().sum();                  // returns 6
-     *
-     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 10, (short) 20);
-     * pair.stream().max().getAsShort();  // returns 20
-     *
-     * // Edge: empty tuple produces empty stream
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.stream().sum();              // returns 0
-     * empty.stream().count();            // returns 0
-     *
-     * // Edge: filter and count
-     * ShortTuple.ShortTuple3 t2 = ShortTuple.of((short) 1, (short) -2, (short) 3);
-     * t2.stream().filter(v -> v > 0).count();  // returns 2
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+     * pair.stream().count();              // returns 2L
+     * ShortTuple.of().stream().count();   // returns 0L
      * }</pre>
      *
-     * @return a sequential {@code ShortStream} containing all tuple elements in order
+     * @return a sequential stream of elements in tuple order
      * @see #toArray()
      * @see #toList()
+     * @see #forEach(Throwables.ShortConsumer)
      */
     public ShortStream stream() {
         return ShortStream.of(toArray());
     }
 
     /**
-     * Returns an order-sensitive hash code consistent with {@link java.util.Arrays#hashCode(short[])}.
-     * Starting from seed {@code 1}, each signed element is combined in order via
-     * {@code hash = 31 * hash + value} using {@code int} arithmetic. The empty tuple has hash code {@code 1}.
+     * Returns a hash code based on the elements in tuple order.
+     * The result matches {@link java.util.Arrays#hashCode(short[]) Arrays.hashCode(toArray())}
+     * without allocating an array. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 a = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * ShortTuple.ShortTuple3 b = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * boolean same = a.hashCode() == b.hashCode(); // true
-     *
-     * // Edge: empty tuple has a stable hash
-     * ShortTuple<?> empty = ShortTuple.of();
-     * empty.hashCode();                  // returns 1
-     *
-     * // Edge: single-element tuple
-     * ShortTuple.ShortTuple1 t1 = ShortTuple.of((short) 0);
-     * t1.hashCode();                     // returns 31
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+     * assert pair.hashCode() == java.util.Arrays.hashCode(pair.toArray());
+     * ShortTuple.of().hashCode();   // returns 1
      * }</pre>
      *
-     * @return a hash code value for this tuple
+     * @return a hash code consistent with {@link #equals(Object)}
      * @see #equals(Object)
      */
     @Override
     public abstract int hashCode();
 
     /**
-     * Returns whether {@code obj} is a {@code ShortTuple} of the same arity with equal
-     * elements in the same order. Tuples of different primitive types are distinct.
+     * Tests whether {@code obj} is a {@code ShortTuple} with the same arity and equal elements in the same order.
+     * Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.ShortTuple3 a = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * ShortTuple.ShortTuple3 b = ShortTuple.of((short) 1, (short) 2, (short) 3);
-     * a.equals(b);                       // returns true
-     *
-     * // Different values in same arity
-     * ShortTuple.ShortTuple3 c = ShortTuple.of((short) 3, (short) 2, (short) 1);
-     * a.equals(c);                       // returns false
-     *
-     * // Edge: different arity is never equal
-     * ShortTuple.ShortTuple2 d = ShortTuple.of((short) 1, (short) 2);
-     * a.equals(d);                       // returns false
-     *
-     * // Edge: null is never equal
-     * a.equals(null);                    // returns false
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+     * pair.equals(ShortTuple.of((short) 1, (short) 2));   // returns true
+     * pair.equals(ShortTuple.of());                       // returns false
+     * pair.equals(ShortTuple.of((short) 2, (short) 1));   // returns false
+     * pair.equals(null);                                  // returns false
      * }</pre>
      *
-     * @param obj the object to be compared for equality with this tuple
-     * @return {@code true} if the specified object is equal to this tuple, {@code false} otherwise
+     * @param obj the object to compare with this tuple
+     * @return {@code true} if the tuples are equal, otherwise {@code false}
      * @see #hashCode()
      */
     @Override
     public abstract boolean equals(Object obj);
 
     /**
-     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
-     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
+     * An empty tuple is formatted as {@code "()"}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ShortTuple.of((short) 1, (short) 2, (short) 3).toString();   // returns "(1, 2, 3)"
-     * ShortTuple.of().toString();   // returns "()"
+     * ShortTuple.of((short) 1, (short) 2).toString();   // returns "(1, 2)"
+     * ShortTuple.of().toString();                       // returns "()"
      * }</pre>
      *
-     * @return a string representation of this tuple
+     * @return the string representation of this tuple
      */
     @Override
     public abstract String toString();
@@ -930,20 +648,24 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      */
     public static final class ShortTuple0 extends ShortTuple<ShortTuple0> {
 
-        /** The shared empty short tuple. */
+        /** The shared empty {@code short} tuple. */
         private static final ShortTuple0 EMPTY = new ShortTuple0();
 
         /**
-         * Package-private constructor for internal use only; the empty tuple is exposed as a shared
-         * singleton via {@link ShortTuple#of()}.
+         * Constructs an empty tuple.
          */
         ShortTuple0() {
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 0.
+         * Returns the number of elements in this tuple, which is always {@code 0}.
          *
-         * @return 0
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().arity();   // returns 0
+         * }</pre>
+         *
+         * @return {@code 0}
          */
         @Override
         public int arity() {
@@ -951,11 +673,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().min();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #max()
          */
         @Override
         public short min() throws NoSuchElementException {
@@ -963,11 +690,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().max();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #min()
          */
         @Override
         public short max() throws NoSuchElementException {
@@ -975,10 +707,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
-         * For an empty tuple, the sum is {@code 0}.
+         * Returns {@code 0} because this tuple has no elements.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().sum();   // returns 0
+         * }</pre>
          *
          * @return {@code 0}
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -986,10 +723,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple.
-         * Since this tuple is empty, this method always returns an empty {@code OptionalDouble}.
+         * Returns an empty {@link OptionalDouble} because this tuple has no elements.
          *
-         * @return an empty {@code OptionalDouble}
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().average().isEmpty();   // returns true
+         * }</pre>
+         *
+         * @return {@link OptionalDouble#empty()}
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -997,11 +739,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this tuple as a {@code double}.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().median();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #lowerMedian()
          */
         @Override
         public double median() throws NoSuchElementException {
@@ -1009,11 +756,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median short value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().lowerMedian();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #median()
          */
         @Override
         public short lowerMedian() throws NoSuchElementException {
@@ -1021,10 +773,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns this empty tuple instance.
-         * Since this tuple has no elements, reversing has no effect.
+         * Returns this tuple because it has no elements.
          *
-         * @return this {@code ShortTuple0} instance
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.ShortTuple0 empty = ShortTuple.of();
+         * assert empty.reversed() == empty;
+         * }</pre>
+         *
+         * @return {@code this}
          */
         @Override
         public ShortTuple0 reversed() {
@@ -1032,11 +789,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
-         * Since this tuple is empty, this method always returns {@code false}.
+         * Returns {@code false} because this tuple has no elements.
          *
-         * @param value the short value to search for
-         * @return {@code false} always, because the tuple is empty
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().contains((short) 1);   // returns false
+         * }</pre>
+         *
+         * @param value the value to search for
+         * @return {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -1044,7 +805,12 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this empty tuple.
+         * Returns the string {@code "()"} for this empty tuple.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.of().toString();   // returns "()"
+         * }</pre>
          *
          * @return {@code "()"}
          */
@@ -1103,18 +869,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     }
 
     /**
-     * An immutable tuple containing one {@code short} value.
+     * An immutable tuple of one {@code short} value.
      *
      * <p>The public final field {@link #_1} holds the only value.
      * {@link #reversed()} returns this instance.</p>
      *
-     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
-     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     * <p>{@link #min()}, {@link #max()}, {@link #sum()}, and {@link #lowerMedian()} return the value of {@code _1}.
+     * Both {@link #median()} and {@link #average()} use its {@code double} value.</p>
      *
      * <pre>{@code
-     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 42);
-     * short value = single._1;  // 42
-     * short min = single.min();  // 42
+     * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 1);
+     * assert single._1 == 1;
      * assert single.reversed() == single;
      * }</pre>
      *
@@ -1122,43 +887,34 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      */
     public static final class ShortTuple1 extends ShortTuple<ShortTuple1> {
 
-        /** The single short value stored in this tuple. */
+        /** The only {@code short} value in this tuple. */
         public final short _1;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with the
-         * element set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with its element set to {@code 0}.
          */
         ShortTuple1() {
             this((short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified value.
          *
-         * @param _1 the short value to store in the tuple
+         * @param _1 the first {@code short} value
          */
         ShortTuple1(final short _1) {
             this._1 = _1;
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 1.
+         * Returns the number of elements in this tuple, which is always {@code 1}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 42);
-         * t.arity();                         // returns 1
-         *
-         * // Edge: zero value - arity still 1
-         * ShortTuple.of((short) 0).arity();  // returns 1
-         *
-         * // Edge: negative value - arity still 1
-         * ShortTuple.of((short) -1).arity(); // returns 1
+         * ShortTuple.of((short) 1).arity();   // returns 1
          * }</pre>
          *
-         * @return 1
+         * @return {@code 1}
          */
         @Override
         public int arity() {
@@ -1166,25 +922,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
-         * Since this tuple contains only one element, it returns that element.
+         * Returns the only element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 7);
-         * t.min();                           // returns 7
-         *
-         * ShortTuple.ShortTuple1 t2 = ShortTuple.of((short) -100);
-         * t2.min();                          // returns -100
-         *
-         * // Edge: zero
-         * ShortTuple.of((short) 0).min();    // returns 0
-         *
-         * // Edge: Short.MAX_VALUE
-         * ShortTuple.of(Short.MAX_VALUE).min(); // returns 32767
+         * ShortTuple.of((short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the single short value in this tuple
+         * @return {@code _1}
+         * @see #max()
          */
         @Override
         public short min() {
@@ -1192,25 +938,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
-         * Since this tuple contains only one element, it returns that element.
+         * Returns the only element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 7);
-         * t.max();                           // returns 7
-         *
-         * ShortTuple.ShortTuple1 t2 = ShortTuple.of((short) -100);
-         * t2.max();                          // returns -100
-         *
-         * // Edge: zero
-         * ShortTuple.of((short) 0).max();    // returns 0
-         *
-         * // Edge: Short.MIN_VALUE
-         * ShortTuple.of(Short.MIN_VALUE).max(); // returns -32768
+         * ShortTuple.of((short) 1).max();   // returns 1
          * }</pre>
          *
-         * @return the single short value in this tuple
+         * @return {@code _1}
+         * @see #min()
          */
         @Override
         public short max() {
@@ -1218,25 +954,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
-         * Since this tuple contains only one element, it returns that element widened to an {@code int}.
+         * Returns the only element as an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 7);
-         * int s = t.sum();   // returns 7
-         *
-         * ShortTuple.ShortTuple1 neg = ShortTuple.of((short) -3);
-         * int ns = neg.sum();   // returns -3
-         *
-         * ShortTuple.ShortTuple1 maxVal = ShortTuple.of(Short.MAX_VALUE);
-         * int ms = maxVal.sum();   // returns 32767 (widened to int, no overflow)
-         *
-         * ShortTuple.ShortTuple1 minVal = ShortTuple.of(Short.MIN_VALUE);
-         * int mn = minVal.sum();   // returns -32768
+         * ShortTuple.of((short) 1).sum();   // returns 1
          * }</pre>
          *
-         * @return the single short value widened to an {@code int} (sign-extended)
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -1244,25 +970,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
-         * Since this tuple contains only one element, it returns that element wrapped in an {@code OptionalDouble}.
+         * Returns an {@link OptionalDouble} containing the only element converted to {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 5);
-         * t.average();   // returns OptionalDouble.of(5.0)
-         *
-         * ShortTuple.ShortTuple1 neg = ShortTuple.of((short) -10);
-         * neg.average();   // returns OptionalDouble.of(-10.0)
-         *
-         * ShortTuple.ShortTuple1 zero = ShortTuple.of((short) 0);
-         * zero.average();   // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple1 maxVal = ShortTuple.of(Short.MAX_VALUE);
-         * maxVal.average();   // returns OptionalDouble.of(32767.0)
+         * ShortTuple.of((short) 1).average().getAsDouble();   // returns 1.0
          * }</pre>
          *
-         * @return the single short value wrapped in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -1270,13 +986,11 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this one-element tuple as a {@code double}
-         * (the element itself, widened).
+         * Returns the only element as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 42);
-         * double median = t.median();   // 42.0
+         * ShortTuple.of((short) 1).median();   // returns 1.0
          * }</pre>
          *
          * @return {@code (double) _1}
@@ -1288,26 +1002,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this one-element tuple, which is the element itself.
+         * Returns the only element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 42);
-         * short median = t.lowerMedian();   // 42
-         *
-         * ShortTuple.ShortTuple1 zero = ShortTuple.of((short) 0);
-         * short zeroMedian = zero.lowerMedian();   // 0
-         *
-         * // minimum short value
-         * ShortTuple.ShortTuple1 minShort = ShortTuple.of((short) -32768);
-         * short minMedian = minShort.lowerMedian();   // -32768
-         *
-         * // maximum short value
-         * ShortTuple.ShortTuple1 maxShort = ShortTuple.of((short) 32767);
-         * short maxMedian = maxShort.lowerMedian();   // 32767
+         * ShortTuple.of((short) 1).lowerMedian();   // returns 1
          * }</pre>
          *
-         * @return the single short value in this tuple
+         * @return {@code _1}
+         * @see #median()
          */
         @Override
         public short lowerMedian() {
@@ -1317,6 +1020,12 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         /**
          * Returns this tuple because its only element stays in place.
          *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 1);
+         * assert single.reversed() == single;
+         * }</pre>
+         *
          * @return {@code this}
          */
         @Override
@@ -1325,24 +1034,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 5);
-         * boolean hasFive = t.contains((short) 5);   // returns true
-         * boolean hasSix  = t.contains((short) 6);   // returns false
-         *
-         * ShortTuple.ShortTuple1 neg = ShortTuple.of((short) -1);
-         * boolean hasNeg  = neg.contains((short) -1);   // returns true
-         * boolean hasZero = neg.contains((short) 0);    // returns false
-         *
-         * ShortTuple.ShortTuple1 minVal = ShortTuple.of(Short.MIN_VALUE);
-         * boolean hasMin = minVal.contains(Short.MIN_VALUE);   // returns true
+         * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 1);
+         * single.contains((short) 1);    // returns true
+         * single.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the element equals {@code value}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -1350,26 +1052,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 7);
-         * int h = t.hashCode();   // returns 38
-         *
-         * ShortTuple.ShortTuple1 neg = ShortTuple.of((short) -3);
-         * int nh = neg.hashCode();   // returns 28
-         *
-         * ShortTuple.ShortTuple1 zero = ShortTuple.of((short) 0);
-         * int zh = zero.hashCode();   // returns 31
-         *
-         * // Equal tuples have equal hash codes
-         * ShortTuple.ShortTuple1 a = ShortTuple.of((short) 10);
-         * ShortTuple.ShortTuple1 b = ShortTuple.of((short) 10);
-         * // a.hashCode() == b.hashCode()  -> true
+         * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 1);
+         * assert single.hashCode() == java.util.Arrays.hashCode(single.toArray());
          * }</pre>
          *
-         * @return {@code 31 + _1}, consistent with {@link java.util.Arrays#hashCode(short[])}
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1377,24 +1069,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple1} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 a = ShortTuple.of((short) 5);
-         * ShortTuple.ShortTuple1 b = ShortTuple.of((short) 5);
-         * boolean eq = a.equals(b);   // returns true
-         *
-         * ShortTuple.ShortTuple1 c = ShortTuple.of((short) 6);
-         * boolean neq = a.equals(c);   // returns false
-         *
-         * boolean selfEq = a.equals(a);   // returns true (same reference)
-         *
-         * boolean nullEq = a.equals(null);   // returns false
+         * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 1);
+         * var copy = ShortTuple.of((short) 1);
+         * single.equals(copy);              // returns true
+         * single.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple1 with the same element, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -1408,24 +1095,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the single element enclosed in parentheses.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple1 t = ShortTuple.of((short) 3);
-         * String s = t.toString();   // returns "(3)"
-         *
-         * ShortTuple.ShortTuple1 neg = ShortTuple.of((short) -7);
-         * String ns = neg.toString();   // returns "(-7)"
-         *
-         * ShortTuple.ShortTuple1 zero = ShortTuple.of((short) 0);
-         * String zs = zero.toString();   // returns "(0)"
-         *
-         * ShortTuple.ShortTuple1 maxVal = ShortTuple.of(Short.MAX_VALUE);
-         * String ms = maxVal.toString();   // returns "(32767)"
+         * ShortTuple.of((short) 1).toString();   // returns "(1)"
          * }</pre>
          *
-         * @return a string representation in the format "(element)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1463,33 +1140,32 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
      *
      * <pre>{@code
-     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 3, (short) 5);
-     * int product = pair.map((a, b) -> a * b);  // 15
+     * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+     * assert pair.map((a, b) -> a < b);
+     * assert pair.map(t -> t.arity()) == 2;
      * }</pre>
      *
      * @see ShortTuple#of(short, short)
      */
     public static final class ShortTuple2 extends ShortTuple<ShortTuple2> {
 
-        /** The first short value in this tuple. */
+        /** The first {@code short} value in this tuple. */
         public final short _1;
-        /** The second short value in this tuple. */
+        /** The second {@code short} value in this tuple. */
         public final short _2;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with all
-         * elements set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with all elements set to {@code 0}.
          */
         ShortTuple2() {
             this((short) 0, (short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first short value
-         * @param _2 the second short value
+         * @param _1 the first {@code short} value
+         * @param _2 the second {@code short} value
          */
         ShortTuple2(final short _1, final short _2) {
             this._1 = _1;
@@ -1497,24 +1173,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 2.
+         * Returns the number of elements in this tuple, which is always {@code 2}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 1, (short) 2);
-         * int n = t.arity();   // returns 2
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) -3);
-         * int nn = neg.arity();   // returns 2
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE);
-         * int bn = bounds.arity();   // returns 2
-         *
-         * ShortTuple.ShortTuple2 dups = ShortTuple.of((short) 0, (short) 0);
-         * int dn = dups.arity();   // returns 2
+         * ShortTuple.of((short) 1, (short) 2).arity();   // returns 2
          * }</pre>
          *
-         * @return 2
+         * @return {@code 2}
          */
         @Override
         public int arity() {
@@ -1522,24 +1188,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 3, (short) 7);
-         * short min = t.min();   // returns 3
-         *
-         * ShortTuple.ShortTuple2 rev = ShortTuple.of((short) 7, (short) 3);
-         * short rmin = rev.min();   // returns 3
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) -1);
-         * short nmin = neg.min();   // returns -5
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE);
-         * short bmin = bounds.min();   // returns Short.MIN_VALUE (-32768)
+         * ShortTuple.of((short) 2, (short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the smaller of the two short values
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public short min() {
@@ -1547,24 +1204,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 3, (short) 7);
-         * short max = t.max();   // returns 7
-         *
-         * ShortTuple.ShortTuple2 rev = ShortTuple.of((short) 7, (short) 3);
-         * short rmax = rev.max();   // returns 7
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) -1);
-         * short nmax = neg.max();   // returns -1
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE);
-         * short bmax = bounds.max();   // returns Short.MAX_VALUE (32767)
+         * ShortTuple.of((short) 2, (short) 1).max();   // returns 2
          * }</pre>
          *
-         * @return the larger of the two short values
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public short max() {
@@ -1572,24 +1220,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
+         * Returns the sum of the elements as an {@code int}.
+         * The exact total always fits in an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 3, (short) 7);
-         * int sum = t.sum();   // returns 10
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -3, (short) -7);
-         * int nsum = neg.sum();   // returns -10
-         *
-         * ShortTuple.ShortTuple2 mixed = ShortTuple.of((short) -5, (short) 5);
-         * int msum = mixed.sum();   // returns 0
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MAX_VALUE, Short.MAX_VALUE);
-         * int bsum = bounds.sum();   // returns 65534 (no int overflow)
+         * ShortTuple.of((short) 1, (short) 2).sum();   // returns 3
          * }</pre>
          *
-         * @return the sum of both short values as an {@code int}
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -1597,24 +1237,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 3, (short) 7);
-         * t.average();   // returns OptionalDouble.of(5.0)
-         *
-         * ShortTuple.ShortTuple2 odd = ShortTuple.of((short) 1, (short) 2);
-         * odd.average();   // returns OptionalDouble.of(1.5)
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -3, (short) -7);
-         * neg.average();   // returns OptionalDouble.of(-5.0)
-         *
-         * ShortTuple.ShortTuple2 mixed = ShortTuple.of((short) -1, (short) 1);
-         * mixed.average();   // returns OptionalDouble.of(0.0)
+         * ShortTuple.of((short) 1, (short) 2).average().getAsDouble();   // returns 1.5
          * }</pre>
          *
-         * @return the average of both short values as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -1622,19 +1253,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this pair: the arithmetic mean of both elements as a
-         * {@code double} (not truncated to {@code short}).
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 3, (short) 7).median();    // 5.0
-         * ShortTuple.of((short) 10, (short) 20).median();  // 15.0
-         * ShortTuple.of((short) -5, (short) 5).median();   // 0.0
-         * // (-32768 + 32767) / 2 = -0.5
-         * ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE).median();   // -0.5
+         * ShortTuple.of((short) 2, (short) 1).median();   // returns 1.5
          * }</pre>
          *
-         * @return {@code (_1 + _2) / 2.0}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -1643,23 +1269,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this pair: the smaller of the two signed values.
+         * Returns the lower of the two middle elements in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // sorted(3, 7) -> lower middle = 3
-         * ShortTuple.of((short) 3, (short) 7).lowerMedian();    // returns 3
-         * ShortTuple.of((short) 7, (short) 3).lowerMedian();    // returns 3
-         *
-         * // same values
-         * ShortTuple.of((short) 5, (short) 5).lowerMedian();    // returns 5
-         *
-         * // negative and boundary
-         * ShortTuple.of((short) -5, (short) -10).lowerMedian();               // returns -10
-         * ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE).lowerMedian();      // returns -32768
+         * ShortTuple.of((short) 2, (short) 1).lowerMedian();   // returns 1
          * }</pre>
          *
-         * @return {@code min(_1, _2)}
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -1668,28 +1285,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple2 with the elements in reverse order.
+         * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 1, (short) 2);
-         * ShortTuple.ShortTuple2 rev = t.reversed();
-         * // rev._1 == 2, rev._2 == 1
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) 10);
-         * ShortTuple.ShortTuple2 nrev = neg.reversed();
-         * // nrev._1 == 10, nrev._2 == -5
-         *
-         * ShortTuple.ShortTuple2 dups = ShortTuple.of((short) 3, (short) 3);
-         * ShortTuple.ShortTuple2 drev = dups.reversed();
-         * // drev._1 == 3, drev._2 == 3
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE);
-         * ShortTuple.ShortTuple2 brev = bounds.reversed();
-         * // brev._1 == Short.MAX_VALUE, brev._2 == Short.MIN_VALUE
+         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+         * assert pair.reversed()._1 == pair._2;
+         * assert pair.reversed()._2 == pair._1;
          * }</pre>
          *
-         * @return a new ShortTuple.ShortTuple2 with the elements swapped
+         * @return a new tuple containing {@code (_2, _1)}
          */
         @Override
         public ShortTuple2 reversed() {
@@ -1697,25 +1302,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 3, (short) 7);
-         * boolean hasThree = t.contains((short) 3);   // returns true
-         * boolean hasSeven = t.contains((short) 7);   // returns true
-         * boolean hasFive  = t.contains((short) 5);   // returns false
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) -1);
-         * boolean hasNeg = neg.contains((short) -5);   // returns true
-         * boolean hasPos = neg.contains((short) 5);    // returns false
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE);
-         * boolean hasMin = bounds.contains(Short.MIN_VALUE);   // returns true
+         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+         * pair.contains((short) 1);    // returns true
+         * pair.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -1723,33 +1320,24 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.ShortBiConsumer) accept} to pass both elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 3, (short) 7);
-         * // Iterate and print each element
-         * t.forEach(v -> System.out.println(v));  // Prints: 3 then 7
-         *
-         * // Accumulate sum externally
-         * int[] total = {0};
-         * t.forEach(v -> total[0] += v);
-         * // total[0] == 10
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) -1);
-         * int[] nTotal = {0};
-         * neg.forEach(v -> nTotal[0] += v);
-         * // nTotal[0] == -6
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE);
-         * int[] count = {0};
-         * bounds.forEach(v -> count[0]++);  // count[0] == 2
+         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+         * ShortList seen = new ShortList();
+         * pair.forEach(seen::add);      // visits the elements in order
+         * seen.equals(pair.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -1760,41 +1348,26 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Invokes {@code action} once with both elements ({@code _1}, {@code _2}).
-         * <p>
-         * This is the element-unpacking overload for pairs. It differs from
-         * {@link #accept(Throwables.Consumer)}, which receives this tuple object, and from
-         * {@link #forEach(Throwables.ShortConsumer)}, which invokes a consumer once per element.
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole pair as one argument.
+         * Use {@link #forEach(Throwables.ShortConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 3, (short) 5);
-         * pair.accept((a, b) -> System.out.println(a + " + " + b + " = " + (a + b)));
-         * // Prints: 3 + 5 = 8
-         *
-         * int[] result = {0};
-         * pair.accept((a, b) -> result[0] = a * b);
-         * // result[0] == 15
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -2, (short) 4);
-         * int[] diff = {0};
-         * neg.accept((a, b) -> diff[0] = b - a);
-         * // diff[0] == 6
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE);
-         * int[] sum = {0};
-         * bounds.accept((a, b) -> sum[0] = a + b);
-         * // sum[0] == -1
+         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+         * StringBuilder text = new StringBuilder();
+         * pair.accept((a, b) -> text.append(a).append(", ").append(b));   // appends "1, 2"
+         * text.toString().equals("1, 2");                                 // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the bi-consumer to apply to both elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives both elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.ShortConsumer)
          * @see #map(Throwables.ShortBiFunction)
-         * @see #accept(Throwables.Consumer)
+         * @see #filter(Throwables.ShortBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.ShortBiConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -1803,35 +1376,26 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Applies {@code mapper} to both elements ({@code _1}, {@code _2}) and returns the result.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole pair as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 3, (short) 5);
-         * int product = pair.map((a, b) -> a * b);   // returns 15
-         *
-         * String desc = pair.map((a, b) -> a + " and " + b);   // returns "3 and 5"
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -2, (short) 4);
-         * int diff = neg.map((a, b) -> b - a);   // returns 6
-         *
-         * // Mapper returning null is allowed (@MayReturnNull)
-         * Object nullResult = pair.map((a, b) -> null);   // returns null
+         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+         * int sum = pair.map((a, b) -> a + b);
+         * assert sum == 3;
+         * pair.map((a, b) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the bi-function to apply to both elements, must not be {@code null}
-         * @return the result of applying the bi-function to both elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives both elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.ShortBiConsumer)
          * @see #filter(Throwables.ShortBiPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.ShortBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -1841,39 +1405,27 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns an {@link Optional} containing this pair if {@code predicate} holds for
-         * ({@code _1}, {@code _2}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole pair as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 3, (short) 5);
-         * Optional<ShortTuple.ShortTuple2> result = pair.filter((a, b) -> a < b);
-         * // result.isPresent() == true (since 3 < 5)
-         *
-         * Optional<ShortTuple.ShortTuple2> empty = pair.filter((a, b) -> a > b);
-         * // empty.isPresent() == false (since 3 is not > 5)
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -5, (short) -1);
-         * Optional<ShortTuple.ShortTuple2> negResult = neg.filter((a, b) -> a < 0 && b < 0);
-         * // negResult.isPresent() == true (both negative)
-         *
-         * ShortTuple.ShortTuple2 eq = ShortTuple.of((short) 4, (short) 4);
-         * Optional<ShortTuple.ShortTuple2> eqEmpty = eq.filter((a, b) -> a != b);
-         * // eqEmpty.isPresent() == false (values are equal)
+         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+         * pair.filter((a, b) -> a < b).isPresent();   // returns true
+         * pair.filter((a, b) -> a > b).isEmpty();     // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the bi-predicate to test both elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives both elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws when testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.ShortBiConsumer)
          * @see #map(Throwables.ShortBiFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<ShortTuple2> filter(final Throwables.ShortBiPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -1882,24 +1434,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 1, (short) 2);
-         * int h = t.hashCode();   // returns 994
-         *
-         * ShortTuple.ShortTuple2 same = ShortTuple.of((short) 1, (short) 2);
-         * // t.hashCode() == same.hashCode()  -> true
-         *
-         * ShortTuple.ShortTuple2 diff = ShortTuple.of((short) 2, (short) 1);
-         * // t.hashCode() != diff.hashCode()  -> true (order matters)
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -1, (short) -2);
-         * int nh = neg.hashCode();   // returns 928
+         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+         * assert pair.hashCode() == java.util.Arrays.hashCode(pair.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from both elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1907,24 +1451,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple2} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 a = ShortTuple.of((short) 3, (short) 5);
-         * ShortTuple.ShortTuple2 b = ShortTuple.of((short) 3, (short) 5);
-         * boolean eq = a.equals(b);   // returns true
-         *
-         * ShortTuple.ShortTuple2 c = ShortTuple.of((short) 5, (short) 3);
-         * boolean neq = a.equals(c);   // returns false (order matters)
-         *
-         * boolean selfEq = a.equals(a);   // returns true (same reference)
-         *
-         * boolean nullEq = a.equals(null);   // returns false
+         * ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 1, (short) 2);
+         * var copy = ShortTuple.of((short) 1, (short) 2);
+         * pair.equals(copy);              // returns true
+         * pair.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple2 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -1938,24 +1477,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple2 t = ShortTuple.of((short) 3, (short) 5);
-         * String s = t.toString();   // returns "(3, 5)"
-         *
-         * ShortTuple.ShortTuple2 neg = ShortTuple.of((short) -1, (short) -2);
-         * String ns = neg.toString();   // returns "(-1, -2)"
-         *
-         * ShortTuple.ShortTuple2 zero = ShortTuple.of((short) 0, (short) 0);
-         * String zs = zero.toString();   // returns "(0, 0)"
-         *
-         * ShortTuple.ShortTuple2 bounds = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE);
-         * String bs = bounds.toString();   // returns "(-32768, 32767)"
+         * ShortTuple.of((short) 1, (short) 2).toString();   // returns "(1, 2)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1983,36 +1512,35 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
      *
      * <pre>{@code
-     * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 2, (short) 3, (short) 5);
-     * int sum = triple.map((a, b, c) -> a + b + c);  // 10
+     * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+     * assert triple.map((a, b, c) -> a < b && b < c);
+     * assert triple.map(t -> t.arity()) == 3;
      * }</pre>
      *
      * @see ShortTuple#of(short, short, short)
      */
     public static final class ShortTuple3 extends ShortTuple<ShortTuple3> {
 
-        /** The first short value in this tuple. */
+        /** The first {@code short} value in this tuple. */
         public final short _1;
-        /** The second short value in this tuple. */
+        /** The second {@code short} value in this tuple. */
         public final short _2;
-        /** The third short value in this tuple. */
+        /** The third {@code short} value in this tuple. */
         public final short _3;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with all
-         * elements set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with all elements set to {@code 0}.
          */
         ShortTuple3() {
             this((short) 0, (short) 0, (short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first short value
-         * @param _2 the second short value
-         * @param _3 the third short value
+         * @param _1 the first {@code short} value
+         * @param _2 the second {@code short} value
+         * @param _3 the third {@code short} value
          */
         ShortTuple3(final short _1, final short _2, final short _3) {
             this._1 = _1;
@@ -2021,24 +1549,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 3.
+         * Returns the number of elements in this tuple, which is always {@code 3}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * int n = t.arity();   // returns 3
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * int nn = neg.arity();   // returns 3
-         *
-         * ShortTuple.ShortTuple3 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE);
-         * int bn = bounds.arity();   // returns 3
-         *
-         * ShortTuple.ShortTuple3 dups = ShortTuple.of((short) 5, (short) 5, (short) 5);
-         * int dn = dups.arity();   // returns 3
+         * ShortTuple.of((short) 1, (short) 2, (short) 3).arity();   // returns 3
          * }</pre>
          *
-         * @return 3
+         * @return {@code 3}
          */
         @Override
         public int arity() {
@@ -2046,24 +1564,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 3, (short) 1, (short) 2);
-         * short min = t.min();   // returns 1
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -5, (short) -3);
-         * short nmin = neg.min();   // returns -5
-         *
-         * ShortTuple.ShortTuple3 dups = ShortTuple.of((short) 4, (short) 4, (short) 4);
-         * short dmin = dups.min();   // returns 4
-         *
-         * ShortTuple.ShortTuple3 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE);
-         * short bmin = bounds.min();   // returns Short.MIN_VALUE (-32768)
+         * ShortTuple.of((short) 3, (short) 2, (short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the smallest of the three short values
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public short min() {
@@ -2071,24 +1580,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 3, (short) 1, (short) 2);
-         * short max = t.max();   // returns 3
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -5, (short) -3);
-         * short nmax = neg.max();   // returns -1
-         *
-         * ShortTuple.ShortTuple3 dups = ShortTuple.of((short) 4, (short) 4, (short) 4);
-         * short dmax = dups.max();   // returns 4
-         *
-         * ShortTuple.ShortTuple3 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE);
-         * short bmax = bounds.max();   // returns Short.MAX_VALUE (32767)
+         * ShortTuple.of((short) 3, (short) 2, (short) 1).max();   // returns 3
          * }</pre>
          *
-         * @return the largest of the three short values
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public short max() {
@@ -2096,24 +1596,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
+         * Returns the sum of the elements as an {@code int}.
+         * The exact total always fits in an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * int sum = t.sum();   // returns 6
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * int nsum = neg.sum();   // returns -6
-         *
-         * ShortTuple.ShortTuple3 mixed = ShortTuple.of((short) -5, (short) 0, (short) 5);
-         * int msum = mixed.sum();   // returns 0
-         *
-         * ShortTuple.ShortTuple3 maxVals = ShortTuple.of(Short.MAX_VALUE, Short.MAX_VALUE, Short.MAX_VALUE);
-         * int bsum = maxVals.sum();   // returns 98301 (no int overflow)
+         * ShortTuple.of((short) 1, (short) 2, (short) 3).sum();   // returns 6
          * }</pre>
          *
-         * @return the sum of all three short values as an {@code int}
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -2121,24 +1613,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * t.average();   // returns OptionalDouble.of(2.0)
-         *
-         * ShortTuple.ShortTuple3 odd = ShortTuple.of((short) 0, (short) 1, (short) 2);
-         * odd.average();   // returns OptionalDouble.of(1.0)
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -3, (short) -3, (short) -3);
-         * neg.average();   // returns OptionalDouble.of(-3.0)
-         *
-         * ShortTuple.ShortTuple3 mixed = ShortTuple.of((short) -1, (short) 0, (short) 1);
-         * mixed.average();   // returns OptionalDouble.of(0.0)
+         * ShortTuple.of((short) 1, (short) 2, (short) 3).average().getAsDouble();   // returns 2.0
          * }</pre>
          *
-         * @return the average of all three short values as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -2146,21 +1629,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this triple as a {@code double}.
-         * <p>
-         * With three elements the middle value when sorted is both the lower median and the
-         * statistical median; the return type is still {@code double} for API consistency with
-         * even-arity tuples.
-         * </p>
+         * Returns the middle element in sorted order, converted to {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3).median();   // 2.0
-         * ShortTuple.of((short) 3, (short) 1, (short) 2).median();   // 2.0
-         * ShortTuple.of((short) -5, (short) -10, (short) 0).median(); // -5.0
+         * ShortTuple.of((short) 3, (short) 2, (short) 1).median();   // returns 2.0
          * }</pre>
          *
-         * @return the middle value when sorted, as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -2169,24 +1645,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this triple: the middle signed value when the three elements
-         * are ordered by signed numeric value.
+         * Returns the middle element in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // sorted(1, 2, 3) -> middle = 2
-         * ShortTuple.of((short) 1, (short) 2, (short) 3).lowerMedian();   // returns 2
-         * ShortTuple.of((short) 3, (short) 1, (short) 2).lowerMedian();   // returns 2
-         *
-         * // all same
-         * ShortTuple.of((short) 5, (short) 5, (short) 5).lowerMedian();   // returns 5
-         *
-         * // negative and boundary
-         * ShortTuple.of((short) -5, (short) -10, (short) 0).lowerMedian();              // returns -5
-         * ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE).lowerMedian();     // returns 0
+         * ShortTuple.of((short) 3, (short) 2, (short) 1).lowerMedian();   // returns 2
          * }</pre>
          *
-         * @return the middle short value when the three elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -2195,28 +1661,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple3 with the elements in reverse order.
+         * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * ShortTuple.ShortTuple3 rev = t.reversed();
-         * // rev._1 == 3, rev._2 == 2, rev._3 == 1
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * ShortTuple.ShortTuple3 nrev = neg.reversed();
-         * // nrev._1 == -3, nrev._2 == -2, nrev._3 == -1
-         *
-         * ShortTuple.ShortTuple3 dups = ShortTuple.of((short) 5, (short) 5, (short) 5);
-         * ShortTuple.ShortTuple3 drev = dups.reversed();
-         * // drev._1 == 5, drev._2 == 5, drev._3 == 5
-         *
-         * ShortTuple.ShortTuple3 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE);
-         * ShortTuple.ShortTuple3 brev = bounds.reversed();
-         * // brev._1 == Short.MAX_VALUE, brev._2 == 0, brev._3 == Short.MIN_VALUE
+         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * assert triple.reversed()._1 == triple._3;
+         * assert triple.reversed()._3 == triple._1;
          * }</pre>
          *
-         * @return a new ShortTuple.ShortTuple3 with the elements in reverse order
+         * @return a new tuple containing {@code (_3, _2, _1)}
          */
         @Override
         public ShortTuple3 reversed() {
@@ -2224,24 +1678,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * boolean hasTwo   = t.contains((short) 2);   // returns true
-         * boolean hasFour  = t.contains((short) 4);   // returns false
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -5, (short) -3, (short) -1);
-         * boolean hasNeg   = neg.contains((short) -3);   // returns true
-         * boolean hasZero  = neg.contains((short) 0);    // returns false
-         *
-         * ShortTuple.ShortTuple3 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE);
-         * boolean hasMax   = bounds.contains(Short.MAX_VALUE);   // returns true
+         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * triple.contains((short) 1);    // returns true
+         * triple.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -2249,33 +1696,24 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.ShortTriConsumer) accept} to pass all three elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * // Print each element
-         * t.forEach(v -> System.out.println(v));  // Prints: 1 then 2 then 3
-         *
-         * // Accumulate sum externally
-         * int[] total = {0};
-         * t.forEach(v -> total[0] += v);
-         * // total[0] == 6
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * int[] nTotal = {0};
-         * neg.forEach(v -> nTotal[0] += v);
-         * // nTotal[0] == -6
-         *
-         * ShortTuple.ShortTuple3 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE);
-         * int[] count = {0};
-         * bounds.forEach(v -> count[0]++);  // count[0] == 3
+         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * ShortList seen = new ShortList();
+         * triple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(triple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -2287,41 +1725,26 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Invokes {@code action} once with all three elements ({@code _1}, {@code _2}, {@code _3}).
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #accept(Throwables.Consumer)} (whole tuple) and
-         * {@link #forEach(Throwables.ShortConsumer)} (one call per element).
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole triple as one argument.
+         * Use {@link #forEach(Throwables.ShortConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 2, (short) 3, (short) 5);
-         * triple.accept((a, b, c) -> System.out.println(a + " + " + b + " + " + c + " = " + (a + b + c)));
-         * // Prints: 2 + 3 + 5 = 10
-         *
-         * int[] product = {1};
-         * triple.accept((a, b, c) -> product[0] = a * b * c);
-         * // product[0] == 30
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * int[] sum = {0};
-         * neg.accept((a, b, c) -> sum[0] = a + b + c);
-         * // sum[0] == -6
-         *
-         * ShortTuple.ShortTuple3 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE);
-         * int[] count = {0};
-         * bounds.accept((a, b, c) -> { count[0] = (a < 0) ? 1 : 0; count[0] += (b == 0) ? 1 : 0; count[0] += (c > 0) ? 1 : 0; });
-         * // count[0] == 3 (all three conditions true)
+         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * StringBuilder text = new StringBuilder();
+         * triple.accept((a, b, c) -> text.append(a).append(", ").append(b).append(", ").append(c));   // appends "1, 2, 3"
+         * text.toString().equals("1, 2, 3");                                                          // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the tri-consumer to apply to all three elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives the three elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.ShortConsumer)
          * @see #map(Throwables.ShortTriFunction)
-         * @see #accept(Throwables.Consumer)
+         * @see #filter(Throwables.ShortTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.ShortTriConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -2330,35 +1753,26 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Applies {@code mapper} to all three elements ({@code _1}, {@code _2}, {@code _3}) and returns the result.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole triple as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 2, (short) 3, (short) 5);
-         * int product = triple.map((a, b, c) -> a * b * c);   // returns 30
-         *
-         * String desc = triple.map((a, b, c) -> a + ", " + b + ", " + c);   // returns "2, 3, 5"
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * int negSum = neg.map((a, b, c) -> a + b + c);   // returns -6
-         *
-         * // Mapper returning null is allowed (@MayReturnNull)
-         * Object nullResult = triple.map((a, b, c) -> null);   // returns null
+         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * int sum = triple.map((a, b, c) -> a + b + c);
+         * assert sum == 6;
+         * triple.map((a, b, c) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the tri-function to apply to all three elements, must not be {@code null}
-         * @return the result of applying the tri-function to all three elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives the three elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.ShortTriConsumer)
          * @see #filter(Throwables.ShortTriPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.ShortTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -2368,39 +1782,27 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns an {@link Optional} containing this triple if {@code predicate} holds for
-         * ({@code _1}, {@code _2}, {@code _3}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole triple as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 2, (short) 3, (short) 5);
-         * Optional<ShortTuple.ShortTuple3> result = triple.filter((a, b, c) -> a < b && b < c);
-         * // result.isPresent() == true (since 2 < 3 < 5)
-         *
-         * Optional<ShortTuple.ShortTuple3> empty = triple.filter((a, b, c) -> a + b + c > 20);
-         * // empty.isPresent() == false (since 2 + 3 + 5 = 10 is not > 20)
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -3, (short) -2, (short) -1);
-         * Optional<ShortTuple.ShortTuple3> negResult = neg.filter((a, b, c) -> a < 0);
-         * // negResult.isPresent() == true (a == -3 < 0)
-         *
-         * ShortTuple.ShortTuple3 dups = ShortTuple.of((short) 5, (short) 5, (short) 5);
-         * Optional<ShortTuple.ShortTuple3> dupsEmpty = dups.filter((a, b, c) -> a != b);
-         * // dupsEmpty.isPresent() == false (all equal)
+         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * triple.filter((a, b, c) -> a < b && b < c).isPresent();   // returns true
+         * triple.filter((a, b, c) -> a > b && b > c).isEmpty();     // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the tri-predicate to test all three elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives the three elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws when testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.ShortTriConsumer)
          * @see #map(Throwables.ShortTriFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<ShortTuple3> filter(final Throwables.ShortTriPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -2409,24 +1811,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * int h = t.hashCode();   // returns 30817
-         *
-         * ShortTuple.ShortTuple3 same = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * // t.hashCode() == same.hashCode()  -> true
-         *
-         * ShortTuple.ShortTuple3 diff = ShortTuple.of((short) 3, (short) 2, (short) 1);
-         * // t.hashCode() != diff.hashCode()  -> true (order matters)
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * int nh = neg.hashCode();   // returns 28765
+         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * assert triple.hashCode() == java.util.Arrays.hashCode(triple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all three elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2435,24 +1829,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple3} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 a = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * ShortTuple.ShortTuple3 b = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * boolean eq = a.equals(b);   // returns true
-         *
-         * ShortTuple.ShortTuple3 c = ShortTuple.of((short) 3, (short) 2, (short) 1);
-         * boolean neq = a.equals(c);   // returns false (order matters)
-         *
-         * boolean selfEq = a.equals(a);   // returns true (same reference)
-         *
-         * boolean nullEq = a.equals(null);   // returns false
+         * ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * var copy = ShortTuple.of((short) 1, (short) 2, (short) 3);
+         * triple.equals(copy);              // returns true
+         * triple.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple3 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2466,24 +1855,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple3 t = ShortTuple.of((short) 1, (short) 2, (short) 3);
-         * String s = t.toString();   // returns "(1, 2, 3)"
-         *
-         * ShortTuple.ShortTuple3 neg = ShortTuple.of((short) -1, (short) -2, (short) -3);
-         * String ns = neg.toString();   // returns "(-1, -2, -3)"
-         *
-         * ShortTuple.ShortTuple3 zero = ShortTuple.of((short) 0, (short) 0, (short) 0);
-         * String zs = zero.toString();   // returns "(0, 0, 0)"
-         *
-         * ShortTuple.ShortTuple3 bounds = ShortTuple.of(Short.MIN_VALUE, (short) 0, Short.MAX_VALUE);
-         * String bs = bounds.toString();   // returns "(-32768, 0, 32767)"
+         * ShortTuple.of((short) 1, (short) 2, (short) 3).toString();   // returns "(1, 2, 3)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2508,39 +1887,38 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * ShortTuple.ShortTuple4 quad = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-     * quad.average();  // OptionalDouble.of(2.5)
+     * ShortTuple.ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+     * assert tuple._1 == 1;
+     * assert tuple.reversed()._1 == tuple._4;
      * }</pre>
      *
      * @see ShortTuple#of(short, short, short, short)
      */
     public static final class ShortTuple4 extends ShortTuple<ShortTuple4> {
 
-        /** The first short value in this tuple. */
+        /** The first {@code short} value in this tuple. */
         public final short _1;
-        /** The second short value in this tuple. */
+        /** The second {@code short} value in this tuple. */
         public final short _2;
-        /** The third short value in this tuple. */
+        /** The third {@code short} value in this tuple. */
         public final short _3;
-        /** The fourth short value in this tuple. */
+        /** The fourth {@code short} value in this tuple. */
         public final short _4;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with all
-         * elements set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with all elements set to {@code 0}.
          */
         ShortTuple4() {
             this((short) 0, (short) 0, (short) 0, (short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first short value
-         * @param _2 the second short value
-         * @param _3 the third short value
-         * @param _4 the fourth short value
+         * @param _1 the first {@code short} value
+         * @param _2 the second {@code short} value
+         * @param _3 the third {@code short} value
+         * @param _4 the fourth {@code short} value
          */
         ShortTuple4(final short _1, final short _2, final short _3, final short _4) {
             this._1 = _1;
@@ -2550,18 +1928,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 4.
+         * Returns the number of elements in this tuple, which is always {@code 4}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * t.arity(); // returns 4
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) -1, (short) 0, (short) 5, (short) 10);
-         * t2.arity(); // returns 4
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4).arity();   // returns 4
          * }</pre>
          *
-         * @return 4
+         * @return {@code 4}
          */
         @Override
         public int arity() {
@@ -2569,21 +1943,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 3, (short) 1, (short) 4, (short) 2);
-         * t.min(); // returns (short) 1
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, Short.MAX_VALUE);
-         * t2.min(); // returns Short.MIN_VALUE (-32768)
-         *
-         * ShortTuple.ShortTuple4 t3 = ShortTuple.of((short) 5, (short) 5, (short) 5, (short) 5);
-         * t3.min(); // returns (short) 5  (all duplicates)
+         * ShortTuple.of((short) 4, (short) 3, (short) 2, (short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the smallest of the four short values
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public short min() {
@@ -2591,21 +1959,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 3, (short) 1, (short) 4, (short) 2);
-         * t.max(); // returns (short) 4
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, Short.MAX_VALUE);
-         * t2.max(); // returns Short.MAX_VALUE (32767)
-         *
-         * ShortTuple.ShortTuple4 t3 = ShortTuple.of((short) -5, (short) -5, (short) -5, (short) -5);
-         * t3.max(); // returns (short) -5  (all duplicates)
+         * ShortTuple.of((short) 4, (short) 3, (short) 2, (short) 1).max();   // returns 4
          * }</pre>
          *
-         * @return the largest of the four short values
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public short max() {
@@ -2613,24 +1975,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
+         * Returns the sum of the elements as an {@code int}.
+         * The exact total always fits in an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * t.sum(); // returns 10
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) -1, (short) -2, (short) -3, (short) -4);
-         * t2.sum(); // returns -10
-         *
-         * ShortTuple.ShortTuple4 t3 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, Short.MAX_VALUE);
-         * t3.sum(); // returns -2  (int arithmetic; no overflow with 4 elements)
-         *
-         * ShortTuple.ShortTuple4 t4 = ShortTuple.of((short) 0, (short) 0, (short) 0, (short) 0);
-         * t4.sum(); // returns 0
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4).sum();   // returns 10
          * }</pre>
          *
-         * @return the sum of all four short values as an {@code int}
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -2638,24 +1992,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * t.average(); // returns OptionalDouble.of(2.5)
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) -1, (short) -2, (short) -3, (short) -4);
-         * t2.average(); // returns OptionalDouble.of(-2.5)
-         *
-         * ShortTuple.ShortTuple4 t3 = ShortTuple.of((short) 0, (short) 0, (short) 0, (short) 0);
-         * t3.average(); // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple4 t4 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, Short.MAX_VALUE);
-         * t4.average(); // returns OptionalDouble.of(-0.5)
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4).average().getAsDouble();   // returns 2.5
          * }</pre>
          *
-         * @return the average of all four short values as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -2663,16 +2008,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 4-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle signed values when sorted.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4).median();   // 2.5
-         * ShortTuple.of((short) 4, (short) 1, (short) 3, (short) 2).median();   // 2.5
+         * ShortTuple.of((short) 4, (short) 3, (short) 2, (short) 1).median();   // returns 2.5
          * }</pre>
          *
-         * @return the mean of the two middle short values when sorted, as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -2681,15 +2024,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 4-element tuple: the lower of the two middle signed values when sorted.
+         * Returns the lower of the two middle elements in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4).lowerMedian();   // (short) 2
-         * ShortTuple.of((short) 4, (short) 1, (short) 3, (short) 2).lowerMedian();   // (short) 2
+         * ShortTuple.of((short) 4, (short) 3, (short) 2, (short) 1).lowerMedian();   // returns 2
          * }</pre>
          *
-         * @return the lower-middle short value when the four elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -2698,22 +2040,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple4 with the elements in reverse order.
+         * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * t.reversed(); // returns ShortTuple4 with toString() "(4, 3, 2, 1)"
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) -1, (short) 0, Short.MIN_VALUE, Short.MAX_VALUE);
-         * ShortTuple.ShortTuple4 r2 = t2.reversed();
-         * // r2._1 == Short.MAX_VALUE, r2._2 == Short.MIN_VALUE, r2._3 == (short) 0, r2._4 == (short) -1
-         *
-         * ShortTuple.ShortTuple4 t3 = ShortTuple.of((short) 5, (short) 5, (short) 5, (short) 5);
-         * t3.reversed(); // returns ShortTuple4 equal to original (all duplicates)
+         * ShortTuple.ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+         * assert tuple.reversed()._1 == tuple._4;
+         * assert tuple.reversed()._4 == tuple._1;
          * }</pre>
          *
-         * @return a new ShortTuple.ShortTuple4 with the elements in reverse order
+         * @return a new tuple containing {@code (_4, _3, _2, _1)}
          */
         @Override
         public ShortTuple4 reversed() {
@@ -2721,23 +2057,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * t.contains((short) 1); // returns true
-         * t.contains((short) 4); // returns true
-         * t.contains((short) 5); // returns false
-         * t.contains((short) 0); // returns false
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, Short.MAX_VALUE);
-         * t2.contains(Short.MIN_VALUE); // returns true
-         * t2.contains((short) 1);       // returns false
+         * ShortTuple.ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+         * tuple.contains((short) 1);    // returns true
+         * tuple.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -2745,25 +2075,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * java.util.List<Short> list = new java.util.ArrayList<>();
-         * t.forEach(v -> list.add(v)); // list becomes [1, 2, 3, 4] in order
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) -1, (short) 0, (short) 1, (short) 2);
-         * int[] sum = {0};
-         * t2.forEach(v -> sum[0] += v); // sum[0] becomes 2
-         *
-         * // t.forEach(null); // throws IllegalArgumentException
+         * ShortTuple.ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+         * ShortList seen = new ShortList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -2776,16 +2104,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true
+         * ShortTuple.ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all four elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2795,23 +2123,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple4} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * t1.equals(t2); // returns true
-         *
-         * ShortTuple.ShortTuple4 t3 = ShortTuple.of((short) 4, (short) 3, (short) 2, (short) 1);
-         * t1.equals(t3); // returns false (different order)
-         *
-         * t1.equals(null);   // returns false
-         * t1.equals("text"); // returns false (different type)
+         * ShortTuple.ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+         * var copy = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple4 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2825,18 +2149,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple4 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-         * t.toString(); // returns "(1, 2, 3, 4)"
-         *
-         * ShortTuple.ShortTuple4 t2 = ShortTuple.of((short) -1, (short) 0, (short) -100, (short) 100);
-         * t2.toString(); // returns "(-1, 0, -100, 100)"
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4).toString();   // returns "(1, 2, 3, 4)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3, element4)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2862,41 +2182,40 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      *
      * <pre>{@code
      * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-     * short median = tuple.lowerMedian();  // 3
+     * assert tuple._1 == 1;
+     * assert tuple.reversed()._1 == tuple._5;
      * }</pre>
      *
      * @see ShortTuple#of(short, short, short, short, short)
      */
     public static final class ShortTuple5 extends ShortTuple<ShortTuple5> {
 
-        /** The first short value in this tuple. */
+        /** The first {@code short} value in this tuple. */
         public final short _1;
-        /** The second short value in this tuple. */
+        /** The second {@code short} value in this tuple. */
         public final short _2;
-        /** The third short value in this tuple. */
+        /** The third {@code short} value in this tuple. */
         public final short _3;
-        /** The fourth short value in this tuple. */
+        /** The fourth {@code short} value in this tuple. */
         public final short _4;
-        /** The fifth short value in this tuple. */
+        /** The fifth {@code short} value in this tuple. */
         public final short _5;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with all
-         * elements set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with all elements set to {@code 0}.
          */
         ShortTuple5() {
             this((short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first short value
-         * @param _2 the second short value
-         * @param _3 the third short value
-         * @param _4 the fourth short value
-         * @param _5 the fifth short value
+         * @param _1 the first {@code short} value
+         * @param _2 the second {@code short} value
+         * @param _3 the third {@code short} value
+         * @param _4 the fourth {@code short} value
+         * @param _5 the fifth {@code short} value
          */
         ShortTuple5(final short _1, final short _2, final short _3, final short _4, final short _5) {
             this._1 = _1;
@@ -2907,18 +2226,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 5.
+         * Returns the number of elements in this tuple, which is always {@code 5}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * t.arity(); // returns 5
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, Short.MAX_VALUE);
-         * t2.arity(); // returns 5
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).arity();   // returns 5
          * }</pre>
          *
-         * @return 5
+         * @return {@code 5}
          */
         @Override
         public int arity() {
@@ -2926,21 +2241,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 3, (short) 1, (short) 4, (short) 2, (short) 5);
-         * t.min(); // returns (short) 1
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, Short.MAX_VALUE);
-         * t2.min(); // returns Short.MIN_VALUE (-32768)
-         *
-         * ShortTuple.ShortTuple5 t3 = ShortTuple.of((short) 7, (short) 7, (short) 7, (short) 7, (short) 7);
-         * t3.min(); // returns (short) 7  (all duplicates)
+         * ShortTuple.of((short) 5, (short) 4, (short) 3, (short) 2, (short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the smallest of the five short values
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public short min() {
@@ -2948,21 +2257,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 3, (short) 1, (short) 4, (short) 2, (short) 5);
-         * t.max(); // returns (short) 5
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, Short.MAX_VALUE);
-         * t2.max(); // returns Short.MAX_VALUE (32767)
-         *
-         * ShortTuple.ShortTuple5 t3 = ShortTuple.of((short) -3, (short) -3, (short) -3, (short) -3, (short) -3);
-         * t3.max(); // returns (short) -3  (all duplicates)
+         * ShortTuple.of((short) 5, (short) 4, (short) 3, (short) 2, (short) 1).max();   // returns 5
          * }</pre>
          *
-         * @return the largest of the five short values
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public short max() {
@@ -2970,24 +2273,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
+         * Returns the sum of the elements as an {@code int}.
+         * The exact total always fits in an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * t.sum(); // returns 15
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of((short) -1, (short) -2, (short) -3, (short) -4, (short) -5);
-         * t2.sum(); // returns -15
-         *
-         * ShortTuple.ShortTuple5 t3 = ShortTuple.of((short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
-         * t3.sum(); // returns 0
-         *
-         * ShortTuple.ShortTuple5 t4 = ShortTuple.of((short) -5, (short) -3, (short) -1, (short) 1, (short) 3);
-         * t4.sum(); // returns -5
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).sum();   // returns 15
          * }</pre>
          *
-         * @return the sum of all five short values as an {@code int}
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -2995,24 +2290,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * t.average(); // returns OptionalDouble.of(3.0)
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of((short) -5, (short) -3, (short) -1, (short) 1, (short) 3);
-         * t2.average(); // returns OptionalDouble.of(-1.0)
-         *
-         * ShortTuple.ShortTuple5 t3 = ShortTuple.of((short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
-         * t3.average(); // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple5 t4 = ShortTuple.of((short) -2, (short) -1, (short) 0, (short) 1, (short) 2);
-         * t4.average(); // returns OptionalDouble.of(0.0)
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+         * tuple.average().getAsDouble();   // returns 3.0
          * }</pre>
          *
-         * @return the average of all five short values as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -3020,16 +2307,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 5-element tuple as a {@code double}:
-         * the middle signed value when the five elements are sorted.
+         * Returns the middle element in sorted order, converted to {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).median();   // 3.0
-         * ShortTuple.of((short) 5, (short) 1, (short) 4, (short) 2, (short) 3).median();   // 3.0
+         * ShortTuple.of((short) 5, (short) 4, (short) 3, (short) 2, (short) 1).median();   // returns 3.0
          * }</pre>
          *
-         * @return the middle short value when sorted, as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3038,16 +2323,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 5-element tuple: the middle signed value when the five
-         * elements are ordered by signed numeric value.
+         * Returns the middle element in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).lowerMedian();   // (short) 3
-         * ShortTuple.of((short) 5, (short) 1, (short) 4, (short) 2, (short) 3).lowerMedian();   // (short) 3
+         * ShortTuple.of((short) 5, (short) 4, (short) 3, (short) 2, (short) 1).lowerMedian();   // returns 3
          * }</pre>
          *
-         * @return the middle short value when the five elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3056,22 +2339,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple5 with the elements in reverse order.
+         * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * t.reversed(); // returns ShortTuple5 with toString() "(5, 4, 3, 2, 1)"
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of((short) -1, (short) 0, (short) 1, (short) 2, (short) 3);
-         * t2.reversed(); // returns ShortTuple5 with toString() "(3, 2, 1, 0, -1)"
-         *
-         * ShortTuple.ShortTuple5 t3 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, Short.MAX_VALUE);
-         * ShortTuple.ShortTuple5 r3 = t3.reversed();
-         * // r3._1 == Short.MAX_VALUE, r3._5 == Short.MIN_VALUE
+         * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+         * assert tuple.reversed()._1 == tuple._5;
+         * assert tuple.reversed()._5 == tuple._1;
          * }</pre>
          *
-         * @return a new ShortTuple.ShortTuple5 with the elements in reverse order
+         * @return a new tuple containing {@code (_5, _4, _3, _2, _1)}
          */
         @Override
         public ShortTuple5 reversed() {
@@ -3079,23 +2356,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * t.contains((short) 1); // returns true
-         * t.contains((short) 5); // returns true
-         * t.contains((short) 0); // returns false
-         * t.contains((short) 6); // returns false
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, Short.MAX_VALUE);
-         * t2.contains(Short.MIN_VALUE); // returns true
-         * t2.contains((short) 2);       // returns false
+         * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+         * tuple.contains((short) 1);    // returns true
+         * tuple.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -3103,25 +2374,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * java.util.List<Short> list = new java.util.ArrayList<>();
-         * t.forEach(v -> list.add(v)); // list becomes [1, 2, 3, 4, 5] in order
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of((short) -2, (short) -1, (short) 0, (short) 1, (short) 2);
-         * int[] sum = {0};
-         * t2.forEach(v -> sum[0] += v); // sum[0] becomes 0
-         *
-         * // t.forEach(null); // throws IllegalArgumentException
+         * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+         * ShortList seen = new ShortList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -3135,16 +2404,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true
+         * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all five elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3155,23 +2424,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple5} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * t1.equals(t2); // returns true
-         *
-         * ShortTuple.ShortTuple5 t3 = ShortTuple.of((short) 5, (short) 4, (short) 3, (short) 2, (short) 1);
-         * t1.equals(t3); // returns false (different order)
-         *
-         * t1.equals(null);   // returns false
-         * t1.equals("text"); // returns false (different type)
+         * ShortTuple.ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+         * var copy = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple5 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3185,18 +2450,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple5 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-         * t.toString(); // returns "(1, 2, 3, 4, 5)"
-         *
-         * ShortTuple.ShortTuple5 t2 = ShortTuple.of((short) -1, (short) 0, (short) -100, (short) 100, (short) 50);
-         * t2.toString(); // returns "(-1, 0, -100, 100, 50)"
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+         * tuple.toString();   // returns "(1, 2, 3, 4, 5)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3, element4, element5)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3221,46 +2483,44 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
-     *         (short) 5, (short) 6);
-     * int sum = tuple.sum();  // 21
+     * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+     * assert tuple._1 == 1;
+     * assert tuple.reversed()._1 == tuple._6;
      * }</pre>
      *
      * @see ShortTuple#of(short, short, short, short, short, short)
      */
     public static final class ShortTuple6 extends ShortTuple<ShortTuple6> {
 
-        /** The first short value in this tuple. */
+        /** The first {@code short} value in this tuple. */
         public final short _1;
-        /** The second short value in this tuple. */
+        /** The second {@code short} value in this tuple. */
         public final short _2;
-        /** The third short value in this tuple. */
+        /** The third {@code short} value in this tuple. */
         public final short _3;
-        /** The fourth short value in this tuple. */
+        /** The fourth {@code short} value in this tuple. */
         public final short _4;
-        /** The fifth short value in this tuple. */
+        /** The fifth {@code short} value in this tuple. */
         public final short _5;
-        /** The sixth short value in this tuple. */
+        /** The sixth {@code short} value in this tuple. */
         public final short _6;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with all
-         * elements set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with all elements set to {@code 0}.
          */
         ShortTuple6() {
             this((short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first short value
-         * @param _2 the second short value
-         * @param _3 the third short value
-         * @param _4 the fourth short value
-         * @param _5 the fifth short value
-         * @param _6 the sixth short value
+         * @param _1 the first {@code short} value
+         * @param _2 the second {@code short} value
+         * @param _3 the third {@code short} value
+         * @param _4 the fourth {@code short} value
+         * @param _5 the fifth {@code short} value
+         * @param _6 the sixth {@code short} value
          */
         ShortTuple6(final short _1, final short _2, final short _3, final short _4, final short _5, final short _6) {
             this._1 = _1;
@@ -3272,18 +2532,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 6.
+         * Returns the number of elements in this tuple, which is always {@code 6}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * t.arity(); // returns 6
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, (short) 2, Short.MAX_VALUE);
-         * t2.arity(); // returns 6
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6).arity();   // returns 6
          * }</pre>
          *
-         * @return 6
+         * @return {@code 6}
          */
         @Override
         public int arity() {
@@ -3291,21 +2547,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 3, (short) 1, (short) 4, (short) 2, (short) 6, (short) 5);
-         * t.min(); // returns (short) 1
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, (short) 2, Short.MAX_VALUE);
-         * t2.min(); // returns Short.MIN_VALUE (-32768)
-         *
-         * ShortTuple.ShortTuple6 t3 = ShortTuple.of((short) 5, (short) 5, (short) 5, (short) 5, (short) 5, (short) 5);
-         * t3.min(); // returns (short) 5  (all duplicates)
+         * ShortTuple.of((short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the smallest of the six short values
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public short min() {
@@ -3313,21 +2563,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 3, (short) 1, (short) 4, (short) 2, (short) 6, (short) 5);
-         * t.max(); // returns (short) 6
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, (short) 2, Short.MAX_VALUE);
-         * t2.max(); // returns Short.MAX_VALUE (32767)
-         *
-         * ShortTuple.ShortTuple6 t3 = ShortTuple.of((short) -7, (short) -7, (short) -7, (short) -7, (short) -7, (short) -7);
-         * t3.max(); // returns (short) -7  (all duplicates)
+         * ShortTuple.of((short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).max();   // returns 6
          * }</pre>
          *
-         * @return the largest of the six short values
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public short max() {
@@ -3335,24 +2579,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
+         * Returns the sum of the elements as an {@code int}.
+         * The exact total always fits in an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * t.sum(); // returns 21
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of((short) -1, (short) -2, (short) -3, (short) -4, (short) -5, (short) -6);
-         * t2.sum(); // returns -21
-         *
-         * ShortTuple.ShortTuple6 t3 = ShortTuple.of((short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
-         * t3.sum(); // returns 0
-         *
-         * ShortTuple.ShortTuple6 t4 = ShortTuple.of((short) -3, (short) -2, (short) -1, (short) 1, (short) 2, (short) 3);
-         * t4.sum(); // returns 0
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6).sum();   // returns 21
          * }</pre>
          *
-         * @return the sum of all six short values as an {@code int}
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -3360,24 +2596,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * t.average(); // returns OptionalDouble.of(3.5)
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of((short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
-         * t2.average(); // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple6 t3 = ShortTuple.of((short) -3, (short) -2, (short) -1, (short) 1, (short) 2, (short) 3);
-         * t3.average(); // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple6 t4 = ShortTuple.of((short) -1, (short) -2, (short) -3, (short) -4, (short) -5, (short) -6);
-         * t4.average(); // returns OptionalDouble.of(-3.5)
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+         * tuple.average().getAsDouble();   // returns 3.5
          * }</pre>
          *
-         * @return the average of all six short values as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -3385,16 +2613,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 6-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle values when the six elements are sorted.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6).median();   // 3.5
-         * ShortTuple.of((short) 6, (short) 1, (short) 4, (short) 2, (short) 5, (short) 3).median();   // 3.5
+         * ShortTuple.of((short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).median();   // returns 3.5
          * }</pre>
          *
-         * @return the statistical median of the six elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3403,15 +2629,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted.
+         * Returns the lower of the two middle elements in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6).lowerMedian();   // (short) 3
-         * ShortTuple.of((short) 6, (short) 1, (short) 4, (short) 2, (short) 5, (short) 3).lowerMedian();   // (short) 3
+         * ShortTuple.of((short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).lowerMedian();   // returns 3
          * }</pre>
          *
-         * @return the lower-median short value when the six elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3420,22 +2645,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple6 with the elements in reverse order.
+         * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * t.reversed(); // returns ShortTuple6 with toString() "(6, 5, 4, 3, 2, 1)"
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, (short) 2, Short.MAX_VALUE);
-         * ShortTuple.ShortTuple6 r2 = t2.reversed();
-         * // r2._1 == Short.MAX_VALUE, r2._6 == Short.MIN_VALUE
-         *
-         * ShortTuple.ShortTuple6 t3 = ShortTuple.of((short) 5, (short) 5, (short) 5, (short) 5, (short) 5, (short) 5);
-         * t3.reversed(); // returns ShortTuple6 equal to original (all duplicates)
+         * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+         * assert tuple.reversed()._1 == tuple._6;
+         * assert tuple.reversed()._6 == tuple._1;
          * }</pre>
          *
-         * @return a new ShortTuple.ShortTuple6 with the elements in reverse order
+         * @return a new tuple containing {@code (_6, _5, _4, _3, _2, _1)}
          */
         @Override
         public ShortTuple6 reversed() {
@@ -3443,23 +2662,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * t.contains((short) 1); // returns true
-         * t.contains((short) 6); // returns true
-         * t.contains((short) 0); // returns false
-         * t.contains((short) 7); // returns false
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, (short) 2, Short.MAX_VALUE);
-         * t2.contains(Short.MIN_VALUE); // returns true
-         * t2.contains((short) 3);       // returns false
+         * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+         * tuple.contains((short) 1);    // returns true
+         * tuple.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -3467,25 +2680,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * java.util.List<Short> list = new java.util.ArrayList<>();
-         * t.forEach(v -> list.add(v)); // list becomes [1, 2, 3, 4, 5, 6] in order
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of((short) -3, (short) -2, (short) -1, (short) 1, (short) 2, (short) 3);
-         * int[] sum = {0};
-         * t2.forEach(v -> sum[0] += v); // sum[0] becomes 0
-         *
-         * // t.forEach(null); // throws IllegalArgumentException
+         * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+         * ShortList seen = new ShortList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -3500,16 +2711,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true
+         * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all six elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3521,23 +2732,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple6} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t1 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * t1.equals(t2); // returns true
-         *
-         * ShortTuple.ShortTuple6 t3 = ShortTuple.of((short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1);
-         * t1.equals(t3); // returns false (different order)
-         *
-         * t1.equals(null);   // returns false
-         * t1.equals("text"); // returns false (different type)
+         * ShortTuple.ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+         * var copy = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple6 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3551,18 +2758,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple6 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-         * t.toString(); // returns "(1, 2, 3, 4, 5, 6)"
-         *
-         * ShortTuple.ShortTuple6 t2 = ShortTuple.of((short) -1, (short) 0, (short) -100, (short) 100, (short) 50, (short) -50);
-         * t2.toString(); // returns "(-1, 0, -100, 100, 50, -50)"
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
+         * tuple.toString();   // returns "(1, 2, 3, 4, 5, 6)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3, element4, element5, element6)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3587,49 +2791,47 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
-     *         (short) 5, (short) 6, (short) 7);
-     * ShortTuple.ShortTuple7 reversed = tuple.reversed();  // (7, 6, 5, 4, 3, 2, 1)
+     * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+     * assert tuple._1 == 1;
+     * assert tuple.reversed()._1 == tuple._7;
      * }</pre>
      *
      * @see ShortTuple#of(short, short, short, short, short, short, short)
      */
     public static final class ShortTuple7 extends ShortTuple<ShortTuple7> {
 
-        /** The first short value in this tuple. */
+        /** The first {@code short} value in this tuple. */
         public final short _1;
-        /** The second short value in this tuple. */
+        /** The second {@code short} value in this tuple. */
         public final short _2;
-        /** The third short value in this tuple. */
+        /** The third {@code short} value in this tuple. */
         public final short _3;
-        /** The fourth short value in this tuple. */
+        /** The fourth {@code short} value in this tuple. */
         public final short _4;
-        /** The fifth short value in this tuple. */
+        /** The fifth {@code short} value in this tuple. */
         public final short _5;
-        /** The sixth short value in this tuple. */
+        /** The sixth {@code short} value in this tuple. */
         public final short _6;
-        /** The seventh short value in this tuple. */
+        /** The seventh {@code short} value in this tuple. */
         public final short _7;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with all
-         * elements set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with all elements set to {@code 0}.
          */
         ShortTuple7() {
             this((short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first short value
-         * @param _2 the second short value
-         * @param _3 the third short value
-         * @param _4 the fourth short value
-         * @param _5 the fifth short value
-         * @param _6 the sixth short value
-         * @param _7 the seventh short value
+         * @param _1 the first {@code short} value
+         * @param _2 the second {@code short} value
+         * @param _3 the third {@code short} value
+         * @param _4 the fourth {@code short} value
+         * @param _5 the fifth {@code short} value
+         * @param _6 the sixth {@code short} value
+         * @param _7 the seventh {@code short} value
          */
         ShortTuple7(final short _1, final short _2, final short _3, final short _4, final short _5, final short _6, final short _7) {
             this._1 = _1;
@@ -3642,18 +2844,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 7.
+         * Returns the number of elements in this tuple, which is always {@code 7}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
-         * t.arity(); // returns 7
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of(Short.MIN_VALUE, (short) -1, (short) 0, (short) 1, (short) 2, (short) 3, Short.MAX_VALUE);
-         * t2.arity(); // returns 7
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7).arity();   // returns 7
          * }</pre>
          *
-         * @return 7
+         * @return {@code 7}
          */
         @Override
         public int arity() {
@@ -3661,24 +2859,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * short min = t.min();   // returns 1
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)-5, (short)-3, (short)0, (short)2, (short)4, (short)6, (short)8);
-         * short min2 = t2.min();   // returns -5
-         *
-         * ShortTuple.ShortTuple7 t3 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)1, (short)2, (short)3, (short)4, (short)5);
-         * short min3 = t3.min();   // returns Short.MIN_VALUE
-         *
-         * ShortTuple.ShortTuple7 t4 = ShortTuple.of((short)7, (short)7, (short)7, (short)7, (short)7, (short)7, (short)7);
-         * short min4 = t4.min();   // returns 7 (all equal)
+         * ShortTuple.of((short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the smallest of the seven short values
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public short min() {
@@ -3686,24 +2875,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * short max = t.max();   // returns 7
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)-5, (short)-3, (short)0, (short)2, (short)4, (short)6, (short)8);
-         * short max2 = t2.max();   // returns 8
-         *
-         * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)0, (short)1, (short)2, (short)3, (short)4, (short)5, Short.MAX_VALUE);
-         * short max3 = t3.max();   // returns Short.MAX_VALUE
-         *
-         * ShortTuple.ShortTuple7 t4 = ShortTuple.of((short)3, (short)3, (short)3, (short)3, (short)3, (short)3, (short)3);
-         * short max4 = t4.max();   // returns 3 (all equal)
+         * ShortTuple.of((short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).max();   // returns 7
          * }</pre>
          *
-         * @return the largest of the seven short values
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public short max() {
@@ -3711,24 +2891,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
+         * Returns the sum of the elements as an {@code int}.
+         * The exact total always fits in an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * int sum = t.sum();   // returns 28
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)-3, (short)-2, (short)-1, (short)0, (short)1, (short)2, (short)3);
-         * int sum2 = t2.sum();   // returns 0
-         *
-         * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int sum3 = t3.sum();   // returns 0
-         *
-         * ShortTuple.ShortTuple7 t4 = ShortTuple.of(Short.MAX_VALUE, Short.MAX_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int sum4 = t4.sum();   // returns 65534 (no overflow since result is int)
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7).sum();   // returns 28
          * }</pre>
          *
-         * @return the sum of all seven short values as an {@code int}
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -3736,24 +2908,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * t.average();   // returns OptionalDouble.of(4.0)
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)-3, (short)-2, (short)-1, (short)0, (short)1, (short)2, (short)3);
-         * t2.average();   // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)1, (short)1, (short)1, (short)1, (short)1, (short)1, (short)1);
-         * t3.average();   // returns OptionalDouble.of(1.0)
-         *
-         * ShortTuple.ShortTuple7 t4 = ShortTuple.of((short)0, (short)0, (short)0, (short)1, (short)1, (short)1, (short)1);
-         * t4.average();   // returns OptionalDouble.of(4.0 / 7.0)
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+         * tuple.average().getAsDouble();   // returns 4.0
          * }</pre>
          *
-         * @return the average of all seven short values as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -3761,16 +2925,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 7-element tuple as a {@code double}:
-         * the middle value when the seven elements are sorted.
+         * Returns the middle element in sorted order, converted to {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7).median();   // 4.0
-         * ShortTuple.of((short) 7, (short) 1, (short) 5, (short) 2, (short) 6, (short) 3, (short) 4).median();   // 4.0
+         * ShortTuple.of((short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).median();   // returns 4.0
          * }</pre>
          *
-         * @return the statistical median of the seven elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3779,15 +2941,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted.
+         * Returns the middle element in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7).lowerMedian();   // (short) 4
-         * ShortTuple.of((short) 7, (short) 1, (short) 5, (short) 2, (short) 6, (short) 3, (short) 4).lowerMedian();   // (short) 4
+         * ShortTuple.of((short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).lowerMedian();   // returns 4
          * }</pre>
          *
-         * @return the lower-median short value when the seven elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3796,24 +2957,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple7 with the elements in reverse order.
+         * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * ShortTuple.ShortTuple7 r = t.reversed();   // returns (7, 6, 5, 4, 3, 2, 1)
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)-1, (short)0, (short)1, (short)2, (short)3, (short)4, (short)5);
-         * ShortTuple.ShortTuple7 r2 = t2.reversed();   // returns (5, 4, 3, 2, 1, 0, -1)
-         *
-         * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)3, (short)3, (short)3, (short)3, (short)3, (short)3, (short)3);
-         * ShortTuple.ShortTuple7 r3 = t3.reversed();   // returns (3, 3, 3, 3, 3, 3, 3) (equal to original)
-         *
-         * ShortTuple.ShortTuple7 t4 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, Short.MAX_VALUE);
-         * ShortTuple.ShortTuple7 r4 = t4.reversed();   // r4._1 == Short.MAX_VALUE, r4._7 == Short.MIN_VALUE
+         * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+         * assert tuple.reversed()._1 == tuple._7;
+         * assert tuple.reversed()._7 == tuple._1;
          * }</pre>
          *
-         * @return a new ShortTuple.ShortTuple7 with the elements in reverse order
+         * @return a new tuple containing {@code (_7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public ShortTuple7 reversed() {
@@ -3821,23 +2974,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * boolean b1 = t.contains((short)1);   // returns true (first element)
-         * boolean b2 = t.contains((short)7);   // returns true (last element)
-         * boolean b3 = t.contains((short)0);   // returns false
-         * boolean b4 = t.contains((short)8);   // returns false
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7);
-         * boolean b5 = t2.contains((short)-7);   // returns true
-         * boolean b6 = t2.contains((short)7);    // returns false (wrong sign)
+         * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+         * tuple.contains((short) 1);    // returns true
+         * tuple.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -3845,25 +2992,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short)10, (short)20, (short)30, (short)40, (short)50, (short)60, (short)70);
-         * int[] sum = {0};
-         * t.forEach(v -> sum[0] += v);   // sum[0] == 280 after iteration
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7);
-         * int[] count = {0};
-         * t2.forEach(v -> { if (v < 0) count[0]++; });   // count[0] == 7 (all negative)
-         *
-         * // t.forEach(null);   // throws IllegalArgumentException
+         * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+         * ShortList seen = new ShortList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -3879,22 +3024,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t1 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true
-         *
-         * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
-         *
-         * ShortTuple.ShortTuple7 t4 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int h = t4.hashCode();   // returns 1742810335 (all-zero tuple)
+         * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all seven elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3907,25 +3046,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple7} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t1 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * boolean eq = t1.equals(t2);   // returns true
-         *
-         * boolean self = t1.equals(t1);   // returns true (reflexive)
-         *
-         * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean neq = t1.equals(t3);   // returns false (different order)
-         *
-         * boolean nullCheck = t1.equals(null);       // returns false
-         * boolean typeCheck = t1.equals("string");   // returns false (wrong type)
+         * ShortTuple.ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+         * var copy = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple7 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3939,21 +3072,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple7 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * String s = t.toString();   // returns "(1, 2, 3, 4, 5, 6, 7)"
-         *
-         * ShortTuple.ShortTuple7 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7);
-         * String s2 = t2.toString();   // returns "(-1, -2, -3, -4, -5, -6, -7)"
-         *
-         * ShortTuple.ShortTuple7 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * String s3 = t3.toString();   // returns "(0, 0, 0, 0, 0, 0, 0)"
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+         * tuple.toString();   // returns "(1, 2, 3, 4, 5, 6, 7)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3, element4, element5, element6, element7)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3978,9 +3105,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
-     *         (short) 5, (short) 6, (short) 7, (short) 8);
-     * boolean contains5 = tuple.contains((short) 5);  // true
+     * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+     * assert tuple._1 == 1;
+     * assert tuple.reversed()._1 == tuple._8;
      * }</pre>
      *
      * @see ShortTuple#of(short, short, short, short, short, short, short, short)
@@ -3989,43 +3116,41 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     @Deprecated
     public static final class ShortTuple8 extends ShortTuple<ShortTuple8> {
 
-        /** The first short value in this tuple. */
+        /** The first {@code short} value in this tuple. */
         public final short _1;
-        /** The second short value in this tuple. */
+        /** The second {@code short} value in this tuple. */
         public final short _2;
-        /** The third short value in this tuple. */
+        /** The third {@code short} value in this tuple. */
         public final short _3;
-        /** The fourth short value in this tuple. */
+        /** The fourth {@code short} value in this tuple. */
         public final short _4;
-        /** The fifth short value in this tuple. */
+        /** The fifth {@code short} value in this tuple. */
         public final short _5;
-        /** The sixth short value in this tuple. */
+        /** The sixth {@code short} value in this tuple. */
         public final short _6;
-        /** The seventh short value in this tuple. */
+        /** The seventh {@code short} value in this tuple. */
         public final short _7;
-        /** The eighth short value in this tuple. */
+        /** The eighth {@code short} value in this tuple. */
         public final short _8;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with all
-         * elements set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with all elements set to {@code 0}.
          */
         ShortTuple8() {
             this((short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first short value
-         * @param _2 the second short value
-         * @param _3 the third short value
-         * @param _4 the fourth short value
-         * @param _5 the fifth short value
-         * @param _6 the sixth short value
-         * @param _7 the seventh short value
-         * @param _8 the eighth short value
+         * @param _1 the first {@code short} value
+         * @param _2 the second {@code short} value
+         * @param _3 the third {@code short} value
+         * @param _4 the fourth {@code short} value
+         * @param _5 the fifth {@code short} value
+         * @param _6 the sixth {@code short} value
+         * @param _7 the seventh {@code short} value
+         * @param _8 the eighth {@code short} value
          */
         ShortTuple8(final short _1, final short _2, final short _3, final short _4, final short _5, final short _6, final short _7, final short _8) {
             this._1 = _1;
@@ -4039,21 +3164,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 8.
+         * Returns the number of elements in this tuple, which is always {@code 8}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * int n = t.arity();   // returns 8
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int n2 = t2.arity();   // returns 8 (always 8, regardless of values)
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int n3 = t3.arity();   // returns 8
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8).arity();   // returns 8
          * }</pre>
          *
-         * @return 8
+         * @return {@code 8}
          */
         @Override
         public int arity() {
@@ -4061,24 +3179,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * short min = t.min();   // returns 1
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)1, (short)2, (short)3, (short)4, (short)5, (short)6);
-         * short min2 = t2.min();   // returns Short.MIN_VALUE
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)-8, (short)-6, (short)-4, (short)-2, (short)0, (short)2, (short)4, (short)6);
-         * short min3 = t3.min();   // returns -8
-         *
-         * ShortTuple.ShortTuple8 t4 = ShortTuple.of((short)5, (short)5, (short)5, (short)5, (short)5, (short)5, (short)5, (short)5);
-         * short min4 = t4.min();   // returns 5 (all equal)
+         * ShortTuple.of((short) 8, (short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the smallest of the eight short values
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public short min() {
@@ -4086,24 +3195,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * short max = t.max();   // returns 8
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)0, (short)1, (short)2, (short)3, (short)4, (short)5, (short)6, Short.MAX_VALUE);
-         * short max2 = t2.max();   // returns Short.MAX_VALUE
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)-8, (short)-6, (short)-4, (short)-2, (short)0, (short)2, (short)4, (short)6);
-         * short max3 = t3.max();   // returns 6
-         *
-         * ShortTuple.ShortTuple8 t4 = ShortTuple.of((short)9, (short)9, (short)9, (short)9, (short)9, (short)9, (short)9, (short)9);
-         * short max4 = t4.max();   // returns 9 (all equal)
+         * ShortTuple.of((short) 8, (short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).max();   // returns 8
          * }</pre>
          *
-         * @return the largest of the eight short values
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public short max() {
@@ -4111,24 +3211,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
+         * Returns the sum of the elements as an {@code int}.
+         * The exact total always fits in an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * int sum = t.sum();   // returns 36
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)-4, (short)-3, (short)-2, (short)-1, (short)0, (short)1, (short)2, (short)3);
-         * int sum2 = t2.sum();   // returns -4
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int sum3 = t3.sum();   // returns 0
-         *
-         * ShortTuple.ShortTuple8 t4 = ShortTuple.of(Short.MAX_VALUE, Short.MAX_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int sum4 = t4.sum();   // returns 65534 (no overflow since result is int)
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8).sum();   // returns 36
          * }</pre>
          *
-         * @return the sum of all eight short values as an {@code int}
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -4136,24 +3228,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * t.average();   // returns OptionalDouble.of(4.5)
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * t2.average();   // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)-4, (short)-3, (short)-2, (short)-1, (short)0, (short)1, (short)2, (short)3);
-         * t3.average();   // returns OptionalDouble.of(-0.5) (sum=-4, divided by 8)
-         *
-         * ShortTuple.ShortTuple8 t4 = ShortTuple.of((short)1, (short)1, (short)1, (short)1, (short)1, (short)1, (short)1, (short)1);
-         * t4.average();   // returns OptionalDouble.of(1.0)
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+         * tuple.average().getAsDouble();   // returns 4.5
          * }</pre>
          *
-         * @return the average of all eight short values as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -4161,16 +3245,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 8-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle values when the eight elements are sorted.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8).median();   // 4.5
-         * ShortTuple.of((short) 8, (short) 1, (short) 6, (short) 2, (short) 7, (short) 3, (short) 5, (short) 4).median();   // 4.5
+         * ShortTuple.of((short) 8, (short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).median();   // returns 4.5
          * }</pre>
          *
-         * @return the statistical median of the eight elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4179,15 +3261,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted.
+         * Returns the lower of the two middle elements in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8).lowerMedian();   // (short) 4
-         * ShortTuple.of((short) 8, (short) 1, (short) 6, (short) 2, (short) 7, (short) 3, (short) 5, (short) 4).lowerMedian();   // (short) 4
+         * ShortTuple.of((short) 8, (short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).lowerMedian();   // returns 4
          * }</pre>
          *
-         * @return the lower-median short value when the eight elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4196,24 +3277,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple8 with the elements in reverse order.
+         * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * ShortTuple.ShortTuple8 r = t.reversed();   // returns (8, 7, 6, 5, 4, 3, 2, 1)
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)-1, (short)0, (short)1, (short)2, (short)3, (short)4, (short)5, (short)6);
-         * ShortTuple.ShortTuple8 r2 = t2.reversed();   // returns (6, 5, 4, 3, 2, 1, 0, -1)
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)3, (short)3, (short)3, (short)3, (short)3, (short)3, (short)3, (short)3);
-         * ShortTuple.ShortTuple8 r3 = t3.reversed();   // returns (3, 3, 3, 3, 3, 3, 3, 3) (equal to original)
-         *
-         * ShortTuple.ShortTuple8 t4 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, Short.MAX_VALUE);
-         * ShortTuple.ShortTuple8 r4 = t4.reversed();   // r4._1 == Short.MAX_VALUE, r4._8 == Short.MIN_VALUE
+         * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+         * assert tuple.reversed()._1 == tuple._8;
+         * assert tuple.reversed()._8 == tuple._1;
          * }</pre>
          *
-         * @return a new ShortTuple.ShortTuple8 with the elements in reverse order
+         * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public ShortTuple8 reversed() {
@@ -4221,23 +3294,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * boolean b1 = t.contains((short)1);   // returns true (first element)
-         * boolean b2 = t.contains((short)8);   // returns true (last element)
-         * boolean b3 = t.contains((short)0);   // returns false
-         * boolean b4 = t.contains((short)9);   // returns false
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7, (short)-8);
-         * boolean b5 = t2.contains((short)-8);   // returns true
-         * boolean b6 = t2.contains((short)8);    // returns false (wrong sign)
+         * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+         * tuple.contains((short) 1);    // returns true
+         * tuple.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -4245,25 +3312,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * int[] sum = {0};
-         * t.forEach(v -> sum[0] += v);   // sum[0] == 36 after iteration
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7, (short)-8);
-         * int[] count = {0};
-         * t2.forEach(v -> { if (v < 0) count[0]++; });   // count[0] == 8 (all negative)
-         *
-         * // t.forEach(null);   // throws IllegalArgumentException
+         * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+         * ShortList seen = new ShortList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -4280,22 +3345,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t1 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)8, (short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
-         *
-         * ShortTuple.ShortTuple8 t4 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int h = t4.hashCode();   // returns -1807454463 (all-zero tuple)
+         * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all eight elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -4309,25 +3368,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple8} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t1 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * boolean eq = t1.equals(t2);   // returns true
-         *
-         * boolean self = t1.equals(t1);   // returns true (reflexive)
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)8, (short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean neq = t1.equals(t3);   // returns false (different order)
-         *
-         * boolean nullCheck = t1.equals(null);       // returns false
-         * boolean typeCheck = t1.equals("string");   // returns false (wrong type)
+         * ShortTuple.ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+         * var copy = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple8 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4342,21 +3395,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple8 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8);
-         * String s = t.toString();   // returns "(1, 2, 3, 4, 5, 6, 7, 8)"
-         *
-         * ShortTuple.ShortTuple8 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7, (short)-8);
-         * String s2 = t2.toString();   // returns "(-1, -2, -3, -4, -5, -6, -7, -8)"
-         *
-         * ShortTuple.ShortTuple8 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * String s3 = t3.toString();   // returns "(0, 0, 0, 0, 0, 0, 0, 0)"
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
+         * tuple.toString();   // returns "(1, 2, 3, 4, 5, 6, 7, 8)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, ..., element8)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -4381,9 +3428,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4,
-     *         (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
-     * tuple.average();  // OptionalDouble.of(5.0)
+     * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+     * assert tuple._1 == 1;
+     * assert tuple.reversed()._1 == tuple._9;
      * }</pre>
      *
      * @see ShortTuple#of(short, short, short, short, short, short, short, short, short)
@@ -4392,46 +3439,44 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
     @Deprecated
     public static final class ShortTuple9 extends ShortTuple<ShortTuple9> {
 
-        /** The first short value in this tuple. */
+        /** The first {@code short} value in this tuple. */
         public final short _1;
-        /** The second short value in this tuple. */
+        /** The second {@code short} value in this tuple. */
         public final short _2;
-        /** The third short value in this tuple. */
+        /** The third {@code short} value in this tuple. */
         public final short _3;
-        /** The fourth short value in this tuple. */
+        /** The fourth {@code short} value in this tuple. */
         public final short _4;
-        /** The fifth short value in this tuple. */
+        /** The fifth {@code short} value in this tuple. */
         public final short _5;
-        /** The sixth short value in this tuple. */
+        /** The sixth {@code short} value in this tuple. */
         public final short _6;
-        /** The seventh short value in this tuple. */
+        /** The seventh {@code short} value in this tuple. */
         public final short _7;
-        /** The eighth short value in this tuple. */
+        /** The eighth {@code short} value in this tuple. */
         public final short _8;
-        /** The ninth short value in this tuple. */
+        /** The ninth {@code short} value in this tuple. */
         public final short _9;
 
         /**
-         * Package-private no-argument constructor for internal use only; creates a tuple with all
-         * elements set to {@code 0}. Tuples are normally created via the {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with all elements set to {@code 0}.
          */
         ShortTuple9() {
             this((short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0, (short) 0);
         }
 
         /**
-         * Package-private constructor for internal use only. Tuples are normally created via the
-         * {@code ShortTuple.of(...)} factory methods.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first short value
-         * @param _2 the second short value
-         * @param _3 the third short value
-         * @param _4 the fourth short value
-         * @param _5 the fifth short value
-         * @param _6 the sixth short value
-         * @param _7 the seventh short value
-         * @param _8 the eighth short value
-         * @param _9 the ninth short value
+         * @param _1 the first {@code short} value
+         * @param _2 the second {@code short} value
+         * @param _3 the third {@code short} value
+         * @param _4 the fourth {@code short} value
+         * @param _5 the fifth {@code short} value
+         * @param _6 the sixth {@code short} value
+         * @param _7 the seventh {@code short} value
+         * @param _8 the eighth {@code short} value
+         * @param _9 the ninth {@code short} value
          */
         ShortTuple9(final short _1, final short _2, final short _3, final short _4, final short _5, final short _6, final short _7, final short _8,
                 final short _9) {
@@ -4447,21 +3492,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 9.
+         * Returns the number of elements in this tuple, which is always {@code 9}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * int n = t.arity();   // returns 9
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int n2 = t2.arity();   // returns 9 (always 9, regardless of values)
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int n3 = t3.arity();   // returns 9
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9).arity();   // returns 9
          * }</pre>
          *
-         * @return 9
+         * @return {@code 9}
          */
         @Override
         public int arity() {
@@ -4469,24 +3507,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the minimum short value in this tuple.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * short min = t.min();   // returns 1
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * short min2 = t2.min();   // returns Short.MIN_VALUE
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)-9, (short)-7, (short)-5, (short)-3, (short)-1, (short)1, (short)3, (short)5, (short)7);
-         * short min3 = t3.min();   // returns -9
-         *
-         * ShortTuple.ShortTuple9 t4 = ShortTuple.of((short)4, (short)4, (short)4, (short)4, (short)4, (short)4, (short)4, (short)4, (short)4);
-         * short min4 = t4.min();   // returns 4 (all equal)
+         * ShortTuple.of((short) 9, (short) 8, (short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).min();   // returns 1
          * }</pre>
          *
-         * @return the smallest of the nine short values
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public short min() {
@@ -4494,24 +3523,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the maximum short value in this tuple.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * short max = t.max();   // returns 9
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)0, (short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, Short.MAX_VALUE);
-         * short max2 = t2.max();   // returns Short.MAX_VALUE
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)-9, (short)-7, (short)-5, (short)-3, (short)-1, (short)1, (short)3, (short)5, (short)7);
-         * short max3 = t3.max();   // returns 7
-         *
-         * ShortTuple.ShortTuple9 t4 = ShortTuple.of((short)2, (short)2, (short)2, (short)2, (short)2, (short)2, (short)2, (short)2, (short)2);
-         * short max4 = t4.max();   // returns 2 (all equal)
+         * ShortTuple.of((short) 9, (short) 8, (short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).max();   // returns 9
          * }</pre>
          *
-         * @return the largest of the nine short values
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public short max() {
@@ -4519,24 +3539,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the sum of all short values in this tuple as an int.
+         * Returns the sum of the elements as an {@code int}.
+         * The exact total always fits in an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * int sum = t.sum();   // returns 45
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)-4, (short)-3, (short)-2, (short)-1, (short)0, (short)1, (short)2, (short)3, (short)4);
-         * int sum2 = t2.sum();   // returns 0
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int sum3 = t3.sum();   // returns 0
-         *
-         * ShortTuple.ShortTuple9 t4 = ShortTuple.of(Short.MAX_VALUE, Short.MAX_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int sum4 = t4.sum();   // returns 65534 (no overflow since result is int)
+         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9).sum();   // returns 45
          * }</pre>
          *
-         * @return the sum of all nine short values as an {@code int}
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public int sum() {
@@ -4544,24 +3556,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the average of all short values in this tuple as an OptionalDouble.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * t.average();   // returns OptionalDouble.of(5.0)
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)-4, (short)-3, (short)-2, (short)-1, (short)0, (short)1, (short)2, (short)3, (short)4);
-         * t2.average();   // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * t3.average();   // returns OptionalDouble.of(0.0)
-         *
-         * ShortTuple.ShortTuple9 t4 = ShortTuple.of((short)1, (short)1, (short)1, (short)1, (short)1, (short)1, (short)1, (short)1, (short)1);
-         * t4.average();   // returns OptionalDouble.of(1.0)
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+         * tuple.average().getAsDouble();   // returns 5.0
          * }</pre>
          *
-         * @return the average of all nine short values as an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -4569,16 +3573,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the statistical median of this 9-element tuple as a {@code double}:
-         * the middle value when the nine elements are sorted.
+         * Returns the middle element in sorted order, converted to {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9).median();   // 5.0
-         * ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 2, (short) 8, (short) 3, (short) 6, (short) 4, (short) 5).median();   // 5.0
+         * ShortTuple.of((short) 9, (short) 8, (short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).median();   // returns 5.0
          * }</pre>
          *
-         * @return the statistical median of the nine elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4587,15 +3589,14 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted.
+         * Returns the middle element in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9).lowerMedian();   // (short) 5
-         * ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 2, (short) 8, (short) 3, (short) 6, (short) 4, (short) 5).lowerMedian();   // (short) 5
+         * ShortTuple.of((short) 9, (short) 8, (short) 7, (short) 6, (short) 5, (short) 4, (short) 3, (short) 2, (short) 1).lowerMedian();   // returns 5
          * }</pre>
          *
-         * @return the lower-median short value when the nine elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4604,24 +3605,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a new ShortTuple.ShortTuple9 with the elements in reverse order.
+         * Returns a new tuple with the elements in reverse order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * ShortTuple.ShortTuple9 r = t.reversed();   // returns (9, 8, 7, 6, 5, 4, 3, 2, 1)
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)-1, (short)0, (short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7);
-         * ShortTuple.ShortTuple9 r2 = t2.reversed();   // returns (7, 6, 5, 4, 3, 2, 1, 0, -1)
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * ShortTuple.ShortTuple9 r3 = t3.reversed();   // returns (0, 0, 0, 0, 0, 0, 0, 0, 0) (equal to original)
-         *
-         * ShortTuple.ShortTuple9 t4 = ShortTuple.of(Short.MIN_VALUE, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, Short.MAX_VALUE);
-         * ShortTuple.ShortTuple9 r4 = t4.reversed();   // r4._1 == Short.MAX_VALUE, r4._9 == Short.MIN_VALUE
+         * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+         * assert tuple.reversed()._1 == tuple._9;
+         * assert tuple.reversed()._9 == tuple._1;
          * }</pre>
          *
-         * @return a new ShortTuple.ShortTuple9 with the elements in reverse order
+         * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public ShortTuple9 reversed() {
@@ -4629,23 +3622,17 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Checks if this tuple contains the specified short value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * boolean b1 = t.contains((short)1);    // returns true (first element)
-         * boolean b2 = t.contains((short)9);    // returns true (last element)
-         * boolean b3 = t.contains((short)0);    // returns false
-         * boolean b4 = t.contains((short)10);   // returns false
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7, (short)-8, (short)-9);
-         * boolean b5 = t2.contains((short)-9);   // returns true
-         * boolean b6 = t2.contains((short)9);    // returns false (wrong sign)
+         * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+         * tuple.contains((short) 1);    // returns true
+         * tuple.contains((short) 10);   // returns false
          * }</pre>
          *
-         * @param value the short value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -4653,25 +3640,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * int[] sum = {0};
-         * t.forEach(v -> sum[0] += v);   // sum[0] == 45 after iteration
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7, (short)-8, (short)-9);
-         * int[] count = {0};
-         * t2.forEach(v -> { if (v < 0) count[0]++; });   // count[0] == 9 (all negative)
-         *
-         * // t.forEach(null);   // throws IllegalArgumentException
+         * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+         * ShortList seen = new ShortList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -4689,22 +3674,16 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t1 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)9, (short)8, (short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean diff = (t1.hashCode() != t3.hashCode());   // returns true (order matters)
-         *
-         * ShortTuple.ShortTuple9 t4 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * int h = t4.hashCode();   // returns -196513505 (all-zero tuple)
+         * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all nine elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -4719,25 +3698,19 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code ShortTuple9} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t1 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * boolean eq = t1.equals(t2);   // returns true
-         *
-         * boolean self = t1.equals(t1);   // returns true (reflexive)
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)9, (short)8, (short)7, (short)6, (short)5, (short)4, (short)3, (short)2, (short)1);
-         * boolean neq = t1.equals(t3);   // returns false (different order)
-         *
-         * boolean nullCheck = t1.equals(null);       // returns false
-         * boolean typeCheck = t1.equals("string");   // returns false (wrong type)
+         * ShortTuple.ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+         * var copy = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+         * tuple.equals(copy);              // returns true
+         * tuple.equals(ShortTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a ShortTuple.ShortTuple9 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4752,21 +3725,15 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * ShortTuple.ShortTuple9 t = ShortTuple.of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9);
-         * String s = t.toString();   // returns "(1, 2, 3, 4, 5, 6, 7, 8, 9)"
-         *
-         * ShortTuple.ShortTuple9 t2 = ShortTuple.of((short)-1, (short)-2, (short)-3, (short)-4, (short)-5, (short)-6, (short)-7, (short)-8, (short)-9);
-         * String s2 = t2.toString();   // returns "(-1, -2, -3, -4, -5, -6, -7, -8, -9)"
-         *
-         * ShortTuple.ShortTuple9 t3 = ShortTuple.of((short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0, (short)0);
-         * String s3 = t3.toString();   // returns "(0, 0, 0, 0, 0, 0, 0, 0, 0)"
+         * var tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
+         * tuple.toString();   // returns "(1, 2, 3, 4, 5, 6, 7, 8, 9)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, ..., element9)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {

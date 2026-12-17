@@ -54,10 +54,10 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
  * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
- * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
- * {@link LongTuple2} and {@link LongTuple3} also offer overloads that pass the values as
- * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
- * always returns a present optional.</p>
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback exactly once,
+ * even when the tuple is empty. {@link LongTuple2} and {@link LongTuple3} also offer overloads
+ * that pass the values as separate primitive arguments. {@link #toOptional()} always returns
+ * a present optional, including for an empty tuple.</p>
  *
  * <h2>Numeric behavior</h2>
  * <p>Signed {@code long} values range from {@link Long#MIN_VALUE} to {@link Long#MAX_VALUE}.
@@ -76,7 +76,8 @@ import com.landawn.abacus.util.u.OptionalDouble;
  * {@link #min()}, {@link #max()}, {@link #lowerMedian()}, and {@link #median()} throw
  * {@link NoSuchElementException}.</p>
  *
- * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @param <TP> the concrete tuple type returned by {@link #reversed()}, wrapped by {@link #filter(Throwables.Predicate)}
+ *        and {@link #toOptional()}, and passed to whole-tuple callbacks
  * @see PrimitiveTuple
  * @see BooleanTuple
  * @see ByteTuple
@@ -92,9 +93,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         permits LongTuple0, LongTuple1, LongTuple2, LongTuple3, LongTuple4, LongTuple5, LongTuple6, LongTuple7, LongTuple8, LongTuple9 {
 
     /**
-     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
-     * This constructor is not intended for direct use. Use the static factory methods
-     * such as {@link #of(long)}, {@link #of(long, long)}, etc., to create tuple instances.
+     * Initializes the base class of the nested {@code long} tuple types.
      */
     LongTuple() {
     }
@@ -108,243 +107,170 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * empty.arity();   // returns 0
      * }</pre>
      *
-     * @return the immutable tuple of arity zero
+     * @return the shared tuple of arity zero
      */
     public static LongTuple0 of() {
         return LongTuple0.EMPTY;
     }
 
     /**
-     * Creates a LongTuple.LongTuple1 containing a single long value.
+     * Creates a new {@link LongTuple1} containing one {@code long} value.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple1 single = LongTuple.of(42L);
-     * long value = single._1;            // returns 42
-     *
-     * LongTuple.LongTuple1 neg = LongTuple.of(-1L);
-     * long negValue = neg._1;            // returns -1
-     *
-     * LongTuple.LongTuple1 max = LongTuple.of(Long.MAX_VALUE);
-     * long maxValue = max._1;            // returns 9223372036854775807
-     *
-     * LongTuple.LongTuple1 zero = LongTuple.of(0L);
-     * zero.arity();                      // returns 1
+     * LongTuple.LongTuple1 single = LongTuple.of(1L);
+     * assert single._1 == 1L;
      * }</pre>
      *
-     * @param _1 the long value to store in the tuple
-     * @return a new LongTuple.LongTuple1 containing the specified value
+     * @param _1 the first {@code long} value
+     * @return a new tuple containing the specified value
      */
     public static LongTuple1 of(final long _1) {
         return new LongTuple1(_1);
     }
 
     /**
-     * Creates a LongTuple.LongTuple2 containing two long values.
+     * Creates a new {@link LongTuple2} containing two {@code long} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
-     * long sum = pair._1 + pair._2;  // returns 3
-     *
-     * LongTuple.LongTuple2 negPair = LongTuple.of(-5L, 5L);
-     * negPair.sum();                 // returns 0
-     *
-     * LongTuple.LongTuple2 same = LongTuple.of(7L, 7L);
-     * same.min();                    // returns 7
-     *
-     * LongTuple.LongTuple2 bounds = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE);
-     * bounds.arity();                // returns 2
+     * assert pair._1 == 1L;
+     * assert pair._2 == 2L;
      * }</pre>
      *
-     * @param _1 the first long value
-     * @param _2 the second long value
-     * @return a new LongTuple.LongTuple2 containing the specified values
+     * @param _1 the first {@code long} value
+     * @param _2 the second {@code long} value
+     * @return a new tuple containing the specified values
      */
     public static LongTuple2 of(final long _1, final long _2) {
         return new LongTuple2(_1, _2);
     }
 
     /**
-     * Creates a LongTuple.LongTuple3 containing three long values.
+     * Creates a new {@link LongTuple3} containing three {@code long} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
-     * triple.average();                    // returns OptionalDouble.of(2.0)
-     *
-     * LongTuple.LongTuple3 desc = LongTuple.of(5L, 3L, 1L);
-     * desc.min();                          // returns 1
-     * desc.max();                          // returns 5
-     *
-     * LongTuple.LongTuple3 neg = LongTuple.of(-3L, 0L, 3L);
-     * neg.sum();                           // returns 0
-     *
-     * LongTuple.LongTuple3 allNeg = LongTuple.of(-3L, -2L, -1L);
-     * allNeg.lowerMedian();                     // returns -2
+     * assert triple._1 == 1L;
+     * assert triple._3 == 3L;
      * }</pre>
      *
-     * @param _1 the first long value
-     * @param _2 the second long value
-     * @param _3 the third long value
-     * @return a new LongTuple.LongTuple3 containing the specified values
+     * @param _1 the first {@code long} value
+     * @param _2 the second {@code long} value
+     * @param _3 the third {@code long} value
+     * @return a new tuple containing the specified values
      */
     public static LongTuple3 of(final long _1, final long _2, final long _3) {
         return new LongTuple3(_1, _2, _3);
     }
 
     /**
-     * Creates a LongTuple.LongTuple4 containing four long values.
+     * Creates a new {@link LongTuple4} containing four {@code long} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple4 quad = LongTuple.of(1L, 2L, 3L, 4L);
-     * assert quad._1 == 1;
-     * assert quad._4 == 4;
-     *
-     * LongTuple.LongTuple4 even = LongTuple.of(1L, 2L, 3L, 4L);
-     * even.lowerMedian();                  // returns 2 (lower of the two middle values when sorted)
-     *
-     * LongTuple.LongTuple4 neg = LongTuple.of(-4L, -3L, -2L, -1L);
-     * neg.sum();                      // returns -10
-     *
-     * LongTuple.LongTuple4 mixed = LongTuple.of(0L, 0L, 0L, 0L);
-     * mixed.min();                    // returns 0
+     * LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+     * assert tuple._1 == 1L;
+     * assert tuple._4 == 4L;
      * }</pre>
      *
-     * @param _1 the first long value
-     * @param _2 the second long value
-     * @param _3 the third long value
-     * @param _4 the fourth long value
-     * @return a new LongTuple.LongTuple4 containing the specified values
+     * @param _1 the first {@code long} value
+     * @param _2 the second {@code long} value
+     * @param _3 the third {@code long} value
+     * @param _4 the fourth {@code long} value
+     * @return a new tuple containing the specified values
      */
     public static LongTuple4 of(final long _1, final long _2, final long _3, final long _4) {
         return new LongTuple4(_1, _2, _3, _4);
     }
 
     /**
-     * Creates a LongTuple.LongTuple5 containing five long values.
+     * Creates a new {@link LongTuple5} containing five {@code long} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple5 quint = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-     * assert quint._5 == 5;
-     * quint.sum();                    // returns 15
-     *
-     * LongTuple.LongTuple5 asc = LongTuple.of(10L, 20L, 30L, 40L, 50L);
-     * asc.lowerMedian();                   // returns 30 (middle value when sorted)
-     *
-     * LongTuple.LongTuple5 neg = LongTuple.of(-5L, -4L, -3L, -2L, -1L);
-     * neg.max();                      // returns -1
-     *
-     * LongTuple.LongTuple5 mixed = LongTuple.of(-2L, -1L, 0L, 1L, 2L);
-     * mixed.average();                // returns OptionalDouble.of(0.0)
+     * LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+     * assert tuple._1 == 1L;
+     * assert tuple._5 == 5L;
      * }</pre>
      *
-     * @param _1 the first long value
-     * @param _2 the second long value
-     * @param _3 the third long value
-     * @param _4 the fourth long value
-     * @param _5 the fifth long value
-     * @return a new LongTuple.LongTuple5 containing the specified values
+     * @param _1 the first {@code long} value
+     * @param _2 the second {@code long} value
+     * @param _3 the third {@code long} value
+     * @param _4 the fourth {@code long} value
+     * @param _5 the fifth {@code long} value
+     * @return a new tuple containing the specified values
      */
     public static LongTuple5 of(final long _1, final long _2, final long _3, final long _4, final long _5) {
         return new LongTuple5(_1, _2, _3, _4, _5);
     }
 
     /**
-     * Creates a LongTuple.LongTuple6 containing six long values.
+     * Creates a new {@link LongTuple6} containing six {@code long} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple6 sext = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-     * assert sext._6 == 6;
-     * sext.sum();                     // returns 21
-     *
-     * LongTuple.LongTuple6 even = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-     * even.lowerMedian();                  // returns 3 (lower of the two middle values when sorted)
-     *
-     * LongTuple.LongTuple6 neg = LongTuple.of(-6L, -5L, -4L, -3L, -2L, -1L);
-     * neg.min();                      // returns -6
-     *
-     * LongTuple.LongTuple6 zeros = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L);
-     * zeros.average();                // returns OptionalDouble.of(0.0)
+     * LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+     * assert tuple._1 == 1L;
+     * assert tuple._6 == 6L;
      * }</pre>
      *
-     * @param _1 the first long value
-     * @param _2 the second long value
-     * @param _3 the third long value
-     * @param _4 the fourth long value
-     * @param _5 the fifth long value
-     * @param _6 the sixth long value
-     * @return a new LongTuple.LongTuple6 containing the specified values
+     * @param _1 the first {@code long} value
+     * @param _2 the second {@code long} value
+     * @param _3 the third {@code long} value
+     * @param _4 the fourth {@code long} value
+     * @param _5 the fifth {@code long} value
+     * @param _6 the sixth {@code long} value
+     * @return a new tuple containing the specified values
      */
     public static LongTuple6 of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6) {
         return new LongTuple6(_1, _2, _3, _4, _5, _6);
     }
 
     /**
-     * Creates a LongTuple.LongTuple7 containing seven long values.
+     * Creates a new {@link LongTuple7} containing seven {@code long} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple7 sept = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-     * assert sept._7 == 7;
-     * sept.sum();                     // returns 28
-     *
-     * LongTuple.LongTuple7 asc = LongTuple.of(10L, 20L, 30L, 40L, 50L, 60L, 70L);
-     * asc.lowerMedian();                   // returns 40 (middle value when sorted)
-     *
-     * LongTuple.LongTuple7 allSame = LongTuple.of(5L, 5L, 5L, 5L, 5L, 5L, 5L);
-     * allSame.min();                  // returns 5
-     * allSame.max();                  // returns 5
-     *
-     * LongTuple.LongTuple7 neg = LongTuple.of(-7L, -6L, -5L, -4L, -3L, -2L, -1L);
-     * neg.average();                  // returns OptionalDouble.of(-4.0)
+     * LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+     * assert tuple._1 == 1L;
+     * assert tuple._7 == 7L;
      * }</pre>
      *
-     * @param _1 the first long value
-     * @param _2 the second long value
-     * @param _3 the third long value
-     * @param _4 the fourth long value
-     * @param _5 the fifth long value
-     * @param _6 the sixth long value
-     * @param _7 the seventh long value
-     * @return a new LongTuple.LongTuple7 containing the specified values
+     * @param _1 the first {@code long} value
+     * @param _2 the second {@code long} value
+     * @param _3 the third {@code long} value
+     * @param _4 the fourth {@code long} value
+     * @param _5 the fifth {@code long} value
+     * @param _6 the sixth {@code long} value
+     * @param _7 the seventh {@code long} value
+     * @return a new tuple containing the specified values
      */
     public static LongTuple7 of(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7) {
         return new LongTuple7(_1, _2, _3, _4, _5, _6, _7);
     }
 
     /**
-     * Creates a LongTuple.LongTuple8 containing eight long values.
+     * Creates a new {@link LongTuple8} containing eight {@code long} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple8 oct = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-     * assert oct._8 == 8;
-     * oct.arity();                    // returns 8
-     *
-     * LongTuple.LongTuple8 asc = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-     * asc.sum();                      // returns 36
-     *
-     * LongTuple.LongTuple8 neg = LongTuple.of(-8L, -7L, -6L, -5L, -4L, -3L, -2L, -1L);
-     * neg.min();                      // returns -8
-     * neg.max();                      // returns -1
-     *
-     * LongTuple.LongTuple8 zeros = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-     * zeros.sum();                    // returns 0
+     * LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+     * assert tuple._1 == 1L;
+     * assert tuple._8 == 8L;
      * }</pre>
      *
-     * @param _1 the first long value
-     * @param _2 the second long value
-     * @param _3 the third long value
-     * @param _4 the fourth long value
-     * @param _5 the fifth long value
-     * @param _6 the sixth long value
-     * @param _7 the seventh long value
-     * @param _8 the eighth long value
-     * @return a new LongTuple.LongTuple8 containing the specified values
+     * @param _1 the first {@code long} value
+     * @param _2 the second {@code long} value
+     * @param _3 the third {@code long} value
+     * @param _4 the fourth {@code long} value
+     * @param _5 the fifth {@code long} value
+     * @param _6 the sixth {@code long} value
+     * @param _7 the seventh {@code long} value
+     * @param _8 the eighth {@code long} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for eight {@code long} values.
      */
     @Deprecated
@@ -353,35 +279,25 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * Creates a LongTuple.LongTuple9 containing nine long values.
+     * Creates a new {@link LongTuple9} containing nine {@code long} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple9 non = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-     * assert non._9 == 9;
-     * non.arity();                    // returns 9
-     *
-     * LongTuple.LongTuple9 asc = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-     * asc.sum();                      // returns 45
-     * asc.lowerMedian();                   // returns 5 (middle element when sorted)
-     *
-     * LongTuple.LongTuple9 neg = LongTuple.of(-9L, -8L, -7L, -6L, -5L, -4L, -3L, -2L, -1L);
-     * neg.min();                      // returns -9
-     *
-     * LongTuple.LongTuple9 mixed = LongTuple.of(-4L, -3L, -2L, -1L, 0L, 1L, 2L, 3L, 4L);
-     * mixed.sum();                    // returns 0
+     * LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+     * assert tuple._1 == 1L;
+     * assert tuple._9 == 9L;
      * }</pre>
      *
-     * @param _1 the first long value
-     * @param _2 the second long value
-     * @param _3 the third long value
-     * @param _4 the fourth long value
-     * @param _5 the fifth long value
-     * @param _6 the sixth long value
-     * @param _7 the seventh long value
-     * @param _8 the eighth long value
-     * @param _9 the ninth long value
-     * @return a new LongTuple.LongTuple9 containing the specified values
+     * @param _1 the first {@code long} value
+     * @param _2 the second {@code long} value
+     * @param _3 the third {@code long} value
+     * @param _4 the fourth {@code long} value
+     * @param _5 the fifth {@code long} value
+     * @param _6 the sixth {@code long} value
+     * @param _7 the seventh {@code long} value
+     * @param _8 the eighth {@code long} value
+     * @param _9 the ninth {@code long} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for nine {@code long} values.
      */
     @Deprecated
@@ -392,8 +308,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
     /**
      * Copies up to nine values into a tuple whose arity is determined by the array length.
-     * A null or empty array yields the shared empty tuple. Later writes to the array do
-     * not change the tuple.
+     * A {@code null} or empty array yields the shared empty tuple. Subsequent changes to the
+     * array leave the tuple unchanged.
      *
      * <p>Because the arity depends on the array length at runtime, this method returns
      * {@code LongTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
@@ -410,7 +326,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * LongTuple.from(new long[10]);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param values the values in encounter order, or {@code null} for an empty tuple
+     * @param values the values in array order, or {@code null} for an empty tuple
      * @return the tuple of the corresponding arity
      * @throws IllegalArgumentException if the array has more than nine elements
      * @deprecated Prefer the {@code of(...)} overloads when the arity is known.
@@ -435,31 +351,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * Returns the minimum long value in this tuple.
-     * <p>
-     * For single-element tuples, the element itself is returned.
-     * </p>
+     * Returns the smallest element in this tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(3L, 1L, 2L);
-     * long min = tuple.min();                          // returns 1
-     *
-     * LongTuple.LongTuple1 single = LongTuple.of(42L);
-     * long singleMin = single.min();                   // returns 42
-     *
-     * LongTuple.LongTuple2 negPair = LongTuple.of(-10L, -5L);
-     * negPair.min();                                   // returns -10
-     *
-     * LongTuple.LongTuple2 bounds = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE);
-     * bounds.min();                                    // returns Long.MIN_VALUE
-     *
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.min();                                     // throws NoSuchElementException
+     * LongTuple.of(3L, 1L, 2L).min();   // returns 1L
+     * LongTuple.of().min();             // throws NoSuchElementException
      * }</pre>
      *
-     * @return the minimum long value in this tuple
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the smallest element
+     * @throws NoSuchElementException if this tuple is empty
      * @see #max()
      * @see #median()
      * @see #lowerMedian()
@@ -467,31 +368,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     public abstract long min() throws NoSuchElementException;
 
     /**
-     * Returns the maximum long value in this tuple.
-     * <p>
-     * For single-element tuples, the element itself is returned.
-     * </p>
+     * Returns the largest element in this tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(3L, 1L, 2L);
-     * long max = tuple.max();                          // returns 3
-     *
-     * LongTuple.LongTuple1 single = LongTuple.of(42L);
-     * long singleMax = single.max();                   // returns 42
-     *
-     * LongTuple.LongTuple2 negPair = LongTuple.of(-10L, -5L);
-     * negPair.max();                                   // returns -5
-     *
-     * LongTuple.LongTuple2 bounds = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE);
-     * bounds.max();                                    // returns Long.MAX_VALUE
-     *
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.max();                                     // throws NoSuchElementException
+     * LongTuple.of(3L, 1L, 2L).max();   // returns 3L
+     * LongTuple.of().max();             // throws NoSuchElementException
      * }</pre>
      *
-     * @return the maximum long value in this tuple
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the largest element
+     * @throws NoSuchElementException if this tuple is empty
      * @see #min()
      * @see #median()
      * @see #lowerMedian()
@@ -499,40 +385,25 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     public abstract long max() throws NoSuchElementException;
 
     /**
-     * Returns the sum of all long values in this tuple as a {@code long}.
-     * <p>If the exact total exceeds the range of {@code long}, the result wraps according
-     * to Java's two's-complement arithmetic. For an empty tuple this method returns {@code 0L}.
-     * Use {@link #average()} for the arithmetic mean even when the total would overflow.</p>
+     * Returns the sum of the elements as a {@code long}.
+     * The result wraps on overflow according to Java's two's-complement arithmetic.
+     * Overflow does not affect the result of {@link #average()} or {@link #median()}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-     * long sum = tuple.sum();                          // returns 6
-     *
-     * LongTuple.LongTuple2 pair = LongTuple.of(100L, 200L);
-     * long total = pair.sum();                         // returns 300
-     *
-     * // Empty tuple returns 0
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.sum();                                     // returns 0
-     *
-     * // Overflow wraps silently (two's-complement)
-     * LongTuple.LongTuple2 overflow = LongTuple.of(Long.MAX_VALUE, 1L);
-     * overflow.sum();                                  // returns Long.MIN_VALUE
-     *
-     * // Negative values
-     * LongTuple.LongTuple2 neg = LongTuple.of(-3L, -7L);
-     * neg.sum();                                       // returns -10
+     * LongTuple.of(1L, 2L, 3L).sum();           // returns 6L
+     * LongTuple.of().sum();                     // returns 0L
+     * LongTuple.of(Long.MAX_VALUE, 1L).sum();   // returns Long.MIN_VALUE
      * }</pre>
      *
-     * @return the sum of all long values in this tuple as a {@code long}, or {@code 0L} if empty
+     * @return the sum, or {@code 0L} if this tuple is empty
      * @see #average()
      * @see IntTuple#sum()
      */
     public abstract long sum();
 
     /**
-     * Returns the arithmetic mean of all long values in this tuple as an {@code OptionalDouble}.
+     * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
      *
      * <p>The result is the nearest {@code double} to the exact mean, with ties rounded to even.
      * Reordering the elements does not affect the result, even when a partial sum overflows
@@ -544,138 +415,74 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-     * tuple.average();                                 // returns OptionalDouble.of(2.0)
-     *
-     * // The total exceeds the exact integer range of double, but its mean is exact.
-     * LongTuple.of(9007199254740991L, 1L, 1L).average().getAsDouble();  // returns 3002399751580331.0
-     *
-     * // Fractional result
-     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
-     * pair.average();                                  // returns OptionalDouble.of(1.5)
-     *
-     * // Single-element tuple
-     * LongTuple.LongTuple1 single = LongTuple.of(7L);
-     * single.average();                                // returns OptionalDouble.of(7.0)
-     *
-     * // All-negative tuple
-     * LongTuple.LongTuple2 neg = LongTuple.of(-3L, -1L);
-     * neg.average();                                   // returns OptionalDouble.of(-2.0)
-     *
-     * // Empty tuple returns an empty OptionalDouble
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.average();                                 // returns OptionalDouble.empty()
+     * LongTuple.of(1L, 2L).average().getAsDouble();                           // returns 1.5
+     * LongTuple.of().average().isEmpty();                                     // returns true
+     * LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE).average().getAsDouble();   // returns -0.5
      * }</pre>
      *
-     * @return the arithmetic mean of all long values in this tuple as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if this tuple is empty
+     * @return the arithmetic mean, or {@link OptionalDouble#empty()} if this tuple is empty
      * @see #sum()
      */
     public abstract OptionalDouble average();
 
     /**
-     * Returns the conventional statistical median of this tuple as a {@code double}.
-     * <p>
-     * Elements are ordered by signed numeric value. For an odd arity, this is the middle value when
-     * sorted. For an even arity, this is the arithmetic mean of the two middle values. That differs
-     * from {@link #lowerMedian()}, which returns a {@code long} and, for even arities, the lower
-     * middle element only. The two middle values are summed exactly before the single rounding to
-     * {@code double}, so the even-arity mean neither overflows nor rounds twice. Note that half-integer
-     * ({@code .5}) midpoints above {@code 2^52} in magnitude cannot be represented exactly in {@code double},
-     * and integer values above {@code 2^53} in magnitude may not be; use {@link #lowerMedian()} when exact
-     * {@code long} precision is required.
-     * </p>
+     * Returns the statistical median as a {@code double}.
+     * For odd arities, the result is the middle element in sorted order. For even arities,
+     * the result is the arithmetic mean of the two middle elements. Use {@link #lowerMedian()}
+     * to select the lower of those elements.
+     *
+     * <p>The exact median is rounded once to the nearest {@code double}, with ties rounded to even.
+     * The midpoint cannot overflow. Values above {@code 2^53} in magnitude may lose integer
+     * precision, and half-integer midpoints above {@code 2^52} may lose their fractional part.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 t3 = LongTuple.of(30L, 10L, 20L);
-     * double median = t3.median();   // 20.0 (middle of sorted: 10, 20, 30)
-     *
-     * // even arity: mean of the two middle values
-     * LongTuple.LongTuple4 t4 = LongTuple.of(10L, 20L, 30L, 40L);
-     * double evenMedian = t4.median();   // 25.0 (mean of 20 and 30)
-     *
-     * // pair
-     * LongTuple.LongTuple2 pair = LongTuple.of(10L, 30L);
-     * double pairMedian = pair.median();   // 20.0
-     *
-     * // single element
-     * LongTuple.LongTuple1 single = LongTuple.of(7L);
-     * double singleMedian = single.median();   // 7.0
-     *
-     * // empty tuple -> throws NoSuchElementException
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.median();   // throws NoSuchElementException
+     * LongTuple.of(3L, 1L, 2L).median();                       // returns 2.0
+     * LongTuple.of(4L, 1L, 3L, 2L).median();                   // returns 2.5
+     * LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE).median();   // returns -0.5
+     * LongTuple.of().median();                                 // throws NoSuchElementException
      * }</pre>
      *
-     * @return the statistical median as a {@code double}
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the statistical median
+     * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
+     * @see #average()
      */
     public abstract double median() throws NoSuchElementException;
 
     /**
-     * Returns the lower median of this tuple as a signed {@code long}.
-     * <p>
-     * Elements are ordered by signed numeric value. For an odd arity, this is the middle value when
-     * sorted. For an even arity, this is the lower of the two middle values when sorted
-     * (not their average). Prefer {@link #median()} when you need the conventional statistical
-     * median as a {@code double}.
-     * </p>
+     * Returns the lower median as a {@code long}.
+     * For odd arities, the result is the middle element in sorted order. For even arities,
+     * the result is the lower of the two middle elements. Use {@link #median()} for their mean.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // odd number of elements: exact middle of sorted sequence
-     * LongTuple.LongTuple3 t3 = LongTuple.of(30L, 10L, 20L);
-     * long median = t3.lowerMedian();   // 20 (sorted: 10, 20, 30; index 1)
-     *
-     * // even number of elements: lower middle of sorted sequence
-     * LongTuple.LongTuple4 t4 = LongTuple.of(10L, 20L, 30L, 40L);
-     * long evenMedian = t4.lowerMedian();   // 20 (sorted: 10, [20], 30, 40; lower of the two middles)
-     *
-     * // single element
-     * LongTuple.LongTuple1 single = LongTuple.of(7L);
-     * long singleMedian = single.lowerMedian();   // 7
-     *
-     * // negative values
-     * LongTuple.LongTuple3 neg = LongTuple.of(-30L, -10L, -20L);
-     * long negMedian = neg.lowerMedian();   // -20 (sorted: -30, -20, -10)
-     *
-     * // empty tuple -> throws NoSuchElementException
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.lowerMedian();   // throws NoSuchElementException
+     * LongTuple.of(3L, 1L, 2L).lowerMedian();       // returns 2L
+     * LongTuple.of(4L, 1L, 3L, 2L).lowerMedian();   // returns 2L
+     * LongTuple.of().lowerMedian();                 // throws NoSuchElementException
      * }</pre>
      *
-     * @return the lower-median long (middle when sorted for odd arity; lower-middle when sorted for even arity)
-     * @throws NoSuchElementException if the tuple is empty
+     * @return the lower median
+     * @throws NoSuchElementException if this tuple is empty
+     * @see #median()
      * @see #min()
      * @see #max()
-     * @see #median()
      * @see N#lowerMedian(long...)
      */
     public abstract long lowerMedian() throws NoSuchElementException;
 
     /**
-     * Returns a tuple of the same type with the elements in reverse order.
+     * Returns a tuple of the same type and arity with the elements in reverse order.
      * Empty and single-element tuples return themselves. Larger tuples return a new instance.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
-     * LongTuple.LongTuple2 reversedPair = pair.reversed();
-     * reversedPair.toString();                         // returns "(2, 1)"
-     *
-     * LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-     * LongTuple.LongTuple3 reversed = tuple.reversed();
-     * reversed.toString();                             // returns "(3, 2, 1)"
-     *
-     * LongTuple.LongTuple1 single = LongTuple.of(42L);
-     * assert single.reversed() == single;
-     *
-     * // Original is unmodified (immutable)
-     * assert pair._1 == 1;
+     * pair.reversed().equals(LongTuple.of(2L, 1L));   // returns true
+     * pair.reversed().reversed().equals(pair);        // returns true
      * }</pre>
      *
-     * @return a tuple of the same arity with the elements in reverse order
+     * @return the reversed tuple
      */
     @Override
     public abstract TP reversed();
@@ -685,51 +492,30 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-     * boolean has2 = tuple.contains(2L);               // returns true
-     * boolean has5 = tuple.contains(5L);               // returns false
-     *
-     * LongTuple.LongTuple2 pair = LongTuple.of(10L, 10L);
-     * pair.contains(10L);                              // returns true
-     * pair.contains(1L);                               // returns false
-     *
-     * // Negative value search
-     * LongTuple.LongTuple2 neg = LongTuple.of(-1L, -2L);
-     * neg.contains(-1L);                               // returns true
-     * neg.contains(1L);                                // returns false
-     *
-     * // Empty tuple never contains anything
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.contains(0L);                              // returns false
+     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+     * pair.contains(1L);             // returns true
+     * pair.contains(10L);            // returns false
+     * LongTuple.of().contains(1L);   // returns false
      * }</pre>
      *
-     * @param value the long value to search for
-     * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+     * @param value the value to search for
+     * @return {@code true} if an element equals {@code value}, otherwise {@code false}
      */
     public abstract boolean contains(long value);
 
     /**
-     * Returns a new array of length {@link #arity()} in tuple order. Changes to the returned
-     * array do not affect this tuple.
+     * Returns a new array of length {@link #arity()} in tuple order. Changing the array
+     * leaves this tuple unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-     * long[] array = tuple.toArray();                  // returns [1, 2, 3]
-     *
-     * // Returned array is a defensive copy; mutating it does not affect the tuple
-     * array[0] = 99L;
-     * assert tuple._1 == 1;
-     *
-     * LongTuple.LongTuple2 pair = LongTuple.of(10L, 20L);
-     * long[] pairArray = pair.toArray();               // returns [10, 20]
-     *
-     * // Empty tuple returns a zero-length array
-     * LongTuple<?> empty = LongTuple.of();
-     * assert empty.toArray().length == 0;
+     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+     * long[] values = pair.toArray();
+     * values[0] = 2L;
+     * assert pair._1 == 1L;
      * }</pre>
      *
-     * @return a new {@code long[]} array containing all tuple elements in order
+     * @return a new array containing the elements in tuple order
      * @see #toList()
      * @see #stream()
      */
@@ -741,25 +527,13 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-     * LongList list = tuple.toList();
-     * list.size();                                     // returns 3
-     * list.get(0);                                     // returns 1
-     *
-     * // Mutating the list does not change the tuple
-     * list.add(4L);                                    // modifies the copy, not the tuple
-     * tuple.arity();                                   // still returns 3
-     *
-     * LongTuple.LongTuple2 pair = LongTuple.of(10L, 20L);
-     * LongList pairList = pair.toList();
-     * pairList.get(1);                                 // returns 20
-     *
-     * // Empty tuple returns an empty list
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.toList().size();                           // returns 0
+     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+     * LongList values = pair.toList();
+     * values.add(3L);   // adds a third element to the list
+     * assert values.size() == 3 && pair.arity() == 2;
      * }</pre>
      *
-     * @return a new {@code LongList} containing all tuple elements in order
+     * @return a new mutable list containing the elements in tuple order
      * @see #toArray()
      * @see #stream()
      */
@@ -768,139 +542,97 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * Invokes {@code action} once per element in tuple order. If the action throws, the exception
-     * propagates immediately and no remaining elements are visited. An empty tuple still checks
-     * for a {@code null} action but never invokes it.
+     * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+     * If the action throws, the exception propagates immediately and iteration stops.
+     * An empty tuple checks for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-     * tuple.forEach(v -> System.out.println("Value: " + v));  // Prints (one per line):
-     * //   Value: 1
-     * //   Value: 2
-     * //   Value: 3
-     *
-     * // Accumulate sum externally
-     * long[] total = {0L};
-     * tuple.forEach(v -> total[0] += v);
-     * assert total[0] == 6;
-     *
-     * // Empty tuple: action is never called
-     * LongTuple<?> empty = LongTuple.of();
-     * long[] count = {0L};
-     * empty.forEach(v -> count[0]++);                  // action not invoked (empty tuple)
-     * assert count[0] == 0;
-     *
-     * // Null action throws immediately
-     * // tuple.forEach(null);                             // throws IllegalArgumentException
+     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+     * LongList seen = new LongList();
+     * pair.forEach(seen::add);        // visits the elements in order
+     * seen.equals(pair.toList());     // returns true
+     * LongTuple.of().forEach(null);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param <E> the type of exception that may be thrown by the action
-     * @param action the action to be performed for each element, must not be {@code null}
+     * @param <E> the type of exception the action may throw
+     * @param action the non-null action to invoke for each element
      * @throws IllegalArgumentException if {@code action} is {@code null}
-     * @throws E if {@code action} throws while processing an element of this tuple
+     * @throws E if the action throws an exception
      * @see #stream()
+     * @see #accept(Throwables.Consumer)
      */
     public abstract <E extends Exception> void forEach(Throwables.LongConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a fresh sequential {@link LongStream} in tuple order. Each call creates an
-     * independent stream, including after a previous stream has been consumed.
+     * Returns a sequential {@link LongStream} in tuple order.
+     * Each call returns an independent stream.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-     * long sum = tuple.stream().sum();                 // returns 6
-     *
-     * LongTuple.LongTuple2 pair = LongTuple.of(10L, 20L);
-     * long max = pair.stream().max().getAsLong();      // returns 20
-     *
-     * // Filter and count elements greater than 1
-     * long count = tuple.stream().filter(v -> v > 1L).count();   // returns 2
-     *
-     * // Empty tuple produces an empty stream
-     * LongTuple<?> empty = LongTuple.of();
-     * empty.stream().sum();                            // returns 0
+     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+     * pair.stream().count();             // returns 2L
+     * LongTuple.of().stream().count();   // returns 0L
      * }</pre>
      *
-     * @return a sequential {@code LongStream} containing all tuple elements in order
+     * @return a sequential stream of elements in tuple order
      * @see #toArray()
      * @see #toList()
+     * @see #forEach(Throwables.LongConsumer)
      */
     public LongStream stream() {
         return LongStream.of(toArray());
     }
 
     /**
-     * Returns the same hash code as {@link java.util.Arrays#hashCode(long[])} applied to
-     * the elements in tuple order, without allocating an array. An empty tuple has hash code {@code 1}.
+     * Returns a hash code based on the elements in tuple order.
+     * The result matches {@link java.util.Arrays#hashCode(long[]) Arrays.hashCode(toArray())}
+     * without allocating an array. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 a = LongTuple.of(1L, 2L, 3L);
-     * LongTuple.LongTuple3 b = LongTuple.of(1L, 2L, 3L);
-     * assert a.hashCode() == b.hashCode(); // passes (equal tuples have equal hash codes)
-     *
-     * // These different element orders produce different hashes; collisions remain possible
-     * LongTuple.LongTuple3 c = LongTuple.of(3L, 2L, 1L);
-     * assert a.hashCode() != c.hashCode(); // passes
-     *
-     * // Edge: empty tuple has a stable hash code
-     * LongTuple<?> empty = LongTuple.of();
-     * assert empty.hashCode() == LongTuple.of().hashCode(); // passes
+     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+     * assert pair.hashCode() == java.util.Arrays.hashCode(pair.toArray());
+     * LongTuple.of().hashCode();   // returns 1
      * }</pre>
      *
-     * @return a hash code value for this tuple
+     * @return a hash code consistent with {@link #equals(Object)}
      * @see #equals(Object)
      */
     @Override
     public abstract int hashCode();
 
     /**
-     * Returns whether {@code obj} is a {@code LongTuple} of the same arity with equal
-     * elements in the same order. Tuples of different primitive types are distinct.
+     * Tests whether {@code obj} is a {@code LongTuple} with the same arity and equal elements in the same order.
+     * Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.LongTuple3 a = LongTuple.of(1L, 2L, 3L);
-     * LongTuple.LongTuple3 b = LongTuple.of(1L, 2L, 3L);
-     * a.equals(b);                                     // returns true
-     *
-     * // Same reference always equal
-     * a.equals(a);                                     // returns true
-     *
-     * // Different element order is not equal
-     * LongTuple.LongTuple2 c = LongTuple.of(1L, 2L);
-     * LongTuple.LongTuple2 d = LongTuple.of(2L, 1L);
-     * c.equals(d);                                     // returns false
-     *
-     * // Different arity is not equal even if elements overlap
-     * LongTuple.LongTuple2 e = LongTuple.of(1L, 2L);
-     * LongTuple.LongTuple3 f = LongTuple.of(1L, 2L, 3L);
-     * e.equals(f);                                     // returns false
-     *
-     * // null is never equal
-     * a.equals(null);                                  // returns false
+     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+     * pair.equals(LongTuple.of(1L, 2L));   // returns true
+     * pair.equals(LongTuple.of());         // returns false
+     * pair.equals(LongTuple.of(2L, 1L));   // returns false
+     * pair.equals(null);                   // returns false
      * }</pre>
      *
-     * @param obj the object to be compared for equality with this tuple
-     * @return {@code true} if the specified object is equal to this tuple, {@code false} otherwise
+     * @param obj the object to compare with this tuple
+     * @return {@code true} if the tuples are equal, otherwise {@code false}
      * @see #hashCode()
      */
     @Override
     public abstract boolean equals(Object obj);
 
     /**
-     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
-     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
+     * An empty tuple is formatted as {@code "()"}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * LongTuple.of(1L, 2L, 3L).toString();   // returns "(1, 2, 3)"
-     * LongTuple.of().toString();   // returns "()"
+     * LongTuple.of(1L, 2L).toString();   // returns "(1, 2)"
+     * LongTuple.of().toString();         // returns "()"
      * }</pre>
      *
-     * @return a string representation of this tuple
+     * @return the string representation of this tuple
      */
     @Override
     public abstract String toString();
@@ -930,17 +662,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      */
     public static final class LongTuple0 extends LongTuple<LongTuple0> {
 
-        /** The shared empty long tuple. */
+        /** The shared empty {@code long} tuple. */
         private static final LongTuple0 EMPTY = new LongTuple0();
 
         /**
-         * Creates the empty tuple instance.
+         * Constructs an empty tuple.
          */
         LongTuple0() {
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 0.
+         * Returns the number of elements in this tuple, which is always {@code 0}.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().arity();   // returns 0
+         * }</pre>
          *
          * @return {@code 0}
          */
@@ -950,11 +687,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum long value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().min();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #max()
          */
         @Override
         public long min() throws NoSuchElementException {
@@ -962,11 +704,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum long value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().max();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #min()
          */
         @Override
         public long max() throws NoSuchElementException {
@@ -974,10 +721,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all values in this tuple as a long.
-         * For an empty tuple, the sum is {@code 0L}.
+         * Returns {@code 0L} because this tuple has no elements.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().sum();   // returns 0L
+         * }</pre>
          *
          * @return {@code 0L}
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -985,10 +737,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all long values in this tuple.
-         * Since this tuple is empty, this method always returns an empty {@code OptionalDouble}.
+         * Returns an empty {@link OptionalDouble} because this tuple has no elements.
          *
-         * @return an empty {@code OptionalDouble}
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().average().isEmpty();   // returns true
+         * }</pre>
+         *
+         * @return {@link OptionalDouble#empty()}
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -996,11 +753,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this tuple as a {@code double}.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().median();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #lowerMedian()
          */
         @Override
         public double median() throws NoSuchElementException {
@@ -1008,11 +770,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median long value in this tuple.
-         * Since this tuple is empty, this method always throws an exception.
+         * Always throws {@link NoSuchElementException} because this tuple is empty.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().lowerMedian();   // throws NoSuchElementException
+         * }</pre>
          *
          * @return never returns normally
-         * @throws NoSuchElementException always, because the tuple is empty
+         * @throws NoSuchElementException always
+         * @see #median()
          */
         @Override
         public long lowerMedian() throws NoSuchElementException {
@@ -1020,10 +787,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns this empty tuple instance.
-         * Since this tuple has no elements, reversing has no effect.
+         * Returns this tuple because it has no elements.
          *
-         * @return this {@code LongTuple0} instance
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.LongTuple0 empty = LongTuple.of();
+         * assert empty.reversed() == empty;
+         * }</pre>
+         *
+         * @return {@code this}
          */
         @Override
         public LongTuple0 reversed() {
@@ -1031,11 +803,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if this tuple contains the specified long value.
-         * Since this tuple is empty, this method always returns {@code false}.
+         * Returns {@code false} because this tuple has no elements.
          *
-         * @param value the long value to search for
-         * @return {@code false} always, because the tuple is empty
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().contains(1L);   // returns false
+         * }</pre>
+         *
+         * @param value the value to search for
+         * @return {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -1091,7 +867,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this empty tuple.
+         * Returns the string {@code "()"} for this empty tuple.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.of().toString();   // returns "()"
+         * }</pre>
          *
          * @return {@code "()"}
          */
@@ -1102,17 +883,18 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     }
 
     /**
-     * An immutable tuple containing one {@code long} value.
+     * An immutable tuple of one {@code long} value.
      *
      * <p>The public final field {@link #_1} holds the only value.
      * {@link #reversed()} returns this instance.</p>
      *
-     * <p>{@link #min()}, {@link #max()}, and {@link #lowerMedian()} return {@code _1}.
-     * Both {@link #median()} and the mean in {@link #average()} use {@code _1} converted to {@code double}.</p>
+     * <p>{@link #min()}, {@link #max()}, {@link #sum()}, and {@link #lowerMedian()} return the value of {@code _1}.
+     * Both {@link #median()} and {@link #average()} use its {@code double} value.
+     * Converting a large {@code long} to {@code double} can lose precision.</p>
      *
      * <pre>{@code
-     * LongTuple.LongTuple1 single = LongTuple.of(42L);
-     * long value = single._1;  // 42
+     * LongTuple.LongTuple1 single = LongTuple.of(1L);
+     * assert single._1 == 1L;
      * assert single.reversed() == single;
      * }</pre>
      *
@@ -1120,38 +902,34 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      */
     public static final class LongTuple1 extends LongTuple<LongTuple1> {
 
-        /** The single long value stored in this tuple. */
+        /** The only {@code long} value in this tuple. */
         public final long _1;
 
         /**
-         * Creates a tuple with the single element set to {@code 0}.
+         * Constructs a tuple with its element set to {@code 0L}.
          */
         LongTuple1() {
             this(0);
         }
 
         /**
-         * Creates a tuple with the specified value.
+         * Constructs a tuple with the specified value.
          *
-         * @param _1 the long value to store in the tuple
+         * @param _1 the first {@code long} value
          */
         LongTuple1(final long _1) {
             this._1 = _1;
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 1.
+         * Returns the number of elements in this tuple, which is always {@code 1}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(42L);
-         * t.arity();                                       // returns 1
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-1L);
-         * neg.arity();                                     // returns 1
+         * LongTuple.of(1L).arity();   // returns 1
          * }</pre>
          *
-         * @return 1
+         * @return {@code 1}
          */
         @Override
         public int arity() {
@@ -1159,22 +937,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value in this tuple.
-         * For a single-element tuple, this is the element itself.
+         * Returns the only element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(42L);
-         * t.min();                                         // returns 42
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-5L);
-         * neg.min();                                       // returns -5
-         *
-         * LongTuple.LongTuple1 minVal = LongTuple.of(Long.MIN_VALUE);
-         * minVal.min();                                    // returns Long.MIN_VALUE
+         * LongTuple.of(1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the single element value
+         * @return {@code _1}
+         * @see #max()
          */
         @Override
         public long min() {
@@ -1182,22 +953,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value in this tuple.
-         * For a single-element tuple, this is the element itself.
+         * Returns the only element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(42L);
-         * t.max();                                         // returns 42
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-5L);
-         * neg.max();                                       // returns -5
-         *
-         * LongTuple.LongTuple1 maxVal = LongTuple.of(Long.MAX_VALUE);
-         * maxVal.max();                                    // returns Long.MAX_VALUE
+         * LongTuple.of(1L).max();   // returns 1L
          * }</pre>
          *
-         * @return the single element value
+         * @return {@code _1}
+         * @see #min()
          */
         @Override
         public long max() {
@@ -1205,25 +969,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all values in this tuple.
-         * For a single-element tuple, this is the element itself.
+         * Returns the only element as a {@code long}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(7L);
-         * long s = t.sum();   // returns 7L
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-3L);
-         * long sn = neg.sum();   // returns -3L
-         *
-         * LongTuple.LongTuple1 zero = LongTuple.of(0L);
-         * long sz = zero.sum();   // returns 0L
-         *
-         * LongTuple.LongTuple1 boundary = LongTuple.of(Long.MIN_VALUE);
-         * long sb = boundary.sum();   // returns Long.MIN_VALUE
+         * LongTuple.of(1L).sum();   // returns 1L
          * }</pre>
          *
-         * @return the single element value
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -1231,27 +985,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all values in this tuple.
-         * For a single-element tuple, this is the element widened to {@code double} and wrapped in an
-         * {@code OptionalDouble}. Values outside the exact integer range of {@code double} may be rounded;
-         * use {@code _1} or {@link #lowerMedian()} when the exact {@code long} value is required.
+         * Returns an {@link OptionalDouble} containing the only element converted to {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(7L);
-         * t.average();   // returns OptionalDouble.of(7.0)
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-5L);
-         * neg.average();   // returns OptionalDouble.of(-5.0)
-         *
-         * LongTuple.LongTuple1 zero = LongTuple.of(0L);
-         * zero.average();   // returns OptionalDouble.of(0.0)
-         *
-         * LongTuple.LongTuple1 boundary = LongTuple.of(Long.MAX_VALUE);
-         * boundary.average();   // returns OptionalDouble.of((double) Long.MAX_VALUE)
+         * LongTuple.of(1L).average().getAsDouble();   // returns 1.0
          * }</pre>
          *
-         * @return {@code (double) _1} wrapped in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -1259,15 +1001,11 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this one-element tuple as a {@code double}
-         * (the element itself, widened). Widening a {@code long} with magnitude above {@code 2^53}
-         * to {@code double} can lose low-order bits; use {@link #lowerMedian()} when exact
-         * {@code long} precision is required.
+         * Returns the only element as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(42L);
-         * double median = t.median();   // 42.0
+         * LongTuple.of(1L).median();   // returns 1.0
          * }</pre>
          *
          * @return {@code (double) _1}
@@ -1279,21 +1017,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this one-element tuple, which is the element itself.
+         * Returns the only element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(42L);
-         * t.lowerMedian();                                      // returns 42
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-5L);
-         * neg.lowerMedian();                                    // returns -5
-         *
-         * LongTuple.LongTuple1 zero = LongTuple.of(0L);
-         * zero.lowerMedian();                                   // returns 0
+         * LongTuple.of(1L).lowerMedian();   // returns 1L
          * }</pre>
          *
-         * @return the single element value
+         * @return {@code _1}
+         * @see #median()
          */
         @Override
         public long lowerMedian() {
@@ -1303,6 +1035,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         /**
          * Returns this tuple because its only element stays in place.
          *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.LongTuple1 single = LongTuple.of(1L);
+         * assert single.reversed() == single;
+         * }</pre>
+         *
          * @return {@code this}
          */
         @Override
@@ -1311,21 +1049,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if this tuple contains the specified long value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(5L);
-         * boolean yes = t.contains(5L);   // returns true
-         * boolean no  = t.contains(4L);   // returns false
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-9L);
-         * boolean hasNeg = neg.contains(-9L);   // returns true
-         * boolean hasMirror = neg.contains(9L); // returns false
+         * LongTuple.LongTuple1 single = LongTuple.of(1L);
+         * single.contains(1L);    // returns true
+         * single.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if the value equals _1, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -1343,23 +1077,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 a = LongTuple.of(10L);
-         * LongTuple.LongTuple1 b = LongTuple.of(10L);
-         * int ha = a.hashCode();   // == 31 + Long.hashCode(10L)
-         * int hb = b.hashCode();   // == ha (equal tuples have equal hash codes)
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-1L);
-         * int hn = neg.hashCode();   // == 31 + Long.hashCode(-1L)
-         *
-         * LongTuple.LongTuple1 zero = LongTuple.of(0L);
-         * int hz = zero.hashCode();   // == 31 + Long.hashCode(0L)
+         * LongTuple.LongTuple1 single = LongTuple.of(1L);
+         * assert single.hashCode() == java.util.Arrays.hashCode(single.toArray());
          * }</pre>
          *
-         * @return {@code 31 + Long.hashCode(_1)}, consistent with {@link java.util.Arrays#hashCode(long[])}
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1367,24 +1094,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code LongTuple1} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 a = LongTuple.of(10L);
-         * LongTuple.LongTuple1 b = LongTuple.of(10L);
-         * boolean eq = a.equals(b);    // returns true
-         *
-         * LongTuple.LongTuple1 c = LongTuple.of(20L);
-         * boolean ne = a.equals(c);    // returns false
-         *
-         * boolean self = a.equals(a);  // returns true (same reference)
-         *
-         * boolean nul = a.equals(null); // returns false
+         * LongTuple.LongTuple1 single = LongTuple.of(1L);
+         * var copy = LongTuple.of(1L);
+         * single.equals(copy);             // returns true
+         * single.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if the object is a LongTuple.LongTuple1 with the same element, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -1398,24 +1120,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the single element enclosed in parentheses.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple1 t = LongTuple.of(42L);
-         * String s = t.toString();   // returns "(42)"
-         *
-         * LongTuple.LongTuple1 neg = LongTuple.of(-1L);
-         * String sn = neg.toString();   // returns "(-1)"
-         *
-         * LongTuple.LongTuple1 zero = LongTuple.of(0L);
-         * String sz = zero.toString();   // returns "(0)"
-         *
-         * LongTuple.LongTuple1 big = LongTuple.of(Long.MAX_VALUE);
-         * String sb = big.toString();   // returns "(9223372036854775807)"
+         * LongTuple.of(1L).toString();   // returns "(1)"
          * }</pre>
          *
-         * @return a string in the format "(_1)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1443,32 +1155,32 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
      *
      * <pre>{@code
-     * LongTuple.LongTuple2 pair = LongTuple.of(10L, 20L);
-     * pair.accept((a, b) -> System.out.println(a + " + " + b + " = " + (a + b)));
-     * long product = pair.map((a, b) -> a * b);
+     * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+     * assert pair.map((a, b) -> a < b);
+     * assert pair.map(t -> t.arity()) == 2;
      * }</pre>
      *
      * @see LongTuple#of(long, long)
      */
     public static final class LongTuple2 extends LongTuple<LongTuple2> {
 
-        /** The first long value in this tuple. */
+        /** The first {@code long} value in this tuple. */
         public final long _1;
-        /** The second long value in this tuple. */
+        /** The second {@code long} value in this tuple. */
         public final long _2;
 
         /**
-         * Creates a tuple with all elements set to {@code 0}.
+         * Constructs a tuple with all elements set to {@code 0L}.
          */
         LongTuple2() {
             this(0, 0);
         }
 
         /**
-         * Creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first long value
-         * @param _2 the second long value
+         * @param _1 the first {@code long} value
+         * @param _2 the second {@code long} value
          */
         LongTuple2(final long _1, final long _2) {
             this._1 = _1;
@@ -1476,18 +1188,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 2.
+         * Returns the number of elements in this tuple, which is always {@code 2}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(10L, 20L);
-         * int n = t.arity();   // returns 2
-         *
-         * LongTuple.LongTuple2 dup = LongTuple.of(5L, 5L);
-         * int nd = dup.arity();   // returns 2
+         * LongTuple.of(1L, 2L).arity();   // returns 2
          * }</pre>
          *
-         * @return 2
+         * @return {@code 2}
          */
         @Override
         public int arity() {
@@ -1495,24 +1203,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value among the two elements.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(1L, 2L);
-         * long mn = t.min();   // returns 1L
-         *
-         * LongTuple.LongTuple2 neg = LongTuple.of(-5L, 3L);
-         * long mnNeg = neg.min();   // returns -5L
-         *
-         * LongTuple.LongTuple2 dup = LongTuple.of(3L, 3L);
-         * long mnDup = dup.min();   // returns 3L (duplicates)
-         *
-         * LongTuple.LongTuple2 boundary = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE);
-         * long mnB = boundary.min();   // returns Long.MIN_VALUE
+         * LongTuple.of(2L, 1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the smaller of _1 and _2
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public long min() {
@@ -1520,24 +1219,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value among the two elements.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(1L, 2L);
-         * long mx = t.max();   // returns 2L
-         *
-         * LongTuple.LongTuple2 neg = LongTuple.of(-5L, 3L);
-         * long mxNeg = neg.max();   // returns 3L
-         *
-         * LongTuple.LongTuple2 dup = LongTuple.of(3L, 3L);
-         * long mxDup = dup.max();   // returns 3L (duplicates)
-         *
-         * LongTuple.LongTuple2 boundary = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE);
-         * long mxB = boundary.max();   // returns Long.MAX_VALUE
+         * LongTuple.of(2L, 1L).max();   // returns 2L
          * }</pre>
          *
-         * @return the larger of _1 and _2
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public long max() {
@@ -1545,26 +1235,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of the two elements.
-         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
+         * Returns the sum of the elements as a {@code long}.
+         * The result wraps on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(1L, 2L);
-         * long s = t.sum();   // returns 3L
-         *
-         * LongTuple.LongTuple2 cancel = LongTuple.of(-5L, 5L);
-         * long sc = cancel.sum();   // returns 0L
-         *
-         * // overflow wraps silently (no exception)
-         * LongTuple.LongTuple2 overflow = LongTuple.of(Long.MAX_VALUE, 1L);
-         * long so = overflow.sum();   // returns Long.MIN_VALUE (wrap-around)
-         *
-         * LongTuple.LongTuple2 neg = LongTuple.of(-3L, -4L);
-         * long sn = neg.sum();   // returns -7L
+         * LongTuple.of(1L, 2L).sum();               // returns 3L
+         * LongTuple.of(Long.MAX_VALUE, 1L).sum();   // returns Long.MIN_VALUE
          * }</pre>
          *
-         * @return _1 + _2 as a long
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -1572,29 +1253,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of the two elements.
-         * <p>
-         * The result is always the correctly rounded mean and equals {@link #median()}, even when {@code _1 + _2}
-         * overflows {@code long}: {@code LongTuple.of(Long.MAX_VALUE, 1026L).average()} returns
-         * {@code OptionalDouble.of(4.611686018427389E18)}.
-         * </p>
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(1L, 2L);
-         * t.average();   // returns OptionalDouble.of(1.5)
-         *
-         * LongTuple.LongTuple2 cancel = LongTuple.of(-1L, 1L);
-         * cancel.average();   // returns OptionalDouble.of(0.0)
-         *
-         * LongTuple.LongTuple2 same = LongTuple.of(6L, 6L);
-         * same.average();   // returns OptionalDouble.of(6.0)
-         *
-         * LongTuple.LongTuple2 negPair = LongTuple.of(-10L, -4L);
-         * negPair.average();   // returns OptionalDouble.of(-7.0)
+         * LongTuple.of(1L, 2L).average().getAsDouble();                           // returns 1.5
+         * LongTuple.of(Long.MAX_VALUE, Long.MAX_VALUE).average().getAsDouble();   // returns (double) Long.MAX_VALUE
          * }</pre>
          *
-         * @return the correctly rounded mean of the two values in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -1602,23 +1271,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this pair: the arithmetic mean of both elements as a
-         * {@code double}, computed without intermediate {@code long} overflow. The two values are summed
-         * exactly before the single rounding to {@code double}, so the result is correctly rounded.
-         * Note that half-integer midpoints above {@code 2^52} and integer values above {@code 2^53}
-         * in magnitude may not be represented exactly in {@code double}; use {@link #lowerMedian()}
-         * when exact {@code long} selection is required.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(3L, 7L).median();    // 5.0
-         * LongTuple.of(10L, 20L).median();  // 15.0
-         * LongTuple.of(-5L, 5L).median();   // 0.0
-         * // (Long.MIN_VALUE + Long.MAX_VALUE) / 2 = -0.5 without long overflow
-         * LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE).median();   // -0.5
+         * LongTuple.of(2L, 1L).median();                           // returns 1.5
+         * LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE).median();   // returns -0.5
          * }</pre>
          *
-         * @return the mean of both values as a {@code double}, correctly rounded
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -1627,24 +1289,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this pair: the smaller of the two signed values.
+         * Returns the lower of the two middle elements in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(1L, 2L);
-         * long med = t.lowerMedian();   // returns 1L (lower-middle of sorted [1, 2])
-         *
-         * LongTuple.LongTuple2 rev = LongTuple.of(5L, -3L);
-         * long medRev = rev.lowerMedian();   // returns -3L (lower-middle of sorted [-3, 5])
-         *
-         * LongTuple.LongTuple2 dup = LongTuple.of(4L, 4L);
-         * long medDup = dup.lowerMedian();   // returns 4L
-         *
-         * LongTuple.LongTuple2 boundary = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE);
-         * long medB = boundary.lowerMedian();   // returns Long.MIN_VALUE (lower-middle)
+         * LongTuple.of(2L, 1L).lowerMedian();   // returns 1L
          * }</pre>
          *
-         * @return {@code min(_1, _2)}
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -1657,21 +1309,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(10L, 20L);
-         * LongTuple.LongTuple2 rev = t.reversed();   // rev._1 == 20L, rev._2 == 10L
-         *
-         * // reversed tuple is a distinct object
-         * LongTuple.LongTuple2 orig = LongTuple.of(1L, 2L);
-         * LongTuple.LongTuple2 r = orig.reversed();   // r != orig
-         *
-         * LongTuple.LongTuple2 dup = LongTuple.of(5L, 5L);
-         * LongTuple.LongTuple2 rd = dup.reversed();   // rd._1 == 5L, rd._2 == 5L
-         *
-         * LongTuple.LongTuple2 neg = LongTuple.of(-1L, 0L);
-         * LongTuple.LongTuple2 rn = neg.reversed();   // rn._1 == 0L, rn._2 == -1L
+         * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+         * assert pair.reversed()._1 == pair._2;
+         * assert pair.reversed()._2 == pair._1;
          * }</pre>
          *
-         * @return a new LongTuple.LongTuple2 with values (_2, _1)
+         * @return a new tuple containing {@code (_2, _1)}
          */
         @Override
         public LongTuple2 reversed() {
@@ -1679,22 +1322,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if either element equals the specified value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(10L, 20L);
-         * boolean has10 = t.contains(10L);   // returns true
-         * boolean has20 = t.contains(20L);   // returns true
-         * boolean has0  = t.contains(0L);    // returns false
-         *
-         * LongTuple.LongTuple2 dup = LongTuple.of(7L, 7L);
-         * boolean hasDup = dup.contains(7L);   // returns true
-         * boolean noVal  = dup.contains(6L);   // returns false
+         * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+         * pair.contains(1L);    // returns true
+         * pair.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if value equals _1 or _2
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -1702,23 +1340,24 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.LongBiConsumer) accept} to pass both elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(10L, 20L);
-         * long[] acc = {0L};
-         * t.forEach(v -> acc[0] += v);   // acc[0] == 30L after call
-         *
-         * LongTuple.LongTuple2 neg = LongTuple.of(-3L, -7L);
-         * long[] sum = {0L};
-         * neg.forEach(v -> sum[0] += v);   // sum[0] == -10L after call
+         * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+         * LongList seen = new LongList();
+         * pair.forEach(seen::add);      // visits the elements in order
+         * seen.equals(pair.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -1729,41 +1368,26 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Invokes {@code action} once with both elements ({@code _1}, {@code _2}).
-         * <p>
-         * This is the element-unpacking overload for pairs. It differs from
-         * {@link #accept(Throwables.Consumer)}, which receives this tuple object, and from
-         * {@link #forEach(Throwables.LongConsumer)}, which invokes a consumer once per element.
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole pair as one argument.
+         * Use {@link #forEach(Throwables.LongConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 pair = LongTuple.of(3L, 4L);
-         * long[] result = {0L};
-         * pair.accept((a, b) -> result[0] = a + b);   // result[0] == 7L
-         *
-         * LongTuple.LongTuple2 coordinates = LongTuple.of(10L, 20L);
-         * long[] out = {0L};
-         * coordinates.accept((x, y) -> out[0] = x * y);   // out[0] == 200L
-         *
-         * // negative values
-         * LongTuple.LongTuple2 neg = LongTuple.of(-5L, -3L);
-         * long[] negOut = {0L};
-         * neg.accept((a, b) -> negOut[0] = a - b);   // negOut[0] == -2L
-         *
-         * // duplicate values
-         * LongTuple.LongTuple2 dup = LongTuple.of(7L, 7L);
-         * long[] dupOut = {0L};
-         * dup.accept((a, b) -> dupOut[0] = a + b);   // dupOut[0] == 14L
+         * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+         * StringBuilder text = new StringBuilder();
+         * pair.accept((a, b) -> text.append(a).append(", ").append(b));   // appends "1, 2"
+         * text.toString().equals("1, 2");                                 // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the bi-consumer to apply to both elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives both elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.LongConsumer)
          * @see #map(Throwables.LongBiFunction)
-         * @see #accept(Throwables.Consumer)
+         * @see #filter(Throwables.LongBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.LongBiConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -1772,38 +1396,26 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Applies {@code mapper} to both elements ({@code _1}, {@code _2}) and returns the result.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole pair as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 pair = LongTuple.of(10L, 3L);
-         * Long remainder = pair.map((a, b) -> a % b);   // returns 1L
-         *
-         * LongTuple.LongTuple2 dimensions = LongTuple.of(5L, 10L);
-         * Long area = dimensions.map((width, height) -> width * height);   // returns 50L
-         *
-         * // negative operands
-         * LongTuple.LongTuple2 neg = LongTuple.of(-6L, 2L);
-         * Long quot = neg.map((a, b) -> a / b);   // returns -3L
-         *
-         * // mapper may return null
-         * LongTuple.LongTuple2 zero = LongTuple.of(0L, 0L);
-         * String nullResult = zero.map((a, b) -> a == b ? null : "different");   // returns null
+         * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+         * long sum = pair.map((a, b) -> a + b);
+         * assert sum == 3L;
+         * pair.map((a, b) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the bi-function to apply to both elements, must not be {@code null}
-         * @return the result of applying the bi-function to both elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives both elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.LongBiConsumer)
          * @see #filter(Throwables.LongBiPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.LongBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -1813,38 +1425,27 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns an {@link Optional} containing this pair if {@code predicate} holds for
-         * ({@code _1}, {@code _2}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole pair as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 pair = LongTuple.of(10L, 20L);
-         * Optional<LongTuple.LongTuple2> present = pair.filter((a, b) -> a < b);   // Optional containing the tuple
-         *
-         * LongTuple.LongTuple2 values = LongTuple.of(5L, 3L);
-         * Optional<LongTuple.LongTuple2> empty = values.filter((a, b) -> a < b);   // empty Optional
-         *
-         * // negative values: -5 < 0 is true
-         * LongTuple.LongTuple2 neg = LongTuple.of(-5L, 0L);
-         * Optional<LongTuple.LongTuple2> negPresent = neg.filter((a, b) -> a < b);   // Optional containing the tuple
-         *
-         * // boundary: both equal Long.MAX_VALUE -> not strictly less
-         * LongTuple.LongTuple2 boundary = LongTuple.of(Long.MAX_VALUE, Long.MAX_VALUE);
-         * Optional<LongTuple.LongTuple2> boundEmpty = boundary.filter((a, b) -> a < b);   // empty Optional
+         * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+         * pair.filter((a, b) -> a < b).isPresent();   // returns true
+         * pair.filter((a, b) -> a > b).isEmpty();     // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the bi-predicate to test both elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives both elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws when testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.LongBiConsumer)
          * @see #map(Throwables.LongBiFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<LongTuple2> filter(final Throwables.LongBiPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -1853,24 +1454,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 a = LongTuple.of(3L, 4L);
-         * LongTuple.LongTuple2 b = LongTuple.of(3L, 4L);
-         * int ha = a.hashCode();   // == 31 * (31 + Long.hashCode(3L)) + Long.hashCode(4L)
-         * int hb = b.hashCode();   // == ha (equal tuples have equal hash codes)
-         *
-         * // order matters: (3, 4) and (4, 3) have different hash codes
-         * LongTuple.LongTuple2 c = LongTuple.of(4L, 3L);
-         * int hc = c.hashCode();   // != ha
-         *
-         * LongTuple.LongTuple2 neg = LongTuple.of(-1L, -2L);
-         * int hn = neg.hashCode();   // == 31 * (31 + Long.hashCode(-1L)) + Long.hashCode(-2L)
+         * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+         * assert pair.hashCode() == java.util.Arrays.hashCode(pair.toArray());
          * }</pre>
          *
-         * @return a content-based hash code consistent with {@link #equals(Object)}
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1878,25 +1471,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code LongTuple2} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 a = LongTuple.of(3L, 4L);
-         * LongTuple.LongTuple2 b = LongTuple.of(3L, 4L);
-         * boolean eq = a.equals(b);   // returns true
-         *
-         * // order matters
-         * LongTuple.LongTuple2 c = LongTuple.of(4L, 3L);
-         * boolean ne = a.equals(c);   // returns false
-         *
-         * boolean nul = a.equals(null);   // returns false
-         *
-         * boolean self = a.equals(a);   // returns true (same reference)
+         * LongTuple.LongTuple2 pair = LongTuple.of(1L, 2L);
+         * var copy = LongTuple.of(1L, 2L);
+         * pair.equals(copy);             // returns true
+         * pair.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if the object is a LongTuple.LongTuple2 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -1910,24 +1497,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple2 t = LongTuple.of(1L, 2L);
-         * String s = t.toString();   // returns "(1, 2)"
-         *
-         * LongTuple.LongTuple2 neg = LongTuple.of(-1L, 0L);
-         * String sn = neg.toString();   // returns "(-1, 0)"
-         *
-         * LongTuple.LongTuple2 big = LongTuple.of(Long.MAX_VALUE, Long.MIN_VALUE);
-         * String sb = big.toString();   // returns "(9223372036854775807, -9223372036854775808)"
-         *
-         * LongTuple.LongTuple2 dup = LongTuple.of(5L, 5L);
-         * String sd = dup.toString();   // returns "(5, 5)"
+         * LongTuple.of(1L, 2L).toString();   // returns "(1, 2)"
          * }</pre>
          *
-         * @return a string in the format "(_1, _2)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1956,34 +1533,34 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <pre>{@code
      * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
-     * triple.accept((a, b, c) -> System.out.println("Sum: " + (a + b + c)));
-     * long product = triple.map((a, b, c) -> a * b * c);
+     * assert triple.map((a, b, c) -> a < b && b < c);
+     * assert triple.map(t -> t.arity()) == 3;
      * }</pre>
      *
      * @see LongTuple#of(long, long, long)
      */
     public static final class LongTuple3 extends LongTuple<LongTuple3> {
 
-        /** The first long value in this tuple. */
+        /** The first {@code long} value in this tuple. */
         public final long _1;
-        /** The second long value in this tuple. */
+        /** The second {@code long} value in this tuple. */
         public final long _2;
-        /** The third long value in this tuple. */
+        /** The third {@code long} value in this tuple. */
         public final long _3;
 
         /**
-         * Creates a tuple with all elements set to {@code 0}.
+         * Constructs a tuple with all elements set to {@code 0L}.
          */
         LongTuple3() {
             this(0, 0, 0);
         }
 
         /**
-         * Creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first long value
-         * @param _2 the second long value
-         * @param _3 the third long value
+         * @param _1 the first {@code long} value
+         * @param _2 the second {@code long} value
+         * @param _3 the third {@code long} value
          */
         LongTuple3(final long _1, final long _2, final long _3) {
             this._1 = _1;
@@ -1992,18 +1569,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 3.
+         * Returns the number of elements in this tuple, which is always {@code 3}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(1L, 2L, 3L);
-         * int n = t.arity();   // returns 3
-         *
-         * LongTuple.LongTuple3 all = LongTuple.of(-1L, 0L, 1L);
-         * int na = all.arity();   // returns 3
+         * LongTuple.of(1L, 2L, 3L).arity();   // returns 3
          * }</pre>
          *
-         * @return 3
+         * @return {@code 3}
          */
         @Override
         public int arity() {
@@ -2011,24 +1584,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value among the three elements.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(3L, 1L, 2L);
-         * long mn = t.min();   // returns 1L
-         *
-         * LongTuple.LongTuple3 neg = LongTuple.of(-9L, 0L, 5L);
-         * long mnN = neg.min();   // returns -9L
-         *
-         * LongTuple.LongTuple3 dup = LongTuple.of(4L, 4L, 4L);
-         * long mnD = dup.min();   // returns 4L (all same)
-         *
-         * LongTuple.LongTuple3 boundary = LongTuple.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE);
-         * long mnB = boundary.min();   // returns Long.MIN_VALUE
+         * LongTuple.of(3L, 2L, 1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the smallest of _1, _2, and _3
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public long min() {
@@ -2036,24 +1600,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value among the three elements.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(3L, 1L, 2L);
-         * long mx = t.max();   // returns 3L
-         *
-         * LongTuple.LongTuple3 neg = LongTuple.of(-9L, 0L, 5L);
-         * long mxN = neg.max();   // returns 5L
-         *
-         * LongTuple.LongTuple3 dup = LongTuple.of(4L, 4L, 4L);
-         * long mxD = dup.max();   // returns 4L (all same)
-         *
-         * LongTuple.LongTuple3 boundary = LongTuple.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE);
-         * long mxB = boundary.max();   // returns Long.MAX_VALUE
+         * LongTuple.of(3L, 2L, 1L).max();   // returns 3L
          * }</pre>
          *
-         * @return the largest of _1, _2, and _3
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public long max() {
@@ -2061,26 +1616,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all three elements.
-         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
+         * Returns the sum of the elements as a {@code long}.
+         * The result wraps on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(1L, 2L, 3L);
-         * long s = t.sum();   // returns 6L
-         *
-         * LongTuple.LongTuple3 cancel = LongTuple.of(-1L, 0L, 1L);
-         * long sc = cancel.sum();   // returns 0L
-         *
-         * // overflow wraps silently (no exception)
-         * LongTuple.LongTuple3 overflow = LongTuple.of(Long.MAX_VALUE, Long.MAX_VALUE, 2L);
-         * long so = overflow.sum();   // returns 0L (two's-complement wrap-around)
-         *
-         * LongTuple.LongTuple3 neg = LongTuple.of(-1L, -2L, -3L);
-         * long sn = neg.sum();   // returns -6L
+         * LongTuple.of(1L, 2L, 3L).sum();   // returns 6L
          * }</pre>
          *
-         * @return _1 + _2 + _3 as a long
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -2088,25 +1633,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all three elements.
-         * See {@link LongTuple#average()} for the rounding and overflow rules.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(1L, 2L, 3L);
-         * t.average();   // returns OptionalDouble.of(2.0)
-         *
-         * LongTuple.LongTuple3 cancel = LongTuple.of(-1L, 0L, 1L);
-         * cancel.average();   // returns OptionalDouble.of(0.0)
-         *
-         * LongTuple.LongTuple3 same = LongTuple.of(6L, 6L, 6L);
-         * same.average();   // returns OptionalDouble.of(6.0)
-         *
-         * LongTuple.LongTuple3 negTri = LongTuple.of(-3L, -6L, -9L);
-         * negTri.average();   // returns OptionalDouble.of(-6.0)
+         * LongTuple.of(1L, 2L, 3L).average().getAsDouble();   // returns 2.0
          * }</pre>
          *
-         * @return the correctly rounded mean of the three values in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -2116,23 +1652,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this triple as a {@code double}.
-         * <p>
-         * With three elements the middle value when sorted is both the lower median and the
-         * statistical median; the return type is still {@code double} for API consistency with
-         * even-arity tuples. Widening a {@code long} with magnitude above {@code 2^53} to
-         * {@code double} can lose low-order bits; use {@link #lowerMedian()} when exact
-         * {@code long} precision is required.
-         * </p>
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L).median();    // 2.0
-         * LongTuple.of(3L, 1L, 2L).median();    // 2.0
-         * LongTuple.of(-5L, -10L, 0L).median(); // -5.0
+         * LongTuple.of(3L, 2L, 1L).median();   // returns 2.0
          * }</pre>
          *
-         * @return the middle value when sorted, as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -2141,25 +1669,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this triple: the middle signed value when the three elements
-         * are ordered by signed numeric value.
+         * Returns the middle element in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(3L, 1L, 2L);
-         * long med = t.lowerMedian();   // returns 2L (middle of sorted [1, 2, 3])
-         *
-         * LongTuple.LongTuple3 neg = LongTuple.of(-9L, 0L, 5L);
-         * long medN = neg.lowerMedian();   // returns 0L (middle of sorted [-9, 0, 5])
-         *
-         * LongTuple.LongTuple3 dup = LongTuple.of(7L, 7L, 7L);
-         * long medD = dup.lowerMedian();   // returns 7L (all same)
-         *
-         * LongTuple.LongTuple3 sorted = LongTuple.of(1L, 2L, 3L);
-         * long medS = sorted.lowerMedian();   // returns 2L
+         * LongTuple.of(3L, 2L, 1L).lowerMedian();   // returns 2L
          * }</pre>
          *
-         * @return the middle long value when the three elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -2172,21 +1689,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(1L, 2L, 3L);
-         * LongTuple.LongTuple3 rev = t.reversed();   // rev._1==3L, rev._2==2L, rev._3==1L
-         *
-         * // reversed tuple is a distinct object
-         * LongTuple.LongTuple3 orig = LongTuple.of(10L, 20L, 30L);
-         * LongTuple.LongTuple3 r = orig.reversed();   // r != orig
-         *
-         * LongTuple.LongTuple3 dup = LongTuple.of(5L, 5L, 5L);
-         * LongTuple.LongTuple3 rd = dup.reversed();   // rd._1==5L, rd._2==5L, rd._3==5L
-         *
-         * LongTuple.LongTuple3 neg = LongTuple.of(-1L, 0L, 1L);
-         * LongTuple.LongTuple3 rn = neg.reversed();   // rn._1==1L, rn._2==0L, rn._3==-1L
+         * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
+         * assert triple.reversed()._1 == triple._3;
+         * assert triple.reversed()._3 == triple._1;
          * }</pre>
          *
-         * @return a new LongTuple.LongTuple3 with values (_3, _2, _1)
+         * @return a new tuple containing {@code (_3, _2, _1)}
          */
         @Override
         public LongTuple3 reversed() {
@@ -2194,22 +1702,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if any element equals the specified value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(1L, 2L, 3L);
-         * boolean has1 = t.contains(1L);   // returns true
-         * boolean has3 = t.contains(3L);   // returns true
-         * boolean has4 = t.contains(4L);   // returns false
-         *
-         * LongTuple.LongTuple3 dup = LongTuple.of(5L, 5L, 5L);
-         * boolean hasDup = dup.contains(5L);   // returns true
-         * boolean noVal  = dup.contains(0L);   // returns false
+         * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
+         * triple.contains(1L);    // returns true
+         * triple.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if value equals _1, _2, or _3
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -2217,23 +1720,24 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.LongTriConsumer) accept} to pass all three elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(1L, 2L, 3L);
-         * long[] acc = {0L};
-         * t.forEach(v -> acc[0] += v);   // acc[0] == 6L after call
-         *
-         * LongTuple.LongTuple3 neg = LongTuple.of(-1L, -2L, -3L);
-         * long[] sum = {0L};
-         * neg.forEach(v -> sum[0] += v);   // sum[0] == -6L after call
+         * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
+         * LongList seen = new LongList();
+         * triple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(triple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -2245,41 +1749,26 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Invokes {@code action} once with all three elements ({@code _1}, {@code _2}, {@code _3}).
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #accept(Throwables.Consumer)} (whole tuple) and
-         * {@link #forEach(Throwables.LongConsumer)} (one call per element).
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole triple as one argument.
+         * Use {@link #forEach(Throwables.LongConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
-         * long[] result = {0L};
-         * triple.accept((a, b, c) -> result[0] = a + b + c);   // result[0] == 6L
-         *
-         * LongTuple.LongTuple3 coords = LongTuple.of(2L, 3L, 4L);
-         * long[] vol = {0L};
-         * coords.accept((l, w, h) -> vol[0] = l * w * h);   // vol[0] == 24L
-         *
-         * // negative values
-         * LongTuple.LongTuple3 neg = LongTuple.of(-1L, -2L, -3L);
-         * long[] negOut = {0L};
-         * neg.accept((a, b, c) -> negOut[0] = a + b + c);   // negOut[0] == -6L
-         *
-         * // duplicate values
-         * LongTuple.LongTuple3 dup = LongTuple.of(5L, 5L, 5L);
-         * long[] dupOut = {0L};
-         * dup.accept((a, b, c) -> dupOut[0] = a + b + c);   // dupOut[0] == 15L
+         * StringBuilder text = new StringBuilder();
+         * triple.accept((a, b, c) -> text.append(a).append(", ").append(b).append(", ").append(c));   // appends "1, 2, 3"
+         * text.toString().equals("1, 2, 3");                                                          // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the tri-consumer to apply to all three elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives the three elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.LongConsumer)
          * @see #map(Throwables.LongTriFunction)
-         * @see #accept(Throwables.Consumer)
+         * @see #filter(Throwables.LongTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.LongTriConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -2288,38 +1777,26 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Applies {@code mapper} to all three elements ({@code _1}, {@code _2}, {@code _3}) and returns the result.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole triple as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 triple = LongTuple.of(2L, 3L, 4L);
-         * Long volume = triple.map((l, w, h) -> l * w * h);   // returns 24L
-         *
-         * LongTuple.LongTuple3 values = LongTuple.of(1L, 2L, 3L);
-         * Double avg = values.map((a, b, c) -> (a + b + c) / 3.0);   // returns 2.0
-         *
-         * // negative operands
-         * LongTuple.LongTuple3 neg = LongTuple.of(-1L, -2L, -3L);
-         * Long negSum = neg.map((a, b, c) -> a + b + c);   // returns -6L
-         *
-         * // mapper may return null
-         * LongTuple.LongTuple3 zero = LongTuple.of(0L, 0L, 0L);
-         * String nullResult = zero.map((a, b, c) -> a == 0 && b == 0 && c == 0 ? null : "non-zero");   // returns null
+         * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
+         * long sum = triple.map((a, b, c) -> a + b + c);
+         * assert sum == 6L;
+         * triple.map((a, b, c) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the tri-function to apply to all three elements, must not be {@code null}
-         * @return the result of applying the tri-function to all three elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives the three elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.LongTriConsumer)
          * @see #filter(Throwables.LongTriPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.LongTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -2329,38 +1806,27 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns an {@link Optional} containing this triple if {@code predicate} holds for
-         * ({@code _1}, {@code _2}, {@code _3}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole triple as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
-         * Optional<LongTuple.LongTuple3> present = triple.filter((a, b, c) -> a < b && b < c);   // Optional containing the tuple
-         *
-         * LongTuple.LongTuple3 descending = LongTuple.of(5L, 4L, 3L);
-         * Optional<LongTuple.LongTuple3> empty = descending.filter((a, b, c) -> a < b && b < c);   // empty Optional
-         *
-         * // negative values: all negative, sum < 0 is true
-         * LongTuple.LongTuple3 neg = LongTuple.of(-3L, -2L, -1L);
-         * Optional<LongTuple.LongTuple3> negPresent = neg.filter((a, b, c) -> a + b + c < 0);   // Optional containing the tuple
-         *
-         * // duplicate values: a == b == c is true only when all same
-         * LongTuple.LongTuple3 dup = LongTuple.of(7L, 7L, 7L);
-         * Optional<LongTuple.LongTuple3> dupPresent = dup.filter((a, b, c) -> a == b && b == c);   // Optional containing the tuple
+         * triple.filter((a, b, c) -> a < b && b < c).isPresent();   // returns true
+         * triple.filter((a, b, c) -> a > b && b > c).isEmpty();     // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the tri-predicate to test all three elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives the three elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws when testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.LongTriConsumer)
          * @see #map(Throwables.LongTriFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<LongTuple3> filter(final Throwables.LongTriPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -2369,24 +1835,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 a = LongTuple.of(1L, 2L, 3L);
-         * LongTuple.LongTuple3 b = LongTuple.of(1L, 2L, 3L);
-         * int ha = a.hashCode();   // == 31 * (31 * (31 + Long.hashCode(1L)) + Long.hashCode(2L)) + Long.hashCode(3L)
-         * int hb = b.hashCode();   // == ha (equal tuples have equal hash codes)
-         *
-         * // order matters: (1, 2, 3) and (3, 2, 1) have different hash codes
-         * LongTuple.LongTuple3 c = LongTuple.of(3L, 2L, 1L);
-         * int hc = c.hashCode();   // != ha
-         *
-         * LongTuple.LongTuple3 neg = LongTuple.of(-1L, 0L, 1L);
-         * int hn = neg.hashCode();   // consistent with equals
+         * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
+         * assert triple.hashCode() == java.util.Arrays.hashCode(triple.toArray());
          * }</pre>
          *
-         * @return a content-based hash code consistent with {@link #equals(Object)}
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2395,25 +1853,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code LongTuple3} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 a = LongTuple.of(1L, 2L, 3L);
-         * LongTuple.LongTuple3 b = LongTuple.of(1L, 2L, 3L);
-         * boolean eq = a.equals(b);   // returns true
-         *
-         * // order matters
-         * LongTuple.LongTuple3 c = LongTuple.of(3L, 2L, 1L);
-         * boolean ne = a.equals(c);   // returns false
-         *
-         * boolean nul = a.equals(null);   // returns false
-         *
-         * boolean self = a.equals(a);   // returns true (same reference)
+         * LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
+         * var copy = LongTuple.of(1L, 2L, 3L);
+         * triple.equals(copy);             // returns true
+         * triple.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if the object is a LongTuple.LongTuple3 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2427,24 +1879,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple3 t = LongTuple.of(1L, 2L, 3L);
-         * String s = t.toString();   // returns "(1, 2, 3)"
-         *
-         * LongTuple.LongTuple3 neg = LongTuple.of(-1L, 0L, 1L);
-         * String sn = neg.toString();   // returns "(-1, 0, 1)"
-         *
-         * LongTuple.LongTuple3 dup = LongTuple.of(5L, 5L, 5L);
-         * String sd = dup.toString();   // returns "(5, 5, 5)"
-         *
-         * LongTuple.LongTuple3 boundary = LongTuple.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE);
-         * String sb = boundary.toString();   // returns "(-9223372036854775808, 0, 9223372036854775807)"
+         * LongTuple.of(1L, 2L, 3L).toString();   // returns "(1, 2, 3)"
          * }</pre>
          *
-         * @return a string in the format "(_1, _2, _3)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2469,39 +1911,38 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * LongTuple.LongTuple4 quad = LongTuple.of(1L, 2L, 3L, 4L);
-     * long sum = quad.sum();  // 10L
-     * long min = quad.min();  // 1L
-     * LongTuple.LongTuple4 reversed = quad.reversed();  // (4, 3, 2, 1)
+     * LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+     * assert tuple._1 == 1L;
+     * assert tuple.reversed()._1 == tuple._4;
      * }</pre>
      *
      * @see LongTuple#of(long, long, long, long)
      */
     public static final class LongTuple4 extends LongTuple<LongTuple4> {
 
-        /** The first long value in this tuple. */
+        /** The first {@code long} value in this tuple. */
         public final long _1;
-        /** The second long value in this tuple. */
+        /** The second {@code long} value in this tuple. */
         public final long _2;
-        /** The third long value in this tuple. */
+        /** The third {@code long} value in this tuple. */
         public final long _3;
-        /** The fourth long value in this tuple. */
+        /** The fourth {@code long} value in this tuple. */
         public final long _4;
 
         /**
-         * Creates a tuple with all elements set to {@code 0}.
+         * Constructs a tuple with all elements set to {@code 0L}.
          */
         LongTuple4() {
             this(0, 0, 0, 0);
         }
 
         /**
-         * Creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first long value
-         * @param _2 the second long value
-         * @param _3 the third long value
-         * @param _4 the fourth long value
+         * @param _1 the first {@code long} value
+         * @param _2 the second {@code long} value
+         * @param _3 the third {@code long} value
+         * @param _4 the fourth {@code long} value
          */
         LongTuple4(final long _1, final long _2, final long _3, final long _4) {
             this._1 = _1;
@@ -2511,18 +1952,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 4.
+         * Returns the number of elements in this tuple, which is always {@code 4}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(10L, 20L, 30L, 40L);
-         * int n = t.arity();   // 4
-         *
-         * LongTuple.LongTuple4 neg = LongTuple.of(-1L, -2L, -3L, -4L);
-         * int n2 = neg.arity();   // 4
+         * LongTuple.of(1L, 2L, 3L, 4L).arity();   // returns 4
          * }</pre>
          *
-         * @return 4
+         * @return {@code 4}
          */
         @Override
         public int arity() {
@@ -2530,24 +1967,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value among the four elements.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(3L, 1L, 4L, 2L);
-         * long min = t.min();   // 1
-         *
-         * LongTuple.LongTuple4 neg = LongTuple.of(-5L, -3L, -10L, -1L);
-         * long minNeg = neg.min();   // -10
-         *
-         * LongTuple.LongTuple4 mixed = LongTuple.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE, 1L);
-         * long minBound = mixed.min();   // Long.MIN_VALUE
-         *
-         * LongTuple.LongTuple4 dup = LongTuple.of(7L, 7L, 7L, 7L);
-         * long minDup = dup.min();   // 7
+         * LongTuple.of(4L, 3L, 2L, 1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the smallest of _1, _2, _3, and _4
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public long min() {
@@ -2555,24 +1983,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value among the four elements.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(3L, 1L, 4L, 2L);
-         * long max = t.max();   // 4
-         *
-         * LongTuple.LongTuple4 neg = LongTuple.of(-5L, -3L, -10L, -1L);
-         * long maxNeg = neg.max();   // -1
-         *
-         * LongTuple.LongTuple4 mixed = LongTuple.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE, 1L);
-         * long maxBound = mixed.max();   // Long.MAX_VALUE
-         *
-         * LongTuple.LongTuple4 dup = LongTuple.of(7L, 7L, 7L, 7L);
-         * long maxDup = dup.max();   // 7
+         * LongTuple.of(4L, 3L, 2L, 1L).max();   // returns 4L
          * }</pre>
          *
-         * @return the largest of _1, _2, _3, and _4
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public long max() {
@@ -2580,26 +1999,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all four elements.
-         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
+         * Returns the sum of the elements as a {@code long}.
+         * The result wraps on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(1L, 2L, 3L, 4L);
-         * long sum = t.sum();   // 10
-         *
-         * LongTuple.LongTuple4 neg = LongTuple.of(-1L, -2L, -3L, -4L);
-         * long sumNeg = neg.sum();   // -10
-         *
-         * // Sum wraps silently on overflow - no exception is thrown
-         * LongTuple.LongTuple4 overflow = LongTuple.of(Long.MAX_VALUE, Long.MAX_VALUE, 0L, 0L);
-         * long wrapped = overflow.sum();   // -2  (two's-complement wrap-around)
-         *
-         * LongTuple.LongTuple4 zeros = LongTuple.of(0L, 0L, 0L, 0L);
-         * long zeroSum = zeros.sum();   // 0
+         * LongTuple.of(1L, 2L, 3L, 4L).sum();   // returns 10L
          * }</pre>
          *
-         * @return _1 + _2 + _3 + _4 as a long
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -2607,25 +2016,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all four elements.
-         * See {@link LongTuple#average()} for the rounding and overflow rules.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(1L, 2L, 3L, 4L);
-         * t.average();   // returns OptionalDouble.of(2.5)
-         *
-         * LongTuple.LongTuple4 neg = LongTuple.of(-3L, -1L, 0L, 2L);
-         * neg.average();   // returns OptionalDouble.of(-0.5)
-         *
-         * LongTuple.LongTuple4 zeros = LongTuple.of(0L, 0L, 0L, 0L);
-         * zeros.average();   // returns OptionalDouble.of(0.0)
-         *
-         * LongTuple.LongTuple4 dup = LongTuple.of(6L, 6L, 6L, 6L);
-         * dup.average();   // returns OptionalDouble.of(6.0)
+         * LongTuple.of(1L, 2L, 3L, 4L).average().getAsDouble();   // returns 2.5
          * }</pre>
          *
-         * @return the correctly rounded mean of the four values in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -2634,20 +2034,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this quadruple: the arithmetic mean of the two middle
-         * elements when sorted, as a {@code double}, computed without intermediate {@code long}
-         * overflow and rounded once. Note that half-integer midpoints above {@code 2^52} and integer
-         * values above {@code 2^53} in magnitude may not be represented exactly in {@code double}; use
-         * {@link #lowerMedian()} when exact {@code long} selection is required.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L).median();     // 2.5
-         * LongTuple.of(4L, 1L, 3L, 2L).median();     // 2.5
-         * LongTuple.of(-2L, -1L, 1L, 2L).median();   // 0.0
+         * LongTuple.of(4L, 3L, 2L, 1L).median();   // returns 2.5
          * }</pre>
          *
-         * @return the mean of the two middle values as a {@code double}, correctly rounded
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -2656,17 +2051,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this quadruple: the lower of the two middle signed values
-         * when sorted.
+         * Returns the lower of the two middle elements in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L).lowerMedian();     // 2L
-         * LongTuple.of(4L, 1L, 3L, 2L).lowerMedian();     // 2L
-         * LongTuple.of(-2L, -1L, 1L, 2L).lowerMedian();   // -1L
+         * LongTuple.of(4L, 3L, 2L, 1L).lowerMedian();   // returns 2L
          * }</pre>
          *
-         * @return the lower of the two middle long values when sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -2679,27 +2071,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(1L, 2L, 3L, 4L);
-         * LongTuple.LongTuple4 rev = t.reversed();
-         * // rev._1==4, rev._2==3, rev._3==2, rev._4==1
-         * // rev.toString() returns "(4, 3, 2, 1)"
-         *
-         * LongTuple.LongTuple4 neg = LongTuple.of(-4L, -3L, -2L, -1L);
-         * LongTuple.LongTuple4 revNeg = neg.reversed();
-         * // revNeg.toString() returns "(-1, -2, -3, -4)"
-         *
-         * // Reversing a uniform tuple yields the same values
-         * LongTuple.LongTuple4 dup = LongTuple.of(7L, 7L, 7L, 7L);
-         * LongTuple.LongTuple4 revDup = dup.reversed();
-         * // revDup.toString() returns "(7, 7, 7, 7)"
-         *
-         * // reversed() returns a new instance, original is unchanged
-         * LongTuple.LongTuple4 orig = LongTuple.of(10L, 20L, 30L, 40L);
-         * LongTuple.LongTuple4 reversed = orig.reversed();
-         * boolean notSame = orig != reversed; // true
+         * LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+         * assert tuple.reversed()._1 == tuple._4;
+         * assert tuple.reversed()._4 == tuple._1;
          * }</pre>
          *
-         * @return a new LongTuple.LongTuple4 with values (_4, _3, _2, _1)
+         * @return a new tuple containing {@code (_4, _3, _2, _1)}
          */
         @Override
         public LongTuple4 reversed() {
@@ -2707,27 +2084,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if any element equals the specified value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(1L, 2L, 3L, 4L);
-         * boolean has3 = t.contains(3L);   // true
-         * boolean has9 = t.contains(9L);   // false
-         *
-         * // Negative values
-         * LongTuple.LongTuple4 neg = LongTuple.of(-4L, -3L, -2L, -1L);
-         * boolean hasNeg3 = neg.contains(-3L);   // true
-         * boolean hasZero = neg.contains(0L);    // false
-         *
-         * // Boundary values
-         * LongTuple.LongTuple4 bounds = LongTuple.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE, 1L);
-         * boolean hasMin = bounds.contains(Long.MIN_VALUE);   // true
-         * boolean hasMax = bounds.contains(Long.MAX_VALUE);   // true
+         * LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+         * tuple.contains(1L);    // returns true
+         * tuple.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if value equals any of the four elements
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -2735,30 +2102,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(10L, 20L, 30L, 40L);
-         * long[] collected = new long[4];
-         * int[] idx = {0};
-         * t.forEach(v -> collected[idx[0]++] = v);
-         * // collected == [10, 20, 30, 40]
-         *
-         * // Negative values visited in order
-         * LongTuple.LongTuple4 neg = LongTuple.of(-4L, -3L, -2L, -1L);
-         * java.util.concurrent.atomic.AtomicLong sum = new java.util.concurrent.atomic.AtomicLong();
-         * neg.forEach(sum::addAndGet);  // sum.get() == -10
-         *
-         * // Passing null throws IllegalArgumentException
-         * LongTuple.LongTuple4 t2 = LongTuple.of(1L, 2L, 3L, 4L);
-         * // t2.forEach(null);   // throws IllegalArgumentException
+         * LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+         * LongList seen = new LongList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -2771,19 +2131,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a content-based hash code value for this tuple, consistent with {@link #equals(Object)}.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t1 = LongTuple.of(1L, 2L, 3L, 4L);
-         * LongTuple.LongTuple4 t2 = LongTuple.of(1L, 2L, 3L, 4L);
-         * boolean sameHash = t1.hashCode() == t2.hashCode(); // true (equal tuples have same hash)
-         *
-         * LongTuple.LongTuple4 t3 = LongTuple.of(4L, 3L, 2L, 1L);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // true (different element order)
+         * LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code based on all four elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2793,28 +2150,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Two tuples are equal if they are both LongTuple.LongTuple4 instances
-         * and all corresponding elements are equal.
+         * Tests whether {@code obj} is a {@code LongTuple4} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t1 = LongTuple.of(1L, 2L, 3L, 4L);
-         * LongTuple.LongTuple4 t2 = LongTuple.of(1L, 2L, 3L, 4L);
-         * boolean eq = t1.equals(t2);   // true
-         *
-         * LongTuple.LongTuple4 t3 = LongTuple.of(4L, 3L, 2L, 1L);
-         * boolean neq = t1.equals(t3);   // false (different order)
-         *
-         * // Different arity - never equal
-         * LongTuple.LongTuple3 shorter = LongTuple.of(1L, 2L, 3L);
-         * boolean diffArity = t1.equals(shorter);   // false
-         *
-         * boolean notNull = t1.equals(null);   // false
+         * LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+         * var copy = LongTuple.of(1L, 2L, 3L, 4L);
+         * tuple.equals(copy);             // returns true
+         * tuple.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a LongTuple.LongTuple4 with equal elements, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2828,25 +2176,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
-         * The format is (_1, _2, _3, _4) where each element is displayed in order.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple4 t = LongTuple.of(1L, 2L, 3L, 4L);
-         * String s = t.toString();   // "(1, 2, 3, 4)"
-         *
-         * LongTuple.LongTuple4 neg = LongTuple.of(-4L, -3L, -2L, -1L);
-         * String sNeg = neg.toString();   // "(-4, -3, -2, -1)"
-         *
-         * LongTuple.LongTuple4 zeros = LongTuple.of(0L, 0L, 0L, 0L);
-         * String sZero = zeros.toString();   // "(0, 0, 0, 0)"
-         *
-         * LongTuple.LongTuple4 mixed = LongTuple.of(Long.MIN_VALUE, -1L, 0L, Long.MAX_VALUE);
-         * String sMixed = mixed.toString();   // "(-9223372036854775808, -1, 0, 9223372036854775807)"
+         * LongTuple.of(1L, 2L, 3L, 4L).toString();   // returns "(1, 2, 3, 4)"
          * }</pre>
          *
-         * @return a string representation in the format "(_1, _2, _3, _4)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2872,41 +2209,40 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <pre>{@code
      * LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-     * tuple.average();  // OptionalDouble.of(3.0)
-     * long median = tuple.lowerMedian();  // 3
-     * LongTuple.LongTuple5 reversed = tuple.reversed();  // (5, 4, 3, 2, 1)
+     * assert tuple._1 == 1L;
+     * assert tuple.reversed()._1 == tuple._5;
      * }</pre>
      *
      * @see LongTuple#of(long, long, long, long, long)
      */
     public static final class LongTuple5 extends LongTuple<LongTuple5> {
 
-        /** The first long value in this tuple. */
+        /** The first {@code long} value in this tuple. */
         public final long _1;
-        /** The second long value in this tuple. */
+        /** The second {@code long} value in this tuple. */
         public final long _2;
-        /** The third long value in this tuple. */
+        /** The third {@code long} value in this tuple. */
         public final long _3;
-        /** The fourth long value in this tuple. */
+        /** The fourth {@code long} value in this tuple. */
         public final long _4;
-        /** The fifth long value in this tuple. */
+        /** The fifth {@code long} value in this tuple. */
         public final long _5;
 
         /**
-         * Creates a tuple with all elements set to {@code 0}.
+         * Constructs a tuple with all elements set to {@code 0L}.
          */
         LongTuple5() {
             this(0, 0, 0, 0, 0);
         }
 
         /**
-         * Creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first long value
-         * @param _2 the second long value
-         * @param _3 the third long value
-         * @param _4 the fourth long value
-         * @param _5 the fifth long value
+         * @param _1 the first {@code long} value
+         * @param _2 the second {@code long} value
+         * @param _3 the third {@code long} value
+         * @param _4 the fourth {@code long} value
+         * @param _5 the fifth {@code long} value
          */
         LongTuple5(final long _1, final long _2, final long _3, final long _4, final long _5) {
             this._1 = _1;
@@ -2917,18 +2253,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 5.
+         * Returns the number of elements in this tuple, which is always {@code 5}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(10L, 20L, 30L, 40L, 50L);
-         * int n = t.arity();   // 5
-         *
-         * LongTuple.LongTuple5 neg = LongTuple.of(-1L, -2L, -3L, -4L, -5L);
-         * int n2 = neg.arity();   // 5
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L).arity();   // returns 5
          * }</pre>
          *
-         * @return 5
+         * @return {@code 5}
          */
         @Override
         public int arity() {
@@ -2936,24 +2268,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value among the five elements.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(3L, 1L, 4L, 1L, 5L);
-         * long min = t.min();   // 1
-         *
-         * LongTuple.LongTuple5 neg = LongTuple.of(-5L, -3L, -10L, -1L, -7L);
-         * long minNeg = neg.min();   // -10
-         *
-         * LongTuple.LongTuple5 bounds = LongTuple.of(Long.MIN_VALUE, 0L, 1L, 2L, Long.MAX_VALUE);
-         * long minBound = bounds.min();   // Long.MIN_VALUE
-         *
-         * LongTuple.LongTuple5 dup = LongTuple.of(9L, 9L, 9L, 9L, 9L);
-         * long minDup = dup.min();   // 9
+         * LongTuple.of(5L, 4L, 3L, 2L, 1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the smallest of _1, _2, _3, _4, and _5
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public long min() {
@@ -2961,24 +2284,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value among the five elements.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(3L, 1L, 4L, 1L, 5L);
-         * long max = t.max();   // 5
-         *
-         * LongTuple.LongTuple5 neg = LongTuple.of(-5L, -3L, -10L, -1L, -7L);
-         * long maxNeg = neg.max();   // -1
-         *
-         * LongTuple.LongTuple5 bounds = LongTuple.of(Long.MIN_VALUE, 0L, 1L, 2L, Long.MAX_VALUE);
-         * long maxBound = bounds.max();   // Long.MAX_VALUE
-         *
-         * LongTuple.LongTuple5 dup = LongTuple.of(9L, 9L, 9L, 9L, 9L);
-         * long maxDup = dup.max();   // 9
+         * LongTuple.of(5L, 4L, 3L, 2L, 1L).max();   // returns 5L
          * }</pre>
          *
-         * @return the largest of _1, _2, _3, _4, and _5
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public long max() {
@@ -2986,26 +2300,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all five elements.
-         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
+         * Returns the sum of the elements as a {@code long}.
+         * The result wraps on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * long sum = t.sum();   // 15
-         *
-         * LongTuple.LongTuple5 neg = LongTuple.of(-1L, -2L, -3L, -4L, -5L);
-         * long sumNeg = neg.sum();   // -15
-         *
-         * // Sum wraps silently on overflow - no exception is thrown
-         * LongTuple.LongTuple5 overflow = LongTuple.of(Long.MAX_VALUE, Long.MAX_VALUE, 0L, 0L, 0L);
-         * long wrapped = overflow.sum();   // -2  (two's-complement wrap-around)
-         *
-         * LongTuple.LongTuple5 zeros = LongTuple.of(0L, 0L, 0L, 0L, 0L);
-         * long zeroSum = zeros.sum();   // 0
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L).sum();   // returns 15L
          * }</pre>
          *
-         * @return _1 + _2 + _3 + _4 + _5 as a long
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -3013,25 +2317,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all five elements.
-         * See {@link LongTuple#average()} for the rounding and overflow rules.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * t.average();   // returns OptionalDouble.of(3.0)
-         *
-         * LongTuple.LongTuple5 neg = LongTuple.of(-5L, -2L, 0L, 3L, 7L);
-         * neg.average();   // returns OptionalDouble.of(0.6)
-         *
-         * LongTuple.LongTuple5 zeros = LongTuple.of(0L, 0L, 0L, 0L, 0L);
-         * zeros.average();   // returns OptionalDouble.of(0.0)
-         *
-         * LongTuple.LongTuple5 dup = LongTuple.of(8L, 8L, 8L, 8L, 8L);
-         * dup.average();   // returns OptionalDouble.of(8.0)
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L).average().getAsDouble();   // returns 3.0
          * }</pre>
          *
-         * @return the correctly rounded mean of the five values in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -3040,22 +2335,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this quintuple as a {@code double}.
-         * <p>
-         * With five elements the middle value when sorted is both the lower median and the
-         * statistical median. Widening a {@code long} with magnitude above {@code 2^53} to
-         * {@code double} can lose low-order bits; use {@link #lowerMedian()} when exact
-         * {@code long} precision is required.
-         * </p>
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L).median();     // 3.0
-         * LongTuple.of(5L, 1L, 4L, 2L, 3L).median();     // 3.0
-         * LongTuple.of(-2L, -1L, 0L, 1L, 2L).median();   // 0.0
+         * LongTuple.of(5L, 4L, 3L, 2L, 1L).median();   // returns 3.0
          * }</pre>
          *
-         * @return the middle value when sorted, as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3064,17 +2352,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this quintuple: the middle signed value when the five
-         * elements are sorted.
+         * Returns the middle element in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L).lowerMedian();     // 3L
-         * LongTuple.of(5L, 1L, 4L, 2L, 3L).lowerMedian();     // 3L
-         * LongTuple.of(-2L, -1L, 0L, 1L, 2L).lowerMedian();   // 0L
+         * LongTuple.of(5L, 4L, 3L, 2L, 1L).lowerMedian();   // returns 3L
          * }</pre>
          *
-         * @return the middle long value when sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3087,26 +2372,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * LongTuple.LongTuple5 rev = t.reversed();
-         * // rev.toString() returns "(5, 4, 3, 2, 1)"
-         *
-         * LongTuple.LongTuple5 neg = LongTuple.of(-5L, -4L, -3L, -2L, -1L);
-         * LongTuple.LongTuple5 revNeg = neg.reversed();
-         * // revNeg.toString() returns "(-1, -2, -3, -4, -5)"
-         *
-         * // Reversing a uniform tuple yields the same values
-         * LongTuple.LongTuple5 dup = LongTuple.of(6L, 6L, 6L, 6L, 6L);
-         * LongTuple.LongTuple5 revDup = dup.reversed();
-         * // revDup.toString() returns "(6, 6, 6, 6, 6)"
-         *
-         * // reversed() returns a new instance, original is unchanged
-         * LongTuple.LongTuple5 orig = LongTuple.of(10L, 20L, 30L, 40L, 50L);
-         * LongTuple.LongTuple5 reversed = orig.reversed();
-         * boolean notSame = orig != reversed; // true
+         * LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+         * assert tuple.reversed()._1 == tuple._5;
+         * assert tuple.reversed()._5 == tuple._1;
          * }</pre>
          *
-         * @return a new LongTuple.LongTuple5 with values (_5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_5, _4, _3, _2, _1)}
          */
         @Override
         public LongTuple5 reversed() {
@@ -3114,27 +2385,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if any element equals the specified value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * boolean has3 = t.contains(3L);   // true
-         * boolean has9 = t.contains(9L);   // false
-         *
-         * // Negative values
-         * LongTuple.LongTuple5 neg = LongTuple.of(-5L, -4L, -3L, -2L, -1L);
-         * boolean hasNeg3 = neg.contains(-3L);   // true
-         * boolean hasZero = neg.contains(0L);    // false
-         *
-         * // Duplicate elements - found if any match
-         * LongTuple.LongTuple5 dup = LongTuple.of(7L, 7L, 7L, 7L, 7L);
-         * boolean hasSeven = dup.contains(7L);   // true
-         * boolean hasEight = dup.contains(8L);   // false
+         * LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+         * tuple.contains(1L);    // returns true
+         * tuple.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if value equals any of the five elements
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -3142,30 +2403,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(10L, 20L, 30L, 40L, 50L);
-         * long[] collected = new long[5];
-         * int[] idx = {0};
-         * t.forEach(v -> collected[idx[0]++] = v);
-         * // collected == [10, 20, 30, 40, 50]
-         *
-         * // Accumulate sum over negative values
-         * LongTuple.LongTuple5 neg = LongTuple.of(-5L, -4L, -3L, -2L, -1L);
-         * java.util.concurrent.atomic.AtomicLong sum = new java.util.concurrent.atomic.AtomicLong();
-         * neg.forEach(sum::addAndGet);  // sum.get() == -15
-         *
-         * // Passing null throws IllegalArgumentException
-         * LongTuple.LongTuple5 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * // t2.forEach(null);   // throws IllegalArgumentException
+         * LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+         * LongList seen = new LongList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -3179,19 +2433,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a content-based hash code value for this tuple, consistent with {@link #equals(Object)}.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * LongTuple.LongTuple5 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * boolean sameHash = t1.hashCode() == t2.hashCode(); // true (equal tuples have same hash)
-         *
-         * LongTuple.LongTuple5 t3 = LongTuple.of(5L, 4L, 3L, 2L, 1L);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // true (different element order)
+         * LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code based on all five elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3202,28 +2453,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Two tuples are equal if they are both LongTuple.LongTuple5 instances
-         * and all corresponding elements are equal.
+         * Tests whether {@code obj} is a {@code LongTuple5} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * LongTuple.LongTuple5 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * boolean eq = t1.equals(t2);   // true
-         *
-         * LongTuple.LongTuple5 t3 = LongTuple.of(5L, 4L, 3L, 2L, 1L);
-         * boolean neq = t1.equals(t3);   // false (different order)
-         *
-         * // Different arity - never equal
-         * LongTuple.LongTuple4 shorter = LongTuple.of(1L, 2L, 3L, 4L);
-         * boolean diffArity = t1.equals(shorter);   // false
-         *
-         * boolean notNull = t1.equals(null);   // false
+         * LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+         * var copy = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+         * tuple.equals(copy);             // returns true
+         * tuple.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a LongTuple.LongTuple5 with equal elements, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3237,25 +2479,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
-         * The format is (_1, _2, _3, _4, _5) where each element is displayed in order.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple5 t = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * String s = t.toString();   // "(1, 2, 3, 4, 5)"
-         *
-         * LongTuple.LongTuple5 neg = LongTuple.of(-5L, -4L, -3L, -2L, -1L);
-         * String sNeg = neg.toString();   // "(-5, -4, -3, -2, -1)"
-         *
-         * LongTuple.LongTuple5 zeros = LongTuple.of(0L, 0L, 0L, 0L, 0L);
-         * String sZero = zeros.toString();   // "(0, 0, 0, 0, 0)"
-         *
-         * LongTuple.LongTuple5 mixed = LongTuple.of(Long.MIN_VALUE, -1L, 0L, 1L, Long.MAX_VALUE);
-         * String sMixed = mixed.toString();   // "(-9223372036854775808, -1, 0, 1, 9223372036854775807)"
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L).toString();   // returns "(1, 2, 3, 4, 5)"
          * }</pre>
          *
-         * @return a string representation in the format "(_1, _2, _3, _4, _5)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3281,43 +2512,43 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <pre>{@code
      * LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-     * long sum = tuple.sum();  // 21
-     * tuple.average();  // OptionalDouble.of(3.5)
+     * assert tuple._1 == 1L;
+     * assert tuple.reversed()._1 == tuple._6;
      * }</pre>
      *
      * @see LongTuple#of(long, long, long, long, long, long)
      */
     public static final class LongTuple6 extends LongTuple<LongTuple6> {
 
-        /** The first long value in this tuple. */
+        /** The first {@code long} value in this tuple. */
         public final long _1;
-        /** The second long value in this tuple. */
+        /** The second {@code long} value in this tuple. */
         public final long _2;
-        /** The third long value in this tuple. */
+        /** The third {@code long} value in this tuple. */
         public final long _3;
-        /** The fourth long value in this tuple. */
+        /** The fourth {@code long} value in this tuple. */
         public final long _4;
-        /** The fifth long value in this tuple. */
+        /** The fifth {@code long} value in this tuple. */
         public final long _5;
-        /** The sixth long value in this tuple. */
+        /** The sixth {@code long} value in this tuple. */
         public final long _6;
 
         /**
-         * Creates a tuple with all elements set to {@code 0}.
+         * Constructs a tuple with all elements set to {@code 0L}.
          */
         LongTuple6() {
             this(0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first long value
-         * @param _2 the second long value
-         * @param _3 the third long value
-         * @param _4 the fourth long value
-         * @param _5 the fifth long value
-         * @param _6 the sixth long value
+         * @param _1 the first {@code long} value
+         * @param _2 the second {@code long} value
+         * @param _3 the third {@code long} value
+         * @param _4 the fourth {@code long} value
+         * @param _5 the fifth {@code long} value
+         * @param _6 the sixth {@code long} value
          */
         LongTuple6(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6) {
             this._1 = _1;
@@ -3329,18 +2560,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 6.
+         * Returns the number of elements in this tuple, which is always {@code 6}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(10L, 20L, 30L, 40L, 50L, 60L);
-         * int n = t.arity();   // 6
-         *
-         * LongTuple.LongTuple6 neg = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L);
-         * int n2 = neg.arity();   // 6
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L).arity();   // returns 6
          * }</pre>
          *
-         * @return 6
+         * @return {@code 6}
          */
         @Override
         public int arity() {
@@ -3348,24 +2575,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value among the six elements.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(3L, 1L, 4L, 1L, 5L, 9L);
-         * long min = t.min();   // 1
-         *
-         * LongTuple.LongTuple6 neg = LongTuple.of(-5L, -3L, -10L, -1L, -7L, -2L);
-         * long minNeg = neg.min();   // -10
-         *
-         * LongTuple.LongTuple6 bounds = LongTuple.of(Long.MIN_VALUE, 0L, 1L, 2L, 3L, Long.MAX_VALUE);
-         * long minBound = bounds.min();   // Long.MIN_VALUE
-         *
-         * LongTuple.LongTuple6 dup = LongTuple.of(9L, 9L, 9L, 9L, 9L, 9L);
-         * long minDup = dup.min();   // 9
+         * LongTuple.of(6L, 5L, 4L, 3L, 2L, 1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the smallest of _1, _2, _3, _4, _5, and _6
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public long min() {
@@ -3373,24 +2591,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value among the six elements.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(3L, 1L, 4L, 1L, 5L, 9L);
-         * long max = t.max();   // 9
-         *
-         * LongTuple.LongTuple6 neg = LongTuple.of(-5L, -3L, -10L, -1L, -7L, -2L);
-         * long maxNeg = neg.max();   // -1
-         *
-         * LongTuple.LongTuple6 bounds = LongTuple.of(Long.MIN_VALUE, 0L, 1L, 2L, 3L, Long.MAX_VALUE);
-         * long maxBound = bounds.max();   // Long.MAX_VALUE
-         *
-         * LongTuple.LongTuple6 dup = LongTuple.of(9L, 9L, 9L, 9L, 9L, 9L);
-         * long maxDup = dup.max();   // 9
+         * LongTuple.of(6L, 5L, 4L, 3L, 2L, 1L).max();   // returns 6L
          * }</pre>
          *
-         * @return the largest of _1, _2, _3, _4, _5, and _6
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public long max() {
@@ -3398,26 +2607,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all six elements.
-         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
+         * Returns the sum of the elements as a {@code long}.
+         * The result wraps on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * long sum = t.sum();   // 21
-         *
-         * LongTuple.LongTuple6 neg = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L);
-         * long sumNeg = neg.sum();   // -21
-         *
-         * // Sum wraps silently on overflow - no exception is thrown
-         * LongTuple.LongTuple6 overflow = LongTuple.of(Long.MAX_VALUE, Long.MAX_VALUE, 0L, 0L, 0L, 0L);
-         * long wrapped = overflow.sum();   // -2  (two's-complement wrap-around)
-         *
-         * LongTuple.LongTuple6 zeros = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L);
-         * long zeroSum = zeros.sum();   // 0
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L).sum();   // returns 21L
          * }</pre>
          *
-         * @return _1 + _2 + _3 + _4 + _5 + _6 as a long
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -3425,25 +2624,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all six elements.
-         * See {@link LongTuple#average()} for the rounding and overflow rules.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * t.average();   // returns OptionalDouble.of(3.5)
-         *
-         * LongTuple.LongTuple6 neg = LongTuple.of(-3L, -2L, -1L, 0L, 1L, 2L);
-         * neg.average();   // returns OptionalDouble.of(-0.5)
-         *
-         * LongTuple.LongTuple6 zeros = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L);
-         * zeros.average();   // returns OptionalDouble.of(0.0)
-         *
-         * LongTuple.LongTuple6 dup = LongTuple.of(7L, 7L, 7L, 7L, 7L, 7L);
-         * dup.average();   // returns OptionalDouble.of(7.0)
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L).average().getAsDouble();   // returns 3.5
          * }</pre>
          *
-         * @return the correctly rounded mean of the six values in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -3452,19 +2642,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this 6-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle values when the six elements are sorted,
-         * computed without intermediate {@code long} overflow and rounded once. Half-integer midpoints
-         * above {@code 2^52} and integer values above {@code 2^53} in magnitude may not be represented
-         * exactly in {@code double}; use {@link #lowerMedian()} when exact {@code long} selection is required.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L).median();   // 3.5
-         * LongTuple.of(6L, 1L, 4L, 2L, 5L, 3L).median();   // 3.5
+         * LongTuple.of(6L, 5L, 4L, 3L, 2L, 1L).median();   // returns 3.5
          * }</pre>
          *
-         * @return the statistical median of the six elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3473,15 +2659,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this 6-element tuple: the lower of the two middle values when the six elements are sorted.
+         * Returns the lower of the two middle elements in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L).lowerMedian();   // 3L
-         * LongTuple.of(6L, 1L, 4L, 2L, 5L, 3L).lowerMedian();   // 3L
+         * LongTuple.of(6L, 5L, 4L, 3L, 2L, 1L).lowerMedian();   // returns 3L
          * }</pre>
          *
-         * @return the lower-median long value when the six elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3494,26 +2679,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * LongTuple.LongTuple6 rev = t.reversed();
-         * // rev.toString() returns "(6, 5, 4, 3, 2, 1)"
-         *
-         * LongTuple.LongTuple6 neg = LongTuple.of(-6L, -5L, -4L, -3L, -2L, -1L);
-         * LongTuple.LongTuple6 revNeg = neg.reversed();
-         * // revNeg.toString() returns "(-1, -2, -3, -4, -5, -6)"
-         *
-         * // Reversing a uniform tuple yields the same values
-         * LongTuple.LongTuple6 dup = LongTuple.of(3L, 3L, 3L, 3L, 3L, 3L);
-         * LongTuple.LongTuple6 revDup = dup.reversed();
-         * // revDup.toString() returns "(3, 3, 3, 3, 3, 3)"
-         *
-         * // reversed() returns a new instance, original is unchanged
-         * LongTuple.LongTuple6 orig = LongTuple.of(10L, 20L, 30L, 40L, 50L, 60L);
-         * LongTuple.LongTuple6 reversed = orig.reversed();
-         * boolean notSame = orig != reversed; // true
+         * LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+         * assert tuple.reversed()._1 == tuple._6;
+         * assert tuple.reversed()._6 == tuple._1;
          * }</pre>
          *
-         * @return a new LongTuple.LongTuple6 with values (_6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_6, _5, _4, _3, _2, _1)}
          */
         @Override
         public LongTuple6 reversed() {
@@ -3521,27 +2692,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if any element equals the specified value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * boolean has4 = t.contains(4L);   // true
-         * boolean has9 = t.contains(9L);   // false
-         *
-         * // Negative values
-         * LongTuple.LongTuple6 neg = LongTuple.of(-6L, -5L, -4L, -3L, -2L, -1L);
-         * boolean hasNeg4 = neg.contains(-4L);   // true
-         * boolean hasZero = neg.contains(0L);    // false
-         *
-         * // Duplicate elements - found if any match
-         * LongTuple.LongTuple6 dup = LongTuple.of(7L, 7L, 7L, 7L, 7L, 7L);
-         * boolean hasSeven = dup.contains(7L);   // true
-         * boolean hasEight = dup.contains(8L);   // false
+         * LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+         * tuple.contains(1L);    // returns true
+         * tuple.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if value equals any of the six elements
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -3549,30 +2710,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(10L, 20L, 30L, 40L, 50L, 60L);
-         * long[] collected = new long[6];
-         * int[] idx = {0};
-         * t.forEach(v -> collected[idx[0]++] = v);
-         * // collected == [10, 20, 30, 40, 50, 60]
-         *
-         * // Accumulate sum over negative values
-         * LongTuple.LongTuple6 neg = LongTuple.of(-6L, -5L, -4L, -3L, -2L, -1L);
-         * java.util.concurrent.atomic.AtomicLong sum = new java.util.concurrent.atomic.AtomicLong();
-         * neg.forEach(sum::addAndGet);  // sum.get() == -21
-         *
-         * // Passing null throws IllegalArgumentException
-         * LongTuple.LongTuple6 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * // t2.forEach(null);   // throws IllegalArgumentException
+         * LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+         * LongList seen = new LongList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -3587,19 +2741,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a content-based hash code value for this tuple, consistent with {@link #equals(Object)}.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * LongTuple.LongTuple6 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * boolean sameHash = t1.hashCode() == t2.hashCode(); // true (equal tuples have same hash)
-         *
-         * LongTuple.LongTuple6 t3 = LongTuple.of(6L, 5L, 4L, 3L, 2L, 1L);
-         * boolean diffHash = t1.hashCode() != t3.hashCode(); // true (different element order)
+         * LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code based on all six elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3611,28 +2762,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Two tuples are equal if they are both LongTuple.LongTuple6 instances
-         * and all corresponding elements are equal.
+         * Tests whether {@code obj} is a {@code LongTuple6} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * LongTuple.LongTuple6 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * boolean eq = t1.equals(t2);   // true
-         *
-         * LongTuple.LongTuple6 t3 = LongTuple.of(6L, 5L, 4L, 3L, 2L, 1L);
-         * boolean neq = t1.equals(t3);   // false (different order)
-         *
-         * // Different arity - never equal
-         * LongTuple.LongTuple5 shorter = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-         * boolean diffArity = t1.equals(shorter);   // false
-         *
-         * boolean notNull = t1.equals(null);   // false
+         * LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+         * var copy = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+         * tuple.equals(copy);             // returns true
+         * tuple.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a LongTuple.LongTuple6 with equal elements, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3646,25 +2788,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
-         * The format is (_1, _2, _3, _4, _5, _6) where each element is displayed in order.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple6 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-         * String s = t.toString();   // "(1, 2, 3, 4, 5, 6)"
-         *
-         * LongTuple.LongTuple6 neg = LongTuple.of(-6L, -5L, -4L, -3L, -2L, -1L);
-         * String sNeg = neg.toString();   // "(-6, -5, -4, -3, -2, -1)"
-         *
-         * LongTuple.LongTuple6 zeros = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L);
-         * String sZero = zeros.toString();   // "(0, 0, 0, 0, 0, 0)"
-         *
-         * LongTuple.LongTuple6 mixed = LongTuple.of(Long.MIN_VALUE, -1L, 0L, 1L, 2L, Long.MAX_VALUE);
-         * String sMixed = mixed.toString();   // "(-9223372036854775808, -1, 0, 1, 2, 9223372036854775807)"
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L).toString();   // returns "(1, 2, 3, 4, 5, 6)"
          * }</pre>
          *
-         * @return a string representation in the format "(_1, _2, _3, _4, _5, _6)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3690,47 +2821,46 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <pre>{@code
      * LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-     * long sum = tuple.sum();  // 28
-     * long median = tuple.lowerMedian();  // 4
-     * LongTuple.LongTuple7 reversed = tuple.reversed();  // (7, 6, 5, 4, 3, 2, 1)
+     * assert tuple._1 == 1L;
+     * assert tuple.reversed()._1 == tuple._7;
      * }</pre>
      *
      * @see LongTuple#of(long, long, long, long, long, long, long)
      */
     public static final class LongTuple7 extends LongTuple<LongTuple7> {
 
-        /** The first long value in this tuple. */
+        /** The first {@code long} value in this tuple. */
         public final long _1;
-        /** The second long value in this tuple. */
+        /** The second {@code long} value in this tuple. */
         public final long _2;
-        /** The third long value in this tuple. */
+        /** The third {@code long} value in this tuple. */
         public final long _3;
-        /** The fourth long value in this tuple. */
+        /** The fourth {@code long} value in this tuple. */
         public final long _4;
-        /** The fifth long value in this tuple. */
+        /** The fifth {@code long} value in this tuple. */
         public final long _5;
-        /** The sixth long value in this tuple. */
+        /** The sixth {@code long} value in this tuple. */
         public final long _6;
-        /** The seventh long value in this tuple. */
+        /** The seventh {@code long} value in this tuple. */
         public final long _7;
 
         /**
-         * Creates a tuple with all elements set to {@code 0}.
+         * Constructs a tuple with all elements set to {@code 0L}.
          */
         LongTuple7() {
             this(0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first long value
-         * @param _2 the second long value
-         * @param _3 the third long value
-         * @param _4 the fourth long value
-         * @param _5 the fifth long value
-         * @param _6 the sixth long value
-         * @param _7 the seventh long value
+         * @param _1 the first {@code long} value
+         * @param _2 the second {@code long} value
+         * @param _3 the third {@code long} value
+         * @param _4 the fourth {@code long} value
+         * @param _5 the fifth {@code long} value
+         * @param _6 the sixth {@code long} value
+         * @param _7 the seventh {@code long} value
          */
         LongTuple7(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7) {
             this._1 = _1;
@@ -3743,18 +2873,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 7.
+         * Returns the number of elements in this tuple, which is always {@code 7}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(10L, 20L, 30L, 40L, 50L, 60L, 70L);
-         * int n = t.arity();   // 7
-         *
-         * LongTuple.LongTuple7 neg = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L);
-         * int n2 = neg.arity();   // 7
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L).arity();   // returns 7
          * }</pre>
          *
-         * @return 7
+         * @return {@code 7}
          */
         @Override
         public int arity() {
@@ -3762,21 +2888,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value among the seven elements.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * t.min(); // returns 1
-         * LongTuple.LongTuple7 t2 = LongTuple.of(-3L, -2L, -1L, 0L, 1L, 2L, 3L);
-         * t2.min(); // returns -3
-         * LongTuple.LongTuple7 t3 = LongTuple.of(Long.MIN_VALUE, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.min(); // returns Long.MIN_VALUE
-         * LongTuple.LongTuple7 t4 = LongTuple.of(5L, 5L, 5L, 5L, 5L, 5L, 5L);
-         * t4.min(); // returns 5
+         * LongTuple.of(7L, 6L, 5L, 4L, 3L, 2L, 1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the smallest of _1, _2, _3, _4, _5, _6, and _7
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public long min() {
@@ -3784,21 +2904,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value among the seven elements.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * t.max(); // returns 7
-         * LongTuple.LongTuple7 t2 = LongTuple.of(-3L, -2L, -1L, 0L, 1L, 2L, 3L);
-         * t2.max(); // returns 3
-         * LongTuple.LongTuple7 t3 = LongTuple.of(Long.MAX_VALUE, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.max(); // returns Long.MAX_VALUE
-         * LongTuple.LongTuple7 t4 = LongTuple.of(-5L, -5L, -5L, -5L, -5L, -5L, -5L);
-         * t4.max(); // returns -5
+         * LongTuple.of(7L, 6L, 5L, 4L, 3L, 2L, 1L).max();   // returns 7L
          * }</pre>
          *
-         * @return the largest of _1, _2, _3, _4, _5, _6, and _7
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public long max() {
@@ -3806,22 +2920,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all seven elements.
-         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
+         * Returns the sum of the elements as a {@code long}.
+         * The result wraps on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * t.sum(); // returns 28
-         * LongTuple.LongTuple7 t2 = LongTuple.of(-3L, -2L, -1L, 0L, 1L, 2L, 3L);
-         * t2.sum(); // returns 0
-         * LongTuple.LongTuple7 t3 = LongTuple.of(Long.MAX_VALUE, 1L, 0L, 0L, 0L, 0L, 0L);
-         * t3.sum(); // returns Long.MIN_VALUE  (overflow wraps silently)
-         * LongTuple.LongTuple7 t4 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t4.sum(); // returns 0
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L).sum();   // returns 28L
          * }</pre>
          *
-         * @return _1 + _2 + _3 + _4 + _5 + _6 + _7 as a long
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -3829,22 +2937,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all seven elements.
-         * See {@link LongTuple#average()} for the rounding and overflow rules.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * t.average(); // returns OptionalDouble.of(4.0)
-         * LongTuple.LongTuple7 t2 = LongTuple.of(-3L, -2L, -1L, 0L, 1L, 2L, 3L);
-         * t2.average(); // returns OptionalDouble.of(0.0)
-         * LongTuple.LongTuple7 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 7L);
-         * t3.average(); // returns OptionalDouble.of(1.0)
-         * LongTuple.LongTuple7 t4 = LongTuple.of(-7L, -6L, -5L, -4L, -3L, -2L, -1L);
-         * t4.average(); // returns OptionalDouble.of(-4.0)
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L).average().getAsDouble();   // returns 4.0
          * }</pre>
          *
-         * @return the correctly rounded mean of the seven values in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -3853,18 +2955,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this 7-element tuple as a {@code double}:
-         * the middle value when the seven elements are sorted. Note that {@code long} values with
-         * magnitude above {@code 2^53} may lose precision when converted to {@code double}; use
-         * {@link #lowerMedian()} for the exact {@code long} value.
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L).median();   // 4.0
-         * LongTuple.of(7L, 1L, 5L, 2L, 6L, 3L, 4L).median();   // 4.0
+         * LongTuple.of(7L, 6L, 5L, 4L, 3L, 2L, 1L).median();   // returns 4.0
          * }</pre>
          *
-         * @return the statistical median of the seven elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -3873,15 +2972,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this 7-element tuple: the middle value when the seven elements are sorted.
+         * Returns the middle element in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L).lowerMedian();   // 4L
-         * LongTuple.of(7L, 1L, 5L, 2L, 6L, 3L, 4L).lowerMedian();   // 4L
+         * LongTuple.of(7L, 6L, 5L, 4L, 3L, 2L, 1L).lowerMedian();   // returns 4L
          * }</pre>
          *
-         * @return the lower-median long value when the seven elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -3894,16 +2992,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * t.reversed();           // returns (7, 6, 5, 4, 3, 2, 1)
-         * t.reversed().reversed(); // returns (1, 2, 3, 4, 5, 6, 7)  (round-trip)
-         * LongTuple.LongTuple7 t2 = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L);
-         * t2.reversed(); // returns (-7, -6, -5, -4, -3, -2, -1)
-         * LongTuple.LongTuple7 t3 = LongTuple.of(5L, 5L, 5L, 5L, 5L, 5L, 5L);
-         * t3.reversed().equals(t3); // returns true  (all-duplicate tuple)
+         * LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+         * assert tuple.reversed()._1 == tuple._7;
+         * assert tuple.reversed()._7 == tuple._1;
          * }</pre>
          *
-         * @return a new LongTuple.LongTuple7 with values (_7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public LongTuple7 reversed() {
@@ -3911,19 +3005,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if any element equals the specified value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * t.contains(4L); // returns true
-         * t.contains(7L); // returns true  (boundary: last element)
-         * t.contains(0L); // returns false
-         * t.contains(8L); // returns false
+         * LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+         * tuple.contains(1L);    // returns true
+         * tuple.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if value equals any of the seven elements
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -3931,24 +3023,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(10L, 20L, 30L, 40L, 50L, 60L, 70L);
-         * long[] sum = {0};
-         * t.forEach(v -> sum[0] += v);
-         * assert sum[0] == 280;
-         * long[] count = {0};
-         * t.forEach(v -> count[0]++);   // counts each element
-         * assert count[0] == 7;
-         * // t.forEach(null); // throws IllegalArgumentException
+         * LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+         * LongList seen = new LongList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -3964,18 +3055,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a content-based hash code value for this tuple, consistent with {@link #equals(Object)}.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * LongTuple.LongTuple7 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * assert t1.hashCode() == t2.hashCode(); // passes (equal tuples have equal hash codes)
-         * LongTuple.LongTuple7 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * assert t3.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // passes
+         * LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code based on all seven elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3988,23 +3077,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Two tuples are equal if they are both LongTuple.LongTuple7 instances
-         * and all corresponding elements are equal.
+         * Tests whether {@code obj} is a {@code LongTuple7} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * LongTuple.LongTuple7 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * t1.equals(t2); // returns true
-         * t1.equals(t1); // returns true  (reflexive)
-         * LongTuple.LongTuple7 t3 = LongTuple.of(7L, 6L, 5L, 4L, 3L, 2L, 1L);
-         * t1.equals(t3);   // returns false  (different element order)
-         * t1.equals(null); // returns false
+         * LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+         * var copy = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+         * tuple.equals(copy);             // returns true
+         * tuple.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a LongTuple.LongTuple7 with equal elements, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4018,22 +3103,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
-         * The format is (_1, _2, _3, _4, _5, _6, _7) where each element is displayed in order.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple7 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-         * t.toString(); // returns "(1, 2, 3, 4, 5, 6, 7)"
-         * LongTuple.LongTuple7 t2 = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L);
-         * t2.toString(); // returns "(-1, -2, -3, -4, -5, -6, -7)"
-         * LongTuple.LongTuple7 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.toString(); // returns "(0, 0, 0, 0, 0, 0, 0)"
-         * LongTuple.LongTuple7 t4 = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, 0L, 0L, 0L, 0L);
-         * t4.toString(); // returns "(-9223372036854775808, 9223372036854775807, 0, 0, 0, 0, 0)"
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L).toString();   // returns "(1, 2, 3, 4, 5, 6, 7)"
          * }</pre>
          *
-         * @return a string representation in the format "(_1, _2, _3, _4, _5, _6, _7)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -4059,9 +3136,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <pre>{@code
      * LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-     * long sum = tuple.sum();  // 36
-     * tuple.average();  // OptionalDouble.of(4.5)
-     * boolean contains5 = tuple.contains(5L);  // true
+     * assert tuple._1 == 1L;
+     * assert tuple.reversed()._1 == tuple._8;
      * }</pre>
      *
      * @see LongTuple#of(long, long, long, long, long, long, long, long)
@@ -4070,41 +3146,41 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     @Deprecated
     public static final class LongTuple8 extends LongTuple<LongTuple8> {
 
-        /** The first long value in this tuple. */
+        /** The first {@code long} value in this tuple. */
         public final long _1;
-        /** The second long value in this tuple. */
+        /** The second {@code long} value in this tuple. */
         public final long _2;
-        /** The third long value in this tuple. */
+        /** The third {@code long} value in this tuple. */
         public final long _3;
-        /** The fourth long value in this tuple. */
+        /** The fourth {@code long} value in this tuple. */
         public final long _4;
-        /** The fifth long value in this tuple. */
+        /** The fifth {@code long} value in this tuple. */
         public final long _5;
-        /** The sixth long value in this tuple. */
+        /** The sixth {@code long} value in this tuple. */
         public final long _6;
-        /** The seventh long value in this tuple. */
+        /** The seventh {@code long} value in this tuple. */
         public final long _7;
-        /** The eighth long value in this tuple. */
+        /** The eighth {@code long} value in this tuple. */
         public final long _8;
 
         /**
-         * Creates a tuple with all elements set to {@code 0}.
+         * Constructs a tuple with all elements set to {@code 0L}.
          */
         LongTuple8() {
             this(0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first long value
-         * @param _2 the second long value
-         * @param _3 the third long value
-         * @param _4 the fourth long value
-         * @param _5 the fifth long value
-         * @param _6 the sixth long value
-         * @param _7 the seventh long value
-         * @param _8 the eighth long value
+         * @param _1 the first {@code long} value
+         * @param _2 the second {@code long} value
+         * @param _3 the third {@code long} value
+         * @param _4 the fourth {@code long} value
+         * @param _5 the fifth {@code long} value
+         * @param _6 the sixth {@code long} value
+         * @param _7 the seventh {@code long} value
+         * @param _8 the eighth {@code long} value
          */
         LongTuple8(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8) {
             this._1 = _1;
@@ -4118,19 +3194,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 8.
+         * Returns the number of elements in this tuple, which is always {@code 8}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t.arity(); // returns 8
-         * LongTuple.LongTuple8 t2 = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L, -8L);
-         * t2.arity(); // returns 8
-         * LongTuple.LongTuple8 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.arity(); // returns 8
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).arity();   // returns 8
          * }</pre>
          *
-         * @return 8
+         * @return {@code 8}
          */
         @Override
         public int arity() {
@@ -4138,21 +3209,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value among the eight elements.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t.min(); // returns 1
-         * LongTuple.LongTuple8 t2 = LongTuple.of(-4L, -3L, -2L, -1L, 1L, 2L, 3L, 4L);
-         * t2.min(); // returns -4
-         * LongTuple.LongTuple8 t3 = LongTuple.of(Long.MIN_VALUE, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.min(); // returns Long.MIN_VALUE
-         * LongTuple.LongTuple8 t4 = LongTuple.of(3L, 3L, 3L, 3L, 3L, 3L, 3L, 3L);
-         * t4.min(); // returns 3
+         * LongTuple.of(8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the smallest of _1, _2, _3, _4, _5, _6, _7, and _8
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public long min() {
@@ -4160,21 +3225,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value among the eight elements.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t.max(); // returns 8
-         * LongTuple.LongTuple8 t2 = LongTuple.of(-4L, -3L, -2L, -1L, 1L, 2L, 3L, 4L);
-         * t2.max(); // returns 4
-         * LongTuple.LongTuple8 t3 = LongTuple.of(Long.MAX_VALUE, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.max(); // returns Long.MAX_VALUE
-         * LongTuple.LongTuple8 t4 = LongTuple.of(-3L, -3L, -3L, -3L, -3L, -3L, -3L, -3L);
-         * t4.max(); // returns -3
+         * LongTuple.of(8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L).max();   // returns 8L
          * }</pre>
          *
-         * @return the largest of _1, _2, _3, _4, _5, _6, _7, and _8
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public long max() {
@@ -4182,22 +3241,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all eight elements.
-         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
+         * Returns the sum of the elements as a {@code long}.
+         * The result wraps on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t.sum(); // returns 36
-         * LongTuple.LongTuple8 t2 = LongTuple.of(-4L, -3L, -2L, -1L, 1L, 2L, 3L, 4L);
-         * t2.sum(); // returns 0
-         * LongTuple.LongTuple8 t3 = LongTuple.of(Long.MAX_VALUE, 1L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.sum(); // returns Long.MIN_VALUE  (overflow wraps silently)
-         * LongTuple.LongTuple8 t4 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t4.sum(); // returns 0
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).sum();   // returns 36L
          * }</pre>
          *
-         * @return _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 as a long
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -4205,22 +3258,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all eight elements.
-         * See {@link LongTuple#average()} for the rounding and overflow rules.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t.average(); // returns OptionalDouble.of(4.5)
-         * LongTuple.LongTuple8 t2 = LongTuple.of(-4L, -3L, -2L, -1L, 1L, 2L, 3L, 4L);
-         * t2.average(); // returns OptionalDouble.of(0.0)
-         * LongTuple.LongTuple8 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 8L);
-         * t3.average(); // returns OptionalDouble.of(1.0)
-         * LongTuple.LongTuple8 t4 = LongTuple.of(-8L, -7L, -6L, -5L, -4L, -3L, -2L, -1L);
-         * t4.average(); // returns OptionalDouble.of(-4.5)
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).average().getAsDouble();   // returns 4.5
          * }</pre>
          *
-         * @return the correctly rounded mean of the eight values in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -4229,19 +3276,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this 8-element tuple as a {@code double}:
-         * the arithmetic mean of the two middle values when the eight elements are sorted,
-         * computed without intermediate {@code long} overflow and rounded once. Half-integer midpoints
-         * above {@code 2^52} and integer values above {@code 2^53} in magnitude may not be represented
-         * exactly in {@code double}; use {@link #lowerMedian()} when exact {@code long} selection is required.
+         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).median();   // 4.5
-         * LongTuple.of(8L, 1L, 6L, 2L, 7L, 3L, 5L, 4L).median();   // 4.5
+         * LongTuple.of(8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L).median();   // returns 4.5
          * }</pre>
          *
-         * @return the statistical median of the eight elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4250,15 +3293,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this 8-element tuple: the lower of the two middle values when the eight elements are sorted.
+         * Returns the lower of the two middle elements in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).lowerMedian();   // 4L
-         * LongTuple.of(8L, 1L, 6L, 2L, 7L, 3L, 5L, 4L).lowerMedian();   // 4L
+         * LongTuple.of(8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L).lowerMedian();   // returns 4L
          * }</pre>
          *
-         * @return the lower-median long value when the eight elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4271,16 +3313,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t.reversed();           // returns (8, 7, 6, 5, 4, 3, 2, 1)
-         * t.reversed().reversed(); // returns (1, 2, 3, 4, 5, 6, 7, 8)  (round-trip)
-         * LongTuple.LongTuple8 t2 = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L, -8L);
-         * t2.reversed(); // returns (-8, -7, -6, -5, -4, -3, -2, -1)
-         * LongTuple.LongTuple8 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.reversed().equals(t3); // returns true  (all-zero tuple)
+         * LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+         * assert tuple.reversed()._1 == tuple._8;
+         * assert tuple.reversed()._8 == tuple._1;
          * }</pre>
          *
-         * @return a new LongTuple.LongTuple8 with values (_8, _7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public LongTuple8 reversed() {
@@ -4288,19 +3326,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if any element equals the specified value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t.contains(1L); // returns true  (boundary: first element)
-         * t.contains(8L); // returns true  (boundary: last element)
-         * t.contains(0L); // returns false
-         * t.contains(9L); // returns false
+         * LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+         * tuple.contains(1L);    // returns true
+         * tuple.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if value equals any of the eight elements
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -4308,24 +3344,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * long[] sum = {0};
-         * t.forEach(v -> sum[0] += v);
-         * assert sum[0] == 36;
-         * long[] count = {0};
-         * t.forEach(v -> count[0]++);   // counts each element
-         * assert count[0] == 8;
-         * // t.forEach(null); // throws IllegalArgumentException
+         * LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+         * LongList seen = new LongList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -4342,18 +3377,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a content-based hash code value for this tuple, consistent with {@link #equals(Object)}.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * LongTuple.LongTuple8 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * assert t1.hashCode() == t2.hashCode(); // passes (equal tuples have equal hash codes)
-         * LongTuple.LongTuple8 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * assert t3.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // passes
+         * LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code based on all eight elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -4367,23 +3400,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Two tuples are equal if they are both LongTuple.LongTuple8 instances
-         * and all corresponding elements are equal.
+         * Tests whether {@code obj} is a {@code LongTuple8} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * LongTuple.LongTuple8 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t1.equals(t2); // returns true
-         * t1.equals(t1); // returns true  (reflexive)
-         * LongTuple.LongTuple8 t3 = LongTuple.of(8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L);
-         * t1.equals(t3);   // returns false  (different element order)
-         * t1.equals(null); // returns false
+         * LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+         * var copy = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+         * tuple.equals(copy);             // returns true
+         * tuple.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a LongTuple.LongTuple8 with equal elements, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4398,22 +3427,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
-         * The format is (_1, _2, _3, _4, _5, _6, _7, _8) where each element is displayed in order.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple8 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-         * t.toString(); // returns "(1, 2, 3, 4, 5, 6, 7, 8)"
-         * LongTuple.LongTuple8 t2 = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L, -8L);
-         * t2.toString(); // returns "(-1, -2, -3, -4, -5, -6, -7, -8)"
-         * LongTuple.LongTuple8 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.toString(); // returns "(0, 0, 0, 0, 0, 0, 0, 0)"
-         * LongTuple.LongTuple8 t4 = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t4.toString(); // returns "(-9223372036854775808, 9223372036854775807, 0, 0, 0, 0, 0, 0)"
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).toString();   // returns "(1, 2, 3, 4, 5, 6, 7, 8)"
          * }</pre>
          *
-         * @return a string representation in the format "(_1, _2, _3, _4, _5, _6, _7, _8)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -4439,9 +3460,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <pre>{@code
      * LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-     * long sum = tuple.sum();  // 45
-     * long median = tuple.lowerMedian();  // 5
-     * tuple.average();  // OptionalDouble.of(5.0)
+     * assert tuple._1 == 1L;
+     * assert tuple.reversed()._1 == tuple._9;
      * }</pre>
      *
      * @see LongTuple#of(long, long, long, long, long, long, long, long, long)
@@ -4450,44 +3470,44 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     @Deprecated
     public static final class LongTuple9 extends LongTuple<LongTuple9> {
 
-        /** The first long value in this tuple. */
+        /** The first {@code long} value in this tuple. */
         public final long _1;
-        /** The second long value in this tuple. */
+        /** The second {@code long} value in this tuple. */
         public final long _2;
-        /** The third long value in this tuple. */
+        /** The third {@code long} value in this tuple. */
         public final long _3;
-        /** The fourth long value in this tuple. */
+        /** The fourth {@code long} value in this tuple. */
         public final long _4;
-        /** The fifth long value in this tuple. */
+        /** The fifth {@code long} value in this tuple. */
         public final long _5;
-        /** The sixth long value in this tuple. */
+        /** The sixth {@code long} value in this tuple. */
         public final long _6;
-        /** The seventh long value in this tuple. */
+        /** The seventh {@code long} value in this tuple. */
         public final long _7;
-        /** The eighth long value in this tuple. */
+        /** The eighth {@code long} value in this tuple. */
         public final long _8;
-        /** The ninth long value in this tuple. */
+        /** The ninth {@code long} value in this tuple. */
         public final long _9;
 
         /**
-         * Creates a tuple with all elements set to {@code 0}.
+         * Constructs a tuple with all elements set to {@code 0L}.
          */
         LongTuple9() {
             this(0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         /**
-         * Creates a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first long value
-         * @param _2 the second long value
-         * @param _3 the third long value
-         * @param _4 the fourth long value
-         * @param _5 the fifth long value
-         * @param _6 the sixth long value
-         * @param _7 the seventh long value
-         * @param _8 the eighth long value
-         * @param _9 the ninth long value
+         * @param _1 the first {@code long} value
+         * @param _2 the second {@code long} value
+         * @param _3 the third {@code long} value
+         * @param _4 the fourth {@code long} value
+         * @param _5 the fifth {@code long} value
+         * @param _6 the sixth {@code long} value
+         * @param _7 the seventh {@code long} value
+         * @param _8 the eighth {@code long} value
+         * @param _9 the ninth {@code long} value
          */
         LongTuple9(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8, final long _9) {
             this._1 = _1;
@@ -4502,19 +3522,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 9.
+         * Returns the number of elements in this tuple, which is always {@code 9}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t.arity(); // returns 9
-         * LongTuple.LongTuple9 t2 = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L, -8L, -9L);
-         * t2.arity(); // returns 9
-         * LongTuple.LongTuple9 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.arity(); // returns 9
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L).arity();   // returns 9
          * }</pre>
          *
-         * @return 9
+         * @return {@code 9}
          */
         @Override
         public int arity() {
@@ -4522,21 +3537,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the minimum value among the nine elements.
+         * Returns the smallest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t.min(); // returns 1
-         * LongTuple.LongTuple9 t2 = LongTuple.of(-4L, -3L, -2L, -1L, 0L, 1L, 2L, 3L, 4L);
-         * t2.min(); // returns -4
-         * LongTuple.LongTuple9 t3 = LongTuple.of(Long.MIN_VALUE, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.min(); // returns Long.MIN_VALUE
-         * LongTuple.LongTuple9 t4 = LongTuple.of(2L, 2L, 2L, 2L, 2L, 2L, 2L, 2L, 2L);
-         * t4.min(); // returns 2
+         * LongTuple.of(9L, 8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L).min();   // returns 1L
          * }</pre>
          *
-         * @return the smallest of _1, _2, _3, _4, _5, _6, _7, _8, and _9
+         * @return the smallest element
+         * @see #max()
          */
         @Override
         public long min() {
@@ -4544,21 +3553,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the maximum value among the nine elements.
+         * Returns the largest element in this tuple.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t.max(); // returns 9
-         * LongTuple.LongTuple9 t2 = LongTuple.of(-4L, -3L, -2L, -1L, 0L, 1L, 2L, 3L, 4L);
-         * t2.max(); // returns 4
-         * LongTuple.LongTuple9 t3 = LongTuple.of(Long.MAX_VALUE, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.max(); // returns Long.MAX_VALUE
-         * LongTuple.LongTuple9 t4 = LongTuple.of(-2L, -2L, -2L, -2L, -2L, -2L, -2L, -2L, -2L);
-         * t4.max(); // returns -2
+         * LongTuple.of(9L, 8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L).max();   // returns 9L
          * }</pre>
          *
-         * @return the largest of _1, _2, _3, _4, _5, _6, _7, _8, and _9
+         * @return the largest element
+         * @see #min()
          */
         @Override
         public long max() {
@@ -4566,22 +3569,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the sum of all nine elements.
-         * Addition uses standard 64-bit two's-complement arithmetic and wraps silently on overflow.
+         * Returns the sum of the elements as a {@code long}.
+         * The result wraps on overflow.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t.sum(); // returns 45
-         * LongTuple.LongTuple9 t2 = LongTuple.of(-4L, -3L, -2L, -1L, 0L, 1L, 2L, 3L, 4L);
-         * t2.sum(); // returns 0
-         * LongTuple.LongTuple9 t3 = LongTuple.of(Long.MAX_VALUE, 1L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.sum(); // returns Long.MIN_VALUE  (overflow wraps silently)
-         * LongTuple.LongTuple9 t4 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t4.sum(); // returns 0
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L).sum();   // returns 45L
          * }</pre>
          *
-         * @return _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9 as a long
+         * @return the sum of the elements
+         * @see #average()
          */
         @Override
         public long sum() {
@@ -4589,22 +3586,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the average of all nine elements.
-         * See {@link LongTuple#average()} for the rounding and overflow rules.
+         * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
+         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t.average(); // returns OptionalDouble.of(5.0)
-         * LongTuple.LongTuple9 t2 = LongTuple.of(-4L, -3L, -2L, -1L, 0L, 1L, 2L, 3L, 4L);
-         * t2.average(); // returns OptionalDouble.of(0.0)
-         * LongTuple.LongTuple9 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 9L);
-         * t3.average(); // returns OptionalDouble.of(1.0)
-         * LongTuple.LongTuple9 t4 = LongTuple.of(-9L, -8L, -7L, -6L, -5L, -4L, -3L, -2L, -1L);
-         * t4.average(); // returns OptionalDouble.of(-5.0)
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L).average().getAsDouble();   // returns 5.0
          * }</pre>
          *
-         * @return the correctly rounded mean of the nine values in an {@code OptionalDouble}
+         * @return an {@link OptionalDouble} containing the arithmetic mean
+         * @see #sum()
          */
         @Override
         public OptionalDouble average() {
@@ -4613,18 +3604,15 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the statistical median of this 9-element tuple as a {@code double}:
-         * the middle value when the nine elements are sorted. Note that {@code long} values with
-         * magnitude above {@code 2^53} may lose precision when converted to {@code double}; use
-         * {@link #lowerMedian()} for the exact {@code long} value.
+         * Returns the middle element in sorted order, converted to {@code double}.
+         * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L).median();   // 5.0
-         * LongTuple.of(9L, 1L, 7L, 2L, 8L, 3L, 6L, 4L, 5L).median();   // 5.0
+         * LongTuple.of(9L, 8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L).median();   // returns 5.0
          * }</pre>
          *
-         * @return the statistical median of the nine elements as a {@code double}
+         * @return the statistical median
          * @see #lowerMedian()
          */
         @Override
@@ -4633,15 +3621,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower median of this 9-element tuple: the middle value when the nine elements are sorted.
+         * Returns the middle element in sorted order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L).lowerMedian();   // 5L
-         * LongTuple.of(9L, 1L, 7L, 2L, 8L, 3L, 6L, 4L, 5L).lowerMedian();   // 5L
+         * LongTuple.of(9L, 8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L).lowerMedian();   // returns 5L
          * }</pre>
          *
-         * @return the lower-median long value when the nine elements are sorted
+         * @return the lower median
          * @see #median()
          */
         @Override
@@ -4654,16 +3641,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t.reversed();           // returns (9, 8, 7, 6, 5, 4, 3, 2, 1)
-         * t.reversed().reversed(); // returns (1, 2, 3, 4, 5, 6, 7, 8, 9)  (round-trip)
-         * LongTuple.LongTuple9 t2 = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L, -8L, -9L);
-         * t2.reversed(); // returns (-9, -8, -7, -6, -5, -4, -3, -2, -1)
-         * LongTuple.LongTuple9 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.reversed().equals(t3); // returns true  (all-zero tuple)
+         * LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+         * assert tuple.reversed()._1 == tuple._9;
+         * assert tuple.reversed()._9 == tuple._1;
          * }</pre>
          *
-         * @return a new LongTuple.LongTuple9 with values (_9, _8, _7, _6, _5, _4, _3, _2, _1)
+         * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public LongTuple9 reversed() {
@@ -4671,19 +3654,17 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Checks if any element equals the specified value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t.contains(1L);  // returns true  (boundary: first element)
-         * t.contains(9L);  // returns true  (boundary: last element)
-         * t.contains(0L);  // returns false
-         * t.contains(10L); // returns false
+         * LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+         * tuple.contains(1L);    // returns true
+         * tuple.contains(10L);   // returns false
          * }</pre>
          *
-         * @param value the long value to search for
-         * @return {@code true} if value equals any of the nine elements
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -4691,24 +3672,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Performs the given action for each element in order.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * long[] sum = {0};
-         * t.forEach(v -> sum[0] += v);
-         * assert sum[0] == 45;
-         * long[] count = {0};
-         * t.forEach(v -> count[0]++);   // counts each element
-         * assert count[0] == 9;
-         * // t.forEach(null); // throws IllegalArgumentException
+         * LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+         * LongList seen = new LongList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing an element of this tuple
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -4726,18 +3706,16 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a content-based hash code value for this tuple, consistent with {@link #equals(Object)}.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * LongTuple.LongTuple9 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * assert t1.hashCode() == t2.hashCode(); // passes (equal tuples have equal hash codes)
-         * LongTuple.LongTuple9 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * assert t3.hashCode() == LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L).hashCode(); // passes
+         * LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code based on all nine elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -4752,23 +3730,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Compares this tuple to another object for equality.
-         * Two tuples are equal if they are both LongTuple.LongTuple9 instances
-         * and all corresponding elements are equal.
+         * Tests whether {@code obj} is a {@code LongTuple9} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * LongTuple.LongTuple9 t2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t1.equals(t2); // returns true
-         * t1.equals(t1); // returns true  (reflexive)
-         * LongTuple.LongTuple9 t3 = LongTuple.of(9L, 8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L);
-         * t1.equals(t3);   // returns false  (different element order)
-         * t1.equals(null); // returns false
+         * LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+         * var copy = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+         * tuple.equals(copy);             // returns true
+         * tuple.equals(LongTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to compare with
-         * @return {@code true} if obj is a LongTuple.LongTuple9 with equal elements, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -4783,22 +3757,14 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a string representation of this tuple.
-         * The format is (_1, _2, _3, _4, _5, _6, _7, _8, _9) where each element is displayed in order.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * LongTuple.LongTuple9 t = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-         * t.toString(); // returns "(1, 2, 3, 4, 5, 6, 7, 8, 9)"
-         * LongTuple.LongTuple9 t2 = LongTuple.of(-1L, -2L, -3L, -4L, -5L, -6L, -7L, -8L, -9L);
-         * t2.toString(); // returns "(-1, -2, -3, -4, -5, -6, -7, -8, -9)"
-         * LongTuple.LongTuple9 t3 = LongTuple.of(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t3.toString(); // returns "(0, 0, 0, 0, 0, 0, 0, 0, 0)"
-         * LongTuple.LongTuple9 t4 = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-         * t4.toString(); // returns "(-9223372036854775808, 9223372036854775807, 0, 0, 0, 0, 0, 0, 0)"
+         * LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L).toString();   // returns "(1, 2, 3, 4, 5, 6, 7, 8, 9)"
          * }</pre>
          *
-         * @return a string representation in the format "(_1, _2, _3, _4, _5, _6, _7, _8, _9)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {

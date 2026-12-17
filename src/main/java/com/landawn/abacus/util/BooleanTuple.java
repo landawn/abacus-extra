@@ -52,10 +52,10 @@ import com.landawn.abacus.util.stream.Stream;
  * {@link #toArray()} and {@link #toList()} return independent copies.</p>
  *
  * <p>{@link #accept(Throwables.Consumer) accept}, {@link #map(Throwables.Function) map}, and
- * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback.
- * {@link BooleanTuple2} and {@link BooleanTuple3} also offer overloads that pass the values as
- * separate primitive arguments. Even an empty tuple is a value, so {@link #toOptional()}
- * always returns a present optional.</p>
+ * {@link #filter(Throwables.Predicate) filter} pass the whole tuple to the callback exactly once,
+ * even when the tuple is empty. {@link BooleanTuple2} and {@link BooleanTuple3} also offer overloads
+ * that pass the values as separate primitive arguments. {@link #toOptional()} always returns
+ * a present optional, including for an empty tuple.</p>
  *
  * <h2>Boolean values</h2>
  * <p>Boolean tuples have no numeric aggregates. Use {@link #contains(boolean) contains(true)}
@@ -65,7 +65,8 @@ import com.landawn.abacus.util.stream.Stream;
  * <p>For the {@link BooleanTuple0 empty tuple}, {@code contains} returns {@code false} for
  * either argument and the stream is empty.</p>
  *
- * @param <TP> the concrete tuple type returned by {@link #reversed()} and passed to whole-tuple callbacks
+ * @param <TP> the concrete tuple type returned by {@link #reversed()}, wrapped by {@link #filter(Throwables.Predicate)}
+ *        and {@link #toOptional()}, and passed to whole-tuple callbacks
  * @see PrimitiveTuple
  * @see ByteTuple
  * @see CharTuple
@@ -81,9 +82,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         BooleanTuple3, BooleanTuple4, BooleanTuple5, BooleanTuple6, BooleanTuple7, BooleanTuple8, BooleanTuple9 {
 
     /**
-     * Package-private constructor for the nested arity-specific subclasses permitted by this sealed hierarchy.
-     * This constructor is not intended for direct use. Use the static factory methods
-     * such as {@link #of(boolean)}, {@link #of(boolean, boolean)}, etc., to create tuple instances.
+     * Initializes the base class of the nested {@code boolean} tuple types.
      */
     BooleanTuple() {
     }
@@ -97,229 +96,150 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * empty.arity();   // returns 0
      * }</pre>
      *
-     * @return the immutable tuple of arity zero
+     * @return the shared tuple of arity zero
      */
     public static BooleanTuple0 of() {
         return BooleanTuple0.EMPTY;
     }
 
     /**
-     * Returns a cached {@code BooleanTuple.BooleanTuple1} containing a single boolean value.
+     * Returns a cached {@link BooleanTuple1} containing one {@code boolean} value.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple1 t = BooleanTuple.of(true);
-     * boolean value = t._1;                // true
-     * int arity = t.arity();               // 1
-     *
-     * BooleanTuple.BooleanTuple1 f = BooleanTuple.of(false);
-     * boolean fVal = f._1;                 // false
-     * String s = f.toString();             // "(false)"
-     *
-     * boolean hasTrue = t.contains(true);   // true
-     * boolean hasFalse = t.contains(false); // false
-     *
-     * BooleanTuple.BooleanTuple1 rev = t.reversed();
-     * boolean revVal = rev._1;             // true (single-element reverse unchanged)
+     * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(true);
+     * assert single._1 == true;
+     * assert single == BooleanTuple.of(true);
      * }</pre>
      *
-     * @param _1 the boolean value to store in the tuple
-     * @return a cached {@code BooleanTuple.BooleanTuple1} containing the specified value
+     * @param _1 the first {@code boolean} value
+     * @return a cached tuple containing the specified value
      */
     public static BooleanTuple1 of(final boolean _1) {
         return _1 ? BooleanTuple1.TRUE : BooleanTuple1.FALSE;
     }
 
     /**
-     * Returns a cached {@code BooleanTuple.BooleanTuple2} containing two boolean values.
+     * Returns a cached {@link BooleanTuple2} containing two {@code boolean} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple2 t = BooleanTuple.of(true, false);
-     * boolean first = t._1;                // true
-     * boolean second = t._2;               // false
-     * String s = t.toString();             // "(true, false)"
-     *
-     * BooleanTuple.BooleanTuple2 allFalse = BooleanTuple.of(false, false);
-     * boolean hasFalse = allFalse.contains(false); // true
-     * boolean hasTrue = allFalse.contains(true);   // false
-     *
-     * BooleanTuple.BooleanTuple2 allTrue = BooleanTuple.of(true, true);
-     * BooleanTuple.BooleanTuple2 rev = allTrue.reversed();
-     * String revStr = rev.toString();      // "(true, true)"
-     *
-     * BooleanTuple.BooleanTuple2 mixed = BooleanTuple.of(true, false);
-     * BooleanTuple.BooleanTuple2 mixedRev = mixed.reversed();
-     * String mixedRevStr = mixedRev.toString(); // "(false, true)"
+     * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+     * assert pair._1 == true;
+     * assert pair._2 == false;
+     * assert pair == BooleanTuple.of(true, false);
      * }</pre>
      *
-     * @param _1 the first boolean value
-     * @param _2 the second boolean value
-     * @return a cached {@code BooleanTuple.BooleanTuple2} containing the specified values
+     * @param _1 the first {@code boolean} value
+     * @param _2 the second {@code boolean} value
+     * @return a cached tuple containing the specified values
      */
     public static BooleanTuple2 of(final boolean _1, final boolean _2) {
         return BooleanTuple2.CACHE[(_1 ? 2 : 0) | (_2 ? 1 : 0)];
     }
 
     /**
-     * Returns a cached {@code BooleanTuple.BooleanTuple3} containing three boolean values.
+     * Returns a cached {@link BooleanTuple3} containing three {@code boolean} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple3 t = BooleanTuple.of(true, false, true);
-     * boolean first = t._1;               // true
-     * boolean second = t._2;              // false
-     * boolean third = t._3;               // true
-     * String s = t.toString();            // "(true, false, true)"
-     *
-     * // all-false tuple
-     * BooleanTuple.BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
-     * boolean hasTrue = allFalse.contains(true);    // false
-     * boolean hasFalse = allFalse.contains(false);  // true
-     * String af = allFalse.toString();              // "(false, false, false)"
-     *
-     * // reverse
-     * BooleanTuple.BooleanTuple3 r = BooleanTuple.of(true, false, false);
-     * String revStr = r.reversed().toString(); // "(false, false, true)"
+     * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+     * assert triple._1 == true;
+     * assert triple._3 == true;
+     * assert triple == BooleanTuple.of(true, false, true);
      * }</pre>
      *
-     * @param _1 the first boolean value
-     * @param _2 the second boolean value
-     * @param _3 the third boolean value
-     * @return a cached {@code BooleanTuple.BooleanTuple3} containing the specified values
+     * @param _1 the first {@code boolean} value
+     * @param _2 the second {@code boolean} value
+     * @param _3 the third {@code boolean} value
+     * @return a cached tuple containing the specified values
      */
     public static BooleanTuple3 of(final boolean _1, final boolean _2, final boolean _3) {
         return BooleanTuple3.CACHE[(_1 ? 4 : 0) | (_2 ? 2 : 0) | (_3 ? 1 : 0)];
     }
 
     /**
-     * Returns a cached {@code BooleanTuple.BooleanTuple4} containing four boolean values.
+     * Returns a cached {@link BooleanTuple4} containing four {@code boolean} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple4 t = BooleanTuple.of(true, false, true, false);
-     * boolean first = t._1;                         // true
-     * boolean fourth = t._4;                        // false
-     * String s = t.toString();                      // "(true, false, true, false)"
-     * BooleanTuple.BooleanTuple4 rev = t.reversed(); // (false, true, false, true)
-     * String revStr = rev.toString();               // "(false, true, false, true)"
-     *
-     * // all-true tuple
-     * BooleanTuple.BooleanTuple4 allTrue = BooleanTuple.of(true, true, true, true);
-     * boolean hasFalse = allTrue.contains(false);  // false
-     * boolean[] a = allTrue.toArray();           // [true, true, true, true]
-     *
-     * // all-false tuple
-     * BooleanTuple.BooleanTuple4 allFalse = BooleanTuple.of(false, false, false, false);
-     * boolean hasTrue = allFalse.contains(true);    // false
+     * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
+     * assert tuple._1 == true;
+     * assert tuple._4 == false;
+     * assert tuple == BooleanTuple.of(true, false, true, false);
      * }</pre>
      *
-     * @param _1 the first boolean value
-     * @param _2 the second boolean value
-     * @param _3 the third boolean value
-     * @param _4 the fourth boolean value
-     * @return a cached {@code BooleanTuple.BooleanTuple4} containing the specified values
+     * @param _1 the first {@code boolean} value
+     * @param _2 the second {@code boolean} value
+     * @param _3 the third {@code boolean} value
+     * @param _4 the fourth {@code boolean} value
+     * @return a cached tuple containing the specified values
      */
     public static BooleanTuple4 of(final boolean _1, final boolean _2, final boolean _3, final boolean _4) {
         return BooleanTuple4.CACHE[(_1 ? 8 : 0) | (_2 ? 4 : 0) | (_3 ? 2 : 0) | (_4 ? 1 : 0)];
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple5 containing five boolean values.
+     * Creates a new {@link BooleanTuple5} containing five {@code boolean} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple5 t = BooleanTuple.of(true, false, true, false, true);
-     * boolean first = t._1;                      // true
-     * boolean fifth = t._5;                      // true
-     * boolean containsFalse = t.contains(false); // true
-     * String s = t.toString();                   // "(true, false, true, false, true)"
-     *
-     * // palindrome - reverse equals original
-     * BooleanTuple.BooleanTuple5 rev = t.reversed();
-     * String revStr = rev.toString();        // "(true, false, true, false, true)"
-     *
-     * // all-false
-     * BooleanTuple.BooleanTuple5 allFalse = BooleanTuple.of(false, false, false, false, false);
-     * boolean hasTrue = allFalse.contains(true);  // false
-     * int arity = allFalse.arity();               // 5
+     * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
+     * assert tuple._1 == true;
+     * assert tuple._5 == true;
      * }</pre>
      *
-     * @param _1 the first boolean value
-     * @param _2 the second boolean value
-     * @param _3 the third boolean value
-     * @param _4 the fourth boolean value
-     * @param _5 the fifth boolean value
-     * @return a new BooleanTuple.BooleanTuple5 containing the specified values
+     * @param _1 the first {@code boolean} value
+     * @param _2 the second {@code boolean} value
+     * @param _3 the third {@code boolean} value
+     * @param _4 the fourth {@code boolean} value
+     * @param _5 the fifth {@code boolean} value
+     * @return a new tuple containing the specified values
      */
     public static BooleanTuple5 of(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5) {
         return new BooleanTuple5(_1, _2, _3, _4, _5);
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple6 containing six boolean values.
+     * Creates a new {@link BooleanTuple6} containing six {@code boolean} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple6 t = BooleanTuple.of(true, false, true, false, true, false);
-     * boolean first = t._1;                  // true
-     * boolean sixth = t._6;                  // false
-     * String s = t.toString();               // "(true, false, true, false, true, false)"
-     * BooleanTuple.BooleanTuple6 rev = t.reversed();
-     * String revStr = rev.toString();        // "(false, true, false, true, false, true)"
-     *
-     * // all-true
-     * BooleanTuple.BooleanTuple6 allTrue = BooleanTuple.of(true, true, true, true, true, true);
-     * boolean hasFalse = allTrue.contains(false); // false
-     * int arity = allTrue.arity();                // 6
-     *
-     * // all-false
-     * BooleanTuple.BooleanTuple6 allFalse = BooleanTuple.of(false, false, false, false, false, false);
-     * boolean hasTrue = allFalse.contains(true);  // false
-     * boolean[] a = allFalse.toArray();         // [false, false, false, false, false, false]
+     * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
+     * assert tuple._1 == true;
+     * assert tuple._6 == false;
      * }</pre>
      *
-     * @param _1 the first boolean value
-     * @param _2 the second boolean value
-     * @param _3 the third boolean value
-     * @param _4 the fourth boolean value
-     * @param _5 the fifth boolean value
-     * @param _6 the sixth boolean value
-     * @return a new BooleanTuple.BooleanTuple6 containing the specified values
+     * @param _1 the first {@code boolean} value
+     * @param _2 the second {@code boolean} value
+     * @param _3 the third {@code boolean} value
+     * @param _4 the fourth {@code boolean} value
+     * @param _5 the fifth {@code boolean} value
+     * @param _6 the sixth {@code boolean} value
+     * @return a new tuple containing the specified values
      */
     public static BooleanTuple6 of(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6) {
         return new BooleanTuple6(_1, _2, _3, _4, _5, _6);
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple7 containing seven boolean values.
+     * Creates a new {@link BooleanTuple7} containing seven {@code boolean} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple7 t = BooleanTuple.of(true, false, true, false, true, false, true);
-     * boolean first = t._1;                    // true
-     * boolean seventh = t._7;                  // true
-     * boolean[] array = t.toArray();           // [true, false, true, false, true, false, true]
-     * int arity = t.arity();                   // 7
-     *
-     * // all-true
-     * BooleanTuple.BooleanTuple7 allTrue = BooleanTuple.of(true, true, true, true, true, true, true);
-     * boolean hasFalse = allTrue.contains(false); // false
-     *
-     * // all-false
-     * BooleanTuple.BooleanTuple7 allFalse = BooleanTuple.of(false, false, false, false, false, false, false);
-     * boolean hasTrue = allFalse.contains(true);  // false
-     * boolean[] falseArr = allFalse.toArray();    // [false, false, false, false, false, false, false]
+     * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
+     * assert tuple._1 == true;
+     * assert tuple._7 == true;
      * }</pre>
      *
-     * @param _1 the first boolean value
-     * @param _2 the second boolean value
-     * @param _3 the third boolean value
-     * @param _4 the fourth boolean value
-     * @param _5 the fifth boolean value
-     * @param _6 the sixth boolean value
-     * @param _7 the seventh boolean value
-     * @return a new BooleanTuple.BooleanTuple7 containing the specified values
+     * @param _1 the first {@code boolean} value
+     * @param _2 the second {@code boolean} value
+     * @param _3 the third {@code boolean} value
+     * @param _4 the fourth {@code boolean} value
+     * @param _5 the fifth {@code boolean} value
+     * @param _6 the sixth {@code boolean} value
+     * @param _7 the seventh {@code boolean} value
+     * @return a new tuple containing the specified values
      */
     public static BooleanTuple7 of(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6,
             final boolean _7) {
@@ -327,35 +247,24 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple8 containing eight boolean values.
+     * Creates a new {@link BooleanTuple8} containing eight {@code boolean} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple8 t = BooleanTuple.of(true, false, true, false, true, false, true, false);
-     * boolean first = t._1;                 // true
-     * boolean eighth = t._8;                // false
-     * int arity = t.arity();                // 8
-     * BooleanList list = t.toList();        // [true, false, true, false, true, false, true, false]
-     *
-     * // all-true
-     * BooleanTuple.BooleanTuple8 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true);
-     * boolean hasTrue = allTrue.contains(true);   // true
-     * boolean hasFalse = allTrue.contains(false); // false
-     *
-     * // all-false
-     * BooleanTuple.BooleanTuple8 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false);
-     * boolean[] a = allFalse.toArray();    // [false, false, false, false, false, false, false, false]
+     * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
+     * assert tuple._1 == true;
+     * assert tuple._8 == false;
      * }</pre>
      *
-     * @param _1 the first boolean value
-     * @param _2 the second boolean value
-     * @param _3 the third boolean value
-     * @param _4 the fourth boolean value
-     * @param _5 the fifth boolean value
-     * @param _6 the sixth boolean value
-     * @param _7 the seventh boolean value
-     * @param _8 the eighth boolean value
-     * @return a new BooleanTuple.BooleanTuple8 containing the specified values
+     * @param _1 the first {@code boolean} value
+     * @param _2 the second {@code boolean} value
+     * @param _3 the third {@code boolean} value
+     * @param _4 the fourth {@code boolean} value
+     * @param _5 the fifth {@code boolean} value
+     * @param _6 the sixth {@code boolean} value
+     * @param _7 the seventh {@code boolean} value
+     * @param _8 the eighth {@code boolean} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for eight {@code boolean} values.
      */
     @Deprecated
@@ -365,36 +274,25 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Creates a BooleanTuple.BooleanTuple9 containing nine boolean values.
+     * Creates a new {@link BooleanTuple9} containing nine {@code boolean} values in argument order.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple9 t = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-     * boolean first = t._1;                  // true
-     * boolean ninth = t._9;                  // true
-     * int arity = t.arity();                 // 9
-     * String s = t.toString();               // "(true, false, true, false, true, false, true, false, true)"
-     *
-     * // all-true (maximum arity)
-     * BooleanTuple.BooleanTuple9 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true, true);
-     * boolean hasTrue = allTrue.contains(true);   // true
-     * boolean hasFalse = allTrue.contains(false); // false
-     *
-     * // all-false
-     * BooleanTuple.BooleanTuple9 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false, false);
-     * boolean[] a = allFalse.toArray(); // [false, false, false, false, false, false, false, false, false]
+     * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
+     * assert tuple._1 == true;
+     * assert tuple._9 == true;
      * }</pre>
      *
-     * @param _1 the first boolean value
-     * @param _2 the second boolean value
-     * @param _3 the third boolean value
-     * @param _4 the fourth boolean value
-     * @param _5 the fifth boolean value
-     * @param _6 the sixth boolean value
-     * @param _7 the seventh boolean value
-     * @param _8 the eighth boolean value
-     * @param _9 the ninth boolean value
-     * @return a new BooleanTuple.BooleanTuple9 containing the specified values
+     * @param _1 the first {@code boolean} value
+     * @param _2 the second {@code boolean} value
+     * @param _3 the third {@code boolean} value
+     * @param _4 the fourth {@code boolean} value
+     * @param _5 the fifth {@code boolean} value
+     * @param _6 the sixth {@code boolean} value
+     * @param _7 the seventh {@code boolean} value
+     * @param _8 the eighth {@code boolean} value
+     * @param _9 the ninth {@code boolean} value
+     * @return a new tuple containing the specified values
      * @deprecated Prefer a record or class with named components for nine {@code boolean} values.
      */
     @Deprecated
@@ -405,8 +303,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
 
     /**
      * Copies up to nine values into a tuple whose arity is determined by the array length.
-     * A null or empty array yields the shared empty tuple. Later writes to the array do
-     * not change the tuple.
+     * A {@code null} or empty array yields the shared empty tuple. Subsequent changes to the
+     * array leave the tuple unchanged.
      *
      * <p>Because the arity depends on the array length at runtime, this method returns
      * {@code BooleanTuple<?>}. Use pattern matching to narrow the concrete subtype, or call an
@@ -423,7 +321,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * BooleanTuple.from(new boolean[10]);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param values the values in encounter order, or {@code null} for an empty tuple
+     * @param values the values in array order, or {@code null} for an empty tuple
      * @return the tuple of the corresponding arity
      * @throws IllegalArgumentException if the array has more than nine elements
      * @deprecated Prefer the {@code of(...)} overloads when the arity is known.
@@ -448,87 +346,52 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Returns a tuple of the same arity with its elements in reverse order.
+     * Returns a tuple of the same type and arity with the elements in reverse order.
      * Empty and single-element tuples return themselves. For two to four elements,
      * the result is the cached tuple for the reversed values. Larger tuples return a new instance.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
-     * BooleanTuple.BooleanTuple2 reversedPair = pair.reversed();
-     * String revStr = reversedPair.toString();          // "(false, true)"
-     *
-     * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-     * BooleanTuple.BooleanTuple3 reversed = tuple.reversed();
-     * String palStr = reversed.toString();              // "(true, false, true)" - palindrome
-     *
-     * // edge: empty tuple reverses to itself
-     * BooleanTuple<?> empty = BooleanTuple.of();
-     * String emptyRev = empty.reversed().toString();     // "()"
-     *
-     * // edge: single-element reverse has same value
-     * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(false);
-     * BooleanTuple.BooleanTuple1 singleRev = single.reversed();
-     * boolean revVal = singleRev._1;                   // false
+     * pair.reversed().equals(BooleanTuple.of(false, true));   // returns true
+     * pair.reversed().reversed().equals(pair);                // returns true
      * }</pre>
      *
-     * @return a tuple of the same arity with the elements in reverse order
+     * @return the reversed tuple
      */
     @Override
     public abstract TP reversed();
 
     /**
-     * Tests whether any element equals {@code value}. An empty tuple returns {@code false}
-     * for either argument. Use {@code !contains(false)} to check whether all elements are true,
-     * including the case where there are no elements.
+     * Tests whether any element equals {@code value}. An empty tuple returns {@code false}.
+     * Use {@code !contains(false)} to test whether all elements are true, including for an empty tuple.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-     * boolean hasTrue = tuple.contains(true);      // true
-     * boolean hasFalse = tuple.contains(false);    // true
-     *
-     * // all-true: contains(false) returns false
-     * BooleanTuple.BooleanTuple2 flags = BooleanTuple.of(true, true);
-     * boolean anyTrue = flags.contains(true);     // true
-     * boolean allTrue = !flags.contains(false);   // true
-     *
-     * // edge: empty tuple never contains any value
-     * BooleanTuple<?> empty = BooleanTuple.of();
-     * boolean emptyHasTrue = empty.contains(true);   // false
-     * boolean emptyHasFalse = empty.contains(false); // false
+     * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+     * pair.contains(true);                // returns true
+     * pair.contains(false);               // returns true
+     * BooleanTuple.of().contains(true);   // returns false
      * }</pre>
      *
-     * @param value the boolean value to search for
-     * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+     * @param value the value to search for
+     * @return {@code true} if an element equals {@code value}, otherwise {@code false}
      */
     public abstract boolean contains(boolean value);
 
     /**
-     * Returns a new array of length {@link #arity()} in tuple order.
-     * Changes to the returned array do not affect this tuple.
+     * Returns a new array of length {@link #arity()} in tuple order. Changing the array
+     * leaves this tuple unchanged.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-     * boolean[] array = tuple.toArray();    // [true, false, true]
-     * array[0] = false;                     // Does not modify the tuple
-     * boolean still = tuple._1;             // true
-     *
      * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
-     * boolean[] pairArray = pair.toArray(); // [true, false]
-     *
-     * // edge: empty tuple returns zero-length array
-     * BooleanTuple<?> empty = BooleanTuple.of();
-     * boolean[] emptyArr = empty.toArray(); // []
-     * int len = emptyArr.length;            // 0
-     *
-     * // edge: single false element
-     * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(false);
-     * boolean[] singleArr = single.toArray(); // [false]
+     * boolean[] values = pair.toArray();
+     * values[0] = false;
+     * assert pair._1 == true;
      * }</pre>
      *
-     * @return a new boolean array containing all tuple elements in order
+     * @return a new array containing the elements in tuple order
      * @see #toList()
      * @see #stream()
      */
@@ -540,28 +403,13 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-     * BooleanList list = tuple.toList();      // [true, false, true]
-     * int size = list.size();                 // 3
-     * list.add(false);                        // Adds to the list, tuple remains unchanged
-     *
-     * // all-true tuple
-     * BooleanTuple.BooleanTuple2 flags = BooleanTuple.of(true, true);
-     * BooleanList flagList = flags.toList();  // [true, true]
-     * boolean first = flagList.get(0);        // true
-     *
-     * // edge: empty tuple produces empty list
-     * BooleanTuple<?> empty = BooleanTuple.of();
-     * BooleanList emptyList = empty.toList();
-     * int emptySize = emptyList.size();       // 0
-     *
-     * // edge: single false element
-     * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(false);
-     * BooleanList singleList = single.toList();
-     * boolean val = singleList.get(0);        // false
+     * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+     * BooleanList values = pair.toList();
+     * values.add(true);   // adds a third element to the list
+     * assert values.size() == 3 && pair.arity() == 2;
      * }</pre>
      *
-     * @return a new BooleanList containing all tuple elements in order
+     * @return a new mutable list containing the elements in tuple order
      * @see #toArray()
      * @see #stream()
      */
@@ -570,63 +418,44 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Invokes {@code action} once per element in tuple order, without boxing. If the action throws,
-     * the exception propagates immediately and no remaining elements are visited. An empty tuple
-     * checks for a {@code null} action but never invokes it.
+     * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+     * If the action throws, the exception propagates immediately and iteration stops.
+     * An empty tuple checks for a {@code null} action but never invokes it.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-     * tuple.forEach(b -> System.out.println("Value: " + b));  // Prints three lines: "Value: true", "Value: false", "Value: true"
-     *
-     * // Count true values
-     * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-     * tuple.forEach(b -> { if (b) count.incrementAndGet(); });
-     * // count is now 2
-     *
-     * // edge: empty tuple - consumer is never called
-     * BooleanTuple<?> empty = BooleanTuple.of();
-     * java.util.concurrent.atomic.AtomicInteger emptyCount = new java.util.concurrent.atomic.AtomicInteger();
-     * empty.forEach(b -> emptyCount.incrementAndGet());  // emptyCount is still 0
-     *
-     * // edge: null action throws IllegalArgumentException
-     * // tuple.forEach(null); // throws IllegalArgumentException
+     * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+     * BooleanList seen = new BooleanList();
+     * pair.forEach(seen::add);           // visits the elements in order
+     * seen.equals(pair.toList());        // returns true
+     * BooleanTuple.of().forEach(null);   // throws IllegalArgumentException
      * }</pre>
      *
-     * @param <E> the type of exception that may be thrown by the action
-     * @param action the action to be performed for each element, must not be {@code null}
+     * @param <E> the type of exception the action may throw
+     * @param action the non-null action to invoke for each element
      * @throws IllegalArgumentException if {@code action} is {@code null}
-     * @throws E if {@code action} throws while processing a tuple element
+     * @throws E if the action throws an exception
      * @see #stream()
+     * @see #accept(Throwables.Consumer)
      */
     public abstract <E extends Exception> void forEach(Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E;
 
     /**
-     * Returns a fresh sequential {@link Stream} of boxed {@link Boolean} values in tuple order.
-     * Each stream is independent, including after a previous stream has been consumed.
-     * To visit the values as primitives, use {@link #forEach(Throwables.BooleanConsumer)}.
+     * Returns a sequential {@link Stream} of boxed {@link Boolean} values in tuple order.
+     * Each call returns an independent stream.
+     * Use {@link #forEach(Throwables.BooleanConsumer) forEach} to visit the values without boxing.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-     * long trueCount = tuple.stream().filter(b -> b).count();             // 2
-     * List<Boolean> list = tuple.stream().toList();                     // [true, false, true]
-     *
-     * BooleanTuple.BooleanTuple2 flags = BooleanTuple.of(true, false);
-     * boolean anyTrue = flags.stream().anyMatch(b -> b);   // true
-     *
-     * // edge: empty tuple stream has count 0
-     * BooleanTuple<?> empty = BooleanTuple.of();
-     * long emptyCount = empty.stream().count();             // 0
-     *
-     * // edge: all-false tuple - allMatch(b -> !b) returns true
-     * BooleanTuple.BooleanTuple2 allFalse = BooleanTuple.of(false, false);
-     * boolean allNegated = allFalse.stream().allMatch(b -> !b); // true
+     * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+     * pair.stream().count();                // returns 2L
+     * BooleanTuple.of().stream().count();   // returns 0L
      * }</pre>
      *
-     * @return a sequential {@link Stream} of boxed {@code Boolean} elements in order
+     * @return a sequential stream of boxed elements in tuple order
      * @see #toArray()
      * @see #toList()
+     * @see #forEach(Throwables.BooleanConsumer)
      */
     public abstract Stream<Boolean> stream();
 
@@ -639,67 +468,54 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * Returns the same hash code as {@link java.util.Arrays#hashCode(boolean[]) java.util.Arrays.hashCode(toArray())}
+     * Returns a hash code based on the elements in tuple order.
+     * The result matches {@link java.util.Arrays#hashCode(boolean[]) Arrays.hashCode(toArray())}
      * without allocating an array. The empty tuple has hash code {@code 1}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple2 a = BooleanTuple.of(true, false);
-     * BooleanTuple.BooleanTuple2 b = BooleanTuple.of(true, false);
-     * boolean same = a.hashCode() == b.hashCode(); // true (equal tuples have equal hash codes)
-     *
-     * // edge: empty tuple has a consistent hash code
-     * BooleanTuple<?> empty = BooleanTuple.of();
-     * int emptyHash1 = empty.hashCode();
-     * int emptyHash2 = empty.hashCode();
-     * boolean consistent = (emptyHash1 == emptyHash2); // true
+     * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+     * assert pair.hashCode() == java.util.Arrays.hashCode(pair.toArray());
+     * BooleanTuple.of().hashCode();   // returns 1
      * }</pre>
      *
-     * @return a hash code value for this tuple
+     * @return a hash code consistent with {@link #equals(Object)}
      * @see #equals(Object)
      */
     @Override
     public abstract int hashCode();
 
     /**
-     * Returns whether {@code obj} is a {@code BooleanTuple} of the same arity with the same
-     * values in the same order. Tuples of different primitive types are distinct.
+     * Tests whether {@code obj} is a {@code BooleanTuple} with the same arity and equal elements in the same order.
+     * Tuples of different primitive types are distinct.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.BooleanTuple2 a = BooleanTuple.of(true, false);
-     * BooleanTuple.BooleanTuple2 b = BooleanTuple.of(true, false);
-     * boolean eq = a.equals(b);            // true
-     *
-     * BooleanTuple.BooleanTuple2 c = BooleanTuple.of(false, true);
-     * boolean neq = a.equals(c);           // false (different order)
-     *
-     * // edge: different arities are never equal
-     * BooleanTuple.BooleanTuple1 t1 = BooleanTuple.of(true);
-     * boolean diffArity = t1.equals(a);   // false
-     *
-     * // edge: null comparison
-     * boolean nullEq = a.equals(null);     // false
+     * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+     * pair.equals(BooleanTuple.of(true, false));   // returns true
+     * pair.equals(BooleanTuple.of());              // returns false
+     * pair.equals(BooleanTuple.of(false, true));   // returns false
+     * pair.equals(null);                           // returns false
      * }</pre>
      *
-     * @param obj the object to be compared for equality with this tuple
-     * @return {@code true} if the specified object is equal to this tuple, {@code false} otherwise
+     * @param obj the object to compare with this tuple
+     * @return {@code true} if the tuples are equal, otherwise {@code false}
      * @see #hashCode()
      */
     @Override
     public abstract boolean equals(Object obj);
 
     /**
-     * Returns a string representation of this tuple in the form {@code "()"} for an empty tuple
-     * or {@code "(e1, e2, ...)"} for a non-empty tuple, with elements separated by {@code ", "}.
+     * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
+     * An empty tuple is formatted as {@code "()"}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * BooleanTuple.of(true, false, true).toString();   // returns "(true, false, true)"
-     * BooleanTuple.of().toString();   // returns "()"
+     * BooleanTuple.of(true, false).toString();   // returns "(true, false)"
+     * BooleanTuple.of().toString();              // returns "()"
      * }</pre>
      *
-     * @return a string representation of this tuple
+     * @return the string representation of this tuple
      */
     @Override
     public abstract String toString();
@@ -723,17 +539,22 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @see BooleanTuple#of()
      */
     public static final class BooleanTuple0 extends BooleanTuple<BooleanTuple0> {
-        /** The shared empty boolean tuple. */
+        /** The shared empty {@code boolean} tuple. */
         private static final BooleanTuple0 EMPTY = new BooleanTuple0();
 
-        /** Package-private constructor for the empty tuple. */
+        /** Constructs an empty tuple. */
         BooleanTuple0() {
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 0.
+         * Returns the number of elements in this tuple, which is always {@code 0}.
          *
-         * @return 0
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * BooleanTuple.of().arity();   // returns 0
+         * }</pre>
+         *
+         * @return {@code 0}
          */
         @Override
         public int arity() {
@@ -741,10 +562,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns this empty tuple instance.
-         * Since this tuple has no elements, reversing has no effect.
+         * Returns this tuple because it has no elements.
          *
-         * @return this {@code BooleanTuple0} instance
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * BooleanTuple.BooleanTuple0 empty = BooleanTuple.of();
+         * assert empty.reversed() == empty;
+         * }</pre>
+         *
+         * @return {@code this}
          */
         @Override
         public BooleanTuple0 reversed() {
@@ -752,11 +578,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
-         * Since this tuple is empty, this method always returns {@code false}.
+         * Returns {@code false} because this tuple has no elements.
          *
-         * @param value the boolean value to search for
-         * @return {@code false} always, because the tuple is empty
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * BooleanTuple.of().contains(true);   // returns false
+         * }</pre>
+         *
+         * @param value the value to search for
+         * @return {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -764,7 +594,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this empty tuple.
+         * Returns the string {@code "()"} for this empty tuple.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * BooleanTuple.of().toString();   // returns "()"
+         * }</pre>
          *
          * @return {@code "()"}
          */
@@ -824,16 +659,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     }
 
     /**
-     * An immutable tuple containing one {@code boolean} value.
+     * An immutable tuple of one {@code boolean} value.
      *
      * <p>The public final field {@link #_1} holds the only value.
      * {@link #reversed()} returns this instance.</p>
      *
      * <pre>{@code
-     * BooleanTuple.BooleanTuple1 tuple = BooleanTuple.of(true);
-     * boolean value = tuple._1;  // true
-     * boolean reversed = tuple.reversed()._1;  // true
-     * assert tuple.reversed() == tuple;
+     * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(true);
+     * assert single._1 == true;
+     * assert single.reversed() == single;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean)
@@ -843,36 +677,32 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         private static final BooleanTuple1 FALSE = new BooleanTuple1(false);
         private static final BooleanTuple1 TRUE = new BooleanTuple1(true);
 
-        /** The single boolean value stored in this tuple. */
+        /** The only {@code boolean} value in this tuple. */
         public final boolean _1;
 
-        /** Package-private constructor creating a tuple with the element set to {@code false}. */
+        /** Constructs a tuple with its element set to {@code false}. */
         BooleanTuple1() {
             this(false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified value.
+         * Constructs a tuple with the specified value.
          *
-         * @param _1 the boolean value to store in the tuple
+         * @param _1 the first {@code boolean} value
          */
         BooleanTuple1(final boolean _1) {
             this._1 = _1;
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 1.
+         * Returns the number of elements in this tuple, which is always {@code 1}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple1 t = BooleanTuple.of(true);
-         * int arity = t.arity();   // 1
-         *
-         * BooleanTuple.BooleanTuple1 f = BooleanTuple.of(false);
-         * int arityF = f.arity();  // 1
+         * BooleanTuple.of(true).arity();   // returns 1
          * }</pre>
          *
-         * @return 1
+         * @return {@code 1}
          */
         @Override
         public int arity() {
@@ -880,9 +710,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns this tuple because reversing one element leaves it unchanged.
+         * Returns this tuple because its only element stays in place.
          *
-         * @return this instance
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(true);
+         * assert single.reversed() == single;
+         * }</pre>
+         *
+         * @return {@code this}
          */
         @Override
         public BooleanTuple1 reversed() {
@@ -890,21 +726,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple1 t = BooleanTuple.of(true);
-         * boolean hasTrue = t.contains(true);   // true
-         * boolean hasFalse = t.contains(false); // false
-         *
-         * BooleanTuple.BooleanTuple1 f = BooleanTuple.of(false);
-         * boolean fHasFalse = f.contains(false); // true
-         * boolean fHasTrue = f.contains(true);   // false
+         * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(true);
+         * single.contains(true);    // returns true
+         * single.contains(false);   // returns false
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value equals {@code _1}, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -912,22 +744,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple1 t = BooleanTuple.of(true);
-         * int h = t.hashCode();   // 1262 (31 + Boolean.hashCode(true))
-         *
-         * BooleanTuple.BooleanTuple1 f = BooleanTuple.of(false);
-         * int hf = f.hashCode();  // 1268 (31 + Boolean.hashCode(false))
-         *
-         * // equal tuples have same hash code
-         * BooleanTuple.BooleanTuple1 t2 = BooleanTuple.of(true);
-         * boolean sameHash = (t.hashCode() == t2.hashCode()); // true
+         * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(true);
+         * assert single.hashCode() == java.util.Arrays.hashCode(single.toArray());
          * }</pre>
          *
-         * @return {@code 31 + Boolean.hashCode(_1)}, consistent with {@link java.util.Arrays#hashCode(boolean[])}
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -935,27 +761,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple1} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple1 a = BooleanTuple.of(true);
-         * BooleanTuple.BooleanTuple1 b = BooleanTuple.of(true);
-         * boolean eq = a.equals(b);    // true
-         *
-         * BooleanTuple.BooleanTuple1 c = BooleanTuple.of(false);
-         * boolean neq = a.equals(c);   // false
-         *
-         * // edge: null returns false
-         * boolean nullEq = a.equals(null); // false
-         *
-         * // edge: different arity never equal
-         * BooleanTuple.BooleanTuple2 t2 = BooleanTuple.of(true, false);
-         * boolean diffArity = a.equals(t2); // false
+         * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(true);
+         * var copy = BooleanTuple.of(true);
+         * single.equals(copy);                // returns true
+         * single.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple1 with the same element, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -969,18 +787,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the single element enclosed in parentheses.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple1 t = BooleanTuple.of(true);
-         * String s = t.toString();   // "(true)"
-         *
-         * BooleanTuple.BooleanTuple1 f = BooleanTuple.of(false);
-         * String sf = f.toString();  // "(false)"
+         * BooleanTuple.of(true).toString();   // returns "(true)"
          * }</pre>
          *
-         * @return a string representation in the format "(element)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1027,12 +841,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole pair as one argument.</p>
      *
      * <pre>{@code
-     * BooleanTuple.BooleanTuple2 tuple = BooleanTuple.of(true, false);
-     * boolean first = tuple._1;  // true
-     * boolean second = tuple._2;  // false
-     *
-     * tuple.accept((a, b) -> System.out.println(a + " XOR " + b));
-     * boolean xor = tuple.map((a, b) -> a ^ b);  // true
+     * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+     * assert pair.map((a, b) -> a && !b);
+     * assert pair.map(t -> t.arity()) == 2;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean, boolean)
@@ -1042,21 +853,21 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         private static final BooleanTuple2[] CACHE = { new BooleanTuple2(false, false), new BooleanTuple2(false, true), new BooleanTuple2(true, false),
                 new BooleanTuple2(true, true) };
 
-        /** The first boolean value in this tuple. */
+        /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
-        /** The second boolean value in this tuple. */
+        /** The second {@code boolean} value in this tuple. */
         public final boolean _2;
 
-        /** Package-private constructor creating a tuple with all elements set to {@code false}. */
+        /** Constructs a tuple with all elements set to {@code false}. */
         BooleanTuple2() {
             this(false, false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first boolean value
-         * @param _2 the second boolean value
+         * @param _1 the first {@code boolean} value
+         * @param _2 the second {@code boolean} value
          */
         BooleanTuple2(final boolean _1, final boolean _2) {
             this._1 = _1;
@@ -1064,18 +875,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 2.
+         * Returns the number of elements in this tuple, which is always {@code 2}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 t = BooleanTuple.of(true, false);
-         * int arity = t.arity();              // 2
-         *
-         * BooleanTuple.BooleanTuple2 allTrue = BooleanTuple.of(true, true);
-         * int arityAll = allTrue.arity();     // 2
+         * BooleanTuple.of(true, false).arity();   // returns 2
          * }</pre>
          *
-         * @return 2
+         * @return {@code 2}
          */
         @Override
         public int arity() {
@@ -1087,19 +894,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 t = BooleanTuple.of(true, false);
-         * BooleanTuple.BooleanTuple2 rev = t.reversed();
-         * boolean r1 = rev._1;       // false
-         * boolean r2 = rev._2;       // true
-         * String s = rev.toString(); // "(false, true)"
-         *
-         * // all-same: reverse equals original
-         * BooleanTuple.BooleanTuple2 allTrue = BooleanTuple.of(true, true);
-         * BooleanTuple.BooleanTuple2 revAll = allTrue.reversed();
-         * String revAllStr = revAll.toString(); // "(true, true)"
+         * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+         * assert pair.reversed()._1 == pair._2;
+         * assert pair.reversed()._2 == pair._1;
          * }</pre>
          *
-         * @return a cached {@code BooleanTuple.BooleanTuple2} with the elements in reverse order
+         * @return a cached tuple containing {@code (_2, _1)}
          */
         @Override
         public BooleanTuple2 reversed() {
@@ -1107,27 +907,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 mixed = BooleanTuple.of(true, false);
-         * mixed.contains(true);    // returns true
-         * mixed.contains(false);   // returns true
-         *
-         * // All-true tuple: false is absent
-         * BooleanTuple.BooleanTuple2 allTrue = BooleanTuple.of(true, true);
-         * allTrue.contains(true);    // returns true
-         * allTrue.contains(false);   // returns false
-         *
-         * // All-false tuple: true is absent
-         * BooleanTuple.BooleanTuple2 allFalse = BooleanTuple.of(false, false);
-         * allFalse.contains(true);   // returns false
-         * allFalse.contains(false);  // returns true
+         * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+         * pair.contains(true);    // returns true
+         * pair.contains(false);   // returns true
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -1135,31 +925,24 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.BooleanBiConsumer) accept} to pass both elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 tuple = BooleanTuple.of(true, false);
-         * List<Boolean> list = new ArrayList<>();
-         * tuple.forEach(b -> list.add(b));   // list becomes [true, false]
-         *
-         * // Count true values
-         * BooleanTuple.BooleanTuple2 flags = BooleanTuple.of(true, true);
-         * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-         * flags.forEach(b -> { if (b) count.incrementAndGet(); });
-         * // count is now 2
-         *
-         * // All-false: count stays 0
-         * BooleanTuple.BooleanTuple2 allFalse = BooleanTuple.of(false, false);
-         * java.util.concurrent.atomic.AtomicInteger count2 = new java.util.concurrent.atomic.AtomicInteger();
-         * allFalse.forEach(b -> { if (b) count2.incrementAndGet(); });
-         * // count2 is 0
+         * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+         * BooleanList seen = new BooleanList();
+         * pair.forEach(seen::add);      // visits the elements in order
+         * seen.equals(pair.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -1170,39 +953,26 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Invokes {@code action} once with both elements ({@code _1}, {@code _2}).
-         * <p>
-         * This is the element-unpacking overload for pairs. It differs from
-         * {@link #accept(Throwables.Consumer)}, which receives this tuple object, and from
-         * {@link #forEach(Throwables.BooleanConsumer)}, which invokes a consumer once per element.
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole pair as one argument.
+         * Use {@link #forEach(Throwables.BooleanConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 tuple = BooleanTuple.of(true, false);
-         * tuple.accept((a, b) -> System.out.println(a + " AND " + b));   // prints "true AND false"
-         *
-         * // Record both values into an array
-         * boolean[] out = new boolean[2];
-         * tuple.accept((a, b) -> { out[0] = a; out[1] = b; });   // out[0]=true, out[1]=false
-         *
-         * // All-false pair: action still fires with (false, false)
-         * BooleanTuple.BooleanTuple2 allFalse = BooleanTuple.of(false, false);
-         * allFalse.accept((a, b) -> System.out.println(a || b));   // prints "false"
-         *
-         * // Same-value pair: detect equal values
-         * BooleanTuple.BooleanTuple2 same = BooleanTuple.of(true, true);
-         * same.accept((a, b) -> System.out.println(a == b)); // prints "true"
+         * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+         * StringBuilder text = new StringBuilder();
+         * pair.accept((a, b) -> text.append(a).append(", ").append(b));   // appends "true, false"
+         * text.toString().equals("true, false");                          // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the bi-consumer to apply to both elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives both elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.BooleanConsumer)
          * @see #map(Throwables.BooleanBiFunction)
          * @see #filter(Throwables.BooleanBiPredicate)
-         * @see #accept(Throwables.Consumer)
          */
         public <E extends Exception> void accept(final Throwables.BooleanBiConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -1211,39 +981,26 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Applies {@code mapper} to both elements ({@code _1}, {@code _2}) and returns the result.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole pair as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 tuple = BooleanTuple.of(true, false);
-         * boolean and = tuple.map((a, b) -> a && b);                     // returns false
-         * boolean or  = tuple.map((a, b) -> a || b);                     // returns true
-         * String str  = tuple.map((a, b) -> "(" + a + ", " + b + ")");   // returns "(true, false)"
-         *
-         * // XOR of the two values
-         * boolean xor = tuple.map((a, b) -> a ^ b);   // returns true
-         *
-         * // Mapper returning null is allowed (@MayReturnNull)
-         * Object nullResult = tuple.map((a, b) -> null);   // returns null
-         *
-         * // All-false pair
-         * BooleanTuple.BooleanTuple2 allFalse = BooleanTuple.of(false, false);
-         * boolean anyTrue = allFalse.map((a, b) -> a || b);   // returns false
+         * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+         * boolean parity = pair.map((a, b) -> a ^ b);
+         * assert parity;
+         * pair.map((a, b) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the bi-function to apply to both elements, must not be {@code null}
-         * @return the result of applying the bi-function to both elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives both elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.BooleanBiConsumer)
          * @see #filter(Throwables.BooleanBiPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.BooleanBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -1253,38 +1010,27 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns an {@link Optional} containing this pair if {@code predicate} holds for
-         * ({@code _1}, {@code _2}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for pairs. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole pair as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 tuple = BooleanTuple.of(true, false);
-         * Optional<BooleanTuple.BooleanTuple2> present = tuple.filter((a, b) -> a || b);   // Optional containing the tuple
-         * Optional<BooleanTuple.BooleanTuple2> empty   = tuple.filter((a, b) -> a && b);   // Optional.empty()
-         *
-         * // Different values: predicate matches
-         * Optional<BooleanTuple.BooleanTuple2> diffVals = tuple.filter((a, b) -> a != b);   // Optional containing tuple
-         *
-         * // All-false pair: OR predicate never matches
-         * BooleanTuple.BooleanTuple2 allFalse = BooleanTuple.of(false, false);
-         * Optional<BooleanTuple.BooleanTuple2> noMatch = allFalse.filter((a, b) -> a || b);   // Optional.empty()
-         *
-         * // All-same pair: equality predicate matches
-         * Optional<BooleanTuple.BooleanTuple2> sameMatch = allFalse.filter((a, b) -> a == b);   // Optional containing tuple
+         * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+         * pair.filter((a, b) -> a && !b).isPresent();   // returns true
+         * pair.filter((a, b) -> a && b).isEmpty();      // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the bi-predicate to test both elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives both elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws while testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.BooleanBiConsumer)
          * @see #map(Throwables.BooleanBiFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<BooleanTuple2> filter(final Throwables.BooleanBiPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -1293,21 +1039,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 t1 = BooleanTuple.of(true, false);
-         * BooleanTuple.BooleanTuple2 t2 = BooleanTuple.of(true, false);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true (equal tuples have equal hash codes)
-         *
-         * // Equal all-false tuples also share a hash code
-         * BooleanTuple.BooleanTuple2 a = BooleanTuple.of(false, false);
-         * BooleanTuple.BooleanTuple2 b = BooleanTuple.of(false, false);
-         * boolean sameFalse = a.hashCode() == b.hashCode(); // true
+         * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+         * assert pair.hashCode() == java.util.Arrays.hashCode(pair.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from both elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1315,26 +1056,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple2} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 t1 = BooleanTuple.of(true, false);
-         * BooleanTuple.BooleanTuple2 t2 = BooleanTuple.of(true, false);
-         * t1.equals(t2);   // returns true
-         * t1.equals(t1);   // returns true (reflexive)
-         *
-         * // Different order is not equal
-         * BooleanTuple.BooleanTuple2 reversed = BooleanTuple.of(false, true);
-         * t1.equals(reversed);   // returns false
-         *
-         * // Null and non-tuple types are never equal
-         * t1.equals(null);              // returns false
-         * t1.equals("(true, false)");   // returns false
+         * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
+         * var copy = BooleanTuple.of(true, false);
+         * pair.equals(copy);                // returns true
+         * pair.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple2 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -1348,21 +1082,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple2 t = BooleanTuple.of(true, false);
-         * t.toString();   // returns "(true, false)"
-         *
-         * BooleanTuple.BooleanTuple2 allTrue = BooleanTuple.of(true, true);
-         * allTrue.toString();   // returns "(true, true)"
-         *
-         * BooleanTuple.BooleanTuple2 allFalse = BooleanTuple.of(false, false);
-         * allFalse.toString();   // returns "(false, false)"
+         * BooleanTuple.of(true, false).toString();   // returns "(true, false)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1399,13 +1126,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * {@link #filter(Throwables.Predicate) filter} methods pass the whole triple as one argument.</p>
      *
      * <pre>{@code
-     * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-     * boolean first = tuple._1;  // true
-     * boolean second = tuple._2;  // false
-     * boolean third = tuple._3;  // true
-     *
-     * boolean allTrue = tuple.map((a, b, c) -> a && b && c);  // false
-     * boolean anyTrue = tuple.map((a, b, c) -> a || b || c);  // true
+     * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+     * assert triple.map((a, b, c) -> a && !b && c);
+     * assert triple.map(t -> t.arity()) == 3;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean, boolean, boolean)
@@ -1419,24 +1142,24 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         private static final String[] TO_STRING_CACHE = { "(false, false, false)", "(false, false, true)", "(false, true, false)", "(false, true, true)",
                 "(true, false, false)", "(true, false, true)", "(true, true, false)", "(true, true, true)" };
 
-        /** The first boolean value in this tuple. */
+        /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
-        /** The second boolean value in this tuple. */
+        /** The second {@code boolean} value in this tuple. */
         public final boolean _2;
-        /** The third boolean value in this tuple. */
+        /** The third {@code boolean} value in this tuple. */
         public final boolean _3;
 
-        /** Package-private constructor creating a tuple with all elements set to {@code false}. */
+        /** Constructs a tuple with all elements set to {@code false}. */
         BooleanTuple3() {
             this(false, false, false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first boolean value
-         * @param _2 the second boolean value
-         * @param _3 the third boolean value
+         * @param _1 the first {@code boolean} value
+         * @param _2 the second {@code boolean} value
+         * @param _3 the third {@code boolean} value
          */
         BooleanTuple3(final boolean _1, final boolean _2, final boolean _3) {
             this._1 = _1;
@@ -1445,22 +1168,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 3.
+         * Returns the number of elements in this tuple, which is always {@code 3}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-         * tuple.arity();   // returns 3
-         *
-         * BooleanTuple.BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
-         * allFalse.arity();   // returns 3
-         *
-         * // Arity is fixed regardless of element values
-         * BooleanTuple.BooleanTuple3 allTrue = BooleanTuple.of(true, true, true);
-         * allTrue.arity();   // returns 3
+         * BooleanTuple.of(true, false, true).arity();   // returns 3
          * }</pre>
          *
-         * @return 3
+         * @return {@code 3}
          */
         @Override
         public int arity() {
@@ -1472,20 +1187,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, false);
-         * BooleanTuple.BooleanTuple3 reversed = tuple.reversed();
-         * reversed.toString();   // returns "(false, false, true)"
-         *
-         * // Palindrome: reversing yields the same sequence
-         * BooleanTuple.BooleanTuple3 palindrome = BooleanTuple.of(true, false, true);
-         * palindrome.reversed().toString();   // returns "(true, false, true)"
-         *
-         * // All-same values: reverse is equal in value
-         * BooleanTuple.BooleanTuple3 allTrue = BooleanTuple.of(true, true, true);
-         * allTrue.reversed().toString();   // returns "(true, true, true)"
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * assert triple.reversed()._1 == triple._3;
+         * assert triple.reversed()._3 == triple._1;
          * }</pre>
          *
-         * @return a cached {@code BooleanTuple.BooleanTuple3} with the elements in reverse order
+         * @return a cached tuple containing {@code (_3, _2, _1)}
          */
         @Override
         public BooleanTuple3 reversed() {
@@ -1493,27 +1200,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 mixed = BooleanTuple.of(true, false, true);
-         * mixed.contains(true);    // returns true
-         * mixed.contains(false);   // returns true
-         *
-         * // All-true tuple: false is absent
-         * BooleanTuple.BooleanTuple3 allTrue = BooleanTuple.of(true, true, true);
-         * allTrue.contains(true);    // returns true
-         * allTrue.contains(false);   // returns false
-         *
-         * // All-false tuple: true is absent
-         * BooleanTuple.BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
-         * allFalse.contains(true);   // returns false
-         * allFalse.contains(false);  // returns true
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * triple.contains(true);    // returns true
+         * triple.contains(false);   // returns true
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -1521,30 +1218,24 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
+         * Use {@link #accept(Throwables.BooleanTriConsumer) accept} to pass all three elements in one call.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-         * List<Boolean> list = new ArrayList<>();
-         * tuple.forEach(b -> list.add(b));   // list becomes [true, false, true]
-         *
-         * // Count true values
-         * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-         * tuple.forEach(b -> { if (b) count.incrementAndGet(); });
-         * // count is 2
-         *
-         * // All-false: count stays 0
-         * BooleanTuple.BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
-         * java.util.concurrent.atomic.AtomicInteger count2 = new java.util.concurrent.atomic.AtomicInteger();
-         * allFalse.forEach(b -> { if (b) count2.incrementAndGet(); });
-         * // count2 is 0
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * BooleanList seen = new BooleanList();
+         * triple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(triple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -1556,39 +1247,26 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Invokes {@code action} once with all three elements ({@code _1}, {@code _2}, {@code _3}).
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #accept(Throwables.Consumer)} (whole tuple) and
-         * {@link #forEach(Throwables.BooleanConsumer)} (one call per element).
-         * </p>
+         * Invokes {@code action} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #accept(Throwables.Consumer) accept} method passes the whole triple as one argument.
+         * Use {@link #forEach(Throwables.BooleanConsumer) forEach} to visit each element separately.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-         * tuple.accept((a, b, c) -> System.out.println(a + ", " + b + ", " + c));   // prints "true, false, true"
-         *
-         * // Record all three values into an array
-         * boolean[] out = new boolean[3];
-         * tuple.accept((a, b, c) -> { out[0] = a; out[1] = b; out[2] = c; });   // out[0]=true, out[1]=false, out[2]=true
-         *
-         * // All-false triple: action still fires with (false, false, false)
-         * BooleanTuple.BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
-         * allFalse.accept((a, b, c) -> System.out.println(a || b || c));   // prints "false"
-         *
-         * // All-true triple: AND result is true
-         * BooleanTuple.BooleanTuple3 allTrue = BooleanTuple.of(true, true, true);
-         * allTrue.accept((a, b, c) -> System.out.println(a && b && c));   // prints "true"
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * StringBuilder text = new StringBuilder();
+         * triple.accept((a, b, c) -> text.append(a).append(", ").append(b).append(", ").append(c));   // appends "true, false, true"
+         * text.toString().equals("true, false, true");                                                // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the tri-consumer to apply to all three elements, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action that receives the three elements in tuple order
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws when invoked with this tuple's elements
+         * @throws E if the action throws an exception
+         * @see #accept(Throwables.Consumer)
          * @see #forEach(Throwables.BooleanConsumer)
          * @see #map(Throwables.BooleanTriFunction)
          * @see #filter(Throwables.BooleanTriPredicate)
-         * @see #accept(Throwables.Consumer)
          */
         public <E extends Exception> void accept(final Throwables.BooleanTriConsumer<E> action) throws IllegalArgumentException, E {
             N.checkArgNotNull(action, cs.action);
@@ -1597,37 +1275,26 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Applies {@code mapper} to all three elements ({@code _1}, {@code _2}, {@code _3}) and returns the result.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #map(Throwables.Function)}, which receives this tuple object as a single argument.
-         * </p>
+         * Applies {@code mapper} once to {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #map(Throwables.Function) map} method passes the whole triple as one argument.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-         * boolean and = tuple.map((a, b, c) -> a && b && c);                                 // returns false
-         * boolean or  = tuple.map((a, b, c) -> a || b || c);                                 // returns true
-         * int trueCount = tuple.map((a, b, c) -> (a ? 1 : 0) + (b ? 1 : 0) + (c ? 1 : 0));   // returns 2
-         *
-         * // Mapper returning null is allowed (@MayReturnNull)
-         * Object nullResult = tuple.map((a, b, c) -> null);   // returns null
-         *
-         * // All-false: AND and OR both false
-         * BooleanTuple.BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
-         * allFalse.map((a, b, c) -> a && b && c);   // returns false
-         * allFalse.map((a, b, c) -> a || b || c);   // returns false
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * boolean parity = triple.map((a, b, c) -> a ^ b ^ c);
+         * assert !parity;
+         * triple.map((a, b, c) -> null);   // returns null
          * }</pre>
          *
-         * @param <U> the type of the result value
-         * @param <E> the type of exception that may be thrown by the mapper
-         * @param mapper the tri-function to apply to all three elements, must not be {@code null}
-         * @return the result of applying the tri-function to all three elements (may be {@code null})
+         * @param <U> the result type
+         * @param <E> the type of exception the mapping function may throw
+         * @param mapper the non-null mapping function that receives the three elements in tuple order
+         * @return the result of the mapping function, which may be {@code null}
          * @throws IllegalArgumentException if {@code mapper} is {@code null}
-         * @throws E if {@code mapper} throws when applied to this tuple's elements
+         * @throws E if the mapping function throws an exception
+         * @see #map(Throwables.Function)
          * @see #accept(Throwables.BooleanTriConsumer)
          * @see #filter(Throwables.BooleanTriPredicate)
-         * @see #map(Throwables.Function)
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.BooleanTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
@@ -1637,38 +1304,27 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns an {@link Optional} containing this triple if {@code predicate} holds for
-         * ({@code _1}, {@code _2}, {@code _3}); otherwise {@link Optional#empty()}.
-         * <p>
-         * Element-unpacking overload for triples. Distinct from
-         * {@link #filter(Throwables.Predicate)}, which tests the tuple object as a whole.
-         * </p>
+         * Tests this tuple by invoking {@code predicate} once with {@code (_1, _2, _3)} as separate primitive arguments.
+         * The inherited {@link #filter(Throwables.Predicate) filter} method passes the whole triple as one argument.
+         * The result contains this tuple only if the predicate returns {@code true}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-         * Optional<BooleanTuple.BooleanTuple3> present = tuple.filter((a, b, c) -> a || c);       // Optional containing the tuple
-         * Optional<BooleanTuple.BooleanTuple3> empty   = tuple.filter((a, b, c) -> a && b && c);  // Optional.empty()
-         *
-         * // Mixed values: not-all-equal predicate matches
-         * Optional<BooleanTuple.BooleanTuple3> mixed = tuple.filter((a, b, c) -> a != b || b != c);   // Optional containing tuple
-         *
-         * // All-false triple: OR predicate never matches
-         * BooleanTuple.BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
-         * Optional<BooleanTuple.BooleanTuple3> noMatch = allFalse.filter((a, b, c) -> a || b || c);   // Optional.empty()
-         *
-         * // All-same values: equality predicate matches
-         * Optional<BooleanTuple.BooleanTuple3> sameMatch = allFalse.filter((a, b, c) -> a == b && b == c);   // Optional containing tuple
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * triple.filter((a, b, c) -> a && !b && c).isPresent();   // returns true
+         * triple.filter((a, b, c) -> a && b && c).isEmpty();      // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the predicate
-         * @param predicate the tri-predicate to test all three elements, must not be {@code null}
-         * @return an Optional containing this tuple if the predicate returns {@code true}, empty Optional otherwise
+         * @param <E> the type of exception the predicate may throw
+         * @param predicate the non-null predicate that receives the three elements in tuple order
+         * @return an {@link Optional} containing this tuple if the predicate returns {@code true},
+         *         otherwise {@link Optional#empty()}
          * @throws IllegalArgumentException if {@code predicate} is {@code null}
-         * @throws E if {@code predicate} throws while testing this tuple's elements
+         * @throws E if the predicate throws an exception
+         * @see #filter(Throwables.Predicate)
          * @see #accept(Throwables.BooleanTriConsumer)
          * @see #map(Throwables.BooleanTriFunction)
-         * @see #filter(Throwables.Predicate)
+         * @see #toOptional()
          */
         public <E extends Exception> Optional<BooleanTuple3> filter(final Throwables.BooleanTriPredicate<E> predicate) throws IllegalArgumentException, E {
             N.checkArgNotNull(predicate, cs.predicate);
@@ -1677,21 +1333,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 t1 = BooleanTuple.of(true, false, true);
-         * BooleanTuple.BooleanTuple3 t2 = BooleanTuple.of(true, false, true);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true (equal tuples have equal hash codes)
-         *
-         * // Equal all-false tuples also share a hash code
-         * BooleanTuple.BooleanTuple3 a = BooleanTuple.of(false, false, false);
-         * BooleanTuple.BooleanTuple3 b = BooleanTuple.of(false, false, false);
-         * boolean sameFalse = a.hashCode() == b.hashCode(); // true
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * assert triple.hashCode() == java.util.Arrays.hashCode(triple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all three elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1700,26 +1351,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple3} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 t1 = BooleanTuple.of(true, false, true);
-         * BooleanTuple.BooleanTuple3 t2 = BooleanTuple.of(true, false, true);
-         * t1.equals(t2);   // returns true
-         * t1.equals(t1);   // returns true (reflexive)
-         *
-         * // Different first element
-         * BooleanTuple.BooleanTuple3 t3 = BooleanTuple.of(false, false, true);
-         * t1.equals(t3);   // returns false
-         *
-         * // Null and different arity are never equal
-         * t1.equals(null);                          // returns false
-         * t1.equals(BooleanTuple.of(true, false));  // returns false
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * var copy = BooleanTuple.of(true, false, true);
+         * triple.equals(copy);                // returns true
+         * triple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple3 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -1733,21 +1377,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 t = BooleanTuple.of(true, false, true);
-         * t.toString();   // returns "(true, false, true)"
-         *
-         * BooleanTuple.BooleanTuple3 allTrue = BooleanTuple.of(true, true, true);
-         * allTrue.toString();   // returns "(true, true, true)"
-         *
-         * BooleanTuple.BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
-         * allFalse.toString();   // returns "(false, false, false)"
+         * BooleanTuple.of(true, false, true).toString();   // returns "(true, false, true)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -1782,9 +1419,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * <pre>{@code
      * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
-     * boolean first = tuple._1;  // true
-     * boolean fourth = tuple._4;  // false
-     * boolean hasTrue = tuple.contains(true);  // true
+     * assert tuple._1 == true;
+     * assert tuple.reversed()._1 == tuple._4;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean)
@@ -1806,27 +1442,27 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
                 "(true, false, true, true)", "(true, true, false, false)", "(true, true, false, true)", "(true, true, true, false)",
                 "(true, true, true, true)" };
 
-        /** The first boolean value in this tuple. */
+        /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
-        /** The second boolean value in this tuple. */
+        /** The second {@code boolean} value in this tuple. */
         public final boolean _2;
-        /** The third boolean value in this tuple. */
+        /** The third {@code boolean} value in this tuple. */
         public final boolean _3;
-        /** The fourth boolean value in this tuple. */
+        /** The fourth {@code boolean} value in this tuple. */
         public final boolean _4;
 
-        /** Package-private constructor creating a tuple with all elements set to {@code false}. */
+        /** Constructs a tuple with all elements set to {@code false}. */
         BooleanTuple4() {
             this(false, false, false, false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first boolean value
-         * @param _2 the second boolean value
-         * @param _3 the third boolean value
-         * @param _4 the fourth boolean value
+         * @param _1 the first {@code boolean} value
+         * @param _2 the second {@code boolean} value
+         * @param _3 the third {@code boolean} value
+         * @param _4 the fourth {@code boolean} value
          */
         BooleanTuple4(final boolean _1, final boolean _2, final boolean _3, final boolean _4) {
             this._1 = _1;
@@ -1836,22 +1472,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 4.
+         * Returns the number of elements in this tuple, which is always {@code 4}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
-         * tuple.arity();   // returns 4
-         *
-         * BooleanTuple.BooleanTuple4 allTrue = BooleanTuple.of(true, true, true, true);
-         * allTrue.arity();   // returns 4
-         *
-         * // Arity is independent of element values
-         * BooleanTuple.BooleanTuple4 allFalse = BooleanTuple.of(false, false, false, false);
-         * allFalse.arity();   // returns 4
+         * BooleanTuple.of(true, false, true, false).arity();   // returns 4
          * }</pre>
          *
-         * @return 4
+         * @return {@code 4}
          */
         @Override
         public int arity() {
@@ -1864,17 +1492,11 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
-         * BooleanTuple.BooleanTuple4 reversed = tuple.reversed();
-         * reversed.toString();   // returns "(false, true, false, true)"
-         *
-         * // All-same values: reverse looks identical
-         * BooleanTuple.BooleanTuple4 allTrue = BooleanTuple.of(true, true, true, true);
-         * allTrue.reversed().toString();   // returns "(true, true, true, true)"
-         *
-         * assert allTrue.reversed() == allTrue;
+         * assert tuple.reversed()._1 == tuple._4;
+         * assert tuple.reversed()._4 == tuple._1;
          * }</pre>
          *
-         * @return a cached {@code BooleanTuple.BooleanTuple4} with the elements in reverse order
+         * @return a cached tuple containing {@code (_4, _3, _2, _1)}
          */
         @Override
         public BooleanTuple4 reversed() {
@@ -1882,27 +1504,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple4 mixed = BooleanTuple.of(true, false, true, false);
-         * mixed.contains(true);    // returns true
-         * mixed.contains(false);   // returns true
-         *
-         * // All-true: false is absent
-         * BooleanTuple.BooleanTuple4 allTrue = BooleanTuple.of(true, true, true, true);
-         * allTrue.contains(true);    // returns true
-         * allTrue.contains(false);   // returns false
-         *
-         * // All-false: true is absent
-         * BooleanTuple.BooleanTuple4 allFalse = BooleanTuple.of(false, false, false, false);
-         * allFalse.contains(true);   // returns false
-         * allFalse.contains(false);  // returns true
+         * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
+         * tuple.contains(true);    // returns true
+         * tuple.contains(false);   // returns true
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -1910,30 +1522,23 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
-         * List<Boolean> list = new ArrayList<>();
-         * tuple.forEach(b -> list.add(b));   // list becomes [true, false, true, false]
-         *
-         * // Count true values
-         * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-         * tuple.forEach(b -> { if (b) count.incrementAndGet(); });
-         * // count is 2
-         *
-         * // All-false: count stays 0
-         * BooleanTuple.BooleanTuple4 allFalse = BooleanTuple.of(false, false, false, false);
-         * java.util.concurrent.atomic.AtomicInteger count2 = new java.util.concurrent.atomic.AtomicInteger();
-         * allFalse.forEach(b -> { if (b) count2.incrementAndGet(); });
-         * // count2 is 0
+         * BooleanList seen = new BooleanList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -1946,21 +1551,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple4 t1 = BooleanTuple.of(true, false, true, false);
-         * BooleanTuple.BooleanTuple4 t2 = BooleanTuple.of(true, false, true, false);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true (equal tuples have equal hash codes)
-         *
-         * // Equal all-true tuples also share a hash code
-         * BooleanTuple.BooleanTuple4 a = BooleanTuple.of(true, true, true, true);
-         * BooleanTuple.BooleanTuple4 b = BooleanTuple.of(true, true, true, true);
-         * boolean sameTrue = a.hashCode() == b.hashCode(); // true
+         * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all four elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -1970,26 +1570,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple4} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple4 t1 = BooleanTuple.of(true, false, true, false);
-         * BooleanTuple.BooleanTuple4 t2 = BooleanTuple.of(true, false, true, false);
-         * t1.equals(t2);   // returns true
-         * t1.equals(t1);   // returns true (reflexive)
-         *
-         * // Different first element is not equal
-         * BooleanTuple.BooleanTuple4 t3 = BooleanTuple.of(false, false, true, false);
-         * t1.equals(t3);   // returns false
-         *
-         * // Null and different arity are never equal
-         * t1.equals(null);                                    // returns false
-         * t1.equals(BooleanTuple.of(true, false, true));      // returns false
+         * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
+         * var copy = BooleanTuple.of(true, false, true, false);
+         * tuple.equals(copy);                // returns true
+         * tuple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple4 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2003,21 +1596,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple4 t = BooleanTuple.of(true, false, true, false);
-         * t.toString();   // returns "(true, false, true, false)"
-         *
-         * BooleanTuple.BooleanTuple4 allTrue = BooleanTuple.of(true, true, true, true);
-         * allTrue.toString();   // returns "(true, true, true, true)"
-         *
-         * BooleanTuple.BooleanTuple4 allFalse = BooleanTuple.of(false, false, false, false);
-         * allFalse.toString();   // returns "(false, false, false, false)"
+         * BooleanTuple.of(true, false, true, false).toString();   // returns "(true, false, true, false)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3, element4)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2052,39 +1638,38 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * <pre>{@code
      * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
-     * boolean first = tuple._1;  // true
-     * boolean fifth = tuple._5;  // true
-     * boolean hasFalse = tuple.contains(false);  // true
+     * assert tuple._1 == true;
+     * assert tuple.reversed()._1 == tuple._5;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple5 extends BooleanTuple<BooleanTuple5> {
 
-        /** The first boolean value in this tuple. */
+        /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
-        /** The second boolean value in this tuple. */
+        /** The second {@code boolean} value in this tuple. */
         public final boolean _2;
-        /** The third boolean value in this tuple. */
+        /** The third {@code boolean} value in this tuple. */
         public final boolean _3;
-        /** The fourth boolean value in this tuple. */
+        /** The fourth {@code boolean} value in this tuple. */
         public final boolean _4;
-        /** The fifth boolean value in this tuple. */
+        /** The fifth {@code boolean} value in this tuple. */
         public final boolean _5;
 
-        /** Package-private constructor creating a tuple with all elements set to {@code false}. */
+        /** Constructs a tuple with all elements set to {@code false}. */
         BooleanTuple5() {
             this(false, false, false, false, false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first boolean value
-         * @param _2 the second boolean value
-         * @param _3 the third boolean value
-         * @param _4 the fourth boolean value
-         * @param _5 the fifth boolean value
+         * @param _1 the first {@code boolean} value
+         * @param _2 the second {@code boolean} value
+         * @param _3 the third {@code boolean} value
+         * @param _4 the fourth {@code boolean} value
+         * @param _5 the fifth {@code boolean} value
          */
         BooleanTuple5(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5) {
             this._1 = _1;
@@ -2095,22 +1680,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 5.
+         * Returns the number of elements in this tuple, which is always {@code 5}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
-         * tuple.arity();   // returns 5
-         *
-         * BooleanTuple.BooleanTuple5 allTrue = BooleanTuple.of(true, true, true, true, true);
-         * allTrue.arity();   // returns 5
-         *
-         * // Arity is independent of element values
-         * BooleanTuple.BooleanTuple5 allFalse = BooleanTuple.of(false, false, false, false, false);
-         * allFalse.arity();   // returns 5
+         * BooleanTuple.of(true, false, true, false, true).arity();   // returns 5
          * }</pre>
          *
-         * @return 5
+         * @return {@code 5}
          */
         @Override
         public int arity() {
@@ -2122,23 +1699,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Palindrome: reversing yields the same sequence
-         * BooleanTuple.BooleanTuple5 palindrome = BooleanTuple.of(true, false, true, false, true);
-         * palindrome.reversed().toString();   // returns "(true, false, true, false, true)"
-         *
-         * // Non-palindrome: reversed differs from original
-         * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, false, false, false);
-         * tuple.reversed().toString();   // returns "(false, false, false, false, true)"
-         *
-         * // All-same: reverse is identical in value
-         * BooleanTuple.BooleanTuple5 allTrue = BooleanTuple.of(true, true, true, true, true);
-         * allTrue.reversed().toString();   // returns "(true, true, true, true, true)"
-         *
-         * // reversed() returns a NEW instance
-         * assert palindrome.reversed() != palindrome; // true
+         * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
+         * assert tuple.reversed()._1 == tuple._5;
+         * assert tuple.reversed()._5 == tuple._1;
          * }</pre>
          *
-         * @return a new BooleanTuple.BooleanTuple5 with the elements in reverse order
+         * @return a new tuple containing {@code (_5, _4, _3, _2, _1)}
          */
         @Override
         public BooleanTuple5 reversed() {
@@ -2146,27 +1712,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple5 mixed = BooleanTuple.of(true, false, true, false, true);
-         * mixed.contains(true);    // returns true
-         * mixed.contains(false);   // returns true
-         *
-         * // All-true: false is absent
-         * BooleanTuple.BooleanTuple5 allTrue = BooleanTuple.of(true, true, true, true, true);
-         * allTrue.contains(true);    // returns true
-         * allTrue.contains(false);   // returns false
-         *
-         * // All-false: true is absent
-         * BooleanTuple.BooleanTuple5 allFalse = BooleanTuple.of(false, false, false, false, false);
-         * allFalse.contains(true);   // returns false
-         * allFalse.contains(false);  // returns true
+         * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
+         * tuple.contains(true);    // returns true
+         * tuple.contains(false);   // returns true
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -2174,30 +1730,23 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
-         * List<Boolean> list = new ArrayList<>();
-         * tuple.forEach(b -> list.add(b));   // list becomes [true, false, true, false, true]
-         *
-         * // Count true values
-         * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-         * tuple.forEach(b -> { if (b) count.incrementAndGet(); });
-         * // count is 3
-         *
-         * // All-false: count stays 0
-         * BooleanTuple.BooleanTuple5 allFalse = BooleanTuple.of(false, false, false, false, false);
-         * java.util.concurrent.atomic.AtomicInteger count2 = new java.util.concurrent.atomic.AtomicInteger();
-         * allFalse.forEach(b -> { if (b) count2.incrementAndGet(); });
-         * // count2 is 0
+         * BooleanList seen = new BooleanList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -2211,21 +1760,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple5 t1 = BooleanTuple.of(true, false, true, false, true);
-         * BooleanTuple.BooleanTuple5 t2 = BooleanTuple.of(true, false, true, false, true);
-         * boolean same = t1.hashCode() == t2.hashCode(); // true (equal tuples have equal hash codes)
-         *
-         * // Equal all-true tuples also share a hash code
-         * BooleanTuple.BooleanTuple5 a = BooleanTuple.of(true, true, true, true, true);
-         * BooleanTuple.BooleanTuple5 b = BooleanTuple.of(true, true, true, true, true);
-         * boolean sameTrue = a.hashCode() == b.hashCode(); // true
+         * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all five elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2236,26 +1780,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple5} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple5 t1 = BooleanTuple.of(true, false, true, false, true);
-         * BooleanTuple.BooleanTuple5 t2 = BooleanTuple.of(true, false, true, false, true);
-         * t1.equals(t2);   // returns true
-         * t1.equals(t1);   // returns true (reflexive)
-         *
-         * // Different last element is not equal
-         * BooleanTuple.BooleanTuple5 t3 = BooleanTuple.of(true, false, true, false, false);
-         * t1.equals(t3);   // returns false
-         *
-         * // Null and different arity are never equal
-         * t1.equals(null);                                         // returns false
-         * t1.equals(BooleanTuple.of(true, false, true, false));    // returns false
+         * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
+         * var copy = BooleanTuple.of(true, false, true, false, true);
+         * tuple.equals(copy);                // returns true
+         * tuple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple5 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2269,28 +1806,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Basic: alternating true/false
-         * BooleanTuple.BooleanTuple5 t = BooleanTuple.of(true, false, true, false, true);
-         * String s = t.toString();             // returns "(true, false, true, false, true)"
-         *
-         * // Basic: all false
-         * BooleanTuple.BooleanTuple5 t2 = BooleanTuple.of(false, false, false, false, false);
-         * String s2 = t2.toString();           // returns "(false, false, false, false, false)"
-         *
-         * // Edge: all true
-         * BooleanTuple.BooleanTuple5 t3 = BooleanTuple.of(true, true, true, true, true);
-         * String s3 = t3.toString();           // returns "(true, true, true, true, true)"
-         *
-         * // Edge: false-leading pattern
-         * BooleanTuple.BooleanTuple5 t4 = BooleanTuple.of(false, true, false, true, false);
-         * String s4 = t4.toString();           // returns "(false, true, false, true, false)"
+         * BooleanTuple.of(true, false, true, false, true).toString();   // returns "(true, false, true, false, true)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3, element4, element5)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2325,42 +1848,41 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * <pre>{@code
      * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
-     * boolean first = tuple._1;  // true
-     * boolean sixth = tuple._6;  // false
-     * BooleanTuple.BooleanTuple6 reversed = tuple.reversed();  // (false, true, false, true, false, true)
+     * assert tuple._1 == true;
+     * assert tuple.reversed()._1 == tuple._6;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple6 extends BooleanTuple<BooleanTuple6> {
 
-        /** The first boolean value in this tuple. */
+        /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
-        /** The second boolean value in this tuple. */
+        /** The second {@code boolean} value in this tuple. */
         public final boolean _2;
-        /** The third boolean value in this tuple. */
+        /** The third {@code boolean} value in this tuple. */
         public final boolean _3;
-        /** The fourth boolean value in this tuple. */
+        /** The fourth {@code boolean} value in this tuple. */
         public final boolean _4;
-        /** The fifth boolean value in this tuple. */
+        /** The fifth {@code boolean} value in this tuple. */
         public final boolean _5;
-        /** The sixth boolean value in this tuple. */
+        /** The sixth {@code boolean} value in this tuple. */
         public final boolean _6;
 
-        /** Package-private constructor creating a tuple with all elements set to {@code false}. */
+        /** Constructs a tuple with all elements set to {@code false}. */
         BooleanTuple6() {
             this(false, false, false, false, false, false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first boolean value
-         * @param _2 the second boolean value
-         * @param _3 the third boolean value
-         * @param _4 the fourth boolean value
-         * @param _5 the fifth boolean value
-         * @param _6 the sixth boolean value
+         * @param _1 the first {@code boolean} value
+         * @param _2 the second {@code boolean} value
+         * @param _3 the third {@code boolean} value
+         * @param _4 the fourth {@code boolean} value
+         * @param _5 the fifth {@code boolean} value
+         * @param _6 the sixth {@code boolean} value
          */
         BooleanTuple6(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6) {
             this._1 = _1;
@@ -2372,27 +1894,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 6.
+         * Returns the number of elements in this tuple, which is always {@code 6}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
-         * int n = tuple.arity();   // returns 6
-         *
-         * // All-true tuple also has arity 6
-         * BooleanTuple.BooleanTuple6 allTrue = BooleanTuple.of(true, true, true, true, true, true);
-         * int n2 = allTrue.arity();   // returns 6
-         *
-         * // All-false tuple also has arity 6
-         * BooleanTuple.BooleanTuple6 allFalse = BooleanTuple.of(false, false, false, false, false, false);
-         * int n3 = allFalse.arity();   // returns 6
-         *
-         * // Arity is independent of element values
-         * BooleanTuple.BooleanTuple6 mixed = BooleanTuple.of(true, false, false, true, true, false);
-         * int n4 = mixed.arity();   // returns 6
+         * BooleanTuple.of(true, false, true, false, true, false).arity();   // returns 6
          * }</pre>
          *
-         * @return 6
+         * @return {@code 6}
          */
         @Override
         public int arity() {
@@ -2404,24 +1913,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Basic reversal of alternating values
          * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
-         * BooleanTuple.BooleanTuple6 reversed = tuple.reversed();   // returns (false, true, false, true, false, true)
-         *
-         * // Reversing all-true tuple yields same result
-         * BooleanTuple.BooleanTuple6 allTrue = BooleanTuple.of(true, true, true, true, true, true);
-         * BooleanTuple.BooleanTuple6 rev2 = allTrue.reversed();   // returns (true, true, true, true, true, true)
-         *
-         * // Reversing all-false tuple yields same result
-         * BooleanTuple.BooleanTuple6 allFalse = BooleanTuple.of(false, false, false, false, false, false);
-         * BooleanTuple.BooleanTuple6 rev3 = allFalse.reversed();   // returns (false, false, false, false, false, false)
-         *
-         * // Reversing a mixed tuple; result is a different object
-         * BooleanTuple.BooleanTuple6 mixed = BooleanTuple.of(true, false, false, true, false, true);
-         * BooleanTuple.BooleanTuple6 rev4 = mixed.reversed();   // returns (true, false, true, false, false, true)
+         * assert tuple.reversed()._1 == tuple._6;
+         * assert tuple.reversed()._6 == tuple._1;
          * }</pre>
          *
-         * @return a new BooleanTuple.BooleanTuple6 with the elements in reverse order
+         * @return a new tuple containing {@code (_6, _5, _4, _3, _2, _1)}
          */
         @Override
         public BooleanTuple6 reversed() {
@@ -2429,28 +1926,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Tuple with mixed values contains both true and false
          * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
-         * boolean hasTrue = tuple.contains(true);    // returns true
-         * boolean hasFalse = tuple.contains(false);  // returns true
-         *
-         * // All-true tuple does not contain false
-         * BooleanTuple.BooleanTuple6 allTrue = BooleanTuple.of(true, true, true, true, true, true);
-         * boolean t2 = allTrue.contains(true);    // returns true
-         * boolean f2 = allTrue.contains(false);   // returns false
-         *
-         * // All-false tuple does not contain true
-         * BooleanTuple.BooleanTuple6 allFalse = BooleanTuple.of(false, false, false, false, false, false);
-         * boolean f3 = allFalse.contains(false);  // returns true
-         * boolean t3 = allFalse.contains(true);   // returns false
+         * tuple.contains(true);    // returns true
+         * tuple.contains(false);   // returns true
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -2458,33 +1944,23 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Collect all elements into a list
          * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
-         * java.util.List<Boolean> list = new java.util.ArrayList<>();
-         * tuple.forEach(list::add);   // list becomes [true, false, true, false, true, false]
-         *
-         * // Count how many elements are true
-         * BooleanTuple.BooleanTuple6 allTrue = BooleanTuple.of(true, true, true, true, true, true);
-         * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-         * allTrue.forEach(v -> { if (v) count.incrementAndGet(); });   // count becomes 6
-         *
-         * // All-false tuple: count of true remains 0
-         * BooleanTuple.BooleanTuple6 allFalse = BooleanTuple.of(false, false, false, false, false, false);
-         * java.util.concurrent.atomic.AtomicInteger count2 = new java.util.concurrent.atomic.AtomicInteger();
-         * allFalse.forEach(v -> { if (v) count2.incrementAndGet(); });   // count2 remains 0
-         *
-         * // Null action throws IllegalArgumentException
-         * // tuple.forEach(null);   // throws IllegalArgumentException
+         * BooleanList seen = new BooleanList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -2499,22 +1975,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Equal tuples always produce the same hash code
          * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
-         * BooleanTuple.BooleanTuple6 copy = BooleanTuple.of(true, false, true, false, true, false);
-         * boolean sameHash = tuple.hashCode() == copy.hashCode(); // true
-         *
-         * // Equal all-true tuples also share a hash code
-         * BooleanTuple.BooleanTuple6 a = BooleanTuple.of(true, true, true, true, true, true);
-         * BooleanTuple.BooleanTuple6 b = BooleanTuple.of(true, true, true, true, true, true);
-         * boolean sameTrue = a.hashCode() == b.hashCode(); // true
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all six elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2526,30 +1996,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple6} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple6 t1 = BooleanTuple.of(true, false, true, false, true, false);
-         * BooleanTuple.BooleanTuple6 t2 = BooleanTuple.of(true, false, true, false, true, false);
-         * BooleanTuple.BooleanTuple6 t3 = BooleanTuple.of(false, true, false, true, false, true);
-         *
-         * // Equal tuples with identical element values
-         * boolean eq1 = t1.equals(t2);   // returns true
-         *
-         * // Different element values yield false
-         * boolean eq2 = t1.equals(t3);   // returns false
-         *
-         * // Reflexive: a tuple equals itself
-         * boolean eq3 = t1.equals(t1);   // returns true
-         *
-         * // Comparison with null or different type returns false
-         * boolean eq4 = t1.equals(null);             // returns false
-         * boolean eq5 = t1.equals("not a tuple");    // returns false
+         * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
+         * var copy = BooleanTuple.of(true, false, true, false, true, false);
+         * tuple.equals(copy);                // returns true
+         * tuple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple6 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2563,28 +2022,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Alternating values
-         * BooleanTuple.BooleanTuple6 tuple = BooleanTuple.of(true, false, true, false, true, false);
-         * String s = tuple.toString();   // returns "(true, false, true, false, true, false)"
-         *
-         * // All-true tuple
-         * BooleanTuple.BooleanTuple6 allTrue = BooleanTuple.of(true, true, true, true, true, true);
-         * String s2 = allTrue.toString();   // returns "(true, true, true, true, true, true)"
-         *
-         * // All-false tuple
-         * BooleanTuple.BooleanTuple6 allFalse = BooleanTuple.of(false, false, false, false, false, false);
-         * String s3 = allFalse.toString();   // returns "(false, false, false, false, false, false)"
-         *
-         * // Mixed tuple with duplicates
-         * BooleanTuple.BooleanTuple6 mixed = BooleanTuple.of(true, true, false, false, true, false);
-         * String s4 = mixed.toString();   // returns "(true, true, false, false, true, false)"
+         * var tuple = BooleanTuple.of(true, false, true, false, true, false);
+         * tuple.toString();   // returns "(true, false, true, false, true, false)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3, element4, element5, element6)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2619,45 +2065,44 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * <pre>{@code
      * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
-     * boolean first = tuple._1;  // true
-     * boolean seventh = tuple._7;  // true
-     * boolean[] array = tuple.toArray();  // [true, false, true, false, true, false, true]
+     * assert tuple._1 == true;
+     * assert tuple.reversed()._1 == tuple._7;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple7 extends BooleanTuple<BooleanTuple7> {
 
-        /** The first boolean value in this tuple. */
+        /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
-        /** The second boolean value in this tuple. */
+        /** The second {@code boolean} value in this tuple. */
         public final boolean _2;
-        /** The third boolean value in this tuple. */
+        /** The third {@code boolean} value in this tuple. */
         public final boolean _3;
-        /** The fourth boolean value in this tuple. */
+        /** The fourth {@code boolean} value in this tuple. */
         public final boolean _4;
-        /** The fifth boolean value in this tuple. */
+        /** The fifth {@code boolean} value in this tuple. */
         public final boolean _5;
-        /** The sixth boolean value in this tuple. */
+        /** The sixth {@code boolean} value in this tuple. */
         public final boolean _6;
-        /** The seventh boolean value in this tuple. */
+        /** The seventh {@code boolean} value in this tuple. */
         public final boolean _7;
 
-        /** Package-private constructor creating a tuple with all elements set to {@code false}. */
+        /** Constructs a tuple with all elements set to {@code false}. */
         BooleanTuple7() {
             this(false, false, false, false, false, false, false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first boolean value
-         * @param _2 the second boolean value
-         * @param _3 the third boolean value
-         * @param _4 the fourth boolean value
-         * @param _5 the fifth boolean value
-         * @param _6 the sixth boolean value
-         * @param _7 the seventh boolean value
+         * @param _1 the first {@code boolean} value
+         * @param _2 the second {@code boolean} value
+         * @param _3 the third {@code boolean} value
+         * @param _4 the fourth {@code boolean} value
+         * @param _5 the fifth {@code boolean} value
+         * @param _6 the sixth {@code boolean} value
+         * @param _7 the seventh {@code boolean} value
          */
         BooleanTuple7(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6, final boolean _7) {
             this._1 = _1;
@@ -2670,27 +2115,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 7.
+         * Returns the number of elements in this tuple, which is always {@code 7}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
-         * int n = tuple.arity();   // returns 7
-         *
-         * // All-true tuple also has arity 7
-         * BooleanTuple.BooleanTuple7 allTrue = BooleanTuple.of(true, true, true, true, true, true, true);
-         * int n2 = allTrue.arity();   // returns 7
-         *
-         * // All-false tuple also has arity 7
-         * BooleanTuple.BooleanTuple7 allFalse = BooleanTuple.of(false, false, false, false, false, false, false);
-         * int n3 = allFalse.arity();   // returns 7
-         *
-         * // Arity is independent of element values
-         * BooleanTuple.BooleanTuple7 mixed = BooleanTuple.of(true, false, false, true, false, true, false);
-         * int n4 = mixed.arity();   // returns 7
+         * BooleanTuple.of(true, false, true, false, true, false, true).arity();   // returns 7
          * }</pre>
          *
-         * @return 7
+         * @return {@code 7}
          */
         @Override
         public int arity() {
@@ -2702,25 +2134,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Non-palindrome: reverse differs in element sequence from original
-         * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, false);
-         * BooleanTuple.BooleanTuple7 reversed = tuple.reversed();   // (false, false, true, false, true, false, true)
-         *
-         * // Palindrome: reverse is equal in value (same element sequence), not the same instance
-         * BooleanTuple.BooleanTuple7 palindrome = BooleanTuple.of(true, false, true, false, true, false, true);
-         * BooleanTuple.BooleanTuple7 rev2 = palindrome.reversed();   // (true, false, true, false, true, false, true)
-         * boolean sameSeq = rev2.equals(palindrome); // true
-         *
-         * // All-true: reverse has the same element sequence
-         * BooleanTuple.BooleanTuple7 allTrue = BooleanTuple.of(true, true, true, true, true, true, true);
-         * BooleanTuple.BooleanTuple7 rev3 = allTrue.reversed();   // (true, true, true, true, true, true, true)
-         *
-         * // All-false: reverse has the same element sequence
-         * BooleanTuple.BooleanTuple7 allFalse = BooleanTuple.of(false, false, false, false, false, false, false);
-         * BooleanTuple.BooleanTuple7 rev4 = allFalse.reversed();   // (false, false, false, false, false, false, false)
+         * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
+         * assert tuple.reversed()._1 == tuple._7;
+         * assert tuple.reversed()._7 == tuple._1;
          * }</pre>
          *
-         * @return a new BooleanTuple.BooleanTuple7 with the elements in reverse order
+         * @return a new tuple containing {@code (_7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public BooleanTuple7 reversed() {
@@ -2728,28 +2147,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Tuple with mixed values contains both true and false
          * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
-         * boolean hasTrue = tuple.contains(true);    // returns true
-         * boolean hasFalse = tuple.contains(false);  // returns true
-         *
-         * // All-true tuple does not contain false
-         * BooleanTuple.BooleanTuple7 allTrue = BooleanTuple.of(true, true, true, true, true, true, true);
-         * boolean t2 = allTrue.contains(true);    // returns true
-         * boolean f2 = allTrue.contains(false);   // returns false
-         *
-         * // All-false tuple does not contain true
-         * BooleanTuple.BooleanTuple7 allFalse = BooleanTuple.of(false, false, false, false, false, false, false);
-         * boolean f3 = allFalse.contains(false);  // returns true
-         * boolean t3 = allFalse.contains(true);   // returns false
+         * tuple.contains(true);    // returns true
+         * tuple.contains(false);   // returns true
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -2757,33 +2165,23 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Collect all elements into a list
          * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
-         * java.util.List<Boolean> list = new java.util.ArrayList<>();
-         * tuple.forEach(list::add);   // list becomes [true, false, true, false, true, false, true]
-         *
-         * // Count how many elements are true
-         * BooleanTuple.BooleanTuple7 allTrue = BooleanTuple.of(true, true, true, true, true, true, true);
-         * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-         * allTrue.forEach(v -> { if (v) count.incrementAndGet(); });   // count becomes 7
-         *
-         * // All-false tuple: count of true remains 0
-         * BooleanTuple.BooleanTuple7 allFalse = BooleanTuple.of(false, false, false, false, false, false, false);
-         * java.util.concurrent.atomic.AtomicInteger count2 = new java.util.concurrent.atomic.AtomicInteger();
-         * allFalse.forEach(v -> { if (v) count2.incrementAndGet(); });   // count2 remains 0
-         *
-         * // Null action throws IllegalArgumentException
-         * // tuple.forEach(null);   // throws IllegalArgumentException
+         * BooleanList seen = new BooleanList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -2799,22 +2197,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Equal tuples always produce the same hash code
          * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
-         * BooleanTuple.BooleanTuple7 copy = BooleanTuple.of(true, false, true, false, true, false, true);
-         * boolean sameHash = tuple.hashCode() == copy.hashCode(); // true
-         *
-         * // Equal all-true tuples also share a hash code
-         * BooleanTuple.BooleanTuple7 a = BooleanTuple.of(true, true, true, true, true, true, true);
-         * BooleanTuple.BooleanTuple7 b = BooleanTuple.of(true, true, true, true, true, true, true);
-         * boolean sameTrue = a.hashCode() == b.hashCode(); // true
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all seven elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -2827,30 +2219,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple7} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple7 t1 = BooleanTuple.of(true, false, true, false, true, false, true);
-         * BooleanTuple.BooleanTuple7 t2 = BooleanTuple.of(true, false, true, false, true, false, true);
-         * BooleanTuple.BooleanTuple7 t3 = BooleanTuple.of(false, true, false, true, false, true, false);
-         *
-         * // Equal tuples with identical element values
-         * boolean eq1 = t1.equals(t2);   // returns true
-         *
-         * // Different element values yield false
-         * boolean eq2 = t1.equals(t3);   // returns false
-         *
-         * // Reflexive: a tuple equals itself
-         * boolean eq3 = t1.equals(t1);   // returns true
-         *
-         * // Comparison with null or different type returns false
-         * boolean eq4 = t1.equals(null);             // returns false
-         * boolean eq5 = t1.equals("not a tuple");    // returns false
+         * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
+         * var copy = BooleanTuple.of(true, false, true, false, true, false, true);
+         * tuple.equals(copy);                // returns true
+         * tuple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple7 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -2864,28 +2245,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Alternating values
-         * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
-         * String s = tuple.toString();   // returns "(true, false, true, false, true, false, true)"
-         *
-         * // All-true tuple
-         * BooleanTuple.BooleanTuple7 allTrue = BooleanTuple.of(true, true, true, true, true, true, true);
-         * String s2 = allTrue.toString();   // returns "(true, true, true, true, true, true, true)"
-         *
-         * // All-false tuple
-         * BooleanTuple.BooleanTuple7 allFalse = BooleanTuple.of(false, false, false, false, false, false, false);
-         * String s3 = allFalse.toString();   // returns "(false, false, false, false, false, false, false)"
-         *
-         * // Mixed tuple with duplicates
-         * BooleanTuple.BooleanTuple7 mixed = BooleanTuple.of(true, true, false, false, true, false, true);
-         * String s4 = mixed.toString();   // returns "(true, true, false, false, true, false, true)"
+         * var tuple = BooleanTuple.of(true, false, true, false, true, false, true);
+         * tuple.toString();   // returns "(true, false, true, false, true, false, true)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, element3, element4, element5, element6, element7)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -2920,9 +2288,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * <pre>{@code
      * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
-     * boolean first = tuple._1;  // true
-     * boolean eighth = tuple._8;  // false
-     * BooleanList list = tuple.toList();
+     * assert tuple._1 == true;
+     * assert tuple.reversed()._1 == tuple._8;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
@@ -2931,39 +2298,39 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     @Deprecated
     public static final class BooleanTuple8 extends BooleanTuple<BooleanTuple8> {
 
-        /** The first boolean value in this tuple. */
+        /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
-        /** The second boolean value in this tuple. */
+        /** The second {@code boolean} value in this tuple. */
         public final boolean _2;
-        /** The third boolean value in this tuple. */
+        /** The third {@code boolean} value in this tuple. */
         public final boolean _3;
-        /** The fourth boolean value in this tuple. */
+        /** The fourth {@code boolean} value in this tuple. */
         public final boolean _4;
-        /** The fifth boolean value in this tuple. */
+        /** The fifth {@code boolean} value in this tuple. */
         public final boolean _5;
-        /** The sixth boolean value in this tuple. */
+        /** The sixth {@code boolean} value in this tuple. */
         public final boolean _6;
-        /** The seventh boolean value in this tuple. */
+        /** The seventh {@code boolean} value in this tuple. */
         public final boolean _7;
-        /** The eighth boolean value in this tuple. */
+        /** The eighth {@code boolean} value in this tuple. */
         public final boolean _8;
 
-        /** Package-private constructor creating a tuple with all elements set to {@code false}. */
+        /** Constructs a tuple with all elements set to {@code false}. */
         BooleanTuple8() {
             this(false, false, false, false, false, false, false, false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first boolean value
-         * @param _2 the second boolean value
-         * @param _3 the third boolean value
-         * @param _4 the fourth boolean value
-         * @param _5 the fifth boolean value
-         * @param _6 the sixth boolean value
-         * @param _7 the seventh boolean value
-         * @param _8 the eighth boolean value
+         * @param _1 the first {@code boolean} value
+         * @param _2 the second {@code boolean} value
+         * @param _3 the third {@code boolean} value
+         * @param _4 the fourth {@code boolean} value
+         * @param _5 the fifth {@code boolean} value
+         * @param _6 the sixth {@code boolean} value
+         * @param _7 the seventh {@code boolean} value
+         * @param _8 the eighth {@code boolean} value
          */
         BooleanTuple8(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6, final boolean _7,
                 final boolean _8) {
@@ -2978,27 +2345,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 8.
+         * Returns the number of elements in this tuple, which is always {@code 8}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * int n = tuple.arity();   // returns 8
-         *
-         * // All-true tuple also has arity 8
-         * BooleanTuple.BooleanTuple8 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true);
-         * int n2 = allTrue.arity();   // returns 8
-         *
-         * // All-false tuple also has arity 8
-         * BooleanTuple.BooleanTuple8 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false);
-         * int n3 = allFalse.arity();   // returns 8
-         *
-         * // Arity is independent of element values
-         * BooleanTuple.BooleanTuple8 mixed = BooleanTuple.of(true, false, false, true, false, true, false, true);
-         * int n4 = mixed.arity();   // returns 8
+         * BooleanTuple.of(true, false, true, false, true, false, true, false).arity();   // returns 8
          * }</pre>
          *
-         * @return 8
+         * @return {@code 8}
          */
         @Override
         public int arity() {
@@ -3010,25 +2364,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Basic reversal of alternating values
          * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * BooleanTuple.BooleanTuple8 reversed = tuple.reversed();   // (false, true, false, true, false, true, false, true)
-         *
-         * // All-true: reverse has the same element sequence
-         * BooleanTuple.BooleanTuple8 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true);
-         * BooleanTuple.BooleanTuple8 rev2 = allTrue.reversed();   // (true, true, true, true, true, true, true, true)
-         *
-         * // All-false: reverse has the same element sequence
-         * BooleanTuple.BooleanTuple8 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false);
-         * BooleanTuple.BooleanTuple8 rev3 = allFalse.reversed();   // (false, false, false, false, false, false, false, false)
-         *
-         * // Palindrome: reverse is equal in value (same element sequence), not the same instance
-         * BooleanTuple.BooleanTuple8 palindrome = BooleanTuple.of(true, false, false, false, false, false, false, true);
-         * BooleanTuple.BooleanTuple8 rev4 = palindrome.reversed();   // (true, false, false, false, false, false, false, true)
-         * boolean sameSeq = rev4.equals(palindrome); // true
+         * assert tuple.reversed()._1 == tuple._8;
+         * assert tuple.reversed()._8 == tuple._1;
          * }</pre>
          *
-         * @return a new BooleanTuple.BooleanTuple8 with the elements in reverse order
+         * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public BooleanTuple8 reversed() {
@@ -3036,28 +2377,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Tuple with mixed values contains both true and false
          * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * boolean hasTrue = tuple.contains(true);    // returns true
-         * boolean hasFalse = tuple.contains(false);  // returns true
-         *
-         * // All-true tuple does not contain false
-         * BooleanTuple.BooleanTuple8 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true);
-         * boolean t2 = allTrue.contains(true);    // returns true
-         * boolean f2 = allTrue.contains(false);   // returns false
-         *
-         * // All-false tuple does not contain true
-         * BooleanTuple.BooleanTuple8 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false);
-         * boolean f3 = allFalse.contains(false);  // returns true
-         * boolean t3 = allFalse.contains(true);   // returns false
+         * tuple.contains(true);    // returns true
+         * tuple.contains(false);   // returns true
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -3065,33 +2395,23 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Collect all elements into a list
          * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * java.util.List<Boolean> list = new java.util.ArrayList<>();
-         * tuple.forEach(list::add);   // list becomes [true, false, true, false, true, false, true, false]
-         *
-         * // Count how many elements are true
-         * BooleanTuple.BooleanTuple8 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true);
-         * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-         * allTrue.forEach(v -> { if (v) count.incrementAndGet(); });   // count becomes 8
-         *
-         * // All-false tuple: count of true remains 0
-         * BooleanTuple.BooleanTuple8 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false);
-         * java.util.concurrent.atomic.AtomicInteger count2 = new java.util.concurrent.atomic.AtomicInteger();
-         * allFalse.forEach(v -> { if (v) count2.incrementAndGet(); });   // count2 remains 0
-         *
-         * // Null action throws IllegalArgumentException
-         * // tuple.forEach(null);   // throws IllegalArgumentException
+         * BooleanList seen = new BooleanList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -3108,22 +2428,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Equal tuples always produce the same hash code
          * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * BooleanTuple.BooleanTuple8 copy = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * boolean sameHash = tuple.hashCode() == copy.hashCode(); // true
-         *
-         * // Equal all-true tuples also share a hash code
-         * BooleanTuple.BooleanTuple8 a = BooleanTuple.of(true, true, true, true, true, true, true, true);
-         * BooleanTuple.BooleanTuple8 b = BooleanTuple.of(true, true, true, true, true, true, true, true);
-         * boolean sameTrue = a.hashCode() == b.hashCode(); // true
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all eight elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3137,30 +2451,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple8} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple8 t1 = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * BooleanTuple.BooleanTuple8 t2 = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * BooleanTuple.BooleanTuple8 t3 = BooleanTuple.of(false, true, false, true, false, true, false, true);
-         *
-         * // Equal tuples with identical element values
-         * boolean eq1 = t1.equals(t2);   // returns true
-         *
-         * // Different element values yield false
-         * boolean eq2 = t1.equals(t3);   // returns false
-         *
-         * // Reflexive: a tuple equals itself
-         * boolean eq3 = t1.equals(t1);   // returns true
-         *
-         * // Comparison with null or different type returns false
-         * boolean eq4 = t1.equals(null);             // returns false
-         * boolean eq5 = t1.equals("not a tuple");    // returns false
+         * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
+         * var copy = BooleanTuple.of(true, false, true, false, true, false, true, false);
+         * tuple.equals(copy);                // returns true
+         * tuple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple8 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3175,28 +2478,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Alternating values
-         * BooleanTuple.BooleanTuple8 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
-         * String s = tuple.toString();   // returns "(true, false, true, false, true, false, true, false)"
-         *
-         * // All-true tuple
-         * BooleanTuple.BooleanTuple8 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true);
-         * String s2 = allTrue.toString();   // returns "(true, true, true, true, true, true, true, true)"
-         *
-         * // All-false tuple
-         * BooleanTuple.BooleanTuple8 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false);
-         * String s3 = allFalse.toString();   // returns "(false, false, false, false, false, false, false, false)"
-         *
-         * // Mixed tuple with duplicates
-         * BooleanTuple.BooleanTuple8 mixed = BooleanTuple.of(true, true, false, false, true, false, true, false);
-         * String s4 = mixed.toString();   // returns "(true, true, false, false, true, false, true, false)"
+         * var tuple = BooleanTuple.of(true, false, true, false, true, false, true, false);
+         * tuple.toString();   // returns "(true, false, true, false, true, false, true, false)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, ..., element8)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
@@ -3231,9 +2521,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * <pre>{@code
      * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-     * boolean first = tuple._1;  // true
-     * boolean ninth = tuple._9;  // true
-     * int arity = tuple.arity();  // 9
+     * assert tuple._1 == true;
+     * assert tuple.reversed()._1 == tuple._9;
      * }</pre>
      *
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
@@ -3242,42 +2531,42 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     @Deprecated
     public static final class BooleanTuple9 extends BooleanTuple<BooleanTuple9> {
 
-        /** The first boolean value in this tuple. */
+        /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
-        /** The second boolean value in this tuple. */
+        /** The second {@code boolean} value in this tuple. */
         public final boolean _2;
-        /** The third boolean value in this tuple. */
+        /** The third {@code boolean} value in this tuple. */
         public final boolean _3;
-        /** The fourth boolean value in this tuple. */
+        /** The fourth {@code boolean} value in this tuple. */
         public final boolean _4;
-        /** The fifth boolean value in this tuple. */
+        /** The fifth {@code boolean} value in this tuple. */
         public final boolean _5;
-        /** The sixth boolean value in this tuple. */
+        /** The sixth {@code boolean} value in this tuple. */
         public final boolean _6;
-        /** The seventh boolean value in this tuple. */
+        /** The seventh {@code boolean} value in this tuple. */
         public final boolean _7;
-        /** The eighth boolean value in this tuple. */
+        /** The eighth {@code boolean} value in this tuple. */
         public final boolean _8;
-        /** The ninth boolean value in this tuple. */
+        /** The ninth {@code boolean} value in this tuple. */
         public final boolean _9;
 
-        /** Package-private constructor creating a tuple with all elements set to {@code false}. */
+        /** Constructs a tuple with all elements set to {@code false}. */
         BooleanTuple9() {
             this(false, false, false, false, false, false, false, false, false);
         }
 
         /**
-         * Package-private constructor creating a tuple with the specified values.
+         * Constructs a tuple with the specified values in argument order.
          *
-         * @param _1 the first boolean value
-         * @param _2 the second boolean value
-         * @param _3 the third boolean value
-         * @param _4 the fourth boolean value
-         * @param _5 the fifth boolean value
-         * @param _6 the sixth boolean value
-         * @param _7 the seventh boolean value
-         * @param _8 the eighth boolean value
-         * @param _9 the ninth boolean value
+         * @param _1 the first {@code boolean} value
+         * @param _2 the second {@code boolean} value
+         * @param _3 the third {@code boolean} value
+         * @param _4 the fourth {@code boolean} value
+         * @param _5 the fifth {@code boolean} value
+         * @param _6 the sixth {@code boolean} value
+         * @param _7 the seventh {@code boolean} value
+         * @param _8 the eighth {@code boolean} value
+         * @param _9 the ninth {@code boolean} value
          */
         BooleanTuple9(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6, final boolean _7,
                 final boolean _8, final boolean _9) {
@@ -3293,27 +2582,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns the number of elements in this tuple, which is always 9.
+         * Returns the number of elements in this tuple, which is always {@code 9}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * int n = tuple.arity();   // returns 9
-         *
-         * // All-true tuple also has arity 9
-         * BooleanTuple.BooleanTuple9 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true, true);
-         * int n2 = allTrue.arity();   // returns 9
-         *
-         * // All-false tuple also has arity 9
-         * BooleanTuple.BooleanTuple9 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false, false);
-         * int n3 = allFalse.arity();   // returns 9
-         *
-         * // Arity is independent of element values
-         * BooleanTuple.BooleanTuple9 mixed = BooleanTuple.of(true, false, false, true, false, true, false, true, false);
-         * int n4 = mixed.arity();   // returns 9
+         * BooleanTuple.of(true, false, true, false, true, false, true, false, true).arity();   // returns 9
          * }</pre>
          *
-         * @return 9
+         * @return {@code 9}
          */
         @Override
         public int arity() {
@@ -3325,25 +2601,12 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Palindrome: reverse is equal in value (same element sequence), not the same instance
-         * BooleanTuple.BooleanTuple9 palindrome = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * BooleanTuple.BooleanTuple9 rev1 = palindrome.reversed();   // (true, false, true, false, true, false, true, false, true)
-         * boolean sameSeq = rev1.equals(palindrome); // true
-         *
-         * // Non-palindrome: reverse differs in element sequence from original
-         * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, false, false, false, false, false, false, false);
-         * BooleanTuple.BooleanTuple9 rev2 = tuple.reversed();   // (false, false, false, false, false, false, false, false, true)
-         *
-         * // All-true: reverse has the same element sequence
-         * BooleanTuple.BooleanTuple9 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true, true);
-         * BooleanTuple.BooleanTuple9 rev3 = allTrue.reversed();   // (true, true, true, true, true, true, true, true, true)
-         *
-         * // All-false: reverse has the same element sequence
-         * BooleanTuple.BooleanTuple9 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false, false);
-         * BooleanTuple.BooleanTuple9 rev4 = allFalse.reversed();   // (false, false, false, false, false, false, false, false, false)
+         * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
+         * assert tuple.reversed()._1 == tuple._9;
+         * assert tuple.reversed()._9 == tuple._1;
          * }</pre>
          *
-         * @return a new BooleanTuple.BooleanTuple9 with the elements in reverse order
+         * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
         @Override
         public BooleanTuple9 reversed() {
@@ -3351,28 +2614,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Checks if this tuple contains the specified boolean value.
+         * Tests whether any element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Tuple with mixed values contains both true and false
          * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * boolean hasTrue = tuple.contains(true);    // returns true
-         * boolean hasFalse = tuple.contains(false);  // returns true
-         *
-         * // All-true tuple does not contain false
-         * BooleanTuple.BooleanTuple9 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true, true);
-         * boolean t2 = allTrue.contains(true);    // returns true
-         * boolean f2 = allTrue.contains(false);   // returns false
-         *
-         * // All-false tuple does not contain true
-         * BooleanTuple.BooleanTuple9 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false, false);
-         * boolean f3 = allFalse.contains(false);  // returns true
-         * boolean t3 = allFalse.contains(true);   // returns false
+         * tuple.contains(true);    // returns true
+         * tuple.contains(false);   // returns true
          * }</pre>
          *
-         * @param value the boolean value to search for
-         * @return {@code true} if the value is found in this tuple, {@code false} otherwise
+         * @param value the value to search for
+         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -3380,33 +2632,23 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Performs the given action for each element in this tuple.
+         * Invokes {@code action} once per element in tuple order, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately and iteration stops.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Collect all elements into a list
          * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * java.util.List<Boolean> list = new java.util.ArrayList<>();
-         * tuple.forEach(list::add);   // list becomes [true, false, true, false, true, false, true, false, true]
-         *
-         * // Count how many elements are true
-         * BooleanTuple.BooleanTuple9 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true, true);
-         * java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-         * allTrue.forEach(v -> { if (v) count.incrementAndGet(); });   // count becomes 9
-         *
-         * // All-false tuple: count of true remains 0
-         * BooleanTuple.BooleanTuple9 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false, false);
-         * java.util.concurrent.atomic.AtomicInteger count2 = new java.util.concurrent.atomic.AtomicInteger();
-         * allFalse.forEach(v -> { if (v) count2.incrementAndGet(); });   // count2 remains 0
-         *
-         * // Null action throws IllegalArgumentException
-         * // tuple.forEach(null);   // throws IllegalArgumentException
+         * BooleanList seen = new BooleanList();
+         * tuple.forEach(seen::add);      // visits the elements in order
+         * seen.equals(tuple.toList());   // returns true
          * }</pre>
          *
-         * @param <E> the type of exception that may be thrown by the action
-         * @param action the action to be performed for each element, must not be {@code null}
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for each element
          * @throws IllegalArgumentException if {@code action} is {@code null}
-         * @throws E if {@code action} throws while processing a tuple element
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -3424,22 +2666,16 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code value for this tuple.
+         * Returns a hash code based on the elements in tuple order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Equal tuples always produce the same hash code
          * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * BooleanTuple.BooleanTuple9 copy = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * boolean sameHash = tuple.hashCode() == copy.hashCode(); // true
-         *
-         * // Equal all-true tuples also share a hash code
-         * BooleanTuple.BooleanTuple9 a = BooleanTuple.of(true, true, true, true, true, true, true, true, true);
-         * BooleanTuple.BooleanTuple9 b = BooleanTuple.of(true, true, true, true, true, true, true, true, true);
-         * boolean sameTrue = a.hashCode() == b.hashCode(); // true
+         * assert tuple.hashCode() == java.util.Arrays.hashCode(tuple.toArray());
          * }</pre>
          *
-         * @return a hash code value calculated from all nine elements
+         * @return a hash code consistent with {@link #equals(Object)}
+         * @see #equals(Object)
          */
         @Override
         public int hashCode() {
@@ -3454,30 +2690,19 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Compares this tuple to the specified object for equality.
+         * Tests whether {@code obj} is a {@code BooleanTuple9} with equal elements in the same order.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple9 t1 = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * BooleanTuple.BooleanTuple9 t2 = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * BooleanTuple.BooleanTuple9 t3 = BooleanTuple.of(false, true, false, true, false, true, false, true, false);
-         *
-         * // Equal tuples with identical element values
-         * boolean eq1 = t1.equals(t2);   // returns true
-         *
-         * // Different element values yield false
-         * boolean eq2 = t1.equals(t3);   // returns false
-         *
-         * // Reflexive: a tuple equals itself
-         * boolean eq3 = t1.equals(t1);   // returns true
-         *
-         * // Comparison with null or different type returns false
-         * boolean eq4 = t1.equals(null);             // returns false
-         * boolean eq5 = t1.equals("not a tuple");    // returns false
+         * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
+         * var copy = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
+         * tuple.equals(copy);                // returns true
+         * tuple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
-         * @param obj the object to be compared for equality with this tuple
-         * @return {@code true} if the specified object is a BooleanTuple.BooleanTuple9 with the same elements in the same order, {@code false} otherwise
+         * @param obj the object to compare with this tuple
+         * @return {@code true} if the tuples are equal, otherwise {@code false}
+         * @see #hashCode()
          */
         @Override
         public boolean equals(final Object obj) {
@@ -3492,28 +2717,15 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a string representation of this tuple.
+         * Returns the elements in tuple order, enclosed in parentheses and separated by {@code ", "}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // Alternating values
-         * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-         * String s = tuple.toString();   // returns "(true, false, true, false, true, false, true, false, true)"
-         *
-         * // All-true tuple
-         * BooleanTuple.BooleanTuple9 allTrue = BooleanTuple.of(true, true, true, true, true, true, true, true, true);
-         * String s2 = allTrue.toString();   // returns "(true, true, true, true, true, true, true, true, true)"
-         *
-         * // All-false tuple
-         * BooleanTuple.BooleanTuple9 allFalse = BooleanTuple.of(false, false, false, false, false, false, false, false, false);
-         * String s3 = allFalse.toString();   // returns "(false, false, false, false, false, false, false, false, false)"
-         *
-         * // Mixed tuple with duplicates
-         * BooleanTuple.BooleanTuple9 mixed = BooleanTuple.of(true, true, false, false, true, false, true, false, true);
-         * String s4 = mixed.toString();   // returns "(true, true, false, false, true, false, true, false, true)"
+         * var tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
+         * tuple.toString();   // returns "(true, false, true, false, true, false, true, false, true)"
          * }</pre>
          *
-         * @return a string representation in the format "(element1, element2, ..., element9)"
+         * @return the string representation of this tuple
          */
         @Override
         public String toString() {
