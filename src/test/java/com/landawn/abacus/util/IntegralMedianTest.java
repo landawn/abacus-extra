@@ -56,7 +56,7 @@ class IntegralMedianTest {
             values[size - 1] = lo;
             final LongTuple<?> tuple = LongTuple.from(values);
             assertEquals(lo, tuple.lowerMedian());
-            assertEquals((double) hi, tuple.median());
+            assertEquals(hi, tuple.median());
 
             // The midpoint of this pair is just above a tie and its total exceeds Long.MAX_VALUE.
             values[0] = Long.MAX_VALUE;
@@ -79,7 +79,7 @@ class IntegralMedianTest {
                     final int[] sorted = { a, b, c };
                     java.util.Arrays.sort(sorted);
                     assertEquals(sorted[1], IntegralMedian.of(a, b, c));
-                    assertEquals((long) sorted[1], IntegralMedian.of((long) a, b, c));
+                    assertEquals(sorted[1], IntegralMedian.of((long) a, b, c));
                 }
             }
         }
@@ -149,7 +149,7 @@ class IntegralMedianTest {
                 final int expected = Math.clamp(extra, -23, 17);
                 final IntTuple<?> tuple = IntTuple.from(odd);
                 assertEquals(expected, tuple.lowerMedian());
-                assertEquals((double) expected, tuple.median());
+                assertEquals(expected, tuple.median());
             }
             return;
         }

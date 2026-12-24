@@ -3462,12 +3462,12 @@ class IntTupleTest {
                 int[] allMax = new int[arity];
                 java.util.Arrays.fill(allMax, Integer.MAX_VALUE);
                 IntTuple<?> allMaxTuple = IntTuple.from(allMax);
-                assertEquals((double) Integer.MAX_VALUE, allMaxTuple.average().getAsDouble(), "avgMax arity=" + arity);
+                assertEquals(Integer.MAX_VALUE, allMaxTuple.average().getAsDouble(), "avgMax arity=" + arity);
 
                 int[] allMin = new int[arity];
                 java.util.Arrays.fill(allMin, Integer.MIN_VALUE);
                 IntTuple<?> allMinTuple = IntTuple.from(allMin);
-                assertEquals((double) Integer.MIN_VALUE, allMinTuple.average().getAsDouble(), "avgMin arity=" + arity);
+                assertEquals(Integer.MIN_VALUE, allMinTuple.average().getAsDouble(), "avgMin arity=" + arity);
             }
         }
 

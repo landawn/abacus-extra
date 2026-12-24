@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
+import com.landawn.abacus.util.Arrays.ff;
 import com.landawn.abacus.util.Arrays.fff;
 
 class ArraysContractTest {
@@ -79,6 +80,62 @@ class ArraysContractTest {
             assertEquals("HELLO", mapped[0][0][1]);
             assertEquals("NULL", mapped[1][0][0]);
             assertEquals("NULL", mapped[1][0][1]);
+        }
+
+        @Test
+        void updateAllAndZipCallbacks_receiveNullElements() {
+            // map/mapToX are covered by ArraysMappingTest and replaceIf by ArraysMutationTest.
+            final String[][] updated2 = { { null, "a" }, null };
+            ff.updateAll(updated2, s -> s + "!");
+            assertArrayEquals(new String[][] { { "null!", "a!" }, null }, updated2);
+
+            final String[][][] updated3 = { { { null, "a" }, null }, null };
+            fff.updateAll(updated3, s -> s + "!");
+            assertArrayEquals(new String[][][] { { { "null!", "a!" }, null }, null }, updated3);
+
+            final String[][] a = { { null, "a" } };
+            final String[][] b = { { "b", null } };
+            final String[][] c = { { null, null } };
+            final String[][] two = { { "null/b", "a/null" } };
+            final String[][] three = { { "null/b/null", "a/null/null" } };
+
+            assertArrayEquals(two, ff.zip(a, b, (x, y) -> x + "/" + y));
+            assertArrayEquals(two, ff.zip(a, b, (x, y) -> x + "/" + y, String.class));
+            assertArrayEquals(three, ff.zip(a, b, c, (x, y, z) -> x + "/" + y + "/" + z));
+            assertArrayEquals(three, ff.zip(a, b, c, (x, y, z) -> x + "/" + y + "/" + z, String.class));
+
+            final String[][][] a3 = { a };
+            final String[][][] b3 = { b };
+            final String[][][] c3 = { c };
+            assertArrayEquals(new String[][][] { two }, fff.zip(a3, b3, (x, y) -> x + "/" + y));
+            assertArrayEquals(new String[][][] { two }, fff.zip(a3, b3, (x, y) -> x + "/" + y, String.class));
+            assertArrayEquals(new String[][][] { three }, fff.zip(a3, b3, c3, (x, y, z) -> x + "/" + y + "/" + z));
+            assertArrayEquals(new String[][][] { three }, fff.zip(a3, b3, c3, (x, y, z) -> x + "/" + y + "/" + z, String.class));
+
+        }
+
+        @Test
+        void zipDefaults_neverReplaceExistingNullElements() {
+            // Row 0 has a null in every input. In rows 1 and 2, one input is empty and the others hold nulls, so each
+            // input is checked both where all inputs have an element and where another input needs its default.
+            final String[][] a = { { null }, { null }, {} };
+            final String[][] b = { { null }, { null }, { null } };
+            final String[][] c = { { null }, {}, { null } };
+            final String[][] two = { { "null/null" }, { "null/C" }, { "A/null" } };
+            final String[][] three = { { "null/null/null" }, { "null/null/C" }, { "A/null/null" } };
+
+            assertArrayEquals(two, ff.zip(a, c, "A", "C", (x, y) -> x + "/" + y));
+            assertArrayEquals(two, ff.zip(a, c, "A", "C", (x, y) -> x + "/" + y, String.class));
+            assertArrayEquals(three, ff.zip(a, b, c, "A", "B", "C", (x, y, z) -> x + "/" + y + "/" + z));
+            assertArrayEquals(three, ff.zip(a, b, c, "A", "B", "C", (x, y, z) -> x + "/" + y + "/" + z, String.class));
+
+            final String[][][] a3 = { a };
+            final String[][][] b3 = { b };
+            final String[][][] c3 = { c };
+            assertArrayEquals(new String[][][] { two }, fff.zip(a3, c3, "A", "C", (x, y) -> x + "/" + y));
+            assertArrayEquals(new String[][][] { two }, fff.zip(a3, c3, "A", "C", (x, y) -> x + "/" + y, String.class));
+            assertArrayEquals(new String[][][] { three }, fff.zip(a3, b3, c3, "A", "B", "C", (x, y, z) -> x + "/" + y + "/" + z));
+            assertArrayEquals(new String[][][] { three }, fff.zip(a3, b3, c3, "A", "B", "C", (x, y, z) -> x + "/" + y + "/" + z, String.class));
         }
 
         @Test
@@ -446,8 +503,8 @@ class ArraysContractTest {
             assertSame(empty1, empty2);
 
             // Primitive 1D/2D/3D empty results reuse shared empty constants.
-            assertSame(N.EMPTY_INT_ARRAY, Arrays.zip(new int[0], new int[] { 1 }, Integer::sum));
-            assertSame(N.EMPTY_INT_ARRAY, Arrays.zip((int[]) null, (int[]) null, 0, 0, Integer::sum));
+            assertSame(CommonUtil.EMPTY_INT_ARRAY, Arrays.zip(new int[0], new int[] { 1 }, Integer::sum));
+            assertSame(CommonUtil.EMPTY_INT_ARRAY, Arrays.zip((int[]) null, (int[]) null, 0, 0, Integer::sum));
             assertSame(Arrays.reshape((int[]) null, 3), Arrays.reshape(new int[0], 3));
             assertSame(Arrays.reshape((int[]) null, 2, 3), Arrays.reshape(new int[0], 2, 3));
             assertSame(Arrays.toInt((byte[][]) null), Arrays.toInt(new byte[0][]));
@@ -458,13 +515,13 @@ class ArraysContractTest {
             // Default-value 2D/3D zips of two null inputs (maxLen == 0) and the other numeric families share the same constants.
             assertSame(Arrays.reshape((int[]) null, 2), Arrays.zip((int[][]) null, (int[][]) null, 0, 0, Integer::sum));
             assertSame(Arrays.reshape((int[]) null, 2, 2), Arrays.zip((int[][][]) null, (int[][][]) null, 0, 0, Integer::sum));
-            assertSame(N.EMPTY_LONG_ARRAY, Arrays.zip(new long[0], new long[] { 1L }, Long::sum));
+            assertSame(CommonUtil.EMPTY_LONG_ARRAY, Arrays.zip(new long[0], new long[] { 1L }, Long::sum));
             assertSame(Arrays.reshape((long[]) null, 2), Arrays.zip((long[][]) null, (long[][]) null, 0L, 0L, Long::sum));
             assertSame(Arrays.reshape((long[]) null, 2, 2), Arrays.zip((long[][][]) null, (long[][][]) null, 0L, 0L, Long::sum));
-            assertSame(N.EMPTY_FLOAT_ARRAY, Arrays.zip(new float[0], new float[] { 1f }, (x, y) -> x + y));
+            assertSame(CommonUtil.EMPTY_FLOAT_ARRAY, Arrays.zip(new float[0], new float[] { 1f }, (x, y) -> x + y));
             assertSame(Arrays.reshape((float[]) null, 2), Arrays.zip((float[][]) null, (float[][]) null, 0f, 0f, (x, y) -> x + y));
             assertSame(Arrays.reshape((float[]) null, 2, 2), Arrays.zip((float[][][]) null, (float[][][]) null, 0f, 0f, (x, y) -> x + y));
-            assertSame(N.EMPTY_DOUBLE_ARRAY, Arrays.zip(new double[0], new double[] { 1d }, Double::sum));
+            assertSame(CommonUtil.EMPTY_DOUBLE_ARRAY, Arrays.zip(new double[0], new double[] { 1d }, Double::sum));
             assertSame(Arrays.reshape((double[]) null, 2), Arrays.zip((double[][]) null, (double[][]) null, 0d, 0d, Double::sum));
             assertSame(Arrays.reshape((double[]) null, 2, 2), Arrays.zip((double[][][]) null, (double[][][]) null, 0d, 0d, Double::sum));
             assertSame(Arrays.reshape((long[]) null, 2), Arrays.mapToLong((int[][]) null, v -> v));

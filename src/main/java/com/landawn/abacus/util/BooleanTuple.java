@@ -459,9 +459,11 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      */
     public abstract Stream<Boolean> stream();
 
-    // Only called with primitive boolean fields. The varargs array must be new for every stream:
-    // Stream.toCollection can pass a writable view of it to the target collection's addAll, so a
-    // shared array would let that collection change what later streams return.
+    // Only called with primitive boolean fields. The varargs array is deliberate in two ways:
+    // - It is new for every stream. Stream.toCollection can pass a writable view of it to the target
+    //   collection's addAll, so a shared array would let that collection change what later streams return.
+    // - It is an Object[], not a Boolean[]. Before abacus-common 8.3.5, Stream.toArray() kept the runtime
+    //   type of this array, so storing any other object in the result threw ArrayStoreException.
     @SuppressWarnings("unchecked")
     private static Stream<Boolean> boxedStream(final Object... values) {
         return (Stream<Boolean>) (Stream<?>) Stream.of(values);

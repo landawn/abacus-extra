@@ -40,11 +40,12 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * The {@code updateAll} and {@code replaceIf} methods apply each write immediately. If a callback or array store
  * throws, earlier writes remain applied. These traversal rules also apply to the nested object-array helpers.</p>
  *
- * <p>Object-array operations copy element references. Callbacks also run for {@code null} elements.
- * They receive the original objects and can mutate them even when the result uses new array storage.
- * When mapping or zipping into a wider type, supply {@code targetElementType} explicitly. For example, a {@code Number[][]}
- * variable can hold an {@code Integer[][]}, in which case an inferred result cannot store a
- * {@code Double}. Pass {@code Number.class} to allow both types.</p>
+ * <p>Object-array operations copy element references. Element-wise callbacks are also invoked for
+ * {@code null} elements. Callbacks receive the original objects and can mutate them even when the
+ * result uses new array storage. When mapping or zipping into a wider type, supply
+ * {@code targetElementType} explicitly. For example, a {@code Number[][]} variable can hold an
+ * {@code Integer[][]}, in which case an inferred result cannot store a {@code Double}. Pass
+ * {@code Number.class} to allow both types.</p>
  *
  * <p>{@code reshape} fills rows and planes in order without padding. Only the final row can be shorter than
  * {@code columnCount}, and only the final plane can contain fewer rows than {@code rowCount}.
@@ -3699,7 +3700,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // OR three 2D arrays; outer result truncates to shortest (2 rows)
+     * // OR three 2D arrays with two rows each; each row truncates to its shortest length
      * boolean[][] a = {{true, false}, {false, true, false}};
      * boolean[][] b = {{false, true, false}, {true, false}};
      * boolean[][] c = {{true, true}, {false, false, true}};
@@ -3958,8 +3959,8 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // OR three 3D arrays; outer result truncates to shortest (1 block)
-     * // Inner zip also truncates to shortest row count (1 row from a and c)
+     * // OR three 3D arrays with one block each
+     * // The row count truncates to the shortest (1 row from a and c)
      * boolean[][][] a = {{{true, false}}};
      * boolean[][][] b = {{{false, true}, {true, false}}};
      * boolean[][][] c = {{{true, true}}};
@@ -5444,7 +5445,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: outer length truncates to min(2,2)=2; inner lengths truncate independently
+     * // Basic: two rows each; each row truncates to its shorter length
      * char[][] a = {{'A', 'B'}, {'C', 'D', 'E'}};
      * char[][] b = {{'X', 'Y', 'Z'}, {'1', '2'}};
      * char[][] result = Arrays.zip(a, b, (x, y) -> (char)(x + y - 'A'));
@@ -5650,7 +5651,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: outer min(2,2)=2; each level truncates to its respective min
+     * // Basic: same-shape arrays - no truncation at any level
      * char[][][] a = {{{'A', 'B'}, {'C', 'D'}}, {{'E', 'F'}, {'G', 'H'}}};
      * char[][][] b = {{{'1', '2'}, {'3', '4'}}, {{'5', '6'}, {'7', '8'}}};
      * char[][][] result = Arrays.zip(a, b, (x, y) -> (char)(x + y - 'A'));
@@ -7285,7 +7286,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: outer truncates to min(2,2)=2; each row truncates to shortest inner
+     * // Basic: two rows each; each row truncates to its shorter length
      * byte[][] a = {{1, 2}, {3, 4, 5}};
      * byte[][] b = {{5, 6, 7}, {8, 9}};
      * byte[][] result = Arrays.zip(a, b, (x, y) -> (byte)(x + y));
@@ -7599,7 +7600,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: outer truncates to min(1,1,1)=1; inner rows truncate to shortest
+     * // Basic: one plane each; b's second row is dropped
      * byte[][][] a = {{{1, 2}}};
      * byte[][][] b = {{{11, 12}, {13, 14}}};
      * byte[][][] c = {{{21, 22}}};
@@ -12615,7 +12616,7 @@ public sealed class Arrays permits Arrays.f {
      * long[][] b = {{5L, 6L, 7L}, {8L, 9L}};
      * long[][] r1 = Arrays.zip(a, b, (x, y) -> x + y);
      * // r1 is [[6, 8], [11, 13]]
-     * // outer truncated to min(2,2)=2; each row truncated to shorter inner length
+     * // two rows each; each row truncated to its shorter length
      *
      * long[][] c = {{10L, 20L}, {30L}};
      * long[][] d = {{1L, 2L}, {3L, 4L}};
@@ -14365,7 +14366,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: outer length truncated to shorter; inner rows also truncated to their shorter
+     * // Basic: two rows each; each row truncated to its shorter length
      * float[][] a = {{1, 2}, {3, 4, 5}};
      * float[][] b = {{5, 6, 7}, {8, 9}};
      * float[][] result = Arrays.zip(a, b, (x, y) -> x + y);
@@ -14456,7 +14457,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: outer and inner lengths truncated to the shortest at each level
+     * // Basic: two rows each; each row truncated to its shortest length
      * float[][] a = {{1, 2}, {3, 4, 5}};
      * float[][] b = {{5, 6, 7}, {8, 9}};
      * float[][] c = {{10, 11}, {12, 13, 14}};
@@ -22872,7 +22873,7 @@ public sealed class Arrays permits Arrays.f {
          *
          * <p>This overload delegates directly to {@link #map(Object[][], Throwables.Function)} and is retained for
          * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}. The compiler also
-         * selects it for implicitly typed lambdas such as {@code x -> x + 1}.</p>
+         * selects it for lambdas, such as {@code x -> x + 1}, and for method references.</p>
          *
          * @param <T> the type of elements in both source and result arrays.
          * @param <E> the type of exception that may be thrown by the operator.
@@ -24742,7 +24743,7 @@ public sealed class Arrays permits Arrays.f {
          *
          * <p>This overload delegates directly to {@link #map(Object[][][], Throwables.Function)} and is retained for
          * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}. The compiler also
-         * selects it for implicitly typed lambdas such as {@code x -> x + 1}.</p>
+         * selects it for lambdas, such as {@code x -> x + 1}, and for method references.</p>
          *
          * @param <T> the type of elements in both source and result arrays.
          * @param <E> the type of exception that may be thrown by the operator.

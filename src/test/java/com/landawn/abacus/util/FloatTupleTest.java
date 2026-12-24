@@ -1100,7 +1100,7 @@ class FloatTupleTest {
                 values[arity - 1] = middle;
                 final FloatTuple<?> tuple = FloatTuple.from(values);
 
-                assertEquals((double) middle, tuple.median());
+                assertEquals(middle, tuple.median());
                 assertEquals(middle, tuple.lowerMedian());
             }
         }
@@ -2570,10 +2570,10 @@ class FloatTupleTest {
 
             for (int x = 0; x < 32; x++) {
                 for (int y = 0; y < 32; y++) {
-                    final int hPos = FloatTuple.of((float) x, (float) y).hashCode();
+                    final int hPos = FloatTuple.of(x, y).hashCode();
                     positiveBuckets[(hPos ^ (hPos >>> 16)) & (capacity - 1)]++;
 
-                    final int hSigned = FloatTuple.of((float) (x - 16), (float) (y - 16)).hashCode();
+                    final int hSigned = FloatTuple.of(x - 16, y - 16).hashCode();
                     signedBuckets[(hSigned ^ (hSigned >>> 16)) & (capacity - 1)]++;
                 }
             }
@@ -2583,7 +2583,7 @@ class FloatTupleTest {
 
             final int[] singleBuckets = new int[capacity];
             for (int x = 0; x < 1024; x++) {
-                final int h = FloatTuple.of((float) x).hashCode();
+                final int h = FloatTuple.of(x).hashCode();
                 singleBuckets[(h ^ (h >>> 16)) & (capacity - 1)]++;
             }
             assertGoodBucketDistribution(singleBuckets, 700, 10);
@@ -2592,7 +2592,7 @@ class FloatTupleTest {
             for (int x = 0; x < 10; x++) {
                 for (int y = 0; y < 10; y++) {
                     for (int z = 0; z < 10; z++) {
-                        final int h = FloatTuple.of((float) x, (float) y, (float) z).hashCode();
+                        final int h = FloatTuple.of(x, y, z).hashCode();
                         tripleBuckets[(h ^ (h >>> 16)) & (capacity - 1)]++;
                     }
                 }

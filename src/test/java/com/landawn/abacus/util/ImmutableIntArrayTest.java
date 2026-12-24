@@ -1266,8 +1266,8 @@ class ImmutableIntArrayTest {
             assertEquals(0, first.length);
             assertEquals(0, second.length);
             assertNotSame(first, second);
-            assertNotSame(N.EMPTY_INT_ARRAY, first);
-            assertNotSame(N.EMPTY_INT_ARRAY, second);
+            assertNotSame(CommonUtil.EMPTY_INT_ARRAY, first);
+            assertNotSame(CommonUtil.EMPTY_INT_ARRAY, second);
 
             final ImmutableIntArray empty = ImmutableIntArray.copyOf(null);
             final int[] fromEmptyFirst = empty.copyOfRange(0, 0);
@@ -1275,7 +1275,7 @@ class ImmutableIntArrayTest {
 
             assertEquals(0, fromEmptyFirst.length);
             assertNotSame(fromEmptyFirst, fromEmptySecond);
-            assertNotSame(N.EMPTY_INT_ARRAY, fromEmptyFirst);
+            assertNotSame(CommonUtil.EMPTY_INT_ARRAY, fromEmptyFirst);
         }
 
         @Test

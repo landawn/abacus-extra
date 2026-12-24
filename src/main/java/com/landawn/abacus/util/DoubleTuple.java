@@ -1136,7 +1136,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * {@link #reversed()} returns this instance.</p>
      *
      * <p>{@link #min()}, {@link #max()}, {@link #sum()}, {@link #median()}, and {@link #lowerMedian()} return the
-     * value of {@code _1}, and {@link #average()} contains it. All preserve negative zero.</p>
+     * value of {@code _1}, and {@link #average()} returns an {@link OptionalDouble} containing it.
+     * All preserve negative zero.</p>
      *
      * <pre>{@code
      * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);

@@ -3119,7 +3119,7 @@ class ByteTupleTest {
                     byte[] sorted = p.clone();
                     java.util.Arrays.sort(sorted);
                     ByteTuple5 tuple = ByteTuple.of(p[0], p[1], p[2], p[3], p[4]);
-                    assertEquals((double) sorted[2], tuple.median());
+                    assertEquals(sorted[2], tuple.median());
                     assertEquals(sorted[2], tuple.lowerMedian());
                 });
                 assertEquals(120, count[0]);

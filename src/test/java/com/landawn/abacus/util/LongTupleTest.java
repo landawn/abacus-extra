@@ -1090,10 +1090,9 @@ class LongTupleTest {
                 // 2^53 is exact in double; 2^53 + 1 rounds once on widening to 2^53 (while _1 / lowerMedian() retains 2^53 + 1)
                 long exactBoundary = 1L << 53;
                 long unrepresentable = exactBoundary + 1L;
-                assertEquals((double) exactBoundary, LongTuple.of(exactBoundary).average().getAsDouble());
-                assertEquals(Double.doubleToRawLongBits((double) unrepresentable),
-                        Double.doubleToRawLongBits(LongTuple.of(unrepresentable).average().getAsDouble()));
-                assertEquals(Double.doubleToRawLongBits((double) unrepresentable), Double.doubleToRawLongBits(LongTuple.of(unrepresentable).median()));
+                assertEquals(exactBoundary, LongTuple.of(exactBoundary).average().getAsDouble());
+                assertEquals(Double.doubleToRawLongBits(unrepresentable), Double.doubleToRawLongBits(LongTuple.of(unrepresentable).average().getAsDouble()));
+                assertEquals(Double.doubleToRawLongBits(unrepresentable), Double.doubleToRawLongBits(LongTuple.of(unrepresentable).median()));
                 assertEquals(unrepresentable, LongTuple.of(unrepresentable).lowerMedian());
             }
         }

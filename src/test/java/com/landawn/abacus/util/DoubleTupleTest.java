@@ -2834,10 +2834,10 @@ class DoubleTupleTest {
 
             for (int x = 0; x < 32; x++) {
                 for (int y = 0; y < 32; y++) {
-                    final int hPos = DoubleTuple.of((double) x, (double) y).hashCode();
+                    final int hPos = DoubleTuple.of(x, y).hashCode();
                     positiveBuckets[(hPos ^ (hPos >>> 16)) & (capacity - 1)]++;
 
-                    final int hSigned = DoubleTuple.of((double) (x - 16), (double) (y - 16)).hashCode();
+                    final int hSigned = DoubleTuple.of(x - 16, y - 16).hashCode();
                     signedBuckets[(hSigned ^ (hSigned >>> 16)) & (capacity - 1)]++;
                 }
             }
@@ -2847,7 +2847,7 @@ class DoubleTupleTest {
 
             final int[] singleBuckets = new int[capacity];
             for (int x = 0; x < 1024; x++) {
-                final int h = DoubleTuple.of((double) x).hashCode();
+                final int h = DoubleTuple.of(x).hashCode();
                 singleBuckets[(h ^ (h >>> 16)) & (capacity - 1)]++;
             }
             assertGoodBucketDistribution(singleBuckets, 700, 10);
@@ -2856,7 +2856,7 @@ class DoubleTupleTest {
             for (int x = 0; x < 10; x++) {
                 for (int y = 0; y < 10; y++) {
                     for (int z = 0; z < 10; z++) {
-                        final int h = DoubleTuple.of((double) x, (double) y, (double) z).hashCode();
+                        final int h = DoubleTuple.of(x, y, z).hashCode();
                         tripleBuckets[(h ^ (h >>> 16)) & (capacity - 1)]++;
                     }
                 }
