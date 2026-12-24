@@ -4077,6 +4077,23 @@ class DoubleTupleTest {
         }
 
         @Test
+        void exactTotalsCancelAcrossTheSixBitAlignmentBoundary() {
+            for (final double sign : new double[] { 1d, -1d }) {
+                final double large = sign * 0x1p1023;
+                final double small = sign * 0x1p1016;
+                final double tiny = sign * Double.MIN_VALUE;
+
+                // The 2 * small term shares the long accumulator with large. Both
+                // copies of -small are one exponent below that accumulator's range.
+                final DoubleTuple<?> tuple = DoubleTuple.of(large, -small, tiny, -large, 2 * small, -small);
+                assertEquals(tiny, tuple.sum());
+                assertEquals(sign * 0d, tuple.average().getAsDouble());
+                assertEquals(tiny, tuple.reversed().sum());
+                assertEquals(sign * 0d, tuple.reversed().average().getAsDouble());
+            }
+        }
+
+        @Test
         void exactMeanDividesBeforeRoundingTheAlignedTotal() {
             for (final double sign : new double[] { 1d, -1d }) {
                 final double max = sign * Double.MAX_VALUE;

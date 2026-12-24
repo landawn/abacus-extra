@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.stream.IntStream;
 
@@ -1440,6 +1441,22 @@ class ImmutableIntArrayTest {
     @Nested
     class ToStringTests {
 
+        @ParameterizedTest
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 32, 1024 })
+        void toStringMatchesJdkAcrossLengthsAndElementWidths(final int length) {
+            final int[] values = { Integer.MIN_VALUE, Integer.MAX_VALUE, -1, 0, 1, -999, 9999, -1000, 10000 };
+            final int[] data = new int[length];
+            final ImmutableIntArray view = ImmutableIntArray.unsafeWrap(data);
+
+            for (int offset = 0; offset < values.length; offset++) {
+                for (int i = 0; i < length; i++) {
+                    data[i] = values[(i + offset) % values.length];
+                }
+
+                assertEquals(java.util.Arrays.toString(data), view.toString());
+            }
+        }
+
         @Test
         void toString_formatsValue() {
             // From toString Javadoc
@@ -1500,6 +1517,22 @@ class ImmutableIntArrayTest {
 
     @Nested
     class ContractTests {
+
+        @ParameterizedTest
+        @ValueSource(ints = { 63, 64, 65, 66, 67, 68 })
+        void minAndMaxFindExtremaAtEveryPosition(final int length) {
+            final int[] data = new int[length];
+            final ImmutableIntArray view = ImmutableIntArray.unsafeWrap(data);
+
+            for (int i = 0; i < length; i++) {
+                final int next = (i + 1) % length;
+                data[i] = Integer.MIN_VALUE;
+                data[next] = Integer.MAX_VALUE;
+                assertEquals(Integer.MIN_VALUE, view.min());
+                assertEquals(Integer.MAX_VALUE, view.max());
+                data[i] = data[next] = 0;
+            }
+        }
 
         @Test
         void emptyFactoriesAndEmptySubArrayShareSingletonWithIndependentStreams() {

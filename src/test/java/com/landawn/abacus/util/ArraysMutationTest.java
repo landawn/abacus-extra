@@ -3764,6 +3764,22 @@ class ArraysMutationTest {
             assertEquals(List.of(0, 3, 6), offsets);
         }
 
+        @Test
+        void consecutiveSparsePlanesRetainTheLastCompleteCopyBeforeFailure() {
+            final int[][] plane = new int[4096][];
+            plane[0] = new int[1];
+            plane[4095] = new int[1];
+            final int[][][] cube = new int[7][][];
+            java.util.Arrays.fill(cube, plane);
+
+            assertThrows(IndexOutOfBoundsException.class, () -> Arrays.mutateViaFlatArray(cube, flat -> {
+                java.util.Arrays.setAll(flat, i -> i);
+                plane[4095] = new int[2];
+            }));
+            assertArrayEquals(new int[] { 12 }, plane[0]);
+            assertArrayEquals(new int[] { 10, 11 }, plane[4095]);
+        }
+
         @ParameterizedTest
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
         void repeatedPrimitivePlanePreservesTheLastCompleteCopyBeforeAPartialFailure(final Class<?> type) {

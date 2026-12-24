@@ -2145,9 +2145,8 @@ class PointsTest {
         @Test
         void doubleBytePoint_toString() {
             D2.DoubleBytePoint point = D2.DoubleBytePoint.of(10.5, 20.5, (byte) 99);
-            String result = point.toString();
-
-            assertNotNull(result);
+            assertEquals("DoubleBytePoint[x=10.5, y=20.5, value=99]", point.toString());
+            assertEquals("DoubleBytePoint[x=-0.0, y=NaN, value=-128]", D2.DoubleBytePoint.of(-0.0, Double.NaN, Byte.MIN_VALUE).toString());
         }
 
         @Test
@@ -2264,9 +2263,8 @@ class PointsTest {
         @Test
         void doubleIntPoint_toString() {
             D2.DoubleIntPoint point = D2.DoubleIntPoint.of(10.5, 20.5, 999);
-            String result = point.toString();
-
-            assertNotNull(result);
+            assertEquals("DoubleIntPoint[x=10.5, y=20.5, value=999]", point.toString());
+            assertEquals("DoubleIntPoint[x=1.25, y=-2.5, value=-2147483648]", D2.DoubleIntPoint.of(1.25, -2.5, Integer.MIN_VALUE).toString());
         }
 
         @Test
@@ -2373,9 +2371,8 @@ class PointsTest {
         @Test
         void doubleLongPoint_toString() {
             D2.DoubleLongPoint point = D2.DoubleLongPoint.of(10.5, 20.5, 999999L);
-            String result = point.toString();
-
-            assertNotNull(result);
+            assertEquals("DoubleLongPoint[x=10.5, y=20.5, value=999999]", point.toString());
+            assertEquals("DoubleLongPoint[x=0.0, y=1.0, value=9223372036854775807]", D2.DoubleLongPoint.of(0, 1, Long.MAX_VALUE).toString());
         }
 
         @Test
@@ -2510,10 +2507,9 @@ class PointsTest {
         @Test
         void doubleDoublePoint_toString() {
             D2.DoubleDoublePoint point = D2.DoubleDoublePoint.of(10.5, 20.5, 99.99);
-            String result = point.toString();
-
-            assertNotNull(result);
-            assertTrue(result.contains("10.5"));
+            assertEquals("DoubleDoublePoint[x=10.5, y=20.5, value=99.99]", point.toString());
+            assertEquals("DoubleDoublePoint[x=-Infinity, y=Infinity, value=-0.0]",
+                    D2.DoubleDoublePoint.of(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, -0.0).toString());
         }
 
         @Test
@@ -3858,9 +3854,8 @@ class PointsTest {
         @Test
         void xyzDoubleBytePoint_toString() {
             D3.DoubleBytePoint point = D3.DoubleBytePoint.of(10.5, 20.7, 30.9, (byte) 40);
-            assertTrue(point.toString().contains("10.5"));
-            assertTrue(point.toString().contains("20.7"));
-            assertTrue(point.toString().contains("30.9"));
+            assertEquals("DoubleBytePoint[x=10.5, y=20.7, z=30.9, value=40]", point.toString());
+            assertEquals("DoubleBytePoint[x=1.25, y=2.5, z=-3.75, value=127]", D3.DoubleBytePoint.of(1.25, 2.5, -3.75, Byte.MAX_VALUE).toString());
         }
 
         private static java.util.stream.Stream<Arguments> factoryInputs() {
@@ -3903,9 +3898,8 @@ class PointsTest {
         @Test
         void xyzDoubleIntPoint_toString() {
             D3.DoubleIntPoint point = D3.DoubleIntPoint.of(1.1, 2.2, 3.3, 400);
-            assertTrue(point.toString().contains("1.1"));
-            assertTrue(point.toString().contains("2.2"));
-            assertTrue(point.toString().contains("3.3"));
+            assertEquals("DoubleIntPoint[x=1.1, y=2.2, z=3.3, value=400]", point.toString());
+            assertEquals("DoubleIntPoint[x=0.0, y=-0.0, z=NaN, value=2147483647]", D3.DoubleIntPoint.of(0, -0.0, Double.NaN, Integer.MAX_VALUE).toString());
         }
 
         private static java.util.stream.Stream<Arguments> factoryInputs() {
@@ -3948,9 +3942,8 @@ class PointsTest {
         @Test
         void xyzDoubleLongPoint_toString() {
             D3.DoubleLongPoint point = D3.DoubleLongPoint.of(5.5, 10.75, 15.25, 1000000L);
-            assertTrue(point.toString().contains("5.5"));
-            assertTrue(point.toString().contains("10.75"));
-            assertTrue(point.toString().contains("15.25"));
+            assertEquals("DoubleLongPoint[x=5.5, y=10.75, z=15.25, value=1000000]", point.toString());
+            assertEquals("DoubleLongPoint[x=0.0, y=1.0, z=2.0, value=-9223372036854775808]", D3.DoubleLongPoint.of(0, 1, 2, Long.MIN_VALUE).toString());
         }
 
         private static java.util.stream.Stream<Arguments> factoryInputs() {
@@ -3993,10 +3986,10 @@ class PointsTest {
         @Test
         void xyzDoubleDoublePoint_toString() {
             D3.DoubleDoublePoint point = D3.DoubleDoublePoint.of(1.1, 2.2, 3.3, 4.4);
-            assertTrue(point.toString().contains("1.1"));
-            assertTrue(point.toString().contains("2.2"));
-            assertTrue(point.toString().contains("3.3"));
-            assertTrue(point.toString().contains("4.4"));
+            assertEquals("DoubleDoublePoint[x=1.1, y=2.2, z=3.3, value=4.4]", point.toString());
+            final double nan = Double.longBitsToDouble(0x7ff8_0000_0000_0001L);
+            assertEquals("DoubleDoublePoint[x=" + Double.MAX_VALUE + ", y=" + Double.MIN_VALUE + ", z=" + -Double.MAX_VALUE + ", value=NaN]",
+                    D3.DoubleDoublePoint.of(Double.MAX_VALUE, Double.MIN_VALUE, -Double.MAX_VALUE, nan).toString());
         }
 
         private static java.util.stream.Stream<Arguments> factoryInputs() {

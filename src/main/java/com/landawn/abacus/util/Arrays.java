@@ -18,6 +18,7 @@ import java.util.IdentityHashMap;
 
 import com.landawn.abacus.annotation.Beta;
 import com.landawn.abacus.annotation.SuppressFBWarnings;
+import com.landawn.abacus.util.function.ObjIntFunction;
 
 /**
  * Utility methods for one-, two-, and three-dimensional arrays of primitives and objects.
@@ -3085,6 +3086,14 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final boolean[][] result = new boolean[numRows][];
 
+        if (columnCount == 1) {
+            for (int i = 0; i < numRows; i++) {
+                result[i] = new boolean[] { a[i] };
+            }
+
+            return result;
+        }
+
         for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final boolean[] row = new boolean[rowLen];
@@ -3147,6 +3156,15 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0, from = 0; i < numBlocks; i++) {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final boolean[][] block = new boolean[currentBlockRows][];
+            result[i] = block;
+
+            if (columnCount == 1) {
+                for (int j = 0; j < currentBlockRows; j++) {
+                    block[j] = new boolean[] { a[from++] };
+                }
+
+                continue;
+            }
 
             for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -3155,8 +3173,6 @@ public sealed class Arrays permits Arrays.f {
                 block[j] = row;
                 from += rowLen;
             }
-
-            result[i] = block;
         }
 
         return result;
@@ -3255,7 +3271,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BOOLEAN_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_BOOLEAN_ARRAY : new boolean[len], Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, (planes, len) -> len == 0 ? N.EMPTY_BOOLEAN_ARRAY : new boolean[len], Arrays::copyRows);
     }
 
     /**
@@ -4488,7 +4504,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #println(boolean[][][])
      */
     public static String println(final boolean[] a) {
-        return N.println(N.toString(a));
+        return N.println(ArrayPrinter.formatPrimitive(a));
     }
 
     /**
@@ -4928,6 +4944,14 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final char[][] result = new char[numRows][];
 
+        if (columnCount == 1) {
+            for (int i = 0; i < numRows; i++) {
+                result[i] = new char[] { a[i] };
+            }
+
+            return result;
+        }
+
         for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final char[] row = new char[rowLen];
@@ -4988,6 +5012,15 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0, from = 0; i < numBlocks; i++) {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final char[][] block = new char[currentBlockRows][];
+            result[i] = block;
+
+            if (columnCount == 1) {
+                for (int j = 0; j < currentBlockRows; j++) {
+                    block[j] = new char[] { a[from++] };
+                }
+
+                continue;
+            }
 
             for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -4996,8 +5029,6 @@ public sealed class Arrays permits Arrays.f {
                 block[j] = row;
                 from += rowLen;
             }
-
-            result[i] = block;
         }
 
         return result;
@@ -5097,7 +5128,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_CHAR_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_CHAR_ARRAY : new char[len], Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, (planes, len) -> len == 0 ? N.EMPTY_CHAR_ARRAY : new char[len], Arrays::copyRows);
     }
 
     /**
@@ -6333,7 +6364,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #println(char[][][])
      */
     public static String println(final char[] a) {
-        return N.println(N.toString(a));
+        return N.println(ArrayPrinter.formatPrimitive(a));
     }
 
     /**
@@ -6785,6 +6816,14 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final byte[][] result = new byte[numRows][];
 
+        if (columnCount == 1) {
+            for (int i = 0; i < numRows; i++) {
+                result[i] = new byte[] { a[i] };
+            }
+
+            return result;
+        }
+
         for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final byte[] row = new byte[rowLen];
@@ -6850,6 +6889,15 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0, from = 0; i < numBlocks; i++) {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final byte[][] block = new byte[currentBlockRows][];
+            result[i] = block;
+
+            if (columnCount == 1) {
+                for (int j = 0; j < currentBlockRows; j++) {
+                    block[j] = new byte[] { a[from++] };
+                }
+
+                continue;
+            }
 
             for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -6858,8 +6906,6 @@ public sealed class Arrays permits Arrays.f {
                 block[j] = row;
                 from += rowLen;
             }
-
-            result[i] = block;
         }
 
         return result;
@@ -6964,7 +7010,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_BYTE_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_BYTE_ARRAY : new byte[len], Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, (planes, len) -> len == 0 ? N.EMPTY_BYTE_ARRAY : new byte[len], Arrays::copyRows);
     }
 
     /**
@@ -8111,7 +8157,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #println(byte[][][])
      */
     public static String println(final byte[] a) {
-        return N.println(N.toString(a));
+        return N.println(ArrayPrinter.formatPrimitive(a));
     }
 
     /**
@@ -8547,6 +8593,14 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final short[][] result = new short[numRows][];
 
+        if (columnCount == 1) {
+            for (int i = 0; i < numRows; i++) {
+                result[i] = new short[] { a[i] };
+            }
+
+            return result;
+        }
+
         for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final short[] row = new short[rowLen];
@@ -8608,6 +8662,15 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0, from = 0; i < numBlocks; i++) {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final short[][] block = new short[currentBlockRows][];
+            result[i] = block;
+
+            if (columnCount == 1) {
+                for (int j = 0; j < currentBlockRows; j++) {
+                    block[j] = new short[] { a[from++] };
+                }
+
+                continue;
+            }
 
             for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -8616,8 +8679,6 @@ public sealed class Arrays permits Arrays.f {
                 block[j] = row;
                 from += rowLen;
             }
-
-            result[i] = block;
         }
 
         return result;
@@ -8716,7 +8777,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_SHORT_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_SHORT_ARRAY : new short[len], Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, (planes, len) -> len == 0 ? N.EMPTY_SHORT_ARRAY : new short[len], Arrays::copyRows);
     }
 
     /**
@@ -9882,7 +9943,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #println(short[][][])
      */
     public static String println(final short[] a) {
-        return N.println(N.toString(a));
+        return N.println(ArrayPrinter.formatPrimitive(a));
     }
 
     /**
@@ -10359,6 +10420,14 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final int[][] result = new int[numRows][];
 
+        if (columnCount == 1) {
+            for (int i = 0; i < numRows; i++) {
+                result[i] = new int[] { a[i] };
+            }
+
+            return result;
+        }
+
         for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final int[] row = new int[rowLen];
@@ -10429,6 +10498,15 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0, from = 0; i < numBlocks; i++) {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final int[][] block = new int[currentBlockRows][];
+            result[i] = block;
+
+            if (columnCount == 1) {
+                for (int j = 0; j < currentBlockRows; j++) {
+                    block[j] = new int[] { a[from++] };
+                }
+
+                continue;
+            }
 
             for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -10437,8 +10515,6 @@ public sealed class Arrays permits Arrays.f {
                 block[j] = row;
                 from += rowLen;
             }
-
-            result[i] = block;
         }
 
         return result;
@@ -10555,7 +10631,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_INT_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_INT_ARRAY : new int[len], Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, (planes, len) -> len == 0 ? N.EMPTY_INT_ARRAY : new int[len], Arrays::copyRows);
     }
 
     /**
@@ -11728,7 +11804,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #println(int[][][])
      */
     public static String println(final int[] a) {
-        return N.println(N.toString(a));
+        return N.println(ArrayPrinter.formatPrimitive(a));
     }
 
     /**
@@ -12143,6 +12219,14 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final long[][] result = new long[numRows][];
 
+        if (columnCount == 1) {
+            for (int i = 0; i < numRows; i++) {
+                result[i] = new long[] { a[i] };
+            }
+
+            return result;
+        }
+
         for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final long[] row = new long[rowLen];
@@ -12202,6 +12286,15 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0, from = 0; i < numBlocks; i++) {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final long[][] block = new long[currentBlockRows][];
+            result[i] = block;
+
+            if (columnCount == 1) {
+                for (int j = 0; j < currentBlockRows; j++) {
+                    block[j] = new long[] { a[from++] };
+                }
+
+                continue;
+            }
 
             for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -12210,8 +12303,6 @@ public sealed class Arrays permits Arrays.f {
                 block[j] = row;
                 from += rowLen;
             }
-
-            result[i] = block;
         }
 
         return result;
@@ -12306,7 +12397,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_LONG_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_LONG_ARRAY : new long[len], Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, (planes, len) -> len == 0 ? N.EMPTY_LONG_ARRAY : new long[len], Arrays::copyRows);
     }
 
     /**
@@ -13418,7 +13509,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #println(long[][][])
      */
     public static String println(final long[] a) {
-        return N.println(N.toString(a));
+        return N.println(ArrayPrinter.formatPrimitive(a));
     }
 
     /**
@@ -13858,6 +13949,14 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final float[][] result = new float[numRows][];
 
+        if (columnCount == 1) {
+            for (int i = 0; i < numRows; i++) {
+                result[i] = new float[] { a[i] };
+            }
+
+            return result;
+        }
+
         for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final float[] row = new float[rowLen];
@@ -13919,6 +14018,15 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0, from = 0; i < numBlocks; i++) {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final float[][] block = new float[currentBlockRows][];
+            result[i] = block;
+
+            if (columnCount == 1) {
+                for (int j = 0; j < currentBlockRows; j++) {
+                    block[j] = new float[] { a[from++] };
+                }
+
+                continue;
+            }
 
             for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -13927,8 +14035,6 @@ public sealed class Arrays permits Arrays.f {
                 block[j] = row;
                 from += rowLen;
             }
-
-            result[i] = block;
         }
 
         return result;
@@ -14039,7 +14145,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_FLOAT_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_FLOAT_ARRAY : new float[len], Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, (planes, len) -> len == 0 ? N.EMPTY_FLOAT_ARRAY : new float[len], Arrays::copyRows);
     }
 
     /**
@@ -15210,7 +15316,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #println(float[][][])
      */
     public static String println(final float[] a) {
-        return N.println(N.toString(a));
+        return N.println(ArrayPrinter.formatPrimitive(a));
     }
 
     /**
@@ -15662,6 +15768,14 @@ public sealed class Arrays permits Arrays.f {
         final int numRows = ((len - 1) / columnCount) + 1;
         final double[][] result = new double[numRows][];
 
+        if (columnCount == 1) {
+            for (int i = 0; i < numRows; i++) {
+                result[i] = new double[] { a[i] };
+            }
+
+            return result;
+        }
+
         for (int i = 0, from = 0; i < numRows; i++) {
             final int rowLen = N.min(len - from, columnCount);
             final double[] row = new double[rowLen];
@@ -15723,6 +15837,15 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0, from = 0; i < numBlocks; i++) {
             final int currentBlockRows = (i < numBlocks - 1) ? rowCount : (((len - from - 1) / columnCount) + 1);
             final double[][] block = new double[currentBlockRows][];
+            result[i] = block;
+
+            if (columnCount == 1) {
+                for (int j = 0; j < currentBlockRows; j++) {
+                    block[j] = new double[] { a[from++] };
+                }
+
+                continue;
+            }
 
             for (int j = 0; j < currentBlockRows; j++) {
                 final int rowLen = N.min(len - from, columnCount);
@@ -15731,8 +15854,6 @@ public sealed class Arrays permits Arrays.f {
                 block[j] = row;
                 from += rowLen;
             }
-
-            result[i] = block;
         }
 
         return result;
@@ -15831,7 +15952,7 @@ public sealed class Arrays permits Arrays.f {
             return N.EMPTY_DOUBLE_ARRAY;
         }
 
-        return flattenPlanes(a, Arrays::flatElementCount, len -> len == 0 ? N.EMPTY_DOUBLE_ARRAY : new double[len], Arrays::copyRows);
+        return flattenPlanes(a, Arrays::flatElementCount, (planes, len) -> len == 0 ? N.EMPTY_DOUBLE_ARRAY : new double[len], Arrays::copyRows);
     }
 
     /**
@@ -16980,7 +17101,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #println(double[][][])
      */
     public static String println(final double[] a) {
-        return N.println(N.toString(a));
+        return N.println(ArrayPrinter.formatPrimitive(a));
     }
 
     /**
@@ -21507,8 +21628,8 @@ public sealed class Arrays permits Arrays.f {
         int copy(R[] plane, R flat, int offset);
     }
 
-    private static <R> R flattenPlanes(final R[][] planes, final java.util.function.ToIntFunction<R[]> countPlane,
-            final java.util.function.IntFunction<R> factory, final PlaneCopier<R> copier) {
+    private static <R> R flattenPlanes(final R[][] planes, final java.util.function.ToIntFunction<R[]> countPlane, final ObjIntFunction<R[][], R> factory,
+            final PlaneCopier<R> copier) {
         // Check the running total before counting further rows or allocating the result.
         final int minRows = minCachedPlaneRows(planes);
         PlaneIndex ranges = null;
@@ -21545,7 +21666,7 @@ public sealed class Arrays permits Arrays.f {
             count = Math.addExact(count, length);
         }
 
-        final R flat = factory.apply(count);
+        final R flat = factory.apply(planes, count);
         if (count != 0) {
             copyPlanes(planes, flat, copier, ranges);
         }
@@ -21569,6 +21690,26 @@ public sealed class Arrays permits Arrays.f {
             if (plane == previous) {
                 // Null and empty planes leave no gap. Consecutive repeats need no lookup.
                 start = offset - length;
+
+                // With at least three repeats left, copy from the growing output prefix. Each
+                // copy can double the number of complete planes, even for a short final batch.
+                if (i < planes.length - 2 && planes[i + 1] == plane && planes[i + 2] == plane) {
+                    final int first = i;
+                    i += 2;
+                    while (i + 1 < planes.length && planes[i + 1] == plane) {
+                        i++;
+                    }
+
+                    // The sizing pass has already checked the entire result for overflow.
+                    int remaining = (i - first + 1) * length;
+                    while (remaining > 0) {
+                        final int n = Math.min(remaining, offset - start);
+                        System.arraycopy(flat, start, flat, offset, n);
+                        offset += n;
+                        remaining -= n;
+                    }
+                    continue;
+                }
             } else {
                 previous = plane;
                 final PlaneRange range = PlaneIndex.lookup(ranges, plane, planes, i);
@@ -21696,7 +21837,9 @@ public sealed class Arrays permits Arrays.f {
             }
 
             if (repeatedRows == null && plane.length >= minRows) {
-                if (sparseRows == null && i < planes.length - 2 && PlaneCache.mayRepeat(plane, planes, i)) {
+                // Consecutive primitive visits already skip intermediate writes. Defer allocating
+                // the sparse-row cache until the end of that run, when a later visit can reuse it.
+                if (sparseRows == null && i < planes.length - 2 && (primitiveLength < 0 || planes[i + 1] != plane) && PlaneCache.mayRepeat(plane, planes, i)) {
                     sparseRows = new SparseRows<>();
                 }
                 if (sparseRows != null) {
@@ -24607,10 +24750,12 @@ public sealed class Arrays permits Arrays.f {
         public static <T> T[] flatten(final T[][][] a) throws IllegalArgumentException, ArithmeticException {
             N.checkArgNotNull(a, cs.a);
 
-            final Class<T[][]> planeArrayClass = componentType(runtimeClass(a));
-            final Class<T[]> rowArrayClass = componentType(planeArrayClass);
-            final Class<T> elementType = componentType(rowArrayClass);
-            return flattenPlanes(a, Arrays::flatElementCount, length -> newArrayOrSharedEmpty(elementType, length), Arrays::copyRows);
+            // The factory receives the input so it can preserve the runtime element type without capturing it.
+            return flattenPlanes(a, Arrays::flatElementCount, (planes, length) -> {
+                final Class<T[][]> planeArrayClass = componentType(runtimeClass(planes));
+                final Class<T[]> rowArrayClass = componentType(planeArrayClass);
+                return newArrayOrSharedEmpty(componentType(rowArrayClass), length);
+            }, Arrays::copyRows);
         }
 
         /**

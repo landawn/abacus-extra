@@ -101,6 +101,10 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends PrimitiveTuple<TP>
         permits FloatTuple0, FloatTuple1, FloatTuple2, FloatTuple3, FloatTuple4, FloatTuple5, FloatTuple6, FloatTuple7, FloatTuple8, FloatTuple9 {
 
+    // Append primitives directly to avoid a temporary String per element. Reserve up to 15
+    // characters per float, plus two for its share of the parentheses and separators.
+    private static final int CHARS_PER_ELEMENT = 15 + 2;
+
     /**
      * Initializes the base class of the nested {@code float} tuple types.
      */
@@ -1301,7 +1305,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(').append(_1).append(')').toString();
         }
 
         /**
@@ -1706,7 +1710,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(').append(_1).append(", ").append(_2).append(')').toString();
         }
 
         /**
@@ -2111,7 +2115,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(').append(_1).append(", ").append(_2).append(", ").append(_3).append(')').toString();
         }
 
         /**
@@ -2433,7 +2437,16 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -2760,7 +2773,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -3094,7 +3118,20 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(", ")
+                    .append(_6)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -3436,7 +3473,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(", ")
+                    .append(_6)
+                    .append(", ")
+                    .append(_7)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -3788,7 +3840,24 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(", ")
+                    .append(_6)
+                    .append(", ")
+                    .append(_7)
+                    .append(", ")
+                    .append(_8)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -4147,7 +4216,26 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ", " + _9 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(", ")
+                    .append(_6)
+                    .append(", ")
+                    .append(_7)
+                    .append(", ")
+                    .append(_8)
+                    .append(", ")
+                    .append(_9)
+                    .append(')')
+                    .toString();
         }
 
         /**

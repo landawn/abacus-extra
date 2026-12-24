@@ -45,6 +45,32 @@ class ArraysPrintlnTest {
     @Nested
     class PrintlnTests {
 
+        @Test
+        void widePrimitiveRowsKeepTheirFormattingAtEachDepth() {
+            final boolean[] row = new boolean[32768];
+            row[0] = true;
+            final String text = java.util.Arrays.toString(row);
+            assertEquals(text, ArrayPrinter.formatPrimitive(row));
+            assertEquals("[" + text + "]", ArrayPrinter.format1D(new Object[] { row }));
+            assertEquals("[" + text + ",\n null]", ArrayPrinter.format2D(new boolean[][] { row, null }));
+            assertEquals("[[" + text + "],\n null]", ArrayPrinter.format3D(new boolean[][][] { { row }, null }));
+        }
+
+        @Test
+        void primitiveRowsPreserveSpecialValuesAcrossTheBufferLimit() {
+            final char[] characters = { '\u03A9', '\n', ' ', '\u0000', ',' };
+            assertEquals(java.util.Arrays.toString(characters), Arrays.println(characters));
+
+            for (int length : new int[] { 8, Objectory.BUFFER_SIZE / 26, Objectory.BUFFER_SIZE / 26 + 1 }) {
+                final double[] values = new double[length];
+                java.util.Arrays.fill(values, -Double.MAX_VALUE);
+                values[0] = -0d;
+                values[1] = Double.NaN;
+                values[2] = Double.POSITIVE_INFINITY;
+                assertEquals(java.util.Arrays.toString(values), ArrayPrinter.formatPrimitive(values));
+            }
+        }
+
         @ParameterizedTest(name = "{0}: null, empty, and ragged printing")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#printableTypes")
         void println_nullEmptyAndRaggedArrays_preservesStructureAndIndentation(Class<?> elementType) throws Throwable {

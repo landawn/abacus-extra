@@ -44,6 +44,10 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public final class ImmutableIntArray implements Immutable {
     private static final ImmutableIntArray EMPTY = new ImmutableIntArray(N.EMPTY_INT_ARRAY);
 
+    // For longer scans, reduce four elements independently of the running extremum.
+    // Short scans cost less with the simple loop alone.
+    private static final int GROUPED_EXTREMA_THRESHOLD = 64;
+
     /**
      * Backing storage for this wrapper. Its fixed length also supplies the bounds, avoiding
      * a redundant length field in every wrapper.
@@ -355,8 +359,17 @@ public final class ImmutableIntArray implements Immutable {
         }
 
         int min = a[0];
+        int i = 1;
 
-        for (int i = 1; i < a.length; i++) {
+        if (a.length >= GROUPED_EXTREMA_THRESHOLD) {
+            for (; i <= a.length - 4; i += 4) {
+                final int left = Math.min(a[i], a[i + 1]);
+                final int right = Math.min(a[i + 2], a[i + 3]);
+                min = Math.min(min, Math.min(left, right));
+            }
+        }
+
+        for (; i < a.length; i++) {
             min = Math.min(min, a[i]);
         }
 
@@ -400,8 +413,17 @@ public final class ImmutableIntArray implements Immutable {
         }
 
         int max = a[0];
+        int i = 1;
 
-        for (int i = 1; i < a.length; i++) {
+        if (a.length >= GROUPED_EXTREMA_THRESHOLD) {
+            for (; i <= a.length - 4; i += 4) {
+                final int left = Math.max(a[i], a[i + 1]);
+                final int right = Math.max(a[i + 2], a[i + 3]);
+                max = Math.max(max, Math.max(left, right));
+            }
+        }
+
+        for (; i < a.length; i++) {
             max = Math.max(max, a[i]);
         }
 
@@ -919,6 +941,30 @@ public final class ImmutableIntArray implements Immutable {
      */
     @Override
     public String toString() {
-        return java.util.Arrays.toString(elements);
+        final int[] a = elements;
+
+        // Fixed-size concatenation writes small results directly into their final storage.
+        return switch (a.length) {
+            case 0 -> "[]";
+            case 1 -> "[" + a[0] + "]";
+            case 2 -> "[" + a[0] + ", " + a[1] + "]";
+            case 3 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + "]";
+            case 4 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + ", " + a[3] + "]";
+            case 5 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + ", " + a[3] + ", " + a[4] + "]";
+            default -> {
+                // Estimate the width from the middle element, including the two separator characters.
+                // Bound the initial reservation so even very large inputs cannot overflow the estimate.
+                final int sample = a[a.length >>> 1];
+                final int width = sample >= -999 && sample <= 9999 ? 6 : 13;
+                final StringBuilder sb = new StringBuilder(Math.min(a.length, 1 << 20) * width);
+                sb.append('[').append(a[0]);
+
+                for (int i = 1; i < a.length; i++) {
+                    sb.append(", ").append(a[i]);
+                }
+
+                yield sb.append(']').toString();
+            }
+        };
     }
 }

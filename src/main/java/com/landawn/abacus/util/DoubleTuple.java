@@ -100,6 +100,10 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends PrimitiveTuple<TP>
         permits DoubleTuple0, DoubleTuple1, DoubleTuple2, DoubleTuple3, DoubleTuple4, DoubleTuple5, DoubleTuple6, DoubleTuple7, DoubleTuple8, DoubleTuple9 {
 
+    // Append primitives directly to avoid a temporary String per element. Reserve up to 24
+    // characters per double, plus two for its share of the parentheses and separators.
+    private static final int CHARS_PER_ELEMENT = 24 + 2;
+
     /**
      * Initializes the base class of the nested {@code double} tuple types.
      */
@@ -737,7 +741,9 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         // Nine 53-bit significands fit in a signed long even after alignment by six bits.
         // Only huge totals or operands reach this method, so with such a narrow exponent
         // range the final power-of-two scaling cannot underflow and round a second time.
-        if (maxExponent - minExponent <= 6) {
+        final int highExponent = maxExponent - 6;
+
+        if (minExponent >= highExponent) {
             final int scale = minExponent - (Double.PRECISION - 1);
             final double factor = Math.scalb(1d, -scale);
             long total = 0;
@@ -749,14 +755,27 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return Math.scalb(IntegralMean.of(total, divisor), scale);
         }
 
+        // Group the largest operands before widening them. Opposing huge terms can
+        // cancel in a long, avoiding repeated shifts and additions of up to 2,098 bits.
+        final double highFactor = Math.scalb(1d, Double.PRECISION - 1 - highExponent);
+        long high = 0;
         BigInteger total = BigInteger.ZERO;
 
         for (final double value : values) {
             if (value != 0d) {
                 final int exponent = Math.max(Double.MIN_EXPONENT, Math.getExponent(value));
-                final long significand = (long) Math.scalb(value, Double.PRECISION - 1 - exponent);
-                total = total.add(BigInteger.valueOf(significand).shiftLeft(exponent - minExponent));
+
+                if (exponent >= highExponent) {
+                    high += (long) (value * highFactor);
+                } else {
+                    final long significand = (long) Math.scalb(value, Double.PRECISION - 1 - exponent);
+                    total = total.add(BigInteger.valueOf(significand).shiftLeft(exponent - minExponent));
+                }
             }
+        }
+
+        if (high != 0) {
+            total = total.add(BigInteger.valueOf(high).shiftLeft(highExponent - minExponent));
         }
 
         return roundExactTotal(total, minExponent, divisor);
@@ -1383,7 +1402,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(').append(_1).append(')').toString();
         }
 
         /**
@@ -1779,7 +1798,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(').append(_1).append(", ").append(_2).append(')').toString();
         }
 
         /**
@@ -2183,7 +2202,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(').append(_1).append(", ").append(_2).append(", ").append(_3).append(')').toString();
         }
 
         /**
@@ -2505,7 +2524,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -2832,7 +2860,18 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -3166,7 +3205,20 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(", ")
+                    .append(_6)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -3508,7 +3560,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(", ")
+                    .append(_6)
+                    .append(", ")
+                    .append(_7)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -3860,7 +3927,24 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(", ")
+                    .append(_6)
+                    .append(", ")
+                    .append(_7)
+                    .append(", ")
+                    .append(_8)
+                    .append(')')
+                    .toString();
         }
 
         /**
@@ -4218,7 +4302,26 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ", " + _9 + ")";
+            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
+                    .append(_1)
+                    .append(", ")
+                    .append(_2)
+                    .append(", ")
+                    .append(_3)
+                    .append(", ")
+                    .append(_4)
+                    .append(", ")
+                    .append(_5)
+                    .append(", ")
+                    .append(_6)
+                    .append(", ")
+                    .append(_7)
+                    .append(", ")
+                    .append(_8)
+                    .append(", ")
+                    .append(_9)
+                    .append(')')
+                    .toString();
         }
 
         /**

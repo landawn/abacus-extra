@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.ArrayTestSupport.Value;
 import com.landawn.abacus.util.Arrays.ff;
@@ -48,6 +49,28 @@ class ArraysShapeTest {
 
     @Nested
     class ReshapeTests {
+
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void oneColumnReshapeAllocatesIndependentRowsAcrossPlaneBoundaries(final Class<?> type) throws Throwable {
+            final Object input = primitiveArray(type, 1, 2, 2, 3, 4);
+            final Object[] rows = (Object[]) invokeArrayMethod(arrayMethod("reshape", type, 1, 2), input, 1);
+            final Object[][] planes = (Object[][]) invokeArrayMethod(arrayMethod("reshape", type, 1, 3), input, 2, 1);
+
+            assertEquals(5, rows.length);
+            assertEquals(3, planes.length);
+            assertEquals(1, planes[2].length);
+            assertNotSame(rows[1], rows[2]);
+            assertNotSame(planes[0][1], planes[1][0]);
+            for (int i = 0; i < rows.length; i++) {
+                final Object row = planes[i / 2][i % 2];
+                assertEquals(1, java.lang.reflect.Array.getLength(rows[i]));
+                assertEquals(1, java.lang.reflect.Array.getLength(row));
+                final Object expected = java.lang.reflect.Array.get(input, i);
+                assertEquals(expected, java.lang.reflect.Array.get(rows[i], 0));
+                assertEquals(expected, java.lang.reflect.Array.get(row, 0));
+            }
+        }
 
         @ParameterizedTest(name = "{0}: empty reshape")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
@@ -1192,6 +1215,29 @@ class ArraysShapeTest {
     @Nested
     class FlattenTests {
 
+        @ParameterizedTest
+        @ValueSource(ints = { 2, 3, 4, 7, 8, 9, 31, 32, 33 })
+        void flattenCopiesWholeAndPartialBatchesAcrossGaps(final int repeats) {
+            final int[][] plane = new int[4096][];
+            plane[0] = new int[] { 1, 2 };
+            plane[4095] = new int[] { 3 };
+            final int[][][] cube = new int[repeats + 6][][];
+            cube[0] = new int[][] { { 8 } };
+            cube[1] = plane;
+            cube[3] = new int[0][];
+            java.util.Arrays.fill(cube, 4, 4 + repeats, plane);
+            cube[4 + repeats] = new int[][] { { 9 } };
+            cube[5 + repeats] = plane;
+
+            final int[] expected = new int[3 * (repeats + 2) + 2];
+            expected[0] = 8;
+            for (int i = 1; i < expected.length - 4; i++) {
+                expected[i] = (i - 1) % 3 + 1;
+            }
+            System.arraycopy(new int[] { 9, 1, 2, 3 }, 0, expected, expected.length - 4, 4);
+            assertArrayEquals(expected, Arrays.flatten(cube));
+        }
+
         @ParameterizedTest(name = "{0}: no elements in nonempty cube")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
         void flatten_nullEmptyAndMissingBranches_returnsEmptyVector(Class<?> elementType) throws Throwable {
@@ -1987,6 +2033,22 @@ class ArraysShapeTest {
             final Object expected = primitiveArray(type, 1, 2, 3, 1, 2, 3, 1, 2, 3, 4, 4, 1, 2, 3);
 
             assertTrue(java.util.Objects.deepEquals(expected, result));
+        }
+
+        @Test
+        void flattenBatchedPlanesKeepsTheRuntimeComponentTypeWhenWidened() {
+            final Integer[][] plane = { { 1000, null }, null, { 2000 } };
+            final Number[][][] cube = new Integer[][][] { plane, plane, plane, plane, plane, null, { { 3000 } } };
+            final Number[] flat = fff.flatten(cube);
+
+            assertEquals(Integer[].class, flat.getClass());
+            assertEquals(16, flat.length);
+            for (int i = 0; i < 15; i += 3) {
+                assertSame(plane[0][0], flat[i]);
+                assertSame(plane[0][1], flat[i + 1]);
+                assertSame(plane[2][0], flat[i + 2]);
+            }
+            assertEquals(3000, flat[15]);
         }
 
         @Test

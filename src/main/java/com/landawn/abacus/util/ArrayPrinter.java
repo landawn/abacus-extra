@@ -20,34 +20,36 @@ final class ArrayPrinter {
     private ArrayPrinter() {
     }
 
+    static String formatPrimitive(final Object array) {
+        if (array == null) {
+            return "null";
+        }
+
+        // A double can use 24 characters plus its share of the brackets and separators.
+        // Keep the type-specific sizing in N for rows that could outgrow the pooled buffer.
+        final int length = java.lang.reflect.Array.getLength(array);
+        if (length == 0) {
+            return "[]";
+        } else if (length > Objectory.BUFFER_SIZE / 26) {
+            return N.toString(array);
+        }
+
+        final StringBuilder sb = Objectory.createStringBuilder();
+
+        try {
+            appendValue(sb, array);
+            return sb.toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
     static String format1D(final Object[] array) {
         return format(array, false);
     }
 
     static String format2D(final Object[] array) {
         return format(array, true);
-    }
-
-    private static String format(final Object[] array, final boolean multiline) {
-        if (array == null) {
-            return "null";
-        } else if (array.length == 0) {
-            return "[]";
-        }
-
-        final StringBuilder sb = Objectory.createStringBuilder();
-
-        try {
-            if (multiline) {
-                appendRows(sb, array, ",\n ", null, null);
-            } else {
-                appendRow(sb, array, null, null, null);
-            }
-
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
     }
 
     static String format3D(final Object[][] array) {
@@ -57,7 +59,8 @@ final class ArrayPrinter {
             return "[]";
         }
 
-        final StringBuilder sb = Objectory.createStringBuilder();
+        final Object[] first = array[0];
+        final StringBuilder sb = builderFor(first == null || first.length == 0 ? null : first[0]);
 
         try {
             sb.append('[');
@@ -83,6 +86,44 @@ final class ArrayPrinter {
         } finally {
             Objectory.recycle(sb);
         }
+    }
+
+    private static String format(final Object[] array, final boolean multiline) {
+        if (array == null) {
+            return "null";
+        } else if (array.length == 0) {
+            return "[]";
+        }
+
+        final StringBuilder sb = builderFor(array[0]);
+
+        try {
+            if (multiline) {
+                appendRows(sb, array, ",\n ", null, null);
+            } else {
+                appendRow(sb, array, null, null, null);
+            }
+
+            return sb.toString();
+        } finally {
+            Objectory.recycle(sb);
+        }
+    }
+
+    // A primitive row needs at least one character per value (four for booleans) plus separators
+    // and brackets. Skip growth steps already guaranteed by that row without scanning any values.
+    private static StringBuilder builderFor(final Object first) {
+        int capacity = Objectory.BUFFER_SIZE;
+
+        if (first != null && first.getClass().isArray() && !(first instanceof Object[])) {
+            final long minimum = (first instanceof boolean[] ? 6L : 3L) * java.lang.reflect.Array.getLength(first);
+
+            while (capacity < minimum && capacity < Integer.MAX_VALUE / 2) {
+                capacity = capacity * 2 + 2;
+            }
+        }
+
+        return Objectory.createStringBuilder(capacity);
     }
 
     private static Traversal appendRows(final StringBuilder sb, final Object[] rows, final String separator, final Object[][] cube, Traversal traversal) {

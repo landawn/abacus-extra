@@ -745,6 +745,20 @@ class NumericTupleContractTest {
     class ValueContractTests {
 
         @Test
+        void floatingPointTextPreservesPrecisionAndSpecialValues() {
+            final float[] floats = { -Float.MAX_VALUE, Float.MIN_VALUE, -0f, 0f, 1.2345678f, Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, -1f };
+            final double[] doubles = { -Double.MAX_VALUE, Double.MIN_VALUE, -0d, 0d, 1.2345678901234567, Double.NaN, Double.NEGATIVE_INFINITY,
+                    Double.POSITIVE_INFINITY, -1d };
+
+            for (int arity = 1; arity <= 9; arity++) {
+                final float[] f = Arrays.copyOf(floats, arity);
+                final double[] d = Arrays.copyOf(doubles, arity);
+                assertEquals(Arrays.toString(f).replace('[', '(').replace(']', ')'), FloatTuple.from(f).toString());
+                assertEquals(Arrays.toString(d).replace('[', '(').replace(']', ')'), DoubleTuple.from(d).toString());
+            }
+        }
+
+        @Test
         void unequalPermutationsCanHaveTheSameHashCode() {
             // Mixed element hashing distinguishes signed-zero permutations and element-wise sign flips.
             final DoubleTuple.DoubleTuple3 first = DoubleTuple.of(0.0, -0.0, 1.0);

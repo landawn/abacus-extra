@@ -154,6 +154,16 @@ public final class Points {
         return combine(componentHash(x), componentHash(y), componentHash(z), valueHash);
     }
 
+    // Appending directly avoids a temporary String per double. Size for the longest
+    // primitive variant (DoubleDoublePoint), with up to 24 characters per double.
+    private static StringBuilder pointText(final String prefix, final double x, final double y) {
+        return new StringBuilder(33 + 3 * 24).append(prefix).append(x).append(", y=").append(y).append(", value=");
+    }
+
+    private static StringBuilder pointText(final String prefix, final double x, final double y, final double z) {
+        return new StringBuilder(37 + 4 * 24).append(prefix).append(x).append(", y=").append(y).append(", z=").append(z).append(", value=");
+    }
+
     /**
      * Namespace for two-dimensional point/value records.
      *
@@ -1166,6 +1176,11 @@ public final class Points {
             public int hashCode() {
                 return pointHash(x, y, value);
             }
+
+            @Override
+            public final String toString() {
+                return pointText("DoubleBytePoint[x=", x, y).append(value).append(']').toString();
+            }
         }
 
         /**
@@ -1230,6 +1245,11 @@ public final class Points {
             @Override
             public int hashCode() {
                 return pointHash(x, y, value);
+            }
+
+            @Override
+            public final String toString() {
+                return pointText("DoubleIntPoint[x=", x, y).append(value).append(']').toString();
             }
         }
 
@@ -1296,6 +1316,11 @@ public final class Points {
             public int hashCode() {
                 return pointHash(x, y, componentHash(value));
             }
+
+            @Override
+            public final String toString() {
+                return pointText("DoubleLongPoint[x=", x, y).append(value).append(']').toString();
+            }
         }
 
         /**
@@ -1359,6 +1384,11 @@ public final class Points {
             @Override
             public int hashCode() {
                 return pointHash(x, y, componentHash(value));
+            }
+
+            @Override
+            public final String toString() {
+                return pointText("DoubleDoublePoint[x=", x, y).append(value).append(']').toString();
             }
         }
 
@@ -2470,6 +2500,11 @@ public final class Points {
             public int hashCode() {
                 return pointHash(x, y, z, value);
             }
+
+            @Override
+            public final String toString() {
+                return pointText("DoubleBytePoint[x=", x, y, z).append(value).append(']').toString();
+            }
         }
 
         /**
@@ -2536,6 +2571,11 @@ public final class Points {
             @Override
             public int hashCode() {
                 return pointHash(x, y, z, value);
+            }
+
+            @Override
+            public final String toString() {
+                return pointText("DoubleIntPoint[x=", x, y, z).append(value).append(']').toString();
             }
         }
 
@@ -2604,6 +2644,11 @@ public final class Points {
             public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
             }
+
+            @Override
+            public final String toString() {
+                return pointText("DoubleLongPoint[x=", x, y, z).append(value).append(']').toString();
+            }
         }
 
         /**
@@ -2669,6 +2714,11 @@ public final class Points {
             @Override
             public int hashCode() {
                 return pointHash(x, y, z, componentHash(value));
+            }
+
+            @Override
+            public final String toString() {
+                return pointText("DoubleDoublePoint[x=", x, y, z).append(value).append(']').toString();
             }
         }
 
