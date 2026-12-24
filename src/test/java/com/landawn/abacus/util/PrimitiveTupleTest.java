@@ -1,5 +1,6 @@
 package com.landawn.abacus.util;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -2131,6 +2132,25 @@ class PrimitiveTupleTest {
 
     @Nested
     class ContractTests {
+
+        /** KryoParser and N.newInstance(Class) need these constructors, which nothing in this project calls. */
+        @Test
+        void everyNonemptyTupleHasANoArgumentConstructor() {
+            int count = 0;
+
+            for (final Class<?> family : PrimitiveTuple.class.getPermittedSubclasses()) {
+                for (final Class<?> type : family.getDeclaredClasses()) {
+                    if (family.isAssignableFrom(type) && !type.getSimpleName().endsWith("0")) {
+                        final PrimitiveTuple<?> tuple = (PrimitiveTuple<?>) assertDoesNotThrow(() -> type.getDeclaredConstructor().newInstance(),
+                                type.getSimpleName());
+                        assertEquals(type.getSimpleName(), family.getSimpleName() + tuple.arity());
+                        count++;
+                    }
+                }
+            }
+
+            assertEquals(72, count);
+        }
 
         @Test
         void complexFunctionalPipeline() {

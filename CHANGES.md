@@ -1,3 +1,7 @@
+## 3.9.5
+* Improvements and bug fixes
+* Clarify Javadoc for `double`-to-`float` array conversion limits, `null` default values in `Arrays.ff`/`Arrays.fff` `zip`, and `FloatTuple.sum()` overflow.
+
 ## 3.9.4
 * Improvements and bug fixes
 

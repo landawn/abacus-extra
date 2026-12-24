@@ -271,8 +271,8 @@ public final class ImmutableIntArray implements Immutable {
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * ImmutableIntArray array = ImmutableIntArray.of(10, 20, 30, 20);
-     * array.indexOf(20);   // returns 1
-     * array.indexOf(99);   // returns -1
+     * array.indexOf(20);                       // returns 1
+     * array.indexOf(99);                       // returns -1
      * ImmutableIntArray.empty().indexOf(10);   // returns -1
      * }</pre>
      *
@@ -298,8 +298,8 @@ public final class ImmutableIntArray implements Immutable {
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * ImmutableIntArray array = ImmutableIntArray.of(10, 20, 30, 20);
-     * array.lastIndexOf(20);   // returns 3
-     * array.lastIndexOf(99);   // returns -1
+     * array.lastIndexOf(20);                       // returns 3
+     * array.lastIndexOf(99);                       // returns -1
      * ImmutableIntArray.empty().lastIndexOf(10);   // returns -1
      * }</pre>
      *

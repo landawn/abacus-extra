@@ -47,6 +47,23 @@ class ArraysZipTest {
     class ZipTests {
 
         @Test
+        void objectZip_nullDefaultValues_arePassedToTheZipFunction() {
+            final Integer[][] left = { { 1, 2 }, null };
+            final Integer[][] right = { { 5 } };
+            final Integer[][] expected = { { 6, 2 }, {} };
+
+            assertArrayEquals(expected, ff.zip(left, right, 0, null, (x, y) -> y == null ? x : x + y));
+            assertArrayEquals(expected, ff.zip(left, right, null, null, (x, y) -> y == null ? x : x + y, Integer.class));
+            assertArrayEquals(new Integer[][][] { expected },
+                    fff.zip(new Integer[][][] { left }, new Integer[][][] { right }, 0, null, (x, y) -> y == null ? x : x + y));
+
+            // The first default can be null when the first array supplies the result type, even if that array is empty.
+            assertArrayEquals(new Integer[][] { { 1 }, {} }, ff.zip(new Integer[0][], new Integer[][] { { 1 }, null }, null, 0, (x, y) -> x == null ? y : -1));
+            assertArrayEquals(new Integer[][][] { { { 1 }, {} } },
+                    fff.zip(new Integer[0][][], new Integer[][][] { { { 1 }, null } }, null, 0, (x, y) -> x == null ? y : -1));
+        }
+
+        @Test
         void objectZipDefaultsFillMissingPositionsAndPreserveExplicitNulls() {
             final String[][] left = { { null, "a" }, null, { "b" } };
             final String[][] right = { { "x" }, { null }, null };

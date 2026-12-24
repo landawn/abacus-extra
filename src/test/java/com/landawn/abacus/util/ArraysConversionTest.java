@@ -2580,6 +2580,16 @@ class ArraysConversionTest {
     class ConversionContractTests {
 
         @Test
+        void doubleToFloat_outOfRangeAndSpecialValues_followJavaNarrowing() {
+            final double[] source = { 1e300, -1e300, 1e-300, -1e-300, 0.1, Double.NaN, Double.NEGATIVE_INFINITY };
+            final float[] expected = { Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 0f, -0f, 0.1f, Float.NaN, Float.NEGATIVE_INFINITY };
+
+            assertArrayEquals(expected, Arrays.toFloat(source));
+            assertArrayEquals(new float[][] { expected, {} }, Arrays.toFloat(new double[][] { source, null }));
+            assertArrayEquals(new float[][][] { { expected, {} }, {} }, Arrays.toFloat(new double[][][] { { source, null }, null }));
+        }
+
+        @Test
         void charConversionPreservesPairedAndUnpairedSurrogates() {
             final char[] units = { 'A', (char) 0xD83D, (char) 0xDE00, (char) 0xD800, Character.MAX_VALUE };
             final int[] widened = Arrays.toInt(units);

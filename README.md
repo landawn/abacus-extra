@@ -120,7 +120,7 @@ The shorter Java examples below are method-body fragments using these imports. A
 | A read-only integer sequence of arbitrary length | `ImmutableIntArray` | Indexed access, aggregates, ranges, traversal; copying or shared backing. |
 | Transform or combine arrays | `Arrays` | Primitive overloads and object helpers grouped by dimension. |
 
-`Arrays` and `ImmutableIntArray` are annotated `@Beta` and their APIs may evolve. Use `PrimitiveTuple<?>` to work with mixed tuple families. It exposes `arity()`, `reversed()` and the whole-tuple functional operations. Use a specific tuple type for direct field access.
+`Arrays` and `ImmutableIntArray` are annotated `@Beta` and their APIs may evolve. Use `PrimitiveTuple<?>` to work with mixed tuple families. It exposes `arity()`, `isEmpty()`, `reversed()`, `toOptional()`, and the whole-tuple functional operations. Use a specific tuple type for direct field access.
 
 ## Primitive tuples
 
@@ -148,7 +148,7 @@ For narrow types, supply the correct primitive type, for example `ByteTuple.of((
 
 | Operation | Meaning |
 | --- | --- |
-| `arity()` | Element count, from 0 through 9. |
+| `arity()` / `isEmpty()` | Element count, from 0 through 9 / whether it is zero. |
 | `_1`, `_2`, ... | Direct access on the corresponding nonempty nested type. |
 | `contains(value)` | Whether an equal primitive value occurs. |
 | `reversed()` | Returns the elements in reverse order. Empty and single-element tuples return themselves. Boolean tuples of two through four elements reuse cached instances. |
@@ -288,12 +288,15 @@ Prefer `copyOf` if the source may change. Use `unsafeWrap` only when you control
 
 | Method | Contract |
 | --- | --- |
+| `empty()` | Shared empty instance. |
+| `of(int...)` | Defensive copy of the supplied elements; null or empty input gives the shared empty instance. |
 | `copyOf(int[])` | Defensive copy; null becomes empty. |
 | `copyOf(int[], from, to)` | Independent wrapper for the selected range. Only `[0, 0)` is valid for a null source. |
 | `unsafeWrap(int[])` | Retains input storage; external changes remain visible. |
 | `length()`, `isEmpty()` | Size and emptiness. |
 | `get(index)` | Zero-based access; invalid index throws `ArrayIndexOutOfBoundsException`. |
 | `contains(value)` | Linear search by value. |
+| `indexOf(value)`, `lastIndexOf(value)` | Index of the first / last occurrence, or `-1` if absent. |
 | `min()`, `max()` | Extremum; empty input throws `NoSuchElementException`. |
 | `sum()` | `int` total; zero for empty input; overflow throws `ArithmeticException`. |
 | `sumToLong()` | Exact `long` total for any input, including zero for an empty array. |
@@ -302,6 +305,7 @@ Prefer `copyOf` if the source may change. Use `unsafeWrap` only when you control
 | `forEachIndexed(action)` | Callback receives `(index, value)`. |
 | `stream()` | Fresh Abacus `IntStream` over backing storage. |
 | `toArray()` | Independent `int[]` containing all current values. |
+| `toList()` | Independent, mutable Abacus `IntList` containing all current values. |
 | `subArray(from, to)` | Independent wrapper containing a copied range. |
 | `copyOfRange(from, to)` | Independent plain `int[]` containing a copied range. |
 | `equals`, `hashCode`, `toString` | Ordered content comparison and readable contents. |

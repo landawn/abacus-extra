@@ -3870,8 +3870,9 @@ public sealed class Arrays permits Arrays.f {
      * for missing elements at all array levels. This handles dimension mismatches at every level of
      * the three-dimensional structure. Null sub-arrays at any level are treated as empty.
      *
-     * <p>The result has an outer array length equal to the longest input outer array. Missing 2D
-     * sub-arrays are handled by treating them as null and using default values throughout.</p>
+     * <p>The result has an outer array length equal to the longest input outer array. Where one array has no
+     * two-dimensional sub-array at a position (or it is {@code null}), that side is treated as empty: its default
+     * value is used for every element, while the other array's actual elements are still used.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -9290,7 +9291,7 @@ public sealed class Arrays permits Arrays.f {
      * short[][][] result = Arrays.zip(a, b, (short) 0, (short) 10, (x, y) -> (short)(x + y));
      * // result: {{{11, 22}, {33, 44}}, {{55, 66}, {70, 80}}, {{90}}}
      *
-     * // Basic: one null array - treated as empty; b fills with defaultValueA
+     * // Basic: a is null - treated as empty; b's elements are zipped with defaultValueA
      * short[][][] fromNull = Arrays.zip((short[][][]) null, new short[][][]{{{5, 6}}},
      *         (short) 0, (short) 10, (x, y) -> (short)(x + y));
      * // fromNull: {{{5, 6}}}
@@ -15660,7 +15661,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Reshapes a one-dimensional array into a three-dimensional array with the specified number of rows and columns.
-     * The dimensions of the resulting array are determined based on the total element count.
+     * The number of two-dimensional slices is the total element count divided by {@code rowCount * columnCount}, rounded up.
      * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
@@ -17879,7 +17880,7 @@ public sealed class Arrays permits Arrays.f {
      * int[] nullChar = Arrays.toInt(new char[]{'\0'}); // returns {0}
      *
      * int[] maxChar = Arrays.toInt(new char[]{Character.MAX_VALUE}); // returns {65535}
-     * int[] pair = Arrays.toInt(Character.toChars(0x1F600)); // returns {55357, 56832}
+     * int[] pair = Arrays.toInt(Character.toChars(0x1F600));         // returns {55357, 56832}
      * }</pre>
      *
      * @param a the array of chars to convert. Can be {@code null}.
@@ -20051,7 +20052,8 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Converts a two-dimensional {@code double} array to a two-dimensional {@code float} array by narrowing each
-     * element with a Java {@code (float)} cast.
+     * element with a Java {@code (float)} cast (rounded to the nearest {@code float}; out-of-range magnitudes
+     * overflow to signed infinity; small magnitudes underflow to signed zero; {@code NaN} and infinities are preserved).
      * The two-dimensional (jagged) structure is preserved; {@code null} or empty inner sub-arrays are mapped
      * to empty arrays in the result.
      *
@@ -20098,7 +20100,8 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Converts a three-dimensional {@code double} array to a three-dimensional {@code float} array by narrowing each
-     * element with a Java {@code (float)} cast.
+     * element with a Java {@code (float)} cast (rounded to the nearest {@code float}; out-of-range magnitudes
+     * overflow to signed infinity; small magnitudes underflow to signed zero; {@code NaN} and infinities are preserved).
      * The three-dimensional (jagged) structure is preserved; {@code null} or empty inner sub-arrays
      * at any nesting level are mapped to empty arrays in the result.
      *
@@ -23598,8 +23601,8 @@ public sealed class Arrays permits Arrays.f {
          * @param <E> the type of exception that may be thrown by the zip function.
          * @param a the first two-dimensional array (can be {@code null} when {@code defaultValueA} is non-null; treated as empty).
          * @param b the second two-dimensional array (can be {@code null}, treated as empty).
-         * @param defaultValueA default value used when first array has no element at a position.
-         * @param defaultValueB default value used when second array has no element at a position.
+         * @param defaultValueA default value used when first array has no element at a position (can be {@code null} if {@code a} is non-null).
+         * @param defaultValueB default value used when second array has no element at a position (can be {@code null}).
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @return the combined rows. The component type of each row is the runtime type of {@code a} with two array
          *         dimensions removed, or the runtime class of {@code defaultValueA} (or its declaring enum class for enum constants
@@ -23666,8 +23669,8 @@ public sealed class Arrays permits Arrays.f {
          * @param <E> the type of exception that may be thrown by the zip function.
          * @param a the first two-dimensional array (can be {@code null}).
          * @param b the second two-dimensional array (can be {@code null}).
-         * @param defaultValueA default value for the first array.
-         * @param defaultValueB default value for the second array.
+         * @param defaultValueA default value for the first array (can be {@code null}).
+         * @param defaultValueB default value for the second array (can be {@code null}).
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @param targetElementType the class of the result element type (must not be {@code null}).
          * @return the combined rows with {@code targetElementType} as the component type of each row.
@@ -23921,9 +23924,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the first two-dimensional array (can be {@code null} when {@code defaultValueA} is non-null; treated as empty).
          * @param b the second two-dimensional array (can be {@code null}, treated as empty).
          * @param c the third two-dimensional array (can be {@code null}, treated as empty).
-         * @param defaultValueA default value for the first array.
-         * @param defaultValueB default value for the second array.
-         * @param defaultValueC default value for the third array.
+         * @param defaultValueA default value for the first array (can be {@code null} if {@code a} is non-null).
+         * @param defaultValueB default value for the second array (can be {@code null}).
+         * @param defaultValueC default value for the third array (can be {@code null}).
          * @param zipFunction the function to combine three elements (must not be {@code null}).
          * @return the combined rows. The component type of each row is the runtime type of {@code a} with two array
          *         dimensions removed, or the runtime class of {@code defaultValueA} (or its declaring enum class for enum constants
@@ -23998,9 +24001,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the first two-dimensional array (can be {@code null}).
          * @param b the second two-dimensional array (can be {@code null}).
          * @param c the third two-dimensional array (can be {@code null}).
-         * @param defaultValueA default value for the first array.
-         * @param defaultValueB default value for the second array.
-         * @param defaultValueC default value for the third array.
+         * @param defaultValueA default value for the first array (can be {@code null}).
+         * @param defaultValueB default value for the second array (can be {@code null}).
+         * @param defaultValueC default value for the third array (can be {@code null}).
          * @param zipFunction the function to combine three elements (must not be {@code null}).
          * @param targetElementType the class of the result element type (must not be {@code null}).
          * @return the combined rows with {@code targetElementType} as the component type of each row.
@@ -24776,7 +24779,8 @@ public sealed class Arrays permits Arrays.f {
         }
 
         // For map and zip, retain the empty arrays used to derive the result class. When the input
-        // supplies that class directly, look up empty arrays only if the result needs them.
+        // supplies that class directly, look up the empty plane only if the result needs it. With more
+        // than one plane, look up the empty row once here so that each plane does not repeat the lookup.
         private static <T, R, E extends Exception> R[][][] mapUnchecked(final T[][][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R[][]> planeArrayClass, R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
@@ -25461,8 +25465,8 @@ public sealed class Arrays permits Arrays.f {
          * @param <E> the type of exception that may be thrown by the function.
          * @param a the first three-dimensional array (can be {@code null} when {@code defaultValueA} is non-null; treated as empty).
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-         * @param defaultValueA default value when first array element is missing.
-         * @param defaultValueB default value when second array element is missing.
+         * @param defaultValueA default value when first array element is missing (can be {@code null} if {@code a} is non-null).
+         * @param defaultValueB default value when second array element is missing (can be {@code null}).
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @return the combined planes and rows. The component type of each row is the runtime type of {@code a} with three array
          *         dimensions removed, or the runtime class of {@code defaultValueA} (or its declaring enum class for enum constants
@@ -25529,8 +25533,8 @@ public sealed class Arrays permits Arrays.f {
          * @param <E> the type of exception that may be thrown by the function.
          * @param a the first three-dimensional array (can be {@code null}, treated as empty).
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
-         * @param defaultValueA default value when first array element is missing.
-         * @param defaultValueB default value when second array element is missing.
+         * @param defaultValueA default value when first array element is missing (can be {@code null}).
+         * @param defaultValueB default value when second array element is missing (can be {@code null}).
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @param targetElementType the class of the result array's element type (must not be {@code null}).
          * @return the combined planes and rows with {@code targetElementType} as the component type of each row.
@@ -25789,9 +25793,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the first three-dimensional array (can be {@code null} when {@code defaultValueA} is non-null; treated as empty).
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-         * @param defaultValueA default value when first array element is missing.
-         * @param defaultValueB default value when second array element is missing.
-         * @param defaultValueC default value when third array element is missing.
+         * @param defaultValueA default value when first array element is missing (can be {@code null} if {@code a} is non-null).
+         * @param defaultValueB default value when second array element is missing (can be {@code null}).
+         * @param defaultValueC default value when third array element is missing (can be {@code null}).
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @return the combined planes and rows. The component type of each row is the runtime type of {@code a} with three array
          *         dimensions removed, or the runtime class of {@code defaultValueA} (or its declaring enum class for enum constants
@@ -25865,9 +25869,9 @@ public sealed class Arrays permits Arrays.f {
          * @param a the first three-dimensional array (can be {@code null}, treated as empty).
          * @param b the second three-dimensional array (can be {@code null}, treated as empty).
          * @param c the third three-dimensional array (can be {@code null}, treated as empty).
-         * @param defaultValueA default value when first array element is missing.
-         * @param defaultValueB default value when second array element is missing.
-         * @param defaultValueC default value when third array element is missing.
+         * @param defaultValueA default value when first array element is missing (can be {@code null}).
+         * @param defaultValueB default value when second array element is missing (can be {@code null}).
+         * @param defaultValueC default value when third array element is missing (can be {@code null}).
          * @param zipFunction the function to combine elements (must not be {@code null}).
          * @param targetElementType the class of the result array's element type (must not be {@code null}).
          * @return the combined planes and rows with {@code targetElementType} as the component type of each row.

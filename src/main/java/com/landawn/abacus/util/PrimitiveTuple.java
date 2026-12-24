@@ -76,6 +76,10 @@ import com.landawn.abacus.util.u.Optional;
 public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> implements Immutable
         permits BooleanTuple, ByteTuple, CharTuple, DoubleTuple, FloatTuple, IntTuple, LongTuple, ShortTuple {
 
+    // The no-argument constructors XxxTuple1() through XxxTuple9() of the concrete tuples look unused
+    // but must stay: KryoParser needs one to create a tuple before setting its fields, and
+    // N.newInstance(Class) uses it too.
+
     /**
      * Initializes the base class of a primitive tuple family.
      */

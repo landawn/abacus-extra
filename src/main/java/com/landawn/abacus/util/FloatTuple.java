@@ -412,9 +412,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * also affect the last bit. For example, {@code FloatTuple.of(1.0f, 0x1p-24f, 0x1p-60f).sum()}
      * returns {@code 1.0f}, though the exact sum rounds to {@code 1.0000001f}.</p>
      *
-     * <p>A finite total at least half an ulp beyond {@link Float#MAX_VALUE} in magnitude
-     * rounds to infinity of the corresponding sign. A smaller excess rounds to the largest
-     * finite value of that sign. A {@code NaN} or infinities of both signs yield {@code NaN}.
+     * <p>A finite {@link #sumToDouble()} total at least half an ulp beyond {@link Float#MAX_VALUE}
+     * in magnitude rounds to infinity of the corresponding sign. A smaller excess rounds to the
+     * largest finite value of that sign. A {@code NaN} or infinities of both signs yield {@code NaN}.
      * Otherwise an infinite element determines the sign of the infinite sum.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -472,10 +472,10 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * FloatTuple.of(1.0f, 2.0f).average().getAsDouble();   // returns 1.5
-     * FloatTuple.of().average().isEmpty();                 // returns true
+     * FloatTuple.of(1.0f, 2.0f).average().getAsDouble();        // returns 1.5
+     * FloatTuple.of().average().isEmpty();                      // returns true
      * var tuple = FloatTuple.of(Float.MAX_VALUE, Float.MAX_VALUE);
-         * tuple.average().getAsDouble();                            // returns (double) Float.MAX_VALUE
+     * tuple.average().getAsDouble();                            // returns (double) Float.MAX_VALUE
      * FloatTuple.of(1.0f, Float.NaN).average().getAsDouble();   // returns Double.NaN
      * }</pre>
      *

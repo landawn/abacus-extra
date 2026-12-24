@@ -852,6 +852,17 @@ class FloatTupleTest {
             }
         }
 
+        @Test
+        void sumOverflowDependsOnTheRoundedDoubleTotal() {
+            // The exact total is 2^70 below the overflow midpoint, but its nearest double is the midpoint itself.
+            final float[] values = { Float.MAX_VALUE, 0x1p103f, -0x1p70f };
+            final FloatTuple<?> tuple = FloatTuple.of(values[0], values[1], values[2]);
+
+            assertEquals(Float.MAX_VALUE + 0x1p103d, tuple.sumToDouble());
+            assertEquals(Float.POSITIVE_INFINITY, tuple.sum());
+            assertEquals(N.sum(values), tuple.sum());
+        }
+
         @ParameterizedTest(name = "{0}")
         @MethodSource("doubleTotals")
         void sumToDouble_specialValues_preservesCompensationAndSigns(String scenario, FloatTuple<?> tuple, double expected) {
