@@ -4070,6 +4070,65 @@ class ArraysMappingTest {
         }
 
         @Test
+        void objectMappers_areInvokedForNullElements() {
+            final String[] a1 = { "abc", null };
+            final String[][] a2 = { a1 };
+            final String[][][] a3 = { a2 };
+
+            final String[] mapped = { "abc", "none" };
+            assertArrayEquals(mapped, f.map(a1, s -> s == null ? "none" : s, String.class));
+            assertArrayEquals(new String[][] { mapped }, ff.map(a2, s -> s == null ? "none" : s));
+            assertArrayEquals(new String[][] { mapped }, ff.map(a2, s -> s == null ? "none" : s, String.class));
+            assertArrayEquals(new String[][][] { { mapped } }, fff.map(a3, s -> s == null ? "none" : s));
+            assertArrayEquals(new String[][][] { { mapped } }, fff.map(a3, s -> s == null ? "none" : s, String.class));
+
+            final boolean[] booleans = { false, true };
+            assertArrayEquals(booleans, f.mapToBoolean(a1, s -> s == null));
+            assertArrayEquals(new boolean[][] { booleans }, ff.mapToBoolean(a2, s -> s == null));
+            assertArrayEquals(new boolean[][][] { { booleans } }, fff.mapToBoolean(a3, s -> s == null));
+
+            final char[] chars = { 'a', '?' };
+            assertArrayEquals(chars, f.mapToChar(a1, s -> s == null ? '?' : s.charAt(0)));
+            assertArrayEquals(new char[][] { chars }, ff.mapToChar(a2, s -> s == null ? '?' : s.charAt(0)));
+            assertArrayEquals(new char[][][] { { chars } }, fff.mapToChar(a3, s -> s == null ? '?' : s.charAt(0)));
+
+            final byte[] bytes = { 3, -1 };
+            assertArrayEquals(bytes, f.mapToByte(a1, s -> (byte) (s == null ? -1 : s.length())));
+            assertArrayEquals(new byte[][] { bytes }, ff.mapToByte(a2, s -> (byte) (s == null ? -1 : s.length())));
+            assertArrayEquals(new byte[][][] { { bytes } }, fff.mapToByte(a3, s -> (byte) (s == null ? -1 : s.length())));
+
+            final short[] shorts = { 3, -1 };
+            assertArrayEquals(shorts, f.mapToShort(a1, s -> (short) (s == null ? -1 : s.length())));
+            assertArrayEquals(new short[][] { shorts }, ff.mapToShort(a2, s -> (short) (s == null ? -1 : s.length())));
+            assertArrayEquals(new short[][][] { { shorts } }, fff.mapToShort(a3, s -> (short) (s == null ? -1 : s.length())));
+
+            final int[] ints = { 3, -1 };
+            assertArrayEquals(ints, f.mapToInt(a1, s -> s == null ? -1 : s.length()));
+            assertArrayEquals(new int[][] { ints }, ff.mapToInt(a2, s -> s == null ? -1 : s.length()));
+            assertArrayEquals(new int[][][] { { ints } }, fff.mapToInt(a3, s -> s == null ? -1 : s.length()));
+
+            final long[] longs = { 3, -1 };
+            assertArrayEquals(longs, f.mapToLong(a1, s -> s == null ? -1 : s.length()));
+            assertArrayEquals(new long[][] { longs }, ff.mapToLong(a2, s -> s == null ? -1 : s.length()));
+            assertArrayEquals(new long[][][] { { longs } }, fff.mapToLong(a3, s -> s == null ? -1 : s.length()));
+
+            final float[] floats = { 3, -1 };
+            assertArrayEquals(floats, f.mapToFloat(a1, s -> s == null ? -1 : s.length()));
+            assertArrayEquals(new float[][] { floats }, ff.mapToFloat(a2, s -> s == null ? -1 : s.length()));
+            assertArrayEquals(new float[][][] { { floats } }, fff.mapToFloat(a3, s -> s == null ? -1 : s.length()));
+
+            final double[] doubles = { 3, -1 };
+            assertArrayEquals(doubles, f.mapToDouble(a1, s -> s == null ? -1 : s.length()));
+            assertArrayEquals(new double[][] { doubles }, ff.mapToDouble(a2, s -> s == null ? -1 : s.length()));
+            assertArrayEquals(new double[][][] { { doubles } }, fff.mapToDouble(a3, s -> s == null ? -1 : s.length()));
+
+            // Null elements are not skipped, so a mapper that dereferences its argument fails.
+            assertThrows(NullPointerException.class, () -> f.mapToInt(a1, String::length));
+            assertThrows(NullPointerException.class, () -> ff.mapToInt(a2, String::length));
+            assertThrows(NullPointerException.class, () -> fff.mapToInt(a3, String::length));
+        }
+
+        @Test
         void arrayOperations_largeArrays() {
             // Test with moderately large arrays to check performance and correctness
             int size = 1000;

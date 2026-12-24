@@ -424,6 +424,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * For odd arities, the result is the middle element in sorted order. For even arities,
      * the result is the arithmetic mean of the two middle elements. Use {@link #lowerMedian()}
      * to select the lower of those elements.
+     * The result is exact for both odd and even arities.
      * Elements are ordered by unsigned UTF-16 code unit value.
      *
      * <p><b>Usage Examples:</b></p>

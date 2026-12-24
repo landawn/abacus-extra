@@ -3082,6 +3082,18 @@ class CharTupleTest {
         }
 
         @Test
+        void medianIsExactForOddAndEvenAritiesAtTheTopOfTheCharRange() {
+            for (int arity = 1; arity <= 9; arity++) {
+                // Consecutive values down from 0xFFFF: the median lies exactly halfway between the first and last.
+                final char[] values = new char[arity];
+                for (int i = 0; i < arity; i++) {
+                    values[i] = (char) (Character.MAX_VALUE - i);
+                }
+                assertEquals(65535d - (arity - 1) / 2d, CharTuple.from(values).median(), "arity " + arity);
+            }
+        }
+
+        @Test
         void mediansUseUnsignedOrderAcrossTheSignedShortBoundary() {
             for (int arity = 1; arity <= 9; arity++) {
                 char[] values = new char[arity];

@@ -2117,6 +2117,25 @@ class ArraysConversionTest {
             assertEquals(0, result[2].length);
             assertArrayEquals(new float[] { Float.POSITIVE_INFINITY }, result[3][0], 0.0f);
         }
+
+        @Test
+        void toFloat_double_overflowsAndUnderflowsOnlyAfterRounding_inEveryDimension() {
+            // A value beyond Float.MAX_VALUE or below Float.MIN_VALUE can still round back to it.
+            // Only the halfway points, which round to even, and values past them become infinite or zero.
+            final double overflowTie = 0x1.ffffffp127; // halfway between Float.MAX_VALUE and 2^128
+            final double underflowTie = 0x1p-150; // halfway between 0 and Float.MIN_VALUE
+
+            final double[] source = { Math.nextUp((double) Float.MAX_VALUE), Math.nextDown(overflowTie), overflowTie, 1e-40, Math.nextUp(underflowTie),
+                    underflowTie, -Math.nextUp((double) Float.MAX_VALUE), -Math.nextDown(overflowTie), -overflowTie, -1e-40, -Math.nextUp(underflowTie),
+                    -underflowTie };
+            final float[] expected = { Float.MAX_VALUE, Float.MAX_VALUE, Float.POSITIVE_INFINITY, 1e-40f, Float.MIN_VALUE, 0.0f, -Float.MAX_VALUE,
+                    -Float.MAX_VALUE, Float.NEGATIVE_INFINITY, -1e-40f, -Float.MIN_VALUE, -0.0f };
+
+            // Without a delta, assertArrayEquals compares float bits, so 0.0f and -0.0f are different.
+            assertArrayEquals(expected, Arrays.toFloat(source));
+            assertArrayEquals(new float[][] { expected }, Arrays.toFloat(new double[][] { source }));
+            assertArrayEquals(new float[][][] { { expected } }, Arrays.toFloat(new double[][][] { { source } }));
+        }
     }
 
     @Nested

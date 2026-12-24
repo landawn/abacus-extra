@@ -1135,8 +1135,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * <p>The public final field {@link #_1} holds the only value.
      * {@link #reversed()} returns this instance.</p>
      *
-     * <p>{@link #min()}, {@link #max()}, {@link #sum()}, and {@link #lowerMedian()} return the value of {@code _1}.
-     * Both {@link #median()} and {@link #average()} use its {@code double} value. All preserve negative zero.</p>
+     * <p>{@link #min()}, {@link #max()}, {@link #sum()}, {@link #median()}, and {@link #lowerMedian()} return the
+     * value of {@code _1}, and {@link #average()} contains it. All preserve negative zero.</p>
      *
      * <pre>{@code
      * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);
@@ -1232,7 +1232,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns an {@link OptionalDouble} containing the only element converted to {@code double}.
+         * Returns an {@link OptionalDouble} containing the only element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1256,7 +1256,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * DoubleTuple.of(1.0).median();   // returns 1.0
          * }</pre>
          *
-         * @return {@code (double) _1}
+         * @return {@code _1}
          * @see #lowerMedian()
          */
         @Override
@@ -1935,7 +1935,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the middle element in sorted order, converted to {@code double}.
+         * Returns the middle element in sorted order.
          * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
@@ -2665,7 +2665,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the middle element in sorted order, converted to {@code double}.
+         * Returns the middle element in sorted order.
          * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
@@ -3334,7 +3334,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the middle element in sorted order, converted to {@code double}.
+         * Returns the middle element in sorted order.
          * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
@@ -4039,7 +4039,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the middle element in sorted order, converted to {@code double}.
+         * Returns the middle element in sorted order.
          * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>

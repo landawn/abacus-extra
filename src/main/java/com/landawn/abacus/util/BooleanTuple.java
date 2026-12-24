@@ -459,9 +459,9 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      */
     public abstract Stream<Boolean> stream();
 
-    // Only called with primitive boolean fields. Object varargs give each stream a fresh Object[]
-    // so toArray() can hold any reference and a target collection retaining the backing list in
-    // addAll cannot affect a subsequent stream.
+    // Only called with primitive boolean fields. The varargs array must be new for every stream:
+    // Stream.toCollection can pass a writable view of it to the target collection's addAll, so a
+    // shared array would let that collection change what later streams return.
     @SuppressWarnings("unchecked")
     private static Stream<Boolean> boxedStream(final Object... values) {
         return (Stream<Boolean>) (Stream<?>) Stream.of(values);

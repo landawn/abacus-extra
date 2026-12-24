@@ -22,7 +22,7 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
 /**
  * Utility methods for one-, two-, and three-dimensional arrays of primitives and objects.
  *
- * <p>This class complements {@link java.util.Arrays} with bulk updates, conditional replacement,
+ * <p>This class complements {@link java.util.Arrays} with mapping, bulk updates, conditional replacement,
  * reshaping, flattening, zipping, element counting, primitive conversion, and formatted printing.
  * Methods that mutate input arrays or return newly allocated storage document that behavior where relevant.</p>
  *
@@ -40,9 +40,9 @@ import com.landawn.abacus.annotation.SuppressFBWarnings;
  * The {@code updateAll} and {@code replaceIf} methods apply each write immediately. If a callback or array store
  * throws, earlier writes remain applied. These traversal rules also apply to the nested object-array helpers.</p>
  *
- * <p>Object-array operations copy element references. Callbacks receive the original objects and
- * can mutate them even when the result uses new array storage. When mapping or zipping into a
- * wider type, supply {@code targetElementType} explicitly. For example, a {@code Number[][]}
+ * <p>Object-array operations copy element references. Callbacks also run for {@code null} elements.
+ * They receive the original objects and can mutate them even when the result uses new array storage.
+ * When mapping or zipping into a wider type, supply {@code targetElementType} explicitly. For example, a {@code Number[][]}
  * variable can hold an {@code Integer[][]}, in which case an inferred result cannot store a
  * {@code Double}. Pass {@code Number.class} to allow both types.</p>
  *
@@ -4923,6 +4923,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division for len >= 1 and columnCount >= 1.
         final int numRows = ((len - 1) / columnCount) + 1;
         final char[][] result = new char[numRows][];
 
@@ -4978,6 +4979,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division using long blockSize to avoid rowCount * columnCount overflow.
         final long blockSize = (long) rowCount * columnCount;
         final int numBlocks = (int) (((len - 1L) / blockSize) + 1L);
         final char[][][] result = new char[numBlocks][][];
@@ -6778,6 +6780,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division for len >= 1 and columnCount >= 1.
         final int numRows = ((len - 1) / columnCount) + 1;
         final byte[][] result = new byte[numRows][];
 
@@ -6838,6 +6841,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division using long blockSize to avoid rowCount * columnCount overflow.
         final long blockSize = (long) rowCount * columnCount;
         final int numBlocks = (int) (((len - 1L) / blockSize) + 1L);
         final byte[][][] result = new byte[numBlocks][][];
@@ -8538,6 +8542,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division for len >= 1 and columnCount >= 1.
         final int numRows = ((len - 1) / columnCount) + 1;
         final short[][] result = new short[numRows][];
 
@@ -8594,6 +8599,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division using long blockSize to avoid rowCount * columnCount overflow.
         final long blockSize = (long) rowCount * columnCount;
         final int numBlocks = (int) (((len - 1L) / blockSize) + 1L);
         final short[][][] result = new short[numBlocks][][];
@@ -10348,6 +10354,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division for len >= 1 and columnCount >= 1.
         final int numRows = ((len - 1) / columnCount) + 1;
         final int[][] result = new int[numRows][];
 
@@ -10413,6 +10420,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division using long blockSize to avoid rowCount * columnCount overflow.
         final long blockSize = (long) rowCount * columnCount;
         final int numBlocks = (int) (((len - 1L) / blockSize) + 1L);
         final int[][][] result = new int[numBlocks][][];
@@ -11190,7 +11198,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: outer truncates to 1 (shortest); inner truncates to min inner length
+     * // Basic: one plane each; the row count truncates to min(1, 2, 1) = 1, so b's second row is dropped
      * // slice0: zip({{1,2}},{{11,12},{13,14}},{{21,22}}) -> zip row0: {33,36}
      * int[][][] a = {{{1, 2}}};
      * int[][][] b = {{{11, 12}, {13, 14}}};
@@ -12130,6 +12138,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division for len >= 1 and columnCount >= 1.
         final int numRows = ((len - 1) / columnCount) + 1;
         final long[][] result = new long[numRows][];
 
@@ -12184,6 +12193,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division using long blockSize to avoid rowCount * columnCount overflow.
         final long blockSize = (long) rowCount * columnCount;
         final int numBlocks = (int) (((len - 1L) / blockSize) + 1L);
         final long[][][] result = new long[numBlocks][][];
@@ -12380,7 +12390,7 @@ public sealed class Arrays permits Arrays.f {
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * long[][][] a = {{{3L}, {1L}}, {{4L, 2L}}};
-     * Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));  // flattened [3,1,4,2] sorted to [1,2,3,4], copied back element-by-element
+     * Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));  // flattened [3,1,4,2] sorted to [1,2,3,4], copied back row-by-row
      * // a is now [[[1], [2]], [[3, 4]]]
      *
      * long[][][] b = {{{10L, 5L}}, {{8L, 3L}}};
@@ -13843,6 +13853,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division for len >= 1 and columnCount >= 1.
         final int numRows = ((len - 1) / columnCount) + 1;
         final float[][] result = new float[numRows][];
 
@@ -13899,6 +13910,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division using long blockSize to avoid rowCount * columnCount overflow.
         final long blockSize = (long) rowCount * columnCount;
         final int numBlocks = (int) (((len - 1L) / blockSize) + 1L);
         final float[][][] result = new float[numBlocks][][];
@@ -14674,7 +14686,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: outer length truncated to shortest; inner levels also truncated to their shortest
+     * // Basic: one plane each; the row count truncates to min(1, 2, 1) = 1, so b's second row is dropped
      * float[][][] a = {{{1, 2}}};
      * float[][][] b = {{{11, 12}, {13, 14}}};
      * float[][][] c = {{{21, 22}}};
@@ -15645,6 +15657,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division for len >= 1 and columnCount >= 1.
         final int numRows = ((len - 1) / columnCount) + 1;
         final double[][] result = new double[numRows][];
 
@@ -15701,6 +15714,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         final int len = a.length;
+        // Overflow-free positive integer ceiling division using long blockSize to avoid rowCount * columnCount overflow.
         final long blockSize = (long) rowCount * columnCount;
         final int numBlocks = (int) (((len - 1L) / blockSize) + 1L);
         final double[][][] result = new double[numBlocks][][];
@@ -16005,7 +16019,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * // Basic: b is longer; missing a positions use defaultValueA=0.0
      * double[] result2 = Arrays.zip((double[]) null, new double[]{3.0}, 0.0, 10.0, (x, y) -> x + y);
-     * // result2: {3.0}   (defaultValueA=0.0 paired with b[0]=3.0)
+     * // result2: {3.0}   (defaultValueA=0.0 paired with 3.0)
      *
      * // Edge: both null -> empty result
      * double[] empty = Arrays.zip((double[]) null, (double[]) null, 0.0, 10.0, (x, y) -> x + y);
@@ -19016,6 +19030,7 @@ public sealed class Arrays permits Arrays.f {
      * @return a new one-dimensional {@code long} array, or an empty array if the input is {@code null} or empty.
      * @see #toLong(int[][])
      * @see #toLong(int[][][])
+     * @see #toInt(long[])
      */
     public static long[] toLong(final int[] a) {
         if (N.isEmpty(a)) {
@@ -19067,6 +19082,7 @@ public sealed class Arrays permits Arrays.f {
      * @return a new two-dimensional {@code long} array, or an empty array if the input is {@code null} or empty.
      * @see #toLong(int[])
      * @see #toLong(int[][][])
+     * @see #toInt(long[][])
      */
     public static long[][] toLong(final int[][] a) {
         if (N.isEmpty(a)) {
@@ -19114,6 +19130,7 @@ public sealed class Arrays permits Arrays.f {
      * @return a new three-dimensional {@code long} array, or an empty array if the input is {@code null} or empty.
      * @see #toLong(int[])
      * @see #toLong(int[][])
+     * @see #toInt(long[][][])
      */
     public static long[][][] toLong(final int[][][] a) {
         if (N.isEmpty(a)) {
@@ -20006,8 +20023,8 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Converts a one-dimensional {@code double} array to a one-dimensional {@code float} array by narrowing each
      * element with a Java {@code (float)} cast (JLS &sect;5.1.3 round-to-nearest-even; magnitudes too large to round
-     * to {@link Float#MAX_VALUE} overflow to signed infinity; small magnitudes underflow to signed zero; {@code NaN}
-     * and infinities are preserved).
+     * to {@link Float#MAX_VALUE} overflow to signed infinity; magnitudes too small to round to {@link Float#MIN_VALUE}
+     * underflow to signed zero; {@code NaN} and infinities are preserved).
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -20016,7 +20033,7 @@ public sealed class Arrays permits Arrays.f {
      * float[] result = Arrays.toFloat(source);
      * // result is {1.5f, -2.25f, 3.0f}
      *
-     * // Special values: NaN, Infinity, and overflow to Infinity
+     * // Special values: NaN is preserved, Double.MAX_VALUE overflows to Infinity, and -0.0 keeps its sign
      * float[] special = Arrays.toFloat(new double[]{Double.NaN, Double.MAX_VALUE, -0.0});
      * // special is {NaN, Infinity, -0.0f}
      *
@@ -20052,8 +20069,9 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Converts a two-dimensional {@code double} array to a two-dimensional {@code float} array by narrowing each
-     * element with a Java {@code (float)} cast (rounded to the nearest {@code float}; out-of-range magnitudes
-     * overflow to signed infinity; small magnitudes underflow to signed zero; {@code NaN} and infinities are preserved).
+     * element with a Java {@code (float)} cast (rounded to the nearest {@code float}; magnitudes too large to round
+     * to {@link Float#MAX_VALUE} overflow to signed infinity; magnitudes too small to round to {@link Float#MIN_VALUE}
+     * underflow to signed zero; {@code NaN} and infinities are preserved).
      * The two-dimensional (jagged) structure is preserved; {@code null} or empty inner sub-arrays are mapped
      * to empty arrays in the result.
      *
@@ -20100,8 +20118,9 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Converts a three-dimensional {@code double} array to a three-dimensional {@code float} array by narrowing each
-     * element with a Java {@code (float)} cast (rounded to the nearest {@code float}; out-of-range magnitudes
-     * overflow to signed infinity; small magnitudes underflow to signed zero; {@code NaN} and infinities are preserved).
+     * element with a Java {@code (float)} cast (rounded to the nearest {@code float}; magnitudes too large to round
+     * to {@link Float#MAX_VALUE} overflow to signed infinity; magnitudes too small to round to {@link Float#MIN_VALUE}
+     * underflow to signed zero; {@code NaN} and infinities are preserved).
      * The three-dimensional (jagged) structure is preserved; {@code null} or empty inner sub-arrays
      * at any nesting level are mapped to empty arrays in the result.
      *
@@ -20737,6 +20756,7 @@ public sealed class Arrays permits Arrays.f {
      * @return a new one-dimensional {@code double} array, or an empty array if the input is {@code null} or empty.
      * @see #toDouble(float[][])
      * @see #toDouble(float[][][])
+     * @see #toFloat(double[])
      */
     public static double[] toDouble(final float[] a) {
         if (N.isEmpty(a)) {
@@ -20788,6 +20808,7 @@ public sealed class Arrays permits Arrays.f {
      * @return a new two-dimensional {@code double} array, or an empty array if the input is {@code null} or empty.
      * @see #toDouble(float[])
      * @see #toDouble(float[][][])
+     * @see #toFloat(double[][])
      */
     public static double[][] toDouble(final float[][] a) {
         if (N.isEmpty(a)) {
@@ -20835,6 +20856,7 @@ public sealed class Arrays permits Arrays.f {
      * @return a new three-dimensional {@code double} array, or an empty array if the input is {@code null} or empty.
      * @see #toDouble(float[])
      * @see #toDouble(float[][])
+     * @see #toFloat(double[][][])
      */
     public static double[][][] toDouble(final float[][][] a) {
         if (N.isEmpty(a)) {
@@ -21880,6 +21902,7 @@ public sealed class Arrays permits Arrays.f {
          * The result has component type {@code targetElementType}. Null or empty input yields
          * a zero-length array that may be shared across calls.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p>The result stores the references returned by {@code mapper} without cloning them. The mapper receives
          * the original element objects, so any mutations it makes to those objects are visible through the input.</p>
@@ -21947,6 +21970,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of the input array to a boolean value using the provided function.
          * Returns a new {@code boolean[]} of the same length; {@code null} or empty input yields an empty array.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22009,6 +22033,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of the input array to a char value using the provided function.
          * Returns a new {@code char[]} of the same length; {@code null} or empty input yields an empty array.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22071,6 +22096,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of the input array to a byte value using the provided function.
          * Returns a new {@code byte[]} of the same length; {@code null} or empty input yields an empty array.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22133,6 +22159,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of the input array to a short value using the provided function.
          * Returns a new {@code short[]} of the same length; {@code null} or empty input yields an empty array.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22195,6 +22222,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of the input array to an int value using the provided function.
          * Returns a new {@code int[]} of the same length; {@code null} or empty input yields an empty array.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22257,6 +22285,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of the input array to a long value using the provided function.
          * Returns a new {@code long[]} of the same length; {@code null} or empty input yields an empty array.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22319,6 +22348,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of the input array to a float value using the provided function.
          * Returns a new {@code float[]} of the same length; {@code null} or empty input yields an empty array.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22381,6 +22411,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of the input array to a double value using the provided function.
          * Returns a new {@code double[]} of the same length; {@code null} or empty input yields an empty array.
          * A {@code null} mapper throws {@link IllegalArgumentException}.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22632,6 +22663,7 @@ public sealed class Arrays permits Arrays.f {
                 return emptyArray(arrayClass);
             }
 
+            // Overflow-free positive integer ceiling division for len >= 1 and columnCount >= 1.
             final int n = ((len - 1) / columnCount) + 1;
             final T[][] c = newNonEmptyArray(arrayClass, n);
 
@@ -22789,7 +22821,7 @@ public sealed class Arrays permits Arrays.f {
          * Each null row becomes an empty row.
          * The element type of the result is the runtime type of {@code a} with two array dimensions removed;
          * mapped values must be assignable to that component type. Use the overload with
-         * {@code targetElementType} for type-changing mappings. The operator is invoked for every slot, including slots whose value is {@code null}.</p>
+         * {@code targetElementType} for type-changing mappings. The function is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -22839,7 +22871,8 @@ public sealed class Arrays permits Arrays.f {
          * array with the same runtime type as {@code a}.
          *
          * <p>This overload delegates directly to {@link #map(Object[][], Throwables.Function)} and is retained for
-         * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}.</p>
+         * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}. The compiler also
+         * selects it for implicitly typed lambdas such as {@code x -> x + 1}.</p>
          *
          * @param <T> the type of elements in both source and result arrays.
          * @param <E> the type of exception that may be thrown by the operator.
@@ -22952,6 +22985,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of a two-dimensional array to a boolean value using the provided
          * boolean-mapping function. This method is useful for creating boolean masks or condition arrays.
          * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23011,6 +23045,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of a two-dimensional array to a char value using the provided function.
          * This method is useful for character-based transformations.
          * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23069,6 +23104,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of a two-dimensional array to a byte value using the provided function.
          * This method is useful for byte-level transformations or data compression.
          * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23127,6 +23163,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of a two-dimensional array to a short value using the provided function.
          * This method provides type-safe conversion to short primitive arrays.
          * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23185,6 +23222,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of a two-dimensional array to an int value using the provided function.
          * This is one of the most commonly used primitive mapping operations.
          * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23243,6 +23281,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of a two-dimensional array to a long value using the provided function.
          * This method is useful for converting to long primitive arrays for large numeric values.
          * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23301,6 +23340,7 @@ public sealed class Arrays permits Arrays.f {
          * Maps each element of a two-dimensional array to a float value using the provided function.
          * This method enables conversion to floating-point primitive arrays.
          * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -23360,6 +23400,7 @@ public sealed class Arrays permits Arrays.f {
          * The mapper determines the conversion and any rounding or loss of precision; this method stores its
          * returned {@code double} values without further conversion.
          * Null or empty sub-arrays are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -24498,6 +24539,7 @@ public sealed class Arrays permits Arrays.f {
                 return emptyArray(planeArrayClass);
             }
 
+            // Overflow-free positive integer ceiling division using long blockSize to avoid rowCount * columnCount overflow.
             final long blockSize = (long) rowCount * columnCount;
             final int n = (int) (((len - 1L) / blockSize) + 1L);
             final T[][][] c = newNonEmptyArray(planeArrayClass, n);
@@ -24699,7 +24741,8 @@ public sealed class Arrays permits Arrays.f {
          * array with the same runtime type as {@code a}.
          *
          * <p>This overload delegates directly to {@link #map(Object[][][], Throwables.Function)} and is retained for
-         * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}.</p>
+         * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}. The compiler also
+         * selects it for implicitly typed lambdas such as {@code x -> x + 1}.</p>
          *
          * @param <T> the type of elements in both source and result arrays.
          * @param <E> the type of exception that may be thrown by the operator.
@@ -24816,7 +24859,8 @@ public sealed class Arrays permits Arrays.f {
          *
          * <p>The resulting array has the same outer length as the input, with each element
          * replaced by the boolean result of the mapping function. Null or empty sub-arrays at any
-         * nesting level are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.</p>
+         * nesting level are mapped to empty arrays (not preserved as {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -24871,7 +24915,8 @@ public sealed class Arrays permits Arrays.f {
          * a function that extracts or computes a char value from each element.
          *
          * <p>Null or empty sub-arrays at any nesting level are mapped to empty arrays (not preserved as
-         * {@code null}); non-null sub-array lengths are preserved.</p>
+         * {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p>This method is particularly useful when working with string data where you
          * need to extract specific characters or perform character-based transformations.</p>
@@ -24930,7 +24975,8 @@ public sealed class Arrays permits Arrays.f {
          * or when working with byte-oriented operations.
          *
          * <p>Null or empty sub-arrays at any nesting level are mapped to empty arrays (not preserved as
-         * {@code null}); non-null sub-array lengths are preserved.</p>
+         * {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p>Care should be taken to ensure that the conversion doesn't result in data loss
          * due to byte's limited range (-128 to 127).</p>
@@ -24989,7 +25035,8 @@ public sealed class Arrays permits Arrays.f {
          * working with numeric data that fits within the short range.
          *
          * <p>Null or empty sub-arrays at any nesting level are mapped to empty arrays (not preserved as
-         * {@code null}); non-null sub-array lengths are preserved.</p>
+         * {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p>The short data type has a range of -32,768 to 32,767, making it suitable
          * for many numeric applications while using less memory than int.</p>
@@ -25048,7 +25095,8 @@ public sealed class Arrays permits Arrays.f {
          * common mapping operations for numeric transformations.
          *
          * <p>Null or empty sub-arrays at any nesting level are mapped to empty arrays (not preserved as
-         * {@code null}); non-null sub-array lengths are preserved.</p>
+         * {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p>This method is particularly useful for parsing strings to integers or
          * extracting integer properties from complex objects.</p>
@@ -25107,7 +25155,8 @@ public sealed class Arrays permits Arrays.f {
          * working with large numeric values or timestamps.
          *
          * <p>Null or empty sub-arrays at any nesting level are mapped to empty arrays (not preserved as
-         * {@code null}); non-null sub-array lengths are preserved.</p>
+         * {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p>The long data type can represent values from -2^63 to 2^63-1, making it
          * suitable for applications requiring large integer values.</p>
@@ -25166,7 +25215,8 @@ public sealed class Arrays permits Arrays.f {
          * applications requiring floating-point precision with moderate memory usage.
          *
          * <p>Null or empty sub-arrays at any nesting level are mapped to empty arrays (not preserved as
-         * {@code null}); non-null sub-array lengths are preserved.</p>
+         * {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p>Float provides approximately 7 decimal digits of precision and is suitable
          * for many scientific and graphics applications.</p>
@@ -25226,7 +25276,8 @@ public sealed class Arrays permits Arrays.f {
          * {@code double} values without further conversion.
          *
          * <p>Null or empty sub-arrays at any nesting level are mapped to empty arrays (not preserved as
-         * {@code null}); non-null sub-array lengths are preserved.</p>
+         * {@code null}); non-null sub-array lengths are preserved.
+         * The mapper is invoked for every slot, including slots whose value is {@code null}.</p>
          *
          * <p>The {@code double} type has a 53-bit significand. Converting larger integers or
          * arbitrary-precision values to {@code double} can lose information.</p>
