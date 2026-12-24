@@ -395,35 +395,18 @@ class ArraysStructureTest {
 
         @Test
         void totalElementCount_3D_rejectsLongOverflow() {
-            // (2^21)^3 is exactly Long.MAX_VALUE + 1. Share the rows and planes so only the
-            // last row needs to change to exercise both sides of the limit.
-            final int side = 1 << 21;
-            final byte[] row = new byte[side];
-            final byte[][] plane = new byte[side][];
-            java.util.Arrays.fill(plane, row);
-            final byte[][][] cube = new byte[side][][];
-            java.util.Arrays.fill(cube, plane);
-            final byte[][] last = plane.clone();
-            cube[side - 1] = last;
-            last[side - 1] = new byte[side - 1];
+            // Real rows would need billions of visits to reach the limit, so supply the plane counts.
+            final int[][][] cube = { {}, null, { {} } };
+            final long half = 1L << 62;
 
-            assertEquals(Long.MAX_VALUE, Arrays.totalElementCount(cube));
-            last[side - 1] = row;
-            assertThrows(ArithmeticException.class, () -> Arrays.totalElementCount(cube));
-
-            // Put the exceptional plane between runs. The last addition now reuses
-            // the first plane's 2^42 count and must still check the combined total.
-            cube[side - 1] = plane;
-            cube[side / 2] = last;
-            assertThrows(ArithmeticException.class, () -> Arrays.totalElementCount(cube));
-            last[side - 1] = new byte[side - 1];
-            assertEquals(Long.MAX_VALUE, Arrays.totalElementCount(cube));
+            assertEquals(Long.MAX_VALUE, Arrays.countPlanes(cube, plane -> plane == null ? 0 : half - plane.length));
+            assertThrows(ArithmeticException.class, () -> Arrays.countPlanes(cube, plane -> plane == null ? 0 : half));
         }
 
         @Test
         void firstPlaneKeepsItsFullCountAcrossAShortPlane() {
-            // A single occurrence contributes more than 32 bits. Truncating its saved
-            // length would leave only the extra element in each row on the second visit.
+            // A single occurrence contributes more than 32 bits. Truncating its count
+            // would leave only the extra element in each row.
             final int side = 1 << 16;
             final Object[][] first = new Object[side][];
             java.util.Arrays.fill(first, new Object[side + 1]);
@@ -433,8 +416,8 @@ class ArraysStructureTest {
 
         @Test
         void interleavedPlanesCountEachOccurrenceAndObserveChangesBetweenCalls() {
-            // The two planes share a row but have different lengths and together represent over four billion row slots.
-            final int side = 1 << 16;
+            // The two planes share a row but have different lengths, and the total does not fit in an int.
+            final int side = 1 << 11;
             final byte[][] first = new byte[side][];
             final byte[][] second = new byte[side + 1][];
             final byte[] row = new byte[side];
@@ -450,9 +433,9 @@ class ArraysStructureTest {
         }
 
         @Test
-        void repeatedPlanesKeepLongCountsWhenTheCacheIsFull() {
-            // Evict the last plane before its second visit. Its rows share storage but
-            // contribute 2^31 elements per visit, more than a flat array can hold.
+        void manyDistinctPlanesKeepLongCountsWhenRepeated() {
+            // The last plane's rows share storage but contribute 2^31 elements
+            // per visit, more than a flat array can hold.
             final int distinct = 80;
             final byte[][][] cube = new byte[2 * distinct][][];
             long smallCount = 0;

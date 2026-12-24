@@ -486,7 +486,7 @@ The action is skipped for a null/empty outer array. For a nonempty outer array c
 
 Copy-back reads each row or plane reference as it reaches that position. If several positions share a row, the last copy wins. Replacing a row in the callback can change the destination or leave too few flat elements for a later row. If a copy fails, earlier writes remain in place. Direct changes to the source or shared objects also remain visible if the callback throws.
 
-The flat array has one slot per logical element, including repeats. Counting and copying can reuse work for shared planes. Temporary caches are local to the operation, so later calls observe changes to the source.
+The flat array has one slot per logical element, including repeats. Flattening and copy-back can reuse work for shared planes. Temporary caches are local to the operation, so later calls observe changes to the source.
 
 ### Inspecting shape and printing
 

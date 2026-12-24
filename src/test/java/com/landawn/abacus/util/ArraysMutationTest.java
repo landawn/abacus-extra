@@ -3162,7 +3162,6 @@ class ArraysMutationTest {
             }
 
             final int end = 3 * visits / 2;
-            assertEquals(end, Arrays.totalElementCount(cube));
             Arrays.mutateViaFlatArray(cube, flat -> {
                 assertEquals(end, flat.length);
                 for (int i = 0; i < flat.length; i++) {
@@ -3203,11 +3202,11 @@ class ArraysMutationTest {
             }
 
             final int[] scans = { 0 };
-            assertEquals(visits * cycle.length, Arrays.countPlanes(cube, plane -> {
+            assertEquals(visits * cycle.length, flattenedLength(cube, plane -> {
                 if (plane == large) {
                     scans[0]++;
                 }
-                return Arrays.totalElementCount(plane);
+                return Math.toIntExact(Arrays.totalElementCount(plane));
             }));
             assertEquals(1, scans[0]);
 
@@ -3233,9 +3232,9 @@ class ArraysMutationTest {
             java.util.Arrays.setAll(cube, i -> i < 64 ? new int[4096][] : cycle[i % cycle.length]);
 
             final int[] scans = { 0 };
-            assertEquals(0, Arrays.countPlanes(cube, plane -> {
+            assertEquals(0, flattenedLength(cube, plane -> {
                 scans[0]++;
-                return Arrays.totalElementCount(plane);
+                return Math.toIntExact(Arrays.totalElementCount(plane));
             }));
             assertEquals(64 + cycle.length, scans[0]);
         }
@@ -3254,11 +3253,11 @@ class ArraysMutationTest {
             java.util.Arrays.setAll(cube, i -> i < largePrefix ? new int[4096][] : small[(i - largePrefix) % cycle]);
 
             final int[] scans = { 0 };
-            assertEquals(visits * cycle, Arrays.countPlanes(cube, plane -> {
+            assertEquals(visits * cycle, flattenedLength(cube, plane -> {
                 if (plane.length == 64) {
                     scans[0]++;
                 }
-                return Arrays.totalElementCount(plane);
+                return Math.toIntExact(Arrays.totalElementCount(plane));
             }));
             final int[] fullCopies = { 0 };
             Arrays.copyBackPlanes(cube, new int[visits * cycle], (rows, source, offset) -> {
@@ -3288,11 +3287,11 @@ class ArraysMutationTest {
 
             final int[] rowsScanned = { 0 };
             final int[] rowsCopied = { 0 };
-            assertEquals(visits * cycle.length, Arrays.countPlanes(cube, plane -> {
+            assertEquals(visits * cycle.length, flattenedLength(cube, plane -> {
                 if (plane[0] != null) {
                     rowsScanned[0] += plane.length;
                 }
-                return Arrays.totalElementCount(plane);
+                return Math.toIntExact(Arrays.totalElementCount(plane));
             }));
             Arrays.copyBackPlanes(cube, new int[visits * cycle.length], (rows, source, offset) -> {
                 if (rows.length > 1 && rows[0] != null) {
@@ -3407,9 +3406,9 @@ class ArraysMutationTest {
             }
 
             final int[] scans = { 0 };
-            assertEquals(cube.length, Arrays.countPlanes(cube, plane -> {
+            assertEquals(cube.length, flattenedLength(cube, plane -> {
                 scans[0]++;
-                return Arrays.totalElementCount(plane);
+                return Math.toIntExact(Arrays.totalElementCount(plane));
             }));
             assertEquals(prefix + cycle, scans[0]);
 
@@ -3462,13 +3461,19 @@ class ArraysMutationTest {
             assertSharedPlaneScannedOnce(cube, shared, 3);
         }
 
+        /** Flattens the array and reports each plane scanned by the sizing pass to {@code countPlane}. */
+        private static int flattenedLength(final int[][][] cube, final java.util.function.ToIntFunction<int[][]> countPlane) {
+            return Arrays.flattenPlanes(cube, countPlane, (planes, length) -> new int[length],
+                    (plane, flat, offset) -> offset + Math.toIntExact(Arrays.totalElementCount(plane))).length;
+        }
+
         private static void assertSharedPlaneScannedOnce(final int[][][] cube, final int[][] shared, final int visits) {
             final int[] scans = { 0 };
-            assertEquals(visits, Arrays.countPlanes(cube, plane -> {
+            assertEquals(visits, flattenedLength(cube, plane -> {
                 if (plane == shared) {
                     scans[0]++;
                 }
-                return Arrays.totalElementCount(plane);
+                return Math.toIntExact(Arrays.totalElementCount(plane));
             }));
             assertEquals(1, scans[0]);
             assertPlaneCompactedOnRepeat(cube, Arrays.flatten(cube), shared, visits);

@@ -21528,7 +21528,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static final class PlaneRange {
-        long length;
+        int length;
         int start;
     }
 
@@ -21541,7 +21541,7 @@ public sealed class Arrays permits Arrays.f {
 
         // Consecutive copies already reuse the previous length. Only start a cache
         // when leaving a plane whose length could be needed again after a gap.
-        static PlaneIndex start(final Object[] previous, final long length, final Object[][] planes, final int index, final int minRows) {
+        static PlaneIndex start(final Object[] previous, final int length, final Object[][] planes, final int index, final int minRows) {
             if (previous.length < minRows || !mayRepeat(previous, planes, index)) {
                 return null;
             }
@@ -21584,40 +21584,11 @@ public sealed class Arrays permits Arrays.f {
             return 0;
         }
 
-        // Counting alone needs no offsets. Even a single plane can exceed the maximum array length.
-        final int minRows = minCachedPlaneRows(planes);
-        PlaneIndex ranges = null;
-        R[] previous = null;
-        long length = 0;
         long total = 0;
 
-        for (int i = 0; i < planes.length; i++) {
-            final R[] plane = planes[i];
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                final boolean last = i == planes.length - 1;
-                if (ranges == null && previous != null && !last) {
-                    ranges = PlaneIndex.start(previous, length, planes, i, minRows);
-                }
-
-                final PlaneRange range = PlaneIndex.lookup(ranges, plane, planes, i);
-                if (range != null) {
-                    if (range.length < 0) {
-                        range.length = countPlane.applyAsLong(plane);
-                    }
-
-                    length = range.length;
-                } else {
-                    length = countPlane.applyAsLong(plane);
-                }
-
-                previous = plane;
-            }
-
-            total = Math.addExact(total, length);
+        for (final R[] plane : planes) {
+            // The two-dimensional count of a null plane is 0. Only the combined total can overflow.
+            total = Math.addExact(total, countPlane.applyAsLong(plane));
         }
 
         return total;
@@ -21628,7 +21599,7 @@ public sealed class Arrays permits Arrays.f {
         int copy(R[] plane, R flat, int offset);
     }
 
-    private static <R> R flattenPlanes(final R[][] planes, final java.util.function.ToIntFunction<R[]> countPlane, final ObjIntFunction<R[][], R> factory,
+    static <R> R flattenPlanes(final R[][] planes, final java.util.function.ToIntFunction<R[]> countPlane, final ObjIntFunction<R[][], R> factory,
             final PlaneCopier<R> copier) {
         // Check the running total before counting further rows or allocating the result.
         final int minRows = minCachedPlaneRows(planes);
@@ -21655,7 +21626,7 @@ public sealed class Arrays permits Arrays.f {
                         range.length = countPlane.applyAsInt(plane);
                     }
 
-                    length = (int) range.length;
+                    length = range.length;
                 } else {
                     length = countPlane.applyAsInt(plane);
                 }
@@ -21728,7 +21699,7 @@ public sealed class Arrays permits Arrays.f {
                 }
 
                 start = range.start;
-                length = (int) range.length;
+                length = range.length;
             }
 
             if (length != 0) {
