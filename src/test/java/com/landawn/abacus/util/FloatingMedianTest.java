@@ -3,16 +3,38 @@ package com.landawn.abacus.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Random;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class FloatingMedianTest {
 
     private static final double[] SPECIAL_VALUES = { Double.NEGATIVE_INFINITY, -Double.MAX_VALUE, -1.0, -Double.MIN_VALUE, -0.0, 0.0, Double.MIN_VALUE, 1.0,
             Double.MAX_VALUE, Double.POSITIVE_INFINITY, Double.NaN };
 
+    @ParameterizedTest(name = "midpoint({0}, {1}) = {2}")
+    @MethodSource("midpoints")
+    void midpointAvoidsOverflowAndPreservesSignedZeroAndInfinities(double first, double second, double expected) {
+        assertExactDouble(expected, FloatingMedian.midpoint(first, second));
+    }
+
+    static Stream<Arguments> midpoints() {
+        return Stream.of(Arguments.of(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE),
+                Arguments.of(-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE), Arguments.of(-Double.MAX_VALUE, Double.MAX_VALUE, 0.0),
+                Arguments.of(Double.MIN_VALUE, Double.MIN_VALUE, Double.MIN_VALUE), Arguments.of(-Double.MIN_VALUE, 0d, -0.0), Arguments.of(-0.0, -0.0, -0.0),
+                Arguments.of(-0.0, 0.0, 0.0), Arguments.of(-Double.MAX_VALUE, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY),
+                Arguments.of(Double.NEGATIVE_INFINITY, Double.MAX_VALUE, Double.NEGATIVE_INFINITY),
+                Arguments.of(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY),
+                Arguments.of(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY),
+                Arguments.of(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.NaN), Arguments.of(1.0, Double.NaN, Double.NaN));
+    }
+
     @Test
-    void of3MatchesSortedDoubleCompareAcrossAllSpecialValueTriples() {
+    void medianOfThreeMatchesSortedOrderForEverySpecialValueTriple() {
         for (final double a : SPECIAL_VALUES) {
             for (final double b : SPECIAL_VALUES) {
                 for (final double c : SPECIAL_VALUES) {
@@ -45,18 +67,17 @@ class FloatingMedianTest {
         }
     }
 
-    @Test
-    void lowerMedianDistinguishesNegativeInfinityFromTheNextValue() {
+    @ParameterizedTest(name = "arity {0}")
+    @ValueSource(ints = { 4, 6, 8 })
+    void lowerMedianDistinguishesNegativeInfinityFromTheNextValue(int size) {
         // Negative infinity has the same key as the extra minimum used for even sizes.
         // It must count exactly once per occurrence in the input.
-        for (final int size : new int[] { 4, 6, 8 }) {
-            final double[] values = new double[size];
-            java.util.Arrays.fill(values, -Double.MAX_VALUE);
-            java.util.Arrays.fill(values, 0, size / 2 - 1, Double.NEGATIVE_INFINITY);
-            checkArray(values);
-            values[size - 1] = Double.NEGATIVE_INFINITY;
-            checkArray(values);
-        }
+        final double[] values = new double[size];
+        java.util.Arrays.fill(values, -Double.MAX_VALUE);
+        java.util.Arrays.fill(values, 0, size / 2 - 1, Double.NEGATIVE_INFINITY);
+        checkArray(values);
+        values[size - 1] = Double.NEGATIVE_INFINITY;
+        checkArray(values);
     }
 
     @Test
@@ -78,7 +99,7 @@ class FloatingMedianTest {
     }
 
     @Test
-    void arities8And9CoverNestedAndDisjointHalves() {
+    void mediansOfEightAndNineSelectAcrossNestedAndDisjointHalves() {
         final Random random = new Random(20261212L);
         final double[] pool = { Double.NEGATIVE_INFINITY, -Double.MAX_VALUE, -100.0, -2.5, -Double.MIN_VALUE, -0.0, 0.0, Double.MIN_VALUE, 2.5, 100.0,
                 Double.MAX_VALUE, Double.POSITIVE_INFINITY, Double.NaN, Double.longBitsToDouble(0x7ff8_0000_0000_0001L) };
@@ -114,23 +135,6 @@ class FloatingMedianTest {
             }
             checkArray(a9);
         }
-    }
-
-    @Test
-    void midpointAvoidsOverflowAndPreservesSignedZeroAndInfinities() {
-        assertExactDouble(Double.MAX_VALUE, FloatingMedian.midpoint(Double.MAX_VALUE, Double.MAX_VALUE));
-        assertExactDouble(-Double.MAX_VALUE, FloatingMedian.midpoint(-Double.MAX_VALUE, -Double.MAX_VALUE));
-        assertExactDouble(0.0, FloatingMedian.midpoint(-Double.MAX_VALUE, Double.MAX_VALUE));
-        assertExactDouble(Double.MIN_VALUE, FloatingMedian.midpoint(Double.MIN_VALUE, Double.MIN_VALUE));
-        assertExactDouble(-0.0, FloatingMedian.midpoint(-Double.MIN_VALUE, 0d));
-        assertExactDouble(-0.0, FloatingMedian.midpoint(-0.0, -0.0));
-        assertExactDouble(0.0, FloatingMedian.midpoint(-0.0, 0.0));
-        assertExactDouble(Double.POSITIVE_INFINITY, FloatingMedian.midpoint(-Double.MAX_VALUE, Double.POSITIVE_INFINITY));
-        assertExactDouble(Double.NEGATIVE_INFINITY, FloatingMedian.midpoint(Double.NEGATIVE_INFINITY, Double.MAX_VALUE));
-        assertExactDouble(Double.POSITIVE_INFINITY, FloatingMedian.midpoint(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY));
-        assertExactDouble(Double.NEGATIVE_INFINITY, FloatingMedian.midpoint(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY));
-        assertExactDouble(Double.NaN, FloatingMedian.midpoint(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY));
-        assertExactDouble(Double.NaN, FloatingMedian.midpoint(1.0, Double.NaN));
     }
 
     private static void checkAllPermutations(final double[] values) {

@@ -14,25 +14,25 @@
 package com.landawn.abacus.util;
 
 import static com.landawn.abacus.util.ArrayTestSupport.arrayMethod;
+import static com.landawn.abacus.util.ArrayTestSupport.captureStandardOutput;
 import static com.landawn.abacus.util.ArrayTestSupport.invokeArrayMethod;
 import static com.landawn.abacus.util.ArrayTestSupport.nestedArray;
 import static com.landawn.abacus.util.ArrayTestSupport.primitiveArray;
 import static com.landawn.abacus.util.ArrayTestSupport.primitiveValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.util.AbstractCollection;
 import java.util.Iterator;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -40,35 +40,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.landawn.abacus.util.Arrays.ff;
 import com.landawn.abacus.util.Arrays.fff;
 
+@ResourceLock(Resources.SYSTEM_OUT)
 class ArraysPrintlnTest {
 
     @Nested
     class PrintlnTests {
 
         @Test
-        void widePrimitiveRowsKeepTheirFormattingAtEachDepth() {
-            final boolean[] row = new boolean[32768];
-            row[0] = true;
-            final String text = java.util.Arrays.toString(row);
-            assertEquals(text, ArrayPrinter.formatPrimitive(row));
-            assertEquals("[" + text + "]", ArrayPrinter.format1D(new Object[] { row }));
-            assertEquals("[" + text + ",\n null]", ArrayPrinter.format2D(new boolean[][] { row, null }));
-            assertEquals("[[" + text + "],\n null]", ArrayPrinter.format3D(new boolean[][][] { { row }, null }));
-        }
-
-        @Test
-        void primitiveRowsPreserveSpecialValuesAcrossTheBufferLimit() {
+        void printlnPreservesWhitespaceAndControlCharacters() {
             final char[] characters = { '\u03A9', '\n', ' ', '\u0000', ',' };
             assertEquals(java.util.Arrays.toString(characters), Arrays.println(characters));
-
-            for (int length : new int[] { 8, Objectory.BUFFER_SIZE / 26, Objectory.BUFFER_SIZE / 26 + 1 }) {
-                final double[] values = new double[length];
-                java.util.Arrays.fill(values, -Double.MAX_VALUE);
-                values[0] = -0d;
-                values[1] = Double.NaN;
-                values[2] = Double.POSITIVE_INFINITY;
-                assertEquals(java.util.Arrays.toString(values), ArrayPrinter.formatPrimitive(values));
-            }
         }
 
         @ParameterizedTest(name = "{0}: null, empty, and ragged printing")
@@ -86,45 +67,6 @@ class ArraysPrintlnTest {
             Object cube = nestedArray(elementType, 3, null, nestedArray(elementType, 2), grid, nestedArray(elementType, 2, row, row));
             assertEquals("[null,\n [],\n [null,\n  [],\n  [" + value + "],\n  []],\n [[" + value + "],\n  [" + value + "]]]",
                     invokeArrayMethod(arrayMethod("println", elementType, 3, 1), cube));
-        }
-
-        @Test
-        void doublePrintln_3D_withNulls() {
-            double[][][] arr = { { { 1.1, 2.2, 3.3 }, { 4.4, 5.5 } }, { { 6.6, 7.7 }, null, {} }, null };
-            String s = Arrays.println(arr);
-            assertNotNull(s);
-            assertTrue(s.contains("1.1"));
-            assertTrue(s.contains("4.4"));
-            assertTrue(s.contains("null"));
-            assertTrue(s.contains("[]"));
-        }
-
-        @Test
-        void floatPrintln_specialValues() {
-            // Verify NaN and Infinity render via println
-            float[] a = { Float.NaN, Float.POSITIVE_INFINITY, 1.5f };
-            String s = Arrays.println(a);
-            assertNotNull(s);
-            assertTrue(s.contains("NaN"));
-            assertTrue(s.contains("Infinity"));
-
-            String s2 = Arrays.println(new float[][] { { 1.5f, 2.5f }, null, { 3.5f } });
-            assertTrue(s2.contains("1.5"));
-            assertTrue(s2.contains("null"));
-
-            String s3 = Arrays.println(new float[][][] { { { 1.5f, 2.5f } }, { { 3.5f } } });
-            assertTrue(s3.contains("[[1.5, 2.5]]"));
-        }
-
-        @Test
-        void longPrintln() {
-            String s1 = Arrays.println(new long[] { 1L, 2L, 3L });
-            assertNotNull(s1);
-            assertTrue(s1.contains("1") && s1.contains("2") && s1.contains("3"));
-            String s2 = Arrays.println((long[]) null);
-            assertEquals("null", s2);
-            String s3 = Arrays.println(new long[0]);
-            assertEquals("[]", s3);
         }
 
         @Test
@@ -223,20 +165,14 @@ class ArraysPrintlnTest {
 
             leaf[0] = root;
             final String expected = "[".repeat(depth) + "[...]" + "]".repeat(depth - 1) + ", tail]";
-            final PrintStream original = System.out;
-            final ByteArrayOutputStream output = new ByteArrayOutputStream();
-
-            try (PrintStream redirect = new PrintStream(output, true, StandardCharsets.UTF_8)) {
-                System.setOut(redirect);
+            final String output = captureStandardOutput(() -> {
                 assertEquals(expected, Arrays.println(root));
                 assertEquals("[[" + expected + "]]", Arrays.println(new Object[][] { { root } }));
                 assertEquals("[[[" + expected + "]]]", Arrays.println(new Object[][][] { { { root } } }));
-            } finally {
-                System.setOut(original);
-            }
+            });
 
             final String newline = System.lineSeparator();
-            assertEquals(expected + newline + "[[" + expected + "]]" + newline + "[[[" + expected + "]]]" + newline, output.toString(StandardCharsets.UTF_8));
+            assertEquals(expected + newline + "[[" + expected + "]]" + newline + "[[[" + expected + "]]]" + newline, output);
         }
 
         @Test
@@ -353,20 +289,14 @@ class ArraysPrintlnTest {
             final String expectedRow = "[\n, \u03A9, \r]";
             final String expectedGrid = "[" + expectedRow + ",\n null,\n []]";
             final String expectedCube = "[[" + expectedRow + ",\n  []],\n null]";
-            final PrintStream original = System.out;
-            final ByteArrayOutputStream output = new ByteArrayOutputStream();
-
-            try (PrintStream redirect = new PrintStream(output, true, StandardCharsets.UTF_8)) {
-                System.setOut(redirect);
+            final String output = captureStandardOutput(() -> {
                 assertEquals(expectedRow, Arrays.println(row));
                 assertEquals(expectedGrid, Arrays.println(new char[][] { row, null, {} }));
                 assertEquals(expectedCube, Arrays.println(new char[][][] { { row, {} }, null }));
-            } finally {
-                System.setOut(original);
-            }
+            });
 
             final String newline = System.lineSeparator();
-            assertEquals(expectedRow + newline + expectedGrid + newline + expectedCube + newline, output.toString(StandardCharsets.UTF_8));
+            assertEquals(expectedRow + newline + expectedGrid + newline + expectedCube + newline, output);
         }
 
         @Test
@@ -475,22 +405,7 @@ class ArraysPrintlnTest {
         }
 
         @Test
-        void printAndReturn_primitiveCubesWithValues() {
-            String charCube = Arrays.println(new char[][][] { { { 'a', 'b' } }, { { 'c' } } });
-            String byteCube = Arrays.println(new byte[][][] { { { 1, 2 } }, { { 3 } } });
-            String shortCube = Arrays.println(new short[][][] { { { 4, 5 } }, { { 6 } } });
-            String longCube = Arrays.println(new long[][][] { { { 7L, 8L } }, { { 9L } } });
-            String floatCube = Arrays.println(new float[][][] { { { 1.5f, 2.5f } }, { { 3.5f } } });
-
-            assertTrue(charCube.contains("[[a, b]]"));
-            assertTrue(byteCube.contains("[[1, 2]]"));
-            assertTrue(shortCube.contains("[[4, 5]]"));
-            assertTrue(longCube.contains("[[7, 8]]"));
-            assertTrue(floatCube.contains("[[1.5, 2.5]]"));
-        }
-
-        @Test
-        void println() {
+        void printlnDistinguishesNullAndEmptyBranchesInObjectCubes() {
             // Test with normal array
             String[][][] data = { { { "a", "b" } }, { { "c", "d" }, { "e" } } };
             String output = Arrays.println(data);
@@ -517,591 +432,7 @@ class ArraysPrintlnTest {
         }
 
         @Test
-        void println_1D_booleanArray_normal() {
-            boolean[] arr = { true, false, true, false };
-            String result = Arrays.println(arr);
-            assertEquals("[true, false, true, false]", result);
-        }
-
-        @Test
-        void println_1D_booleanArray_null() {
-            boolean[] arr = null;
-            String result = Arrays.println(arr);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_1D_byteArray() {
-            byte[] arr = { 1, 2, 3 };
-            String result = Arrays.println(arr);
-            assertEquals("[1, 2, 3]", result);
-        }
-
-        @Test
-        void println_1D_byteArray_normal() {
-            byte[] arr = { 1, 2, 3, 4 };
-            String result = Arrays.println(arr);
-            assertEquals("[1, 2, 3, 4]", result);
-        }
-
-        @Test
-        void println_1D_charArray() {
-            char[] arr = { 'a', 'b', 'c' };
-            String result = Arrays.println(arr);
-            assertEquals("[a, b, c]", result);
-        }
-
-        @Test
-        void println_1D_charArray_normal() {
-            char[] arr = { 'a', 'b', 'c', 'd' };
-            String result = Arrays.println(arr);
-            assertEquals("[a, b, c, d]", result);
-        }
-
-        @Test
-        void println_1D_doubleArray() {
-            double[] arr = { 1.0, 2.0, 3.0 };
-            String result = Arrays.println(arr);
-            assertEquals("[1.0, 2.0, 3.0]", result);
-        }
-
-        @Test
-        void println_1D_doubleArray_normal() {
-            double[] arr = { 1.5, 2.5, 3.5 };
-            String result = Arrays.println(arr);
-            assertEquals("[1.5, 2.5, 3.5]", result);
-        }
-
-        @Test
-        void println_1D_floatArray() {
-            float[] arr = { 1.0f, 2.0f, 3.0f };
-            String result = Arrays.println(arr);
-            assertEquals("[1.0, 2.0, 3.0]", result);
-        }
-
-        @Test
-        void println_1D_floatArray_normal() {
-            float[] arr = { 1.1f, 2.2f, 3.3f };
-            String result = Arrays.println(arr);
-            assertEquals("[1.1, 2.2, 3.3]", result);
-        }
-
-        @Test
-        void println_1D_intArray() {
-            int[] arr = { 1, 2, 3 };
-            String result = Arrays.println(arr);
-            assertEquals("[1, 2, 3]", result);
-        }
-
-        @Test
-        void println_1D_intArray_normal() {
-            int[] arr = { 1, 2, 3, 4, 5 };
-            String result = Arrays.println(arr);
-            assertEquals("[1, 2, 3, 4, 5]", result);
-        }
-
-        @Test
-        void println_1D_longArray() {
-            long[] arr = { 1L, 2L, 3L };
-            String result = Arrays.println(arr);
-            assertEquals("[1, 2, 3]", result);
-        }
-
-        @Test
-        void println_1D_longArray_normal() {
-            long[] arr = { 100L, 200L, 300L };
-            String result = Arrays.println(arr);
-            assertEquals("[100, 200, 300]", result);
-        }
-
-        @Test
-        void println_1D_objectArray() {
-            Object[] arr = { "Hello", "World", 123 };
-            String result = Arrays.println(arr);
-            assertEquals("[Hello, World, 123]", result);
-        }
-
-        @Test
-        void println_1D_objectArray_empty() {
-            Object[] arr = {};
-            String result = Arrays.println(arr);
-            assertEquals("[]", result);
-        }
-
-        @Test
-        void println_1D_objectArray_normal() {
-            Object[] arr = { "Hello", "World", 123, 45.6 };
-            String result = Arrays.println(arr);
-            assertEquals("[Hello, World, 123, 45.6]", result);
-        }
-
-        @Test
-        void println_1D_objectArray_null() {
-            Object[] arr = null;
-            String result = Arrays.println(arr);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_1D_shortArray() {
-            short[] arr = { 1, 2, 3 };
-            String result = Arrays.println(arr);
-            assertEquals("[1, 2, 3]", result);
-        }
-
-        @Test
-        void println_1D_shortArray_normal() {
-            short[] arr = { 10, 20, 30 };
-            String result = Arrays.println(arr);
-            assertEquals("[10, 20, 30]", result);
-        }
-
-        @Test
-        void println_1D_withEmptyArray() {
-            String result = Arrays.println(new Object[0]);
-            assertEquals("[]", result);
-        }
-
-        @Test
-        void println_1D_withNullArray() {
-            String result = Arrays.println((Object[]) null);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_1D_withValidArray() {
-            Object[] arr = { "Hello", 123, "World" };
-            String result = Arrays.println(arr);
-            assertEquals("[Hello, 123, World]", result);
-        }
-
-        @Test
-        void println_2D_booleanArray_normal() {
-            boolean[][] arr = { { true, false }, { false, true } };
-            String result = Arrays.println(arr);
-            assertEquals("[[true, false],\n [false, true]]", result);
-        }
-
-        @Test
-        void println_2D_byteArray_normal() {
-            byte[][] arr = { { 1, 2 }, { 3, 4 } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1, 2],\n [3, 4]]", result);
-        }
-
-        @Test
-        void println_2D_charArray_normal() {
-            char[][] arr = { { 'a', 'b' }, { 'c', 'd' } };
-            String result = Arrays.println(arr);
-            assertEquals("[[a, b],\n [c, d]]", result);
-        }
-
-        @Test
-        void println_2D_doubleArray() {
-            double[][] arr = { { 1.0, 2.0 }, { 3.0, 4.0 } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1.0, 2.0],\n [3.0, 4.0]]", result);
-        }
-
-        @Test
-        void println_2D_doubleArray_normal() {
-            double[][] arr = { { 1.5, 2.5 }, { 3.5, 4.5 } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1.5, 2.5],\n [3.5, 4.5]]", result);
-        }
-
-        @Test
-        void println_2D_floatArray() {
-            float[][] arr = { { 1.0f, 2.0f }, { 3.0f, 4.0f } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1.0, 2.0],\n [3.0, 4.0]]", result);
-        }
-
-        @Test
-        void println_2D_floatArray_normal() {
-            float[][] arr = { { 1.1f, 2.2f }, { 3.3f, 4.4f } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1.1, 2.2],\n [3.3, 4.4]]", result);
-        }
-
-        @Test
-        void println_2D_intArray() {
-            int[][] arr = { { 1, 2 }, { 3, 4 } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1, 2],\n [3, 4]]", result);
-        }
-
-        @Test
-        void println_2D_intArray_normal() {
-            int[][] arr = { { 1, 2 }, { 3, 4 }, { 5, 6 } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1, 2],\n [3, 4],\n [5, 6]]", result);
-        }
-
-        @Test
-        void println_2D_longArray() {
-            long[][] arr = { { 1L, 2L }, { 3L, 4L } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1, 2],\n [3, 4]]", result);
-        }
-
-        @Test
-        void println_2D_longArray_normal() {
-            long[][] arr = { { 100L, 200L }, { 300L, 400L } };
-            String result = Arrays.println(arr);
-            assertEquals("[[100, 200],\n [300, 400]]", result);
-        }
-
-        @Test
-        void println_2D_objectArray() {
-            Object[][] arr = { { "A", "B" }, { "C", "D" } };
-            String result = Arrays.println(arr);
-            assertEquals("[[A, B],\n [C, D]]", result);
-        }
-
-        @Test
-        void println_2D_objectArray_normal() {
-            Object[][] arr = { { "A", "B" }, { "C", "D" }, { "E", "F" } };
-            String result = Arrays.println(arr);
-            assertEquals("[[A, B],\n [C, D],\n [E, F]]", result);
-        }
-
-        @Test
-        void println_2D_objectArray_null() {
-            Object[][] arr = null;
-            String result = Arrays.println(arr);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_2D_objectArray_withNullSubArray() {
-            Object[][] arr = { { "A", "B" }, null, { "C" } };
-            String result = Arrays.println(arr);
-            assertEquals("[[A, B],\n null,\n [C]]", result);
-        }
-
-        @Test
-        void println_2D_shortArray() {
-            short[][] arr = { { 1, 2 }, { 3, 4 } };
-            String result = Arrays.println(arr);
-            assertEquals("[[1, 2],\n [3, 4]]", result);
-        }
-
-        @Test
-        void println_2D_shortArray_normal() {
-            short[][] arr = { { 10, 20 }, { 30, 40 } };
-            String result = Arrays.println(arr);
-            assertEquals("[[10, 20],\n [30, 40]]", result);
-        }
-
-        @Test
-        void println_2D_withEmptyArray() {
-            String result = Arrays.println(new Object[0][]);
-            assertEquals("[]", result);
-        }
-
-        @Test
-        void println_2D_withNullArray() {
-            String result = Arrays.println((Object[][]) null);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_3D_booleanArray() {
-            boolean[][][] arr = { { { true, false } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[true, false]]]", result);
-        }
-
-        @Test
-        void println_3D_booleanArray_normal() {
-            boolean[][][] arr = { { { true, false }, { true } }, { { false } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[true, false],\n  [true]],\n [[false]]]", result);
-        }
-
-        @Test
-        void println_3D_byteArray_normal() {
-            byte[][][] arr = { { { 1, 2 } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1, 2]]]", result);
-        }
-
-        @Test
-        void println_3D_charArray_normal() {
-            char[][][] arr = { { { 'a', 'b' } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[a, b]]]", result);
-        }
-
-        @Test
-        void println_3D_doubleArray() {
-            double[][][] arr = { { { 1.0, 2.0 } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1.0, 2.0]]]", result);
-        }
-
-        @Test
-        void println_3D_doubleArray_normal() {
-            double[][][] arr = { { { 1.5, 2.5 } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1.5, 2.5]]]", result);
-        }
-
-        @Test
-        void println_3D_floatArray() {
-            float[][][] arr = { { { 1.0f, 2.0f } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1.0, 2.0]]]", result);
-        }
-
-        @Test
-        void println_3D_floatArray_normal() {
-            float[][][] arr = { { { 1.1f, 2.2f } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1.1, 2.2]]]", result);
-        }
-
-        @Test
-        void println_3D_intArray() {
-            int[][][] arr = { { { 1, 2 } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1, 2]]]", result);
-        }
-
-        @Test
-        void println_3D_intArray_normal() {
-            int[][][] arr = { { { 1, 2 }, { 3 } }, { { 4 } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1, 2],\n  [3]],\n [[4]]]", result);
-        }
-
-        @Test
-        void println_3D_longArray() {
-            long[][][] arr = { { { 1L, 2L } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1, 2]]]", result);
-        }
-
-        @Test
-        void println_3D_longArray_normal() {
-            long[][][] arr = { { { 100L, 200L } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[100, 200]]]", result);
-        }
-
-        @Test
-        void println_3D_objectArray() {
-            Object[][][] arr = { { { "A" } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[A]]]", result);
-        }
-
-        @Test
-        void println_3D_objectArray_empty() {
-            Object[][][] arr = {};
-            String result = Arrays.println(arr);
-            assertEquals("[]", result);
-        }
-
-        @Test
-        void println_3D_objectArray_normal() {
-            Object[][][] arr = { { { "A", "B" }, { "C" } }, { { "D" } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[A, B],\n  [C]],\n [[D]]]", result);
-        }
-
-        @Test
-        void println_3D_shortArray() {
-            short[][][] arr = { { { 1, 2 } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[1, 2]]]", result);
-        }
-
-        @Test
-        void println_3D_shortArray_normal() {
-            short[][][] arr = { { { 10, 20 } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[10, 20]]]", result);
-        }
-
-        @Test
-        void println_3D_withEmptyArray() {
-            String result = Arrays.println(new Object[0][][]);
-            assertEquals("[]", result);
-        }
-
-        @Test
-        void println_3D_withNullArray() {
-            String result = Arrays.println((Object[][][]) null);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_boolean_1D_empty() {
-            String result = Arrays.println(new boolean[0]);
-            assertEquals("[]", result);
-        }
-
-        @Test
-        void println_boolean_1D_null() {
-            String result = Arrays.println((boolean[]) null);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_boolean_3D_consistent() {
-            final boolean[][][] a = { { { true, false } }, null };
-            final String s = Arrays.println(a);
-            assertTrue(s.contains("true"));
-            assertTrue(s.contains("false"));
-            assertTrue(s.contains("null"));
-        }
-
-        @Test
-        void println_booleanArray() {
-            boolean[] arr = { true, false, true };
-            String result = Arrays.println(arr);
-
-            assertEquals("[true, false, true]", result);
-        }
-
-        @Test
-        void println_booleanArray2DNull() {
-            String result = Arrays.println((boolean[][]) null);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_booleanArray3D() {
-            boolean[][][] arr = { { { true } } };
-            String result = Arrays.println(arr);
-
-            assertEquals("[[[true]]]", result);
-        }
-
-        @Test
-        void println_booleanArray3DNull() {
-            String result = Arrays.println((boolean[][][]) null);
-            assertEquals("null", result);
-        }
-
-        @Test
-        void println_booleanArrayEmpty() {
-            boolean[] arr = {};
-            String result = Arrays.println(arr);
-            assertEquals("[]", result);
-        }
-
-        @Test
-        void println_byte_2D_consistent() {
-            final byte[][] a = { { 1, 2 }, null, {} };
-            final String s = Arrays.println(a);
-            assertTrue(s.contains("[1, 2]"));
-            assertTrue(s.contains("null"));
-            assertTrue(s.contains("[]"));
-        }
-
-        @Test
-        void println_char_2D_consistent() {
-            final char[][] a = { { 'a', 'b' }, null, {} };
-            final String s = Arrays.println(a);
-            assertTrue(s.contains("[a, b]"));
-            assertTrue(s.contains("null"));
-            assertTrue(s.contains("[]"));
-        }
-
-        @Test
-        void println_double_2D_consistent() {
-            final double[][] a = { { 1.5, 2.5 }, null, {} };
-            final String s = Arrays.println(a);
-            assertTrue(s.contains("1.5"));
-            assertTrue(s.contains("null"));
-            assertTrue(s.contains("[]"));
-        }
-
-        @Test
-        void println_double_naN_appears() {
-            final String s = Arrays.println(new double[] { Double.NaN, 1.5 });
-            assertTrue(s.contains("NaN"), "Expected NaN in output: " + s);
-        }
-
-        @Test
-        void println_float_2D_consistent() {
-            final float[][] a = { { 1.5f, 2.5f }, null, {} };
-            final String s = Arrays.println(a);
-            assertTrue(s.contains("1.5"));
-            assertTrue(s.contains("null"));
-            assertTrue(s.contains("[]"));
-        }
-
-        @Test
-        void println_float_naN_appears() {
-            final String s = Arrays.println(new float[] { Float.NaN, 2.5f });
-            assertTrue(s.contains("NaN"), "Expected NaN in output: " + s);
-        }
-
-        @Test
-        void println_int_2D_empty_returnsBrackets() {
-            assertEquals("[]", Arrays.println(new int[0][]));
-        }
-
-        @Test
-        void println_int_2D_null_returnsNullLiteral() {
-            assertEquals("null", Arrays.println((int[][]) null));
-        }
-
-        @Test
-        void println_int_2D_nullSubArray_writesNullToken() {
-            final int[][] a = { { 1, 2 }, null, {} };
-            final String s = Arrays.println(a);
-            assertTrue(s.contains("[1, 2]"), "Should contain row [1, 2]: " + s);
-            assertTrue(s.contains("null"), "Should contain 'null' token for null sub-array: " + s);
-            assertTrue(s.contains("[]"), "Should contain '[]' token for empty sub-array: " + s);
-        }
-
-        @Test
-        void println_int_3D_mixedNullsAndEmpties() {
-            final int[][][] a = { { { 1 }, null, {} }, null, {} };
-            final String s = Arrays.println(a);
-            // 3D method handles outer null/empty at index level explicitly
-            assertTrue(s.contains("null"));
-            assertTrue(s.contains("[]"));
-            assertTrue(s.contains("[1]"));
-        }
-
-        @Test
-        void println_int_3D_null_returnsNullLiteral() {
-            assertEquals("null", Arrays.println((int[][][]) null));
-        }
-
-        @Test
-        void println_int_empty_returnsBracketsString() {
-            assertEquals("[]", Arrays.println(new int[0]));
-        }
-
-        @Test
-        void println_int_null_returnsNullLiteral() {
-            assertEquals("null", Arrays.println((int[]) null));
-        }
-
-        @Test
-        void println_long_2D_consistent() {
-            final long[][] a = { { 1L, 2L }, null, {} };
-            final String s = Arrays.println(a);
-            assertTrue(s.contains("[1, 2]"));
-            assertTrue(s.contains("null"));
-            assertTrue(s.contains("[]"));
-        }
-
-        @Test
-        void println_object_1D_empty() {
-            assertEquals("[]", Arrays.println(new Object[0]));
-        }
-
-        @Test
-        void println_object_1D_multilineToString() {
-            // An element whose toString contains a newline — does println cope?
+        void printlnPreservesNewlinesWithinObjectText() {
             final Object multilineElem = new Object() {
                 @Override
                 public String toString() {
@@ -1109,146 +440,7 @@ class ArraysPrintlnTest {
                 }
             };
             final String s = Arrays.println(new Object[] { multilineElem, "x" });
-            assertTrue(s.contains("line1"));
-            assertTrue(s.contains("line2"));
-            assertTrue(s.contains("x"));
-        }
-
-        @Test
-        void println_object_1D_null() {
-            assertEquals("null", Arrays.println((Object[]) null));
-        }
-
-        @Test
-        void println_object_2D_empty() {
-            assertEquals("[]", Arrays.println(new Object[0][]));
-        }
-
-        @Test
-        void println_object_2D_null() {
-            assertEquals("null", Arrays.println((Object[][]) null));
-        }
-
-        @Test
-        void println_object_3D_null() {
-            assertEquals("null", Arrays.println((Object[][][]) null));
-        }
-
-        @Test
-        void println_object2DArray() {
-            // Test with normal two-dimensional array
-            Object[][] arr = { { "A", "B" }, { "C", "D" } };
-            String result = Arrays.println(arr);
-            assertEquals("[[A, B],\n [C, D]]", result);
-
-            // Test with null two-dimensional array
-            Object[][] nullArr = null;
-            String nullResult = Arrays.println(nullArr);
-            assertEquals("null", nullResult);
-        }
-
-        @Test
-        void println_object3DArray() {
-            // Test with normal three-dimensional array
-            Object[][][] arr = { { { "A", "B" } }, { { "C", "D" } } };
-            String result = Arrays.println(arr);
-            assertEquals("[[[A, B]],\n [[C, D]]]", result);
-
-            // Test with null three-dimensional array
-            Object[][][] nullArr = null;
-            String nullResult = Arrays.println(nullArr);
-            assertEquals("null", nullResult);
-        }
-
-        @Test
-        void println_objectArray() {
-            // Test with normal array
-            Object[] arr = { "Hello", "World", 123 };
-            String result = Arrays.println(arr);
-            assertTrue(result.contains("Hello"));
-            assertTrue(result.contains("World"));
-            assertTrue(result.contains("123"));
-
-            // Test with empty array
-            Object[] emptyArr = {};
-            String emptyResult = Arrays.println(emptyArr);
-            assertEquals("[]", emptyResult.trim());
-
-            // Test with null array
-            Object[] nullArr = null;
-            String nullResult = Arrays.println(nullArr);
-            assertEquals("null", nullResult.trim());
-
-            // Test with array containing nulls
-            Object[] nullsArr = { "test", null, 42 };
-            String nullsResult = Arrays.println(nullsArr);
-            assertTrue(nullsResult.contains("test"));
-            assertTrue(nullsResult.contains("null"));
-            assertTrue(nullsResult.contains("42"));
-        }
-
-        @Test
-        void println_objectArray_values_a_b_c() {
-            Object[] arr = { "a", "b", "c" };
-            String result = Arrays.println(arr);
-
-            assertEquals("[a, b, c]", result);
-        }
-
-        @Test
-        void println_objectArray2D() {
-            Object[][] arr = { { "a", "b" }, { "c", "d" } };
-            String result = Arrays.println(arr);
-
-            assertEquals("[[a, b],\n [c, d]]", result);
-        }
-
-        @Test
-        void println_objectArray3D() {
-            Object[][][] arr = { { { "a" } } };
-            String result = Arrays.println(arr);
-
-            assertEquals("[[[a]]]", result);
-        }
-
-        @Test
-        void println_short_2D_consistent() {
-            final short[][] a = { { 10, 20 }, null, {} };
-            final String s = Arrays.println(a);
-            assertTrue(s.contains("[10, 20]"));
-            assertTrue(s.contains("null"));
-            assertTrue(s.contains("[]"));
-        }
-
-        @Test
-        void printlnBooleanArray() {
-            // println({true,false,true}) => "[true, false, true]"
-            boolean[] arr = { true, false, true };
-            String result = Arrays.println(arr);
-            assertTrue(result.contains("[true, false, true]"));
-        }
-
-        @Test
-        void printlnByteArray() {
-            // println({1,2,3,4,5}) => "[1, 2, 3, 4, 5]"
-            byte[] array = { 1, 2, 3, 4, 5 };
-            String result = Arrays.println(array);
-            assertTrue(result.contains("[1, 2, 3, 4, 5]"));
-        }
-
-        @Test
-        void printlnObjectArrayEmpty() {
-            // println(empty Object[]) => "[]"
-            Object[] empty = new Object[0];
-            String result = Arrays.println(empty);
-            assertTrue(result.contains("[]"));
-        }
-
-        @Test
-        void printlnObjectArrayNull() {
-            // println((Object[]) null) => "null"
-            String result = Arrays.println((Object[]) null);
-            assertTrue(result.contains("null"));
+            assertEquals("[line1\nline2, x]", s);
         }
 
         @Test
@@ -1314,6 +506,129 @@ class ArraysPrintlnTest {
             assertEquals("[null,\n [],\n [x],\n [y, z]]", Arrays.println(new Object[][] { null, {}, { "x" }, { "y", "z" } }));
             assertEquals("[null,\n [],\n [null,\n  [],\n  [x],\n  [y, z]]]",
                     Arrays.println(new Object[][][] { null, {}, { null, {}, { "x" }, { "y", "z" } } }));
+        }
+
+        @ParameterizedTest(name = "{0} returns {2}")
+        @MethodSource("vectors")
+        void printlnRendersElementsInOrder(String type, Supplier<String> print, String expected) {
+            assertEquals(expected, print.get(), type);
+        }
+
+        private static Stream<Arguments> vectors() {
+            return Stream.of(printed("Object[]", () -> Arrays.println(new Object[] { "a", "b", "c" }), "[a, b, c]"),
+                    printed("Object[]", () -> Arrays.println(new Object[] { "test", null, 42 }), "[test, null, 42]"),
+                    printed("Object[]", () -> Arrays.println(new Object[] { "Hello", "World", 123 }), "[Hello, World, 123]"),
+                    printed("Object[]", () -> Arrays.println(new Object[] {}), "[]"),
+                    printed("Object[]", () -> Arrays.println(new Object[] { "Hello", "World", 123, 45.6 }), "[Hello, World, 123, 45.6]"),
+                    printed("Object[]", () -> Arrays.println((Object[]) null), "null"),
+                    printed("Object[]", () -> Arrays.println(new Object[] { "Hello", 123, "World" }), "[Hello, 123, World]"),
+                    printed("boolean[]", () -> Arrays.println(new boolean[] { true, false, true }), "[true, false, true]"),
+                    printed("boolean[]", () -> Arrays.println(new boolean[] { true, false, true, false }), "[true, false, true, false]"),
+                    printed("boolean[]", () -> Arrays.println((boolean[]) null), "null"), printed("boolean[]", () -> Arrays.println(new boolean[] {}), "[]"),
+                    printed("char[]", () -> Arrays.println(new char[] { 'a', 'b', 'c' }), "[a, b, c]"),
+                    printed("char[]", () -> Arrays.println(new char[] { 'a', 'b', 'c', 'd' }), "[a, b, c, d]"),
+                    printed("byte[]", () -> Arrays.println(new byte[] { 1, 2, 3, 4, 5 }), "[1, 2, 3, 4, 5]"),
+                    printed("byte[]", () -> Arrays.println(new byte[] { 1, 2, 3 }), "[1, 2, 3]"),
+                    printed("byte[]", () -> Arrays.println(new byte[] { 1, 2, 3, 4 }), "[1, 2, 3, 4]"),
+                    printed("short[]", () -> Arrays.println(new short[] { 1, 2, 3 }), "[1, 2, 3]"),
+                    printed("short[]", () -> Arrays.println(new short[] { 10, 20, 30 }), "[10, 20, 30]"),
+                    printed("int[]", () -> Arrays.println(new int[] { 1, 2, 3 }), "[1, 2, 3]"),
+                    printed("int[]", () -> Arrays.println(new int[] { 1, 2, 3, 4, 5 }), "[1, 2, 3, 4, 5]"),
+                    printed("int[]", () -> Arrays.println(new int[] {}), "[]"), printed("int[]", () -> Arrays.println((int[]) null), "null"),
+                    printed("long[]", () -> Arrays.println((long[]) null), "null"), printed("long[]", () -> Arrays.println(new long[] {}), "[]"),
+                    printed("long[]", () -> Arrays.println(new long[] { 1L, 2L, 3L }), "[1, 2, 3]"),
+                    printed("long[]", () -> Arrays.println(new long[] { 100L, 200L, 300L }), "[100, 200, 300]"),
+                    printed("float[]", () -> Arrays.println(new float[] { Float.NaN, Float.POSITIVE_INFINITY, 1.5f }), "[NaN, Infinity, 1.5]"),
+                    printed("float[]", () -> Arrays.println(new float[] { Float.NaN, 2.5f }), "[NaN, 2.5]"),
+                    printed("float[]", () -> Arrays.println(new float[] { 1.0f, 2.0f, 3.0f }), "[1.0, 2.0, 3.0]"),
+                    printed("float[]", () -> Arrays.println(new float[] { 1.1f, 2.2f, 3.3f }), "[1.1, 2.2, 3.3]"),
+                    printed("double[]", () -> Arrays.println(new double[] { Double.NaN, 1.5 }), "[NaN, 1.5]"),
+                    printed("double[]", () -> Arrays.println(new double[] { 1.0, 2.0, 3.0 }), "[1.0, 2.0, 3.0]"),
+                    printed("double[]", () -> Arrays.println(new double[] { 1.5, 2.5, 3.5 }), "[1.5, 2.5, 3.5]"));
+        }
+
+        @ParameterizedTest(name = "{0} returns {2}")
+        @MethodSource("grids")
+        void printlnSeparatesRowsWithIndentedNewlines(String type, Supplier<String> print, String expected) {
+            assertEquals(expected, print.get(), type);
+        }
+
+        private static Stream<Arguments> grids() {
+            return Stream.of(printed("Object[][]", () -> Arrays.println(new Object[][] { { "a", "b" }, { "c", "d" } }), "[[a, b],\n [c, d]]"),
+                    printed("Object[][]", () -> Arrays.println(new Object[][] { { "A", "B" }, { "C", "D" } }), "[[A, B],\n [C, D]]"),
+                    printed("Object[][]", () -> Arrays.println(new Object[][] { { "A", "B" }, { "C", "D" }, { "E", "F" } }), "[[A, B],\n [C, D],\n [E, F]]"),
+                    printed("Object[][]", () -> Arrays.println((Object[][]) null), "null"),
+                    printed("Object[][]", () -> Arrays.println(new Object[][] { { "A", "B" }, null, { "C" } }), "[[A, B],\n null,\n [C]]"),
+                    printed("Object[][]", () -> Arrays.println(new Object[][] {}), "[]"),
+                    printed("boolean[][]", () -> Arrays.println(new boolean[][] { { true, false }, { false, true } }), "[[true, false],\n [false, true]]"),
+                    printed("boolean[][]", () -> Arrays.println((boolean[][]) null), "null"),
+                    printed("char[][]", () -> Arrays.println(new char[][] { { 'a', 'b' }, null, {} }), "[[a, b],\n null,\n []]"),
+                    printed("char[][]", () -> Arrays.println(new char[][] { { 'a', 'b' }, { 'c', 'd' } }), "[[a, b],\n [c, d]]"),
+                    printed("byte[][]", () -> Arrays.println(new byte[][] { { 1, 2 }, null, {} }), "[[1, 2],\n null,\n []]"),
+                    printed("byte[][]", () -> Arrays.println(new byte[][] { { 1, 2 }, { 3, 4 } }), "[[1, 2],\n [3, 4]]"),
+                    printed("short[][]", () -> Arrays.println(new short[][] { { 10, 20 }, null, {} }), "[[10, 20],\n null,\n []]"),
+                    printed("short[][]", () -> Arrays.println(new short[][] { { 1, 2 }, { 3, 4 } }), "[[1, 2],\n [3, 4]]"),
+                    printed("short[][]", () -> Arrays.println(new short[][] { { 10, 20 }, { 30, 40 } }), "[[10, 20],\n [30, 40]]"),
+                    printed("int[][]", () -> Arrays.println(new int[][] { { 1, 2 }, null, {} }), "[[1, 2],\n null,\n []]"),
+                    printed("int[][]", () -> Arrays.println(new int[][] { { 1, 2 }, { 3, 4 } }), "[[1, 2],\n [3, 4]]"),
+                    printed("int[][]", () -> Arrays.println(new int[][] { { 1, 2 }, { 3, 4 }, { 5, 6 } }), "[[1, 2],\n [3, 4],\n [5, 6]]"),
+                    printed("int[][]", () -> Arrays.println(new int[][] {}), "[]"), printed("int[][]", () -> Arrays.println((int[][]) null), "null"),
+                    printed("long[][]", () -> Arrays.println(new long[][] { { 1L, 2L }, null, {} }), "[[1, 2],\n null,\n []]"),
+                    printed("long[][]", () -> Arrays.println(new long[][] { { 1L, 2L }, { 3L, 4L } }), "[[1, 2],\n [3, 4]]"),
+                    printed("long[][]", () -> Arrays.println(new long[][] { { 100L, 200L }, { 300L, 400L } }), "[[100, 200],\n [300, 400]]"),
+                    printed("float[][]", () -> Arrays.println(new float[][] { { 1.5f, 2.5f }, null, { 3.5f } }), "[[1.5, 2.5],\n null,\n [3.5]]"),
+                    printed("float[][]", () -> Arrays.println(new float[][] { { 1.5f, 2.5f }, null, {} }), "[[1.5, 2.5],\n null,\n []]"),
+                    printed("float[][]", () -> Arrays.println(new float[][] { { 1.0f, 2.0f }, { 3.0f, 4.0f } }), "[[1.0, 2.0],\n [3.0, 4.0]]"),
+                    printed("float[][]", () -> Arrays.println(new float[][] { { 1.1f, 2.2f }, { 3.3f, 4.4f } }), "[[1.1, 2.2],\n [3.3, 4.4]]"),
+                    printed("double[][]", () -> Arrays.println(new double[][] { { 1.5, 2.5 }, null, {} }), "[[1.5, 2.5],\n null,\n []]"),
+                    printed("double[][]", () -> Arrays.println(new double[][] { { 1.0, 2.0 }, { 3.0, 4.0 } }), "[[1.0, 2.0],\n [3.0, 4.0]]"),
+                    printed("double[][]", () -> Arrays.println(new double[][] { { 1.5, 2.5 }, { 3.5, 4.5 } }), "[[1.5, 2.5],\n [3.5, 4.5]]"));
+        }
+
+        @ParameterizedTest(name = "{0} returns {2}")
+        @MethodSource("cubes")
+        void printlnIndentsRowsWithinPlanes(String type, Supplier<String> print, String expected) {
+            assertEquals(expected, print.get(), type);
+        }
+
+        private static Stream<Arguments> cubes() {
+            return Stream.of(printed("Object[][][]", () -> Arrays.println(new Object[][][] { { { "a" } } }), "[[[a]]]"),
+                    printed("Object[][][]", () -> Arrays.println(new Object[][][] { { { "A", "B" } }, { { "C", "D" } } }), "[[[A, B]],\n [[C, D]]]"),
+                    printed("Object[][][]", () -> Arrays.println(new Object[][][] { { { "A" } } }), "[[[A]]]"),
+                    printed("Object[][][]", () -> Arrays.println(new Object[][][] {}), "[]"),
+                    printed("Object[][][]", () -> Arrays.println(new Object[][][] { { { "A", "B" }, { "C" } }, { { "D" } } }), "[[[A, B],\n  [C]],\n [[D]]]"),
+                    printed("Object[][][]", () -> Arrays.println((Object[][][]) null), "null"),
+                    printed("boolean[][][]", () -> Arrays.println(new boolean[][][] { { { true } } }), "[[[true]]]"),
+                    printed("boolean[][][]", () -> Arrays.println(new boolean[][][] { { { true, false } }, null }), "[[[true, false]],\n null]"),
+                    printed("boolean[][][]", () -> Arrays.println(new boolean[][][] { { { true, false } } }), "[[[true, false]]]"),
+                    printed("boolean[][][]", () -> Arrays.println(new boolean[][][] { { { true, false }, { true } }, { { false } } }),
+                            "[[[true, false],\n  [true]],\n [[false]]]"),
+                    printed("boolean[][][]", () -> Arrays.println((boolean[][][]) null), "null"),
+                    printed("char[][][]", () -> Arrays.println(new char[][][] { { { 'a', 'b' } }, { { 'c' } } }), "[[[a, b]],\n [[c]]]"),
+                    printed("char[][][]", () -> Arrays.println(new char[][][] { { { 'a', 'b' } } }), "[[[a, b]]]"),
+                    printed("byte[][][]", () -> Arrays.println(new byte[][][] { { { 1, 2 } }, { { 3 } } }), "[[[1, 2]],\n [[3]]]"),
+                    printed("byte[][][]", () -> Arrays.println(new byte[][][] { { { 1, 2 } } }), "[[[1, 2]]]"),
+                    printed("short[][][]", () -> Arrays.println(new short[][][] { { { 4, 5 } }, { { 6 } } }), "[[[4, 5]],\n [[6]]]"),
+                    printed("short[][][]", () -> Arrays.println(new short[][][] { { { 1, 2 } } }), "[[[1, 2]]]"),
+                    printed("short[][][]", () -> Arrays.println(new short[][][] { { { 10, 20 } } }), "[[[10, 20]]]"),
+                    printed("int[][][]", () -> Arrays.println(new int[][][] { { { 1 }, null, {} }, null, {} }), "[[[1],\n  null,\n  []],\n null,\n []]"),
+                    printed("int[][][]", () -> Arrays.println(new int[][][] { { { 1, 2 } } }), "[[[1, 2]]]"),
+                    printed("int[][][]", () -> Arrays.println(new int[][][] { { { 1, 2 }, { 3 } }, { { 4 } } }), "[[[1, 2],\n  [3]],\n [[4]]]"),
+                    printed("int[][][]", () -> Arrays.println((int[][][]) null), "null"),
+                    printed("long[][][]", () -> Arrays.println(new long[][][] { { { 7L, 8L } }, { { 9L } } }), "[[[7, 8]],\n [[9]]]"),
+                    printed("long[][][]", () -> Arrays.println(new long[][][] { { { 1L, 2L } } }), "[[[1, 2]]]"),
+                    printed("long[][][]", () -> Arrays.println(new long[][][] { { { 100L, 200L } } }), "[[[100, 200]]]"),
+                    printed("float[][][]", () -> Arrays.println(new float[][][] { { { 1.5f, 2.5f } }, { { 3.5f } } }), "[[[1.5, 2.5]],\n [[3.5]]]"),
+                    printed("float[][][]", () -> Arrays.println(new float[][][] { { { 1.0f, 2.0f } } }), "[[[1.0, 2.0]]]"),
+                    printed("float[][][]", () -> Arrays.println(new float[][][] { { { 1.1f, 2.2f } } }), "[[[1.1, 2.2]]]"),
+                    printed("double[][][]", () -> Arrays.println(new double[][][] { { { 1.1, 2.2, 3.3 }, { 4.4, 5.5 } }, { { 6.6, 7.7 }, null, {} }, null }),
+                            "[[[1.1, 2.2, 3.3],\n  [4.4, 5.5]],\n [[6.6, 7.7],\n  null,\n  []],\n null]"),
+                    printed("double[][][]", () -> Arrays.println(new double[][][] { { { 1.0, 2.0 } } }), "[[[1.0, 2.0]]]"),
+                    printed("double[][][]", () -> Arrays.println(new double[][][] { { { 1.5, 2.5 } } }), "[[[1.5, 2.5]]]"));
+        }
+
+        private static Arguments printed(String type, Supplier<String> print, String expected) {
+            return Arguments.of(type, print, expected);
         }
     }
 

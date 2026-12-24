@@ -1,6 +1,6 @@
 # Unit tests
 
-Run `mvn test` with JDK 21 or later. Maven discovers `*Test.java` classes directly, excludes `slow-test`, and fails on test failures or an empty suite. `AbacusExtraTestSuite` is an optional IDE entry point for the same utility tests. It is not the Maven discovery mechanism.
+Run `mvn test`. The [suite comparison](../../report/unit-test-reorganization.md) used JDK 25 with the configured Java 21 release. Maven discovers `*Test.java` classes directly, excludes `slow-test`, and fails on test failures or an empty suite. `AbacusExtraTestSuite` is an optional IDE entry point for the same utility tests.
 
 For a focused run, use `mvn -Dtest=IntTupleTest test`. Quote the argument when selecting several classes in PowerShell: `mvn '-Dtest=IntTupleTest,ArraysShapeTest' test`.
 
@@ -12,29 +12,34 @@ All utility tests live in `java/com/landawn/abacus/util` relative to this direct
 
 | Unit or behavior | Test class |
 | --- | --- |
-| Array element counts and row lengths | `ArraysStructureTest` |
+| Array element counts and individual row-length operations | `ArraysStructureTest` |
+| Shared minimum and maximum row-length rules | `ArraysRowLengthContractTest` |
 | Array mapping and primitive conversions | `ArraysMappingTest`, `ArraysConversionTest` |
 | Array shape, flattening, and reshaping | `ArraysShapeTest` |
 | Array mutation and callbacks | `ArraysMutationTest` |
 | Array zip overloads | `ArraysZipTest` |
-| Array printing and formatting | `ArraysPrintlnTest` |
-| Contracts spanning array operations | `ArraysContractTest` |
+| Array printing and direct formatting | `ArraysPrintlnTest`, `ArrayPrinterTest` |
+| Runtime component types and shared empty storage | `ArraysResultTypeContractTest`, `ArraysEmptyResultContractTest` |
+| Repeated plane scans, caching and copy-back | `ArraysPlaneReuseContractTest` |
+| Composition, callback validation and size limits across operations | `ArraysContractTest` |
 | Immutable int arrays, including regressions | `ImmutableIntArrayTest` |
 | Exact mean rounding at integer and floating-point boundaries | `IntegralMeanTest` |
-| Integral median selection across input permutations and long rounding boundaries | `IntegralMedianTest` |
+| Integer and floating-point median selection and midpoints | `IntegralMedianTest`, `FloatingMedianTest` |
 | Each primitive tuple implementation | `BooleanTupleTest` through `DoubleTupleTest` |
-| Shared primitive tuple behavior | `PrimitiveTupleTest` |
+| Whole-tuple operations and sealed hierarchy | `PrimitiveTupleTest` |
+| Shared factories, median signatures, unpacked callbacks, exports and value semantics | `TupleFamilyContractTest` |
 | Tuple access from a separate package and array factory return types | `api/PrimitiveTupleApiTest` |
 | Contracts spanning numeric or small tuple families | `NumericTupleContractTest`, `SmallTupleContractTest` |
 | Aggregates and traversal through tuple base types | `TupleBaseAggregateTest` |
-| Points | `PointsTest`, grouped by dimension and point type |
+| Individual point records by dimension and type | `PointsTest` |
+| Point factories, equality, object payloads, hashes and formatting across records | `PointsContractTest` |
 | Public functional-interface null validation | `FunctionalInterfaceNullValidationTest` |
 
 Keep regressions with the unit or contract they protect. Do not create another dated, review, or performance file for ordinary functional assertions. Cache isolation and defensive-copy checks belong in the normal unit suite. Reserve `slow-test` for tests with a concrete reason to exclude them from the default run.
 
 `ArraysMutationTest.MutateViaFlatArrayTests.consecutivePlaneCopyBackFitsInABoundedHeap` launches a child JVM from the active JDK with `-Xmx110m`. It checks two and three visits to the same large sparse plane. The separate heap makes an oversized temporary allocation fail reproducibly without limiting the rest of the suite.
 
-`ArrayTestSupport` contains only shared array fixtures and deterministic input generation. Keep helpers local unless multiple test classes use them. `CodeHelper.main` is a manual source-generation utility, not a test; running it rewrites production source files.
+`ArrayTestSupport` contains shared array fixtures, deterministic input generation and a UTF-8 output capture helper. Hold the JUnit `SYSTEM_OUT` resource lock when capturing output. Other tests that print can use a read lock to avoid interference. Keep helpers local unless multiple test classes use them. `CodeHelper.main` and `Maven.main` are manual maintenance utilities. Running them can rewrite production sources or local packaging files.
 
 Cross-overload array tests use shared reflection fixtures to select the public primitive overloads. Keep expected values independent of the library under test; the zip matrix checks callback arguments and traversal order as well as output shape. Its shape oracle and case provider stay local to `ArraysZipTest`.
 
@@ -71,6 +76,6 @@ Group by the operation actually asserted. For example, sorting through `mutateVi
 - Keep type-specific overload coverage even when test text looks similar. Remove a scenario only after reviewing its input, fixture, operation, and assertions against a named retained test or parameterized case. Record removals when doing a broad consolidation.
 - Compare a fresh full-suite coverage report before and after removals. Coverage is a guard against losing exercised paths; it does not establish assertion quality by itself.
 
-Run `node tools/check-test-layout.js` and `node --test tools/java-test-tools.test.js` from the repository root. The layout check enforces discovery names, tuple and array group order, package-private methods, assertion style, and duplicate review. See [the audit tools](../../tools/README.md) for deeper review commands and their limitations. The [maintenance plan and results](../../report/unit-test-maintenance.md) record the latest consolidation and validation.
+Run `node tools/check-test-layout.js` and `node --test tools/java-test-tools.test.js` from the repository root. The layout check enforces discovery names, tuple and array group order, package-private methods, assertion style, and duplicate review. See [the audit tools](../../tools/README.md) for deeper review commands and their limitations.
 
-The [maintenance results](../../report/unit-test-maintenance.md) include the latest coverage measurements. The [earlier coverage report](../../report/unit-test-coverage.md) documents the former tuple base implementations. Use fresh production classes and execution data for each comparison. JaCoCo also counts stale classes left under `target/classes`.
+The [suite comparison](../../report/unit-test-reorganization.md) records the latest count and coverage changes. The [earlier consolidation](../../report/unit-test-maintenance.md) and [coverage report](../../report/unit-test-coverage.md) describe previous versions. Use fresh production classes and execution data for each comparison. JaCoCo also counts stale classes left under `target/classes`.

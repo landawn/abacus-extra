@@ -26,16 +26,34 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class FunctionalInterfaceNullValidationTest {
 
     private static final List<Class<?>> SOURCE_TYPES = sourceTypes();
 
-    @Test
-    void everyPublicMethodRejectsNullFunctionalInterfaceParameters() throws Exception {
-        int validationCount = 0;
+    @ParameterizedTest(name = "[{index}] {0}, parameter {1}")
+    @MethodSource("functionalParameters")
+    void nullCallbackIsRejectedByNameEvenWhenArraysAreNull(final Method method, final int parameterIndex) throws Exception {
+        assertNullCallbackRejected(method, parameterIndex, false);
+        if (hasArrayParameter(method.getParameterTypes())) {
+            assertNullCallbackRejected(method, parameterIndex, true);
+        }
+    }
 
+    private static void assertNullCallbackRejected(final Method method, final int parameterIndex, final boolean nullArrays) throws Exception {
+        final Object[] arguments = argumentsFor(method.getParameterTypes(), nullArrays);
+        arguments[parameterIndex] = null;
+
+        final IllegalArgumentException error = invokeExpectingIllegalArgumentException(method, arguments);
+        assertEquals("'" + functionalParameterName(method) + "' cannot be null", error.getMessage(),
+                () -> method.toGenericString() + (nullArrays ? " with null arrays" : ""));
+    }
+
+    static List<Arguments> functionalParameters() {
+        final List<Arguments> cases = new ArrayList<>();
         for (final Class<?> sourceType : SOURCE_TYPES) {
             for (final Method method : sourceType.getDeclaredMethods()) {
                 if (!Modifier.isPublic(method.getModifiers()) || method.isBridge() || method.isSynthetic()) {
@@ -43,31 +61,16 @@ class FunctionalInterfaceNullValidationTest {
                 }
 
                 final Class<?>[] parameterTypes = method.getParameterTypes();
-                for (int parameterIndex = 0; parameterIndex < parameterTypes.length; parameterIndex++) {
-                    if (!parameterTypes[parameterIndex].isAnnotationPresent(FunctionalInterface.class)) {
-                        continue;
-                    }
-
-                    final Object[] arguments = argumentsFor(parameterTypes, false);
-                    arguments[parameterIndex] = null;
-
-                    final IllegalArgumentException error = invokeExpectingIllegalArgumentException(method, arguments);
-                    final String parameterName = functionalParameterName(method);
-                    assertEquals("'" + parameterName + "' cannot be null", error.getMessage(), method.toGenericString());
-                    validationCount++;
-
-                    if (hasArrayParameter(parameterTypes)) {
-                        final Object[] nullArrayArguments = argumentsFor(parameterTypes, true);
-                        nullArrayArguments[parameterIndex] = null;
-
-                        final IllegalArgumentException nullArrayError = invokeExpectingIllegalArgumentException(method, nullArrayArguments);
-                        assertEquals("'" + parameterName + "' cannot be null", nullArrayError.getMessage(), method.toGenericString());
+                for (int i = 0; i < parameterTypes.length; i++) {
+                    if (parameterTypes[i].isAnnotationPresent(FunctionalInterface.class)) {
+                        cases.add(Arguments.of(method, i));
                     }
                 }
             }
         }
 
-        assertEquals(396, validationCount, "Every public source method with a functional-interface parameter must be exercised");
+        assertEquals(396, cases.size(), "Every public source method with a functional-interface parameter must be exercised");
+        return cases;
     }
 
     private static boolean hasArrayParameter(final Class<?>[] parameterTypes) {

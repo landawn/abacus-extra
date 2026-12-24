@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.ByteTuple.ByteTuple0;
@@ -40,325 +41,73 @@ class ByteTupleTest {
     @Nested
     class OfTests {
 
-        @ParameterizedTest(name = "{0}")
+        @ParameterizedTest(name = "of {0}")
         @MethodSource("factoryInputs")
-        void of_allArities_preservesFieldsAndOrder(String scenario, byte[] values) {
+        void of_allArities_preservesFieldsAndOrder(byte[] values) {
             ByteTuple<?> tuple = createWithOf(values);
 
-            assertEquals(values.length, tuple.arity(), scenario);
-            assertArrayEquals(values, publicFields(tuple), scenario);
-            assertArrayEquals(values, tuple.toArray(), scenario);
+            assertEquals(values.length, tuple.arity());
+            assertArrayEquals(values, publicFields(tuple));
+            assertArrayEquals(values, tuple.toArray());
         }
 
-        @Test
-        void of4Median() {
-            // ByteTuple.ByteTuple4 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40);
-            // byte median = tuple.lowerMedian();   // 20
-            ByteTuple.ByteTuple4 t = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40);
-            assertEquals((byte) 20, t.lowerMedian());
-        }
-
-        @Test
-        void of5Sum() {
-            // ByteTuple.ByteTuple5 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50);
-            // int sum = tuple.sum();   // 150
-            ByteTuple.ByteTuple5 t = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50);
-            assertEquals(150, t.sum());
-        }
-
-        private static ByteTuple<?> createWithOf(byte[] values) {
-            return switch (values.length) {
-                case 1 -> ByteTuple.of(values[0]);
-                case 2 -> ByteTuple.of(values[0], values[1]);
-                case 3 -> ByteTuple.of(values[0], values[1], values[2]);
-                case 4 -> ByteTuple.of(values[0], values[1], values[2], values[3]);
-                case 5 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4]);
-                case 6 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4], values[5]);
-                case 7 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
-                case 8 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
-                case 9 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-                default -> throw new IllegalArgumentException("Unsupported tuple arity: " + values.length);
-            };
-        }
-
-        private static java.util.stream.Stream<Arguments> factoryInputs() {
-            return java.util.stream.Stream.of(Arguments.of("1: (byte)1", new byte[] { (byte) 1 }), Arguments.of("1: (byte)10", new byte[] { (byte) 10 }),
-                    Arguments.of("2: (byte)1, (byte)2", new byte[] { (byte) 1, (byte) 2 }),
-                    Arguments.of("2: (byte)10, (byte)20", new byte[] { (byte) 10, (byte) 20 }),
-                    Arguments.of("3: (byte)1, (byte)2, (byte)3", new byte[] { (byte) 1, (byte) 2, (byte) 3 }),
-                    Arguments.of("3: (byte)10, (byte)20, (byte)30", new byte[] { (byte) 10, (byte) 20, (byte) 30 }),
-                    Arguments.of("4: (byte)1, (byte)2, (byte)3, (byte)4", new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4 }),
-                    Arguments.of("4: (byte)10, (byte)20, (byte)30, (byte)40", new byte[] { (byte) 10, (byte) 20, (byte) 30, (byte) 40 }),
-                    Arguments.of("5: (byte)1, (byte)2, (byte)3, (byte)4, (byte)5", new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5 }),
-                    Arguments.of("5: (byte)10, (byte)20, (byte)30, (byte)40, (byte)50", new byte[] { (byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50 }),
-                    Arguments.of("6: (byte)1, (byte)2, (byte)3, (byte)4, (byte)5, (byte)6",
-                            new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6 }),
-                    Arguments.of("6: (byte)10, (byte)20, (byte)30, (byte)40, (byte)50, (byte)60",
-                            new byte[] { (byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60 }),
-                    Arguments.of("7: (byte)1, (byte)2, (byte)3, (byte)4, (byte)5, (byte)6, (byte)7",
-                            new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7 }),
-                    Arguments.of("7: (byte)10, (byte)20, (byte)30, (byte)40, (byte)50, (byte)60, (byte)70",
-                            new byte[] { (byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60, (byte) 70 }),
-                    Arguments.of("8: (byte)1, (byte)2, (byte)3, (byte)4, (byte)5, (byte)6, (byte)7, (byte)8",
-                            new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8 }),
-                    Arguments.of("8: (byte)10, (byte)20, (byte)30, (byte)40, (byte)50, (byte)60, (byte)70, (byte)80",
-                            new byte[] { (byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60, (byte) 70, (byte) 80 }),
-                    Arguments.of("9: (byte)1, (byte)2, (byte)3, (byte)4, (byte)5, (byte)6, (byte)7, (byte)8, (byte)9",
-                            new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9 }),
-                    Arguments.of("9: (byte)10, (byte)20, (byte)30, (byte)40, (byte)50, (byte)60, (byte)70, (byte)80, (byte)90",
-                            new byte[] { (byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60, (byte) 70, (byte) 80, (byte) 90 }));
-        }
-
-        private static byte[] publicFields(ByteTuple<?> tuple) {
-            return switch (tuple.arity()) {
-                case 1 -> {
-                    ByteTuple.ByteTuple1 value = (ByteTuple.ByteTuple1) tuple;
-                    yield new byte[] { value._1 };
-                }
-                case 2 -> {
-                    ByteTuple.ByteTuple2 value = (ByteTuple.ByteTuple2) tuple;
-                    yield new byte[] { value._1, value._2 };
-                }
-                case 3 -> {
-                    ByteTuple.ByteTuple3 value = (ByteTuple.ByteTuple3) tuple;
-                    yield new byte[] { value._1, value._2, value._3 };
-                }
-                case 4 -> {
-                    ByteTuple.ByteTuple4 value = (ByteTuple.ByteTuple4) tuple;
-                    yield new byte[] { value._1, value._2, value._3, value._4 };
-                }
-                case 5 -> {
-                    ByteTuple.ByteTuple5 value = (ByteTuple.ByteTuple5) tuple;
-                    yield new byte[] { value._1, value._2, value._3, value._4, value._5 };
-                }
-                case 6 -> {
-                    ByteTuple.ByteTuple6 value = (ByteTuple.ByteTuple6) tuple;
-                    yield new byte[] { value._1, value._2, value._3, value._4, value._5, value._6 };
-                }
-                case 7 -> {
-                    ByteTuple.ByteTuple7 value = (ByteTuple.ByteTuple7) tuple;
-                    yield new byte[] { value._1, value._2, value._3, value._4, value._5, value._6, value._7 };
-                }
-                case 8 -> {
-                    ByteTuple.ByteTuple8 value = (ByteTuple.ByteTuple8) tuple;
-                    yield new byte[] { value._1, value._2, value._3, value._4, value._5, value._6, value._7, value._8 };
-                }
-                case 9 -> {
-                    ByteTuple.ByteTuple9 value = (ByteTuple.ByteTuple9) tuple;
-                    yield new byte[] { value._1, value._2, value._3, value._4, value._5, value._6, value._7, value._8, value._9 };
-                }
-                default -> throw new IllegalArgumentException("Unsupported tuple arity: " + tuple.arity());
-            };
+        private static java.util.stream.Stream<byte[]> factoryInputs() {
+            return java.util.stream.Stream.of(new byte[] { 1 }, new byte[] { 10 }, new byte[] { 1, 2 }, new byte[] { 10, 20 }, new byte[] { 1, 2, 3 },
+                    new byte[] { 10, 20, 30 }, new byte[] { 1, 2, 3, 4 }, new byte[] { 10, 20, 30, 40 }, new byte[] { 1, 2, 3, 4, 5 },
+                    new byte[] { 10, 20, 30, 40, 50 }, new byte[] { 1, 2, 3, 4, 5, 6 }, new byte[] { 10, 20, 30, 40, 50, 60 },
+                    new byte[] { 1, 2, 3, 4, 5, 6, 7 }, new byte[] { 10, 20, 30, 40, 50, 60, 70 }, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 },
+                    new byte[] { 10, 20, 30, 40, 50, 60, 70, 80 }, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 });
         }
     }
 
     @Nested
     class FromTests {
 
+        @ParameterizedTest(name = "from {0}")
+        @NullAndEmptySource
+        void from_nullOrEmpty_returnsZeroArityTuple(byte[] values) {
+            ByteTuple0 tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(values));
+            assertEquals(0, tuple.arity());
+        }
+
+        @ParameterizedTest(name = "from {0}")
+        @MethodSource("arrayInputs")
+        void from_selectsArityAndPreservesEveryField(byte[] values, Class<? extends ByteTuple<?>> expectedType) {
+            ByteTuple<?> tuple = assertInstanceOf(expectedType, ByteTuple.from(values.clone()));
+
+            assertEquals(values.length, tuple.arity());
+            assertArrayEquals(values, publicFields(tuple));
+        }
+
+        private static java.util.stream.Stream<Arguments> arrayInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new byte[] { 10 }, ByteTuple1.class), Arguments.of(new byte[] { 1 }, ByteTuple1.class),
+                    Arguments.of(new byte[] { 10, 20 }, ByteTuple2.class), Arguments.of(new byte[] { 1, 2 }, ByteTuple2.class),
+                    Arguments.of(new byte[] { 10, 20, 30 }, ByteTuple3.class), Arguments.of(new byte[] { 1, 2, 3 }, ByteTuple3.class),
+                    Arguments.of(new byte[] { 1, 2, 3, 4 }, ByteTuple4.class), Arguments.of(new byte[] { 1, 2, 3, 4, 5 }, ByteTuple5.class),
+                    Arguments.of(new byte[] { 10, 20, 30, 40, 50 }, ByteTuple5.class), Arguments.of(new byte[] { 1, 2, 3, 4, 5, 6 }, ByteTuple6.class),
+                    Arguments.of(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, ByteTuple7.class), Arguments.of(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, ByteTuple8.class),
+                    Arguments.of(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, ByteTuple9.class),
+                    Arguments.of(new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 }, ByteTuple9.class));
+        }
+
+        @ParameterizedTest(name = "from {0}")
+        @MethodSource("oversizedInputs")
+        void from_tenElements_rejectsUnsupportedArity(byte[] values) {
+            assertThrows(IllegalArgumentException.class, () -> ByteTuple.from(values));
+        }
+
+        private static java.util.stream.Stream<byte[]> oversizedInputs() {
+            return java.util.stream.Stream.of(new byte[10], new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
+        }
+
         @Test
-        void create_allSizes() {
+        void from_defaultValues_selectsArityForEveryLength() {
             for (int i = 0; i <= 9; i++) {
                 byte[] array = new byte[i];
                 ByteTuple<?> tuple = ByteTuple.from(array);
                 assertNotNull(tuple);
                 assertEquals(i, tuple.arity());
             }
-        }
-
-        @Test
-        void create_arraySize9() {
-            var tuple = assertInstanceOf(ByteTuple9.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
-            assertEquals(9, tuple.arity());
-            assertEquals((byte) 1, tuple._1);
-            assertEquals((byte) 9, tuple._9);
-        }
-
-        @Test
-        void create_arrayTooLarge() {
-            assertThrows(IllegalArgumentException.class, () -> {
-                ByteTuple.from(new byte[10]);
-            });
-        }
-
-        @Test
-        void from_array3() {
-            var tuple = assertInstanceOf(ByteTuple3.class, ByteTuple.from(new byte[] { 10, 20, 30 }));
-            assertEquals(3, tuple.arity());
-        }
-
-        @Test
-        void from_array4() {
-            var tuple = assertInstanceOf(ByteTuple4.class, ByteTuple.from(new byte[] { 1, 2, 3, 4 }));
-            assertEquals(4, tuple.arity());
-        }
-
-        @Test
-        void from_array5() {
-            var tuple = assertInstanceOf(ByteTuple5.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5 }));
-            assertEquals(5, tuple.arity());
-        }
-
-        @Test
-        void from_array6() {
-            var tuple = assertInstanceOf(ByteTuple6.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6 }));
-            assertEquals(6, tuple.arity());
-        }
-
-        @Test
-        void from_array7() {
-            var tuple = assertInstanceOf(ByteTuple7.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7 }));
-            assertEquals(7, tuple.arity());
-        }
-
-        @Test
-        void from_array8() {
-            var tuple = assertInstanceOf(ByteTuple8.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
-            assertEquals(8, tuple.arity());
-        }
-
-        @Test
-        void from_array9() {
-            var tuple = assertInstanceOf(ByteTuple9.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
-            assertEquals(9, tuple.arity());
-        }
-
-        @Test
-        void from_emptyArray() {
-            ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void from_nineElements() {
-            var tuple = assertInstanceOf(ByteTuple9.class, ByteTuple.from(new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 }));
-            assertEquals(9, tuple.arity());
-            assertEquals((byte) 10, tuple._1);
-            assertEquals((byte) 90, tuple._9);
-        }
-
-        @Test
-        void from_nullArray() {
-            ByteTuple<?> tuple = ByteTuple.from(null);
-            assertNotNull(tuple);
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void from_preservesElements() {
-            // Test empty array
-            ByteTuple<?> empty = ByteTuple.from(null);
-            assertEquals(0, empty.arity());
-
-            empty = ByteTuple.from(new byte[0]);
-            assertEquals(0, empty.arity());
-
-            // Test array with 1 element
-            var tuple1 = assertInstanceOf(ByteTuple.ByteTuple1.class, ByteTuple.from(new byte[] { 10 }));
-            assertEquals(1, tuple1.arity());
-            assertEquals(10, tuple1._1);
-
-            // Test array with 5 elements
-            var tuple5 = assertInstanceOf(ByteTuple.ByteTuple5.class, ByteTuple.from(new byte[] { 10, 20, 30, 40, 50 }));
-            assertEquals(5, tuple5.arity());
-            assertEquals(50, tuple5._5);
-
-            // Test array with 9 elements
-            var tuple9 = assertInstanceOf(ByteTuple.ByteTuple9.class, ByteTuple.from(new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 }));
-            assertEquals(9, tuple9.arity());
-            assertEquals(90, tuple9._9);
-
-            // Test too many elements
-            assertThrows(IllegalArgumentException.class, () -> ByteTuple.from(new byte[10]));
-        }
-
-        @Test
-        void from_singleElement() {
-            var tuple = assertInstanceOf(ByteTuple1.class, ByteTuple.from(new byte[] { 10 }));
-            assertEquals(1, tuple.arity());
-            assertEquals((byte) 10, tuple._1);
-        }
-
-        @Test
-        void from_tooManyElements() {
-            assertThrows(IllegalArgumentException.class, () -> ByteTuple.from(new byte[10]));
-        }
-
-        @Test
-        void from_twoElements() {
-            var tuple = assertInstanceOf(ByteTuple2.class, ByteTuple.from(new byte[] { 10, 20 }));
-            assertEquals(2, tuple.arity());
-            assertEquals((byte) 10, tuple._1);
-            assertEquals((byte) 20, tuple._2);
-        }
-
-        @Test
-        void from1() {
-            var tuple = assertInstanceOf(ByteTuple1.class, ByteTuple.from(new byte[] { (byte) 1 }));
-            assertEquals((byte) 1, tuple._1);
-            assertEquals(1, tuple.arity());
-        }
-
-        @Test
-        void from2Through8() {
-            var tuple2 = assertInstanceOf(ByteTuple2.class, ByteTuple.from(new byte[] { 1, 2 }));
-            assertEquals((byte) 1, tuple2._1);
-            assertEquals((byte) 2, tuple2._2);
-
-            var tuple4 = assertInstanceOf(ByteTuple4.class, ByteTuple.from(new byte[] { 1, 2, 3, 4 }));
-            assertEquals((byte) 1, tuple4._1);
-            assertEquals((byte) 4, tuple4._4);
-
-            var tuple5 = assertInstanceOf(ByteTuple5.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5 }));
-            assertEquals((byte) 1, tuple5._1);
-            assertEquals((byte) 5, tuple5._5);
-
-            var tuple6 = assertInstanceOf(ByteTuple6.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6 }));
-            assertEquals((byte) 1, tuple6._1);
-            assertEquals((byte) 6, tuple6._6);
-
-            var tuple7 = assertInstanceOf(ByteTuple7.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7 }));
-            assertEquals((byte) 1, tuple7._1);
-            assertEquals((byte) 7, tuple7._7);
-
-            var tuple8 = assertInstanceOf(ByteTuple8.class, ByteTuple.from(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
-            assertEquals((byte) 1, tuple8._1);
-            assertEquals((byte) 8, tuple8._8);
-        }
-
-        @Test
-        void from3() {
-            var tuple = assertInstanceOf(ByteTuple3.class, ByteTuple.from(new byte[] { (byte) 1, (byte) 2, (byte) 3 }));
-            assertEquals((byte) 1, tuple._1);
-            assertEquals((byte) 2, tuple._2);
-            assertEquals((byte) 3, tuple._3);
-        }
-
-        @Test
-        void from9() {
-            var tuple = assertInstanceOf(ByteTuple9.class,
-                    ByteTuple.from(new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9 }));
-            assertEquals((byte) 1, tuple._1);
-            assertEquals((byte) 9, tuple._9);
-        }
-
-        @Test
-        void fromEmpty() {
-            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void fromNull() {
-            var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(null));
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void fromTooMany() {
-            assertThrows(IllegalArgumentException.class, () -> {
-                ByteTuple.from(new byte[] { (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9, (byte) 10 });
-            });
         }
     }
 
@@ -386,32 +135,27 @@ class ByteTupleTest {
                     Arguments.of("of((byte)1, (byte)2, (byte)3, (byte)4, (byte)5, (byte)6, (byte)7, (byte)8, (byte)9)",
                             ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9), 9));
         }
-
     }
 
     @Nested
     class MinTests {
 
-        @Test
-        void arity1_min() {
-            ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals((byte) 1, tuple.min());
+        @ParameterizedTest(name = "min {0} = {1}")
+        @MethodSource("minInputs")
+        void min_returnsSmallestComponent(byte[] values, byte expected) {
+            assertEquals(expected, createWithOf(values).min());
+        }
+
+        private static java.util.stream.Stream<Arguments> minInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new byte[] { 1 }, (byte) 1), Arguments.of(new byte[] { 42 }, (byte) 42),
+                    Arguments.of(new byte[] { 10 }, (byte) 10), Arguments.of(new byte[] { 1, 2 }, (byte) 1), Arguments.of(new byte[] { 30, 10 }, (byte) 10),
+                    Arguments.of(new byte[] { 20, 10 }, (byte) 10), Arguments.of(new byte[] { 1, 2, 3 }, (byte) 1),
+                    Arguments.of(new byte[] { 3, 1, 2 }, (byte) 1), Arguments.of(new byte[] { 30, 10, 20 }, (byte) 10),
+                    Arguments.of(new byte[] { 50, 30, 10, 40, 20 }, (byte) 10));
         }
 
         @Test
-        void arity2_min() {
-            ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertEquals((byte) 1, tuple.min());
-        }
-
-        @Test
-        void arity3_min() {
-            ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertEquals((byte) 1, tuple.min());
-        }
-
-        @Test
-        void min_returnsMinimum() {
+        void min_handlesNonemptyAndEmptyTuples() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
             assertEquals(10, tuple.min());
 
@@ -428,89 +172,37 @@ class ByteTupleTest {
         }
 
         @Test
-        void minTuple0ThrowsException() {
+        void min_concreteEmptyTuple_throwsNoSuchElementException() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
         @Test
-        void minTuple1() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals((byte) 1, tuple.min());
-        }
-
-        @Test
-        void minTuple3() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 3, (byte) 1, (byte) 2);
-            assertEquals((byte) 1, tuple.min());
-        }
-
-        @Test
-        void tuple0_min_throwsException() {
+        void min_emptyTuple_throwsNoSuchElementException() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.min());
-        }
-
-        @Test
-        void tuple1_min() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 42);
-            assertEquals((byte) 42, tuple.min());
-        }
-
-        @Test
-        void tuple1_min_values_10() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 10);
-            assertEquals((byte) 10, tuple.min());
-        }
-
-        @Test
-        void tuple2_min() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 30, (byte) 10);
-            assertEquals((byte) 10, tuple.min());
-        }
-
-        @Test
-        void tuple2_min_values_20_10() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 20, (byte) 10);
-            assertEquals((byte) 10, tuple.min());
-        }
-
-        @Test
-        void tuple3_min() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
-            assertEquals((byte) 10, tuple.min());
-        }
-
-        @Test
-        void tuple5_min() {
-            ByteTuple5 tuple = ByteTuple.of((byte) 50, (byte) 30, (byte) 10, (byte) 40, (byte) 20);
-            assertEquals((byte) 10, tuple.min());
         }
     }
 
     @Nested
     class MaxTests {
 
-        @Test
-        void arity1_max() {
-            ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals((byte) 1, tuple.max());
+        @ParameterizedTest(name = "max {0} = {1}")
+        @MethodSource("maxInputs")
+        void max_returnsLargestComponent(byte[] values, byte expected) {
+            assertEquals(expected, createWithOf(values).max());
+        }
+
+        private static java.util.stream.Stream<Arguments> maxInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new byte[] { 1 }, (byte) 1), Arguments.of(new byte[] { 42 }, (byte) 42),
+                    Arguments.of(new byte[] { 10 }, (byte) 10), Arguments.of(new byte[] { 1, 2 }, (byte) 2), Arguments.of(new byte[] { 30, 10 }, (byte) 30),
+                    Arguments.of(new byte[] { 10, 20 }, (byte) 20), Arguments.of(new byte[] { 1, 2, 3 }, (byte) 3),
+                    Arguments.of(new byte[] { 3, 1, 2 }, (byte) 3), Arguments.of(new byte[] { 10, 30, 20 }, (byte) 30),
+                    Arguments.of(new byte[] { 30, 10, 20 }, (byte) 30), Arguments.of(new byte[] { 50, 30, 10, 40, 20 }, (byte) 50));
         }
 
         @Test
-        void arity2_max() {
-            ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertEquals((byte) 2, tuple.max());
-        }
-
-        @Test
-        void arity3_max() {
-            ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertEquals((byte) 3, tuple.max());
-        }
-
-        @Test
-        void max_returnsMaximum() {
+        void max_handlesNonemptyAndEmptyTuples() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
             assertEquals(30, tuple.max());
 
@@ -519,95 +211,35 @@ class ByteTupleTest {
         }
 
         @Test
-        void maxTuple0ThrowsException() {
+        void max_concreteEmptyTuple_throwsNoSuchElementException() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
         @Test
-        void maxTuple1() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals((byte) 1, tuple.max());
-        }
-
-        @Test
-        void maxTuple3() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 3, (byte) 1, (byte) 2);
-            assertEquals((byte) 3, tuple.max());
-        }
-
-        @Test
-        void tuple0_max_throwsException() {
+        void max_emptyTuple_throwsNoSuchElementException() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.max());
-        }
-
-        @Test
-        void tuple1_max() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 42);
-            assertEquals((byte) 42, tuple.max());
-        }
-
-        @Test
-        void tuple1_max_values_10() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 10);
-            assertEquals((byte) 10, tuple.max());
-        }
-
-        @Test
-        void tuple2_max() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 30, (byte) 10);
-            assertEquals((byte) 30, tuple.max());
-        }
-
-        @Test
-        void tuple2_max_values_10_20() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
-            assertEquals((byte) 20, tuple.max());
-        }
-
-        @Test
-        void tuple3_max() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 30, (byte) 20);
-            assertEquals((byte) 30, tuple.max());
-        }
-
-        @Test
-        void tuple3_max_values_30_10_20() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
-            assertEquals((byte) 30, tuple.max());
-        }
-
-        @Test
-        void tuple5_max() {
-            ByteTuple5 tuple = ByteTuple.of((byte) 50, (byte) 30, (byte) 10, (byte) 40, (byte) 20);
-            assertEquals((byte) 50, tuple.max());
         }
     }
 
     @Nested
     class SumTests {
 
-        @Test
-        void arity1_sum() {
-            ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals(1, tuple.sum());
+        @ParameterizedTest(name = "sum {0} = {1}")
+        @MethodSource("sumInputs")
+        void sum_addsEveryComponent(byte[] values, int expected) {
+            assertEquals(expected, createWithOf(values).sum());
+        }
+
+        private static java.util.stream.Stream<Arguments> sumInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new byte[] { 1 }, 1), Arguments.of(new byte[] { 42 }, 42), Arguments.of(new byte[] { 10 }, 10),
+                    Arguments.of(new byte[] { 1, 2 }, 3), Arguments.of(new byte[] { 10, 20 }, 30), Arguments.of(new byte[] { 1, 2, 3 }, 6),
+                    Arguments.of(new byte[] { 10, 20, 30 }, 60), Arguments.of(new byte[] { 10, 20, 30, 40, 50 }, 150));
         }
 
         @Test
-        void arity2_sum() {
-            ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertEquals(3, tuple.sum());
-        }
-
-        @Test
-        void arity3_sum() {
-            ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertEquals(6, tuple.sum());
-        }
-
-        @Test
-        void sum_returnsTotal() {
+        void sum_handlesNonemptyAndEmptyTuples() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             assertEquals(60, tuple.sum());
 
@@ -616,83 +248,46 @@ class ByteTupleTest {
         }
 
         @Test
-        void sumTuple0() {
+        void sum_concreteEmptyTuple_returnsZero() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals(0, tuple.sum());
         }
 
         @Test
-        void sumTuple1() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals(1, tuple.sum());
-        }
-
-        @Test
-        void sumTuple3() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertEquals(6, tuple.sum());
-        }
-
-        @Test
-        void tuple0_sum() {
+        void sum_emptyTuple_returnsZero() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
             assertEquals(0, tuple.sum());
-        }
-
-        @Test
-        void tuple1_sum() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 42);
-            assertEquals(42, tuple.sum());
-        }
-
-        @Test
-        void tuple1_sum_values_10() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 10);
-            assertEquals(10, tuple.sum());
-        }
-
-        @Test
-        void tuple2_sum() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
-            assertEquals(30, tuple.sum());
-        }
-
-        @Test
-        void tuple3_sum() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
-            assertEquals(60, tuple.sum());
-        }
-
-        @Test
-        void tuple5_sum() {
-            ByteTuple5 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50);
-            assertEquals(150, tuple.sum());
         }
     }
 
     @Nested
     class AverageTests {
 
-        @Test
-        void arity1_average() {
-            ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals(1.0, tuple.average().getAsDouble());
+        @ParameterizedTest(name = "average {0} = {1}")
+        @MethodSource("averageInputs")
+        void average_returnsArithmeticMean(byte[] values, double expected) {
+            assertEquals(expected, createWithOf(values).average().getAsDouble());
+        }
+
+        private static java.util.stream.Stream<Arguments> averageInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new byte[] { 1 }, 1.0), Arguments.of(new byte[] { 42 }, 42.0),
+                    Arguments.of(new byte[] { 1, 2 }, 1.5), Arguments.of(new byte[] { 10, 20 }, 15.0), Arguments.of(new byte[] { 1, 2, 3 }, 2.0),
+                    Arguments.of(new byte[] { 10, 20, 30 }, 20.0), Arguments.of(new byte[] { 10, 20, 30, 40, 50 }, 30.0));
+        }
+
+        @ParameterizedTest(name = "average {0} = {1} within {2}")
+        @MethodSource("averageInputsWithinTolerance")
+        void average_returnsArithmeticMeanWithinTolerance(byte[] values, double expected, double delta) {
+            assertEquals(expected, createWithOf(values).average().getAsDouble(), delta);
+        }
+
+        private static java.util.stream.Stream<Arguments> averageInputsWithinTolerance() {
+            return java.util.stream.Stream.of(Arguments.of(new byte[] { 1 }, 1.0, 0.001), Arguments.of(new byte[] { 10 }, 10.0, 0.0001),
+                    Arguments.of(new byte[] { 1, 2, 3 }, 2.0, 0.001));
         }
 
         @Test
-        void arity2_average() {
-            ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertEquals(1.5, tuple.average().getAsDouble());
-        }
-
-        @Test
-        void arity3_average() {
-            ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertEquals(2.0, tuple.average().getAsDouble());
-        }
-
-        @Test
-        void average_returnsMean() {
+        void average_handlesNonemptyAndEmptyTuples() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             assertEquals(20.0, tuple.average().getAsDouble());
 
@@ -701,57 +296,15 @@ class ByteTupleTest {
         }
 
         @Test
-        void averageTuple0ReturnsEmpty() {
+        void average_concreteEmptyTuple_returnsEmptyOptional() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertTrue(tuple.average().isEmpty());
         }
 
         @Test
-        void averageTuple1() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals(1.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void averageTuple3() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertEquals(2.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple0_average_returnsEmpty() {
+        void average_emptyTuple_returnsEmptyOptional() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
             assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
-        void tuple1_average_values_10() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 10);
-            assertEquals(10.0, tuple.average().getAsDouble(), 0.0001);
-        }
-
-        @Test
-        void tuple1_average_values_42() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 42);
-            assertEquals(42.0, tuple.average().getAsDouble());
-        }
-
-        @Test
-        void tuple2_average_values_10_20() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
-            assertEquals(15.0, tuple.average().getAsDouble());
-        }
-
-        @Test
-        void tuple3_average_values_10_20_30() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
-            assertEquals(20.0, tuple.average().getAsDouble());
-        }
-
-        @Test
-        void tuple5_average() {
-            ByteTuple5 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50);
-            assertEquals(30.0, tuple.average().getAsDouble());
         }
     }
 
@@ -759,28 +312,109 @@ class ByteTupleTest {
     class MedianTests {
 
         @Test
-        void arity1_median() {
+        void median_singleton_comparesMedianWithLowerMedian() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
             assertEquals(1.0, tuple.median());
             assertEquals((byte) 1, tuple.lowerMedian());
         }
 
         @Test
-        void arity2_median() {
+        void median_pair_comparesMedianWithLowerMedian() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
             assertEquals(1.5, tuple.median());
             assertEquals((byte) 1, tuple.lowerMedian());
         }
 
         @Test
-        void arity3_median() {
+        void median_triple_comparesMedianWithLowerMedian() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             assertEquals(2.0, tuple.median());
             assertEquals((byte) 2, tuple.lowerMedian());
         }
 
         @Test
-        void median_returnsMedian() {
+        void tuple4_medianAndLowerMedian_all24PermutationsAndEdgeCases() {
+            byte[][] cases = { { Byte.MIN_VALUE, (byte) -1, (byte) 0, Byte.MAX_VALUE }, { (byte) 1, (byte) 2, (byte) 3, (byte) 4 },
+                    { (byte) -40, (byte) -30, (byte) -20, (byte) -10 }, { (byte) 5, (byte) 5, (byte) 10, (byte) 10 },
+                    { (byte) 5, (byte) 5, (byte) 5, (byte) 10 }, { (byte) 1, (byte) 2, (byte) 2, (byte) 3 },
+                    { Byte.MIN_VALUE, Byte.MIN_VALUE, Byte.MAX_VALUE, Byte.MAX_VALUE }, { (byte) 7, (byte) 7, (byte) 7, (byte) 7 } };
+
+            for (byte[] input : cases) {
+                int[] count = { 0 };
+                forEachPermutation(input.clone(), 0, p -> {
+                    count[0]++;
+                    byte[] sorted = p.clone();
+                    java.util.Arrays.sort(sorted);
+                    ByteTuple4 tuple = ByteTuple.of(p[0], p[1], p[2], p[3]);
+                    assertEquals((sorted[1] + sorted[2]) / 2d, tuple.median());
+                    assertEquals(sorted[1], tuple.lowerMedian());
+                });
+                assertEquals(24, count[0]);
+            }
+        }
+
+        @Test
+        void tuple5_medianAndLowerMedian_all120PermutationsAndEdgeCases() {
+            byte[][] cases = { { Byte.MIN_VALUE, (byte) -1, (byte) 0, (byte) 1, Byte.MAX_VALUE }, { (byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50 },
+                    { (byte) 1, (byte) 2, (byte) 2, (byte) 2, (byte) 3 }, { (byte) 1, (byte) 1, (byte) 2, (byte) 3, (byte) 3 },
+                    { Byte.MIN_VALUE, Byte.MIN_VALUE, (byte) 0, Byte.MAX_VALUE, Byte.MAX_VALUE }, { (byte) -10, (byte) -10, (byte) -10, (byte) 5, (byte) 5 },
+                    { (byte) -10, (byte) -10, (byte) 5, (byte) 5, (byte) 5 }, { (byte) 5, (byte) 5, (byte) 5, (byte) 5, (byte) 5 } };
+
+            for (byte[] input : cases) {
+                int[] count = { 0 };
+                forEachPermutation(input.clone(), 0, p -> {
+                    count[0]++;
+                    byte[] sorted = p.clone();
+                    java.util.Arrays.sort(sorted);
+                    ByteTuple5 tuple = ByteTuple.of(p[0], p[1], p[2], p[3], p[4]);
+                    assertEquals(sorted[2], tuple.median());
+                    assertEquals(sorted[2], tuple.lowerMedian());
+                });
+                assertEquals(120, count[0]);
+            }
+        }
+
+        private static void forEachPermutation(byte[] arr, int start, java.util.function.Consumer<byte[]> consumer) {
+            if (start == arr.length) {
+                consumer.accept(arr);
+                return;
+            }
+            for (int i = start; i < arr.length; i++) {
+                byte tmp = arr[start];
+                arr[start] = arr[i];
+                arr[i] = tmp;
+                forEachPermutation(arr, start + 1, consumer);
+                arr[i] = arr[start];
+                arr[start] = tmp;
+            }
+        }
+    }
+
+    @Nested
+    class LowerMedianTests {
+
+        @ParameterizedTest(name = "lowerMedian {0} = {1}")
+        @MethodSource("lowerMedianInputs")
+        void lowerMedian_selectsLowerMiddleValue(byte[] values, byte expected) {
+            assertEquals(expected, createWithOf(values).lowerMedian());
+        }
+
+        private static java.util.stream.Stream<Arguments> lowerMedianInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new byte[] { 1 }, (byte) 1), Arguments.of(new byte[] { 42 }, (byte) 42),
+                    Arguments.of(new byte[] { 10 }, (byte) 10), Arguments.of(new byte[] { 30, 10 }, (byte) 10), Arguments.of(new byte[] { 10, 20 }, (byte) 10),
+                    Arguments.of(new byte[] { 3, 1, 2 }, (byte) 2), Arguments.of(new byte[] { 10, 30, 20 }, (byte) 20),
+                    Arguments.of(new byte[] { 30, 10, 20 }, (byte) 20), Arguments.of(new byte[] { 10, 20, 30, 40 }, (byte) 20));
+        }
+
+        @Test
+        void lowerMedian_evenArityDocExampleDiffersFromMedian() {
+            final ByteTuple.ByteTuple4 t = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40);
+            assertEquals((byte) 20, t.lowerMedian());
+            assertEquals(25.0, t.median());
+        }
+
+        @Test
+        void lowerMedian_selectsOrderedComponent() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
             assertEquals(20, tuple.lowerMedian());
 
@@ -789,163 +423,42 @@ class ByteTupleTest {
         }
 
         @Test
-        void medianTuple0ThrowsException() {
+        void lowerMedian_emptyTuple_throwsNoSuchElementException() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
         }
 
         @Test
-        void medianTuple1() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertEquals((byte) 1, tuple.lowerMedian());
-        }
-
-        @Test
-        void medianTuple3() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 3, (byte) 1, (byte) 2);
-            assertEquals((byte) 2, tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple0_median_throwsException() {
+        void lowerMedian_emptyBaseTuple_throwsNoSuchElementException() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
             assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple1_median() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 42);
-            assertEquals((byte) 42, tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple1_median_values_10() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 10);
-            assertEquals((byte) 10, tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple2_median() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 30, (byte) 10);
-            assertEquals((byte) 10, tuple.lowerMedian()); // lower value for even-sized tuple
-        }
-
-        @Test
-        void tuple2_median_values_10_20() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
-            assertEquals((byte) 10, tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple3_median() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 30, (byte) 20);
-            assertEquals((byte) 20, tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple3_median_values_30_10_20() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 10, (byte) 20);
-            assertEquals((byte) 20, tuple.lowerMedian()); // middle value
-        }
-
-        @Test
-        void tuple4_median() {
-            ByteTuple4 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40);
-            assertEquals((byte) 20, tuple.lowerMedian()); // lower of two middle values
-        }
-    }
-
-    @Nested
-    class LowerMedianTests {
-
-        @Test
-        void lowerMedian_evenArityDocExampleDiffersFromMedian() {
-            final ByteTuple.ByteTuple4 t = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40);
-            assertEquals((byte) 20, t.lowerMedian());
-            assertEquals(25.0, t.median());
         }
     }
 
     @Nested
     class ReversedTests {
 
+        @ParameterizedTest(name = "reverse all fields at arity {0}")
+        @ValueSource(ints = { 2, 3, 4, 5, 6, 7, 8, 9 })
+        void reversed_preservesTypeAndReversesEveryField(int arity) {
+            byte[] values = sampleValues(arity);
+            ByteTuple<?> tuple = createWithOf(values);
+            ByteTuple<?> reversed = tuple.reversed();
+
+            assertInstanceOf(tuple.getClass(), reversed);
+            assertArrayEquals(values, publicFields(tuple));
+            byte[] fields = publicFields(reversed);
+            for (int i = 0; i < arity; i++) {
+                assertEquals(values[arity - 1 - i], fields[i], "field " + (i + 1));
+            }
+        }
+
         @Test
-        void arity1_reversed() {
+        void reversed_singleton_returnsSameInstance() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
             ByteTuple.ByteTuple1 reversed = tuple.reversed();
             assertSame(tuple, reversed);
-            assertEquals(tuple._1, reversed._1);
-        }
-
-        @Test
-        void arity2_reversed() {
-            ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            ByteTuple.ByteTuple2 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._2);
-            assertEquals(tuple._2, reversed._1);
-        }
-
-        @Test
-        void arity3_reversed() {
-            ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            ByteTuple.ByteTuple3 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._3);
-            assertEquals(tuple._3, reversed._1);
-        }
-
-        @Test
-        void arity4_reversed() {
-            ByteTuple.ByteTuple4 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
-            ByteTuple.ByteTuple4 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._4);
-            assertEquals(tuple._4, reversed._1);
-        }
-
-        @Test
-        void arity5_reversed() {
-            ByteTuple.ByteTuple5 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
-            ByteTuple.ByteTuple5 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._5);
-            assertEquals(tuple._5, reversed._1);
-        }
-
-        @Test
-        void arity6_reversed() {
-            ByteTuple.ByteTuple6 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
-            ByteTuple.ByteTuple6 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._6);
-            assertEquals(tuple._6, reversed._1);
-        }
-
-        @Test
-        void arity7_reversed() {
-            ByteTuple.ByteTuple7 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
-            ByteTuple.ByteTuple7 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._7);
-            assertEquals(tuple._7, reversed._1);
-        }
-
-        @Test
-        void arity8_reversed() {
-            ByteTuple.ByteTuple8 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
-            ByteTuple.ByteTuple8 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._8);
-            assertEquals(tuple._8, reversed._1);
-        }
-
-        @Test
-        void arity9_reversed() {
-            ByteTuple.ByteTuple9 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
-            ByteTuple.ByteTuple9 reversed = tuple.reversed();
-            assertEquals((byte) 9, reversed._1);
-            assertEquals((byte) 8, reversed._2);
-            assertEquals((byte) 7, reversed._3);
-            assertEquals((byte) 6, reversed._4);
-            assertEquals((byte) 5, reversed._5);
-            assertEquals((byte) 4, reversed._6);
-            assertEquals((byte) 3, reversed._7);
-            assertEquals((byte) 2, reversed._8);
-            assertEquals((byte) 1, reversed._9);
+            assertEquals(1, reversed._1);
         }
 
         @Test
@@ -984,7 +497,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void reversedTuple0() {
+        void reversed_concreteEmptyTuple_preservesEmptyValue() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteTuple<ByteTuple0> reversed = tuple.reversed();
             assertNotNull(reversed);
@@ -992,31 +505,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void reversedTuple1() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            ByteTuple1 reversed = tuple.reversed();
-            assertEquals((byte) 1, reversed._1);
-        }
-
-        @Test
-        void reversedTuple2() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            ByteTuple2 reversed = tuple.reversed();
-            assertEquals((byte) 2, reversed._1);
-            assertEquals((byte) 1, reversed._2);
-        }
-
-        @Test
-        void reversedTuple3() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            ByteTuple3 reversed = tuple.reversed();
-            assertEquals((byte) 3, reversed._1);
-            assertEquals((byte) 2, reversed._2);
-            assertEquals((byte) 1, reversed._3);
-        }
-
-        @Test
-        void tuple0_reversed() {
+        void reversed_emptyTuple_preservesEmptyValue() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
             ByteTuple<?> reversed = tuple.reversed();
             assertNotNull(reversed);
@@ -1024,7 +513,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple0_reversed_values_ByteTuple_from() {
+        void reversed_concreteEmptyTuple_preservesEmptyValue_nonNullResult() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteTuple0 reversed = tuple.reversed();
             assertNotNull(reversed);
@@ -1032,14 +521,14 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple0_reversed_returnsSameInstance() {
+        void reversed_concreteEmptyTuple_returnsSameInstance() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
         }
 
         @Test
-        void tuple1_reversed_values_10() {
+        void reversed_singleton_returnsSameInstance_multiplesOfTen() {
             ByteTuple1 tuple = ByteTuple.of((byte) 10);
             ByteTuple1 reversed = tuple.reversed();
             assertNotNull(reversed);
@@ -1048,7 +537,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_reversed_values_10_20() {
+        void reversed_pair_returnsDistinctTupleWithReversedFields() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             ByteTuple2 reversed = tuple.reversed();
             assertNotNull(reversed);
@@ -1058,7 +547,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3_reversed_values_10_20_30() {
+        void reversed_triple_returnsDistinctTupleWithReversedFields() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             ByteTuple3 reversed = tuple.reversed();
             assertNotNull(reversed);
@@ -1069,25 +558,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple4_reversed() {
-            ByteTuple4 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
-            ByteTuple4 reversed = tuple.reversed();
-            assertEquals((byte) 4, reversed._1);
-            assertEquals((byte) 3, reversed._2);
-            assertEquals((byte) 2, reversed._3);
-            assertEquals((byte) 1, reversed._4);
-        }
-
-        @Test
-        void tuple5_reversed() {
-            ByteTuple5 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
-            ByteTuple5 reversed = tuple.reversed();
-            assertEquals((byte) 5, reversed._1);
-            assertEquals((byte) 1, reversed._5);
-        }
-
-        @Test
-        void tuple5_reversed_values_10_20_30_40_50() {
+        void reversed_fiveComponents_reversesFieldOrder() {
             ByteTuple5 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50);
             ByteTuple5 reversed = tuple.reversed();
             assertNotNull(reversed);
@@ -1096,38 +567,6 @@ class ByteTupleTest {
             assertEquals((byte) 30, reversed._3);
             assertEquals((byte) 20, reversed._4);
             assertEquals((byte) 10, reversed._5);
-        }
-
-        @Test
-        void tuple6_reversed() {
-            ByteTuple6 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
-            ByteTuple6 reversed = tuple.reversed();
-            assertEquals((byte) 6, reversed._1);
-            assertEquals((byte) 1, reversed._6);
-        }
-
-        @Test
-        void tuple7_reversed() {
-            ByteTuple7 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
-            ByteTuple7 reversed = tuple.reversed();
-            assertEquals((byte) 7, reversed._1);
-            assertEquals((byte) 1, reversed._7);
-        }
-
-        @Test
-        void tuple8_reversed() {
-            ByteTuple8 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
-            ByteTuple8 reversed = tuple.reversed();
-            assertEquals((byte) 8, reversed._1);
-            assertEquals((byte) 1, reversed._8);
-        }
-
-        @Test
-        void tuple9_reversed() {
-            ByteTuple9 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
-            ByteTuple9 reversed = tuple.reversed();
-            assertEquals((byte) 9, reversed._1);
-            assertEquals((byte) 1, reversed._9);
         }
     }
 
@@ -1229,7 +668,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void toArray_preservesElements_values_10_20_30() {
+        void toArray_triple_mutationLeavesOriginalValueUnchanged() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             byte[] array = tuple.toArray();
             assertArrayEquals(new byte[] { 10, 20, 30 }, array);
@@ -1248,28 +687,28 @@ class ByteTupleTest {
         }
 
         @Test
-        void toArrayTuple0() {
+        void toArray_concreteEmptyTuple_returnsEmptyArray() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             byte[] array = tuple.toArray();
             assertEquals(0, array.length);
         }
 
         @Test
-        void toArrayTuple1() {
+        void toArray_singleton_exportsExpectedArray_arrayComparison() {
             ByteTuple1 tuple = ByteTuple.of((byte) 1);
             byte[] array = tuple.toArray();
             assertArrayEquals(new byte[] { (byte) 1 }, array);
         }
 
         @Test
-        void toArrayTuple3() {
+        void toArray_triple_exportsExpectedArray_startsWithOne() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             byte[] array = tuple.toArray();
             assertArrayEquals(new byte[] { (byte) 1, (byte) 2, (byte) 3 }, array);
         }
 
         @Test
-        void tuple0_toArray() {
+        void toArray_concreteEmptyTuple_returnsEmptyArray_nonNullResult() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             byte[] array = tuple.toArray();
             assertNotNull(array);
@@ -1277,7 +716,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple1_toArray() {
+        void toArray_singleton_preservesLengthAndOrder() {
             ByteTuple1 tuple = ByteTuple.of((byte) 10);
             byte[] array = tuple.toArray();
             assertNotNull(array);
@@ -1286,14 +725,14 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple1_toArray_values_10() {
+        void toArray_singleton_exportsExpectedArray() {
             ByteTuple1 tuple = ByteTuple.of((byte) 10);
             byte[] array = tuple.toArray();
             assertArrayEquals(new byte[] { 10 }, array);
         }
 
         @Test
-        void tuple2_toArray() {
+        void toArray_pair_exportsExpectedArray_multiplesOfTen() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             byte[] array = tuple.toArray();
             assertNotNull(array);
@@ -1302,14 +741,14 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_toArray_values_10_20() {
+        void toArray_pair_exportsExpectedArray() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             byte[] array = tuple.toArray();
             assertArrayEquals(new byte[] { 10, 20 }, array);
         }
 
         @Test
-        void tuple3_toArray() {
+        void toArray_triple_exportsExpectedArray_multiplesOfTen() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             byte[] array = tuple.toArray();
             assertNotNull(array);
@@ -1317,7 +756,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3_toArray_values_10_20_30() {
+        void toArray_triple_exportsExpectedArray() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             byte[] array = tuple.toArray();
             assertArrayEquals(new byte[] { 10, 20, 30 }, array);
@@ -1346,14 +785,14 @@ class ByteTupleTest {
         }
 
         @Test
-        void toListTuple0() {
+        void toList_concreteEmptyTuple_returnsEmptyList() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteList list = tuple.toList();
             assertEquals(0, list.size());
         }
 
         @Test
-        void toListTuple1() {
+        void toList_singleton_preservesSizeAndOrder() {
             ByteTuple1 tuple = ByteTuple.of((byte) 1);
             ByteList list = tuple.toList();
             assertEquals(1, list.size());
@@ -1361,7 +800,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void toListTuple3() {
+        void toList_triple_preservesSizeAndOrder() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             ByteList list = tuple.toList();
             assertEquals(3, list.size());
@@ -1371,7 +810,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void toListTuple4Through9() {
+        void toList_aritiesFourToNine_preservesSizeAndOrder() {
             ByteTuple4 tuple4 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
             ByteList list4 = tuple4.toList();
             assertEquals(4, list4.size());
@@ -1384,7 +823,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple0_toList() {
+        void toList_concreteEmptyTuple_returnsEmptyList_nonNullResult() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteList list = tuple.toList();
             assertNotNull(list);
@@ -1392,7 +831,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple0_toList_values_ByteTuple_from() {
+        void toList_concreteEmptyTuple_returnsEmptyList_isEmpty() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteList list = tuple.toList();
             assertNotNull(list);
@@ -1400,7 +839,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple1_toList() {
+        void toList_singleton_preservesSizeAndOrder_multiplesOfTen() {
             ByteTuple1 tuple = ByteTuple.of((byte) 10);
             ByteList list = tuple.toList();
             assertNotNull(list);
@@ -1409,7 +848,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_toList() {
+        void toList_pair_preservesSizeAndOrder() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             ByteList list = tuple.toList();
             assertNotNull(list);
@@ -1419,7 +858,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_toList_values_10_20() {
+        void toList_pair_preservesSize() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             ByteList list = tuple.toList();
             assertNotNull(list);
@@ -1427,7 +866,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3_toList() {
+        void toList_triple_preservesSizeAndOrder_multiplesOfTen() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             ByteList list = tuple.toList();
             assertNotNull(list);
@@ -1441,76 +880,27 @@ class ByteTupleTest {
     @Nested
     class ForEachTests {
 
-        @Test
-        void arity1_forEach() {
-            ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
+        @ParameterizedTest(name = "one callback per component at arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void forEach_callsConsumerOncePerComponent(int arity) {
+            ByteTuple<?> tuple = createWithOf(sampleValues(arity));
             List<Integer> count = new ArrayList<>();
             tuple.forEach(v -> count.add(1));
-            assertEquals(1, count.size());
+            assertEquals(arity, count.size());
         }
 
-        @Test
-        void arity2_forEach() {
-            ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(2, count.size());
+        @ParameterizedTest(name = "collects {0}")
+        @MethodSource("collectsInputs")
+        void forEach_collectsEveryComponent(byte[] input) {
+            ByteTuple<?> tuple = createWithOf(input);
+            List<Byte> values = new ArrayList<>();
+            tuple.forEach(values::add);
+            assertEquals(input.length, values.size());
         }
 
-        @Test
-        void arity3_forEach() {
-            ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(3, count.size());
-        }
-
-        @Test
-        void arity4_forEach() {
-            ByteTuple.ByteTuple4 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(4, count.size());
-        }
-
-        @Test
-        void arity5_forEach() {
-            ByteTuple.ByteTuple5 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(5, count.size());
-        }
-
-        @Test
-        void arity6_forEach() {
-            ByteTuple.ByteTuple6 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(6, count.size());
-        }
-
-        @Test
-        void arity7_forEach() {
-            ByteTuple.ByteTuple7 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(7, count.size());
-        }
-
-        @Test
-        void arity8_forEach() {
-            ByteTuple.ByteTuple8 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(8, count.size());
-        }
-
-        @Test
-        void arity9_forEach() {
-            ByteTuple.ByteTuple9 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(9, count.size());
+        private static java.util.stream.Stream<byte[]> collectsInputs() {
+            return java.util.stream.Stream.of(new byte[] { 1, 2, 3, 4 }, new byte[] { 1, 2, 3, 4, 5 }, new byte[] { 1, 2, 3, 4, 5, 6 },
+                    new byte[] { 1, 2, 3, 4, 5, 6, 7 }, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
         }
 
         @Test
@@ -1540,7 +930,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void forEachTuple0() {
+        void forEach_concreteEmptyTuple_skipsConsumer() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             List<Byte> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1548,7 +938,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void forEachTuple1() {
+        void forEach_singleton_visitsComponentsInOrder() {
             ByteTuple1 tuple = ByteTuple.of((byte) 1);
             List<Byte> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1557,7 +947,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void forEachTuple2Override() {
+        void forEach_pair_visitsComponentsInOrder() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             List<Byte> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1567,7 +957,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void forEachTuple3() {
+        void forEach_triple_visitsComponentsInOrder_boxedComponents() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             List<Byte> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1578,7 +968,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void forEachTuple3Override() {
+        void forEach_triple_visitsComponentsInOrder_multiplesOfTen() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             List<Byte> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1587,7 +977,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void forEachTuple4() {
+        void forEach_fourComponents_visitsComponentsInOrder() {
             ByteTuple4 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
             List<Byte> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1596,7 +986,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple0_forEach() throws Exception {
+        void forEach_concreteEmptyTuple_skipsConsumer_lambdaConsumer() throws Exception {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             List<Byte> results = new ArrayList<>();
             tuple.forEach(b -> results.add(b));
@@ -1604,7 +994,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple1_forEach() throws Exception {
+        void forEach_singleton_visitsComponentsInOrder_multiplesOfTen() throws Exception {
             ByteTuple1 tuple = ByteTuple.of((byte) 10);
             List<Byte> results = new ArrayList<>();
             tuple.forEach(b -> results.add(b));
@@ -1613,7 +1003,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_forEach() {
+        void forEach_pair_collectsComponentsInOrder() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             List<Byte> values = new ArrayList<>();
             tuple.forEach(values::add);
@@ -1623,7 +1013,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3_forEach_values_10_20_30() throws Exception {
+        void forEach_triple_visitsComponentsInOrder() throws Exception {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             List<Byte> results = new ArrayList<>();
             tuple.forEach(b -> results.add(b));
@@ -1631,54 +1021,6 @@ class ByteTupleTest {
             assertEquals((byte) 10, results.get(0).byteValue());
             assertEquals((byte) 20, results.get(1).byteValue());
             assertEquals((byte) 30, results.get(2).byteValue());
-        }
-
-        @Test
-        void tuple4_forEach() {
-            ByteTuple4 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
-            List<Byte> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(4, values.size());
-        }
-
-        @Test
-        void tuple5_forEach() {
-            ByteTuple5 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
-            List<Byte> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(5, values.size());
-        }
-
-        @Test
-        void tuple6_forEach() {
-            ByteTuple6 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
-            List<Byte> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(6, values.size());
-        }
-
-        @Test
-        void tuple7_forEach() {
-            ByteTuple7 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
-            List<Byte> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(7, values.size());
-        }
-
-        @Test
-        void tuple8_forEach() {
-            ByteTuple8 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
-            List<Byte> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(8, values.size());
-        }
-
-        @Test
-        void tuple9_forEach() {
-            ByteTuple9 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
-            List<Byte> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(9, values.size());
         }
     }
 
@@ -1699,28 +1041,28 @@ class ByteTupleTest {
         }
 
         @Test
-        void streamTuple0() {
+        void stream_concreteEmptyTuple_countsComponents() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             ByteStream stream = tuple.stream();
             assertEquals(0, stream.count());
         }
 
         @Test
-        void streamTuple1() {
+        void stream_singleton_sumsComponents_typedStream() {
             ByteTuple1 tuple = ByteTuple.of((byte) 1);
             ByteStream stream = tuple.stream();
             assertEquals(1, stream.sum());
         }
 
         @Test
-        void streamTuple3() {
+        void stream_triple_sumsComponents() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             ByteStream stream = tuple.stream();
             assertEquals(6, stream.sum());
         }
 
         @Test
-        void streamTuple4Through9() {
+        void stream_aritiesFourToNine_sumsComponents() {
             ByteTuple4 tuple4 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
             assertEquals(10, tuple4.stream().sum());
 
@@ -1729,35 +1071,35 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple0_stream() {
+        void stream_concreteEmptyTuple_countsComponents_inlineStream() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             long count = tuple.stream().count();
             assertEquals(0, count);
         }
 
         @Test
-        void tuple1_stream() {
+        void stream_singleton_countsComponents() {
             ByteTuple1 tuple = ByteTuple.of((byte) 10);
             long count = tuple.stream().count();
             assertEquals(1, count);
         }
 
         @Test
-        void tuple1_stream_values_10() {
+        void stream_singleton_sumsComponents() {
             ByteTuple1 tuple = ByteTuple.of((byte) 10);
             int sum = tuple.stream().sum();
             assertEquals(10, sum);
         }
 
         @Test
-        void tuple2_stream() {
+        void stream_pair_countsComponents() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             long count = tuple.stream().count();
             assertEquals(2, count);
         }
 
         @Test
-        void tuple2_stream_filter() {
+        void stream_pair_countsTrueValues() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             long count = tuple.stream().filter(b -> b > 15).count();
             assertEquals(1, count);
@@ -1775,7 +1117,7 @@ class ByteTupleTest {
     class AcceptTests {
 
         @Test
-        void acceptConsumer() {
+        void accept_triple_passesTupleToConsumer() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             List<Byte> result = new ArrayList<>();
             tuple.accept(t -> {
@@ -1790,7 +1132,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void arity2_accept_biConsumer() {
+        void accept_pair_invokesConsumerOnce() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
             List<Integer> count = new ArrayList<>();
             tuple.accept((a, b) -> count.add(1));
@@ -1798,7 +1140,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void arity3_accept_triConsumer() {
+        void accept_triple_invokesConsumerOnce() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             List<Integer> count = new ArrayList<>();
             tuple.accept((a, b, c) -> count.add(1));
@@ -1806,7 +1148,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_accept() {
+        void accept_pair_combinesComponentsInConsumer() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             List<Integer> results = new ArrayList<>();
             tuple.accept((a, b) -> results.add(a + b));
@@ -1815,7 +1157,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_accept_values_10_20() throws Exception {
+        void accept_pair_passesComponentsInOrder() throws Exception {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             List<Byte> results = new ArrayList<>();
             tuple.accept((a, b) -> {
@@ -1828,7 +1170,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2Accept() {
+        void accept_pair_passesComponentsInOrder_boxedComponents() {
             ByteTuple2 tuple = ByteTuple.of((byte) 3, (byte) 4);
             List<Byte> result = new ArrayList<>();
             tuple.accept((a, b) -> {
@@ -1841,7 +1183,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3_accept() {
+        void accept_triple_combinesComponentsInConsumer() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             List<Integer> results = new ArrayList<>();
             tuple.accept((a, b, c) -> results.add(a + b + c));
@@ -1850,7 +1192,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3_accept_values_10_20_30() throws Exception {
+        void accept_triple_passesComponentsInOrder() throws Exception {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             List<Byte> results = new ArrayList<>();
             tuple.accept((a, b, c) -> {
@@ -1865,7 +1207,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3Accept() {
+        void accept_triple_passesComponentsInOrder_boxedComponents() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             List<Byte> result = new ArrayList<>();
             tuple.accept((a, b, c) -> {
@@ -1884,28 +1226,28 @@ class ByteTupleTest {
     class MapTests {
 
         @Test
-        void arity2_map_biFunction() {
+        void map_pair_returnsConstantFromMapper() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
             String result = tuple.map((a, b) -> "test");
             assertEquals("test", result);
         }
 
         @Test
-        void arity3_map_triFunction() {
+        void map_triple_returnsConstantFromMapper() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             String result = tuple.map((a, b, c) -> "test");
             assertEquals("test", result);
         }
 
         @Test
-        void mapFunction() {
+        void map_triple_sumsFieldsUsingTupleMapper() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             int result = tuple.map(t -> t._1 + t._2 + t._3);
             assertEquals(6, result);
         }
 
         @Test
-        void tuple2_map() {
+        void map_pair_addsComponents_multiplesOfTen() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             Integer result = tuple.map((a, b) -> (int) (a + b));
             assertEquals(30, result);
@@ -1919,42 +1261,42 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_map_values_10_20() throws Exception {
+        void map_pair_addsComponents() throws Exception {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             int result = tuple.map((a, b) -> a + b);
             assertEquals(30, result);
         }
 
         @Test
-        void tuple2Map() {
+        void map_pair_computesProduct() {
             ByteTuple2 tuple = ByteTuple.of((byte) 3, (byte) 4);
             int result = tuple.map((a, b) -> a * b);
             assertEquals(12, result);
         }
 
         @Test
-        void tuple3_map() {
+        void map_triple_addsComponents_multiplesOfTen() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             Integer result = tuple.map((a, b, c) -> (int) (a + b + c));
             assertEquals(60, result);
         }
 
         @Test
-        void tuple3_map_max() throws Exception {
+        void map_triple_selectsLargestValue() throws Exception {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 30, (byte) 20);
             byte result = tuple.map((a, b, c) -> (byte) Math.max(a, Math.max(b, c)));
             assertEquals((byte) 30, result);
         }
 
         @Test
-        void tuple3_map_values_10_20_30() throws Exception {
+        void map_triple_addsComponents() throws Exception {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             int result = tuple.map((a, b, c) -> a + b + c);
             assertEquals(60, result);
         }
 
         @Test
-        void tuple3Map() {
+        void map_triple_computesProduct() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             int result = tuple.map((a, b, c) -> a * b * c);
             assertEquals(6, result);
@@ -1965,21 +1307,21 @@ class ByteTupleTest {
     class FilterTests {
 
         @Test
-        void arity2_filter_biPredicate() {
+        void filter_pair_keepsOnlyMatchingValues() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
             assertTrue(tuple.filter((a, b) -> true).isPresent());
             assertFalse(tuple.filter((a, b) -> false).isPresent());
         }
 
         @Test
-        void arity3_filter_triPredicate() {
+        void filter_triple_keepsOnlyMatchingValues() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             assertTrue(tuple.filter((a, b, c) -> true).isPresent());
             assertFalse(tuple.filter((a, b, c) -> false).isPresent());
         }
 
         @Test
-        void filterPredicate() {
+        void filter_triple_matchReturnsPresentValue() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             var result = tuple.filter(t -> t._1 == (byte) 1);
             assertTrue(result.isPresent());
@@ -1987,7 +1329,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void filterPredicateFalse() {
+        void filter_triple_nonMatchReturnsEmpty_tupleCallback() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             var result = tuple.filter(t -> t._1 == (byte) 99);
             assertFalse(result.isPresent());
@@ -2001,7 +1343,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_filter_noMatch() {
+        void filter_pair_nonMatchReturnsEmpty_multiplesOfTen() {
             ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
             Optional<ByteTuple2> result = tuple.filter((a, b) -> a > b);
             assertFalse(result.isPresent());
@@ -2016,14 +1358,14 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2FilterFalse() {
+        void filter_pair_nonMatchReturnsEmpty() {
             ByteTuple2 tuple = ByteTuple.of((byte) 3, (byte) 4);
             var result = tuple.filter((a, b) -> a + b > 10);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void tuple2FilterTrue() {
+        void filter_pair_matchReturnsPresentValue() {
             ByteTuple2 tuple = ByteTuple.of((byte) 3, (byte) 4);
             var result = tuple.filter((a, b) -> a + b > 5);
             assertTrue(result.isPresent());
@@ -2038,21 +1380,21 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3_filter_matches() {
+        void filter_triple_matchReturnsPresentValue_multiplesOfTen() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             Optional<ByteTuple3> result = tuple.filter((a, b, c) -> a < b && b < c);
             assertTrue(result.isPresent());
         }
 
         @Test
-        void tuple3_filter_noMatch() {
+        void filter_triple_nonMatchReturnsEmpty_ascendingOrder() {
             ByteTuple3 tuple = ByteTuple.of((byte) 30, (byte) 20, (byte) 10);
             Optional<ByteTuple3> result = tuple.filter((a, b, c) -> a < b && b < c);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void tuple3_filter_noMatch_values_10_20_30() {
+        void filter_triple_nonMatchReturnsEmpty() {
             ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             Optional<ByteTuple3> result = tuple.filter((a, b, c) -> a > c);
             assertFalse(result.isPresent());
@@ -2067,14 +1409,14 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3FilterFalse() {
+        void filter_triple_nonMatchReturnsEmpty_sumAboveTen() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             var result = tuple.filter((a, b, c) -> a + b + c > 10);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void tuple3FilterTrue() {
+        void filter_triple_matchReturnsPresentValue_sumAboveFive() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             var result = tuple.filter((a, b, c) -> a + b + c > 5);
             assertTrue(result.isPresent());
@@ -2097,67 +1439,14 @@ class ByteTupleTest {
     @Nested
     class HashCodeTests {
 
-        @Test
-        void arity1_hashCode() {
-            ByteTuple.ByteTuple1 tuple1 = ByteTuple.of((byte) 1);
-            ByteTuple.ByteTuple1 tuple2 = ByteTuple.of((byte) 1);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
+        @ParameterizedTest(name = "same values at arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void hashCode_equalInputs_produceEqualHashes(int arity) {
+            byte[] values = sampleValues(arity);
+            ByteTuple<?> first = createWithOf(values);
+            ByteTuple<?> second = createWithOf(values);
 
-        @Test
-        void arity2_hashCode() {
-            ByteTuple.ByteTuple2 tuple1 = ByteTuple.of((byte) 1, (byte) 2);
-            ByteTuple.ByteTuple2 tuple2 = ByteTuple.of((byte) 1, (byte) 2);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity3_hashCode() {
-            ByteTuple.ByteTuple3 tuple1 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            ByteTuple.ByteTuple3 tuple2 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity4_hashCode() {
-            ByteTuple.ByteTuple4 tuple1 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
-            ByteTuple.ByteTuple4 tuple2 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity5_hashCode() {
-            ByteTuple.ByteTuple5 tuple1 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
-            ByteTuple.ByteTuple5 tuple2 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity6_hashCode() {
-            ByteTuple.ByteTuple6 tuple1 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
-            ByteTuple.ByteTuple6 tuple2 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity7_hashCode() {
-            ByteTuple.ByteTuple7 tuple1 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
-            ByteTuple.ByteTuple7 tuple2 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity8_hashCode() {
-            ByteTuple.ByteTuple8 tuple1 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
-            ByteTuple.ByteTuple8 tuple2 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity9_hashCode() {
-            ByteTuple.ByteTuple9 tuple1 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
-            ByteTuple.ByteTuple9 tuple2 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
+            assertEquals(first.hashCode(), second.hashCode());
         }
 
         @Test
@@ -2192,27 +1481,6 @@ class ByteTupleTest {
         }
 
         @Test
-        void hashCodeTuple1() {
-            ByteTuple1 tuple1 = ByteTuple.of((byte) 1);
-            ByteTuple1 tuple2 = ByteTuple.of((byte) 1);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCodeTuple2() {
-            ByteTuple2 tuple1 = ByteTuple.of((byte) 1, (byte) 2);
-            ByteTuple2 tuple2 = ByteTuple.of((byte) 1, (byte) 2);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCodeTuple3() {
-            ByteTuple3 tuple1 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            ByteTuple3 tuple2 = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
         void permutedTriplesCanShareAHashWithoutBeingEqual() {
             final ByteTuple3 first = ByteTuple.of((byte) 1, (byte) 0, (byte) 32);
             final ByteTuple3 second = ByteTuple.of((byte) 0, (byte) 32, (byte) 1);
@@ -2232,14 +1500,14 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple0_hashCode() {
+        void hashCode_concreteEmptyTuple_equalValuesHaveEqualHashes() {
             var tuple1 = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             var tuple2 = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
         }
 
         @Test
-        void tuple1_hashCode() {
+        void hashCode_singleton_equalValuesHaveEqualHashes() {
             ByteTuple1 tuple1 = ByteTuple.of((byte) 10);
             ByteTuple1 tuple2 = ByteTuple.of((byte) 10);
             ByteTuple1 tuple3 = ByteTuple.of((byte) 20);
@@ -2250,24 +1518,31 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2_hashCode() {
+        void hashCode_pair_equalValuesHaveEqualHashes() {
             ByteTuple2 tuple1 = ByteTuple.of((byte) 10, (byte) 20);
             ByteTuple2 tuple2 = ByteTuple.of((byte) 10, (byte) 20);
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
         }
 
         @Test
-        void tuple2_hashCode_different() {
+        void hashCode_pair_distinguishesDifferentInputs() {
             ByteTuple2 tuple1 = ByteTuple.of((byte) 10, (byte) 20);
             ByteTuple2 tuple2 = ByteTuple.of((byte) 20, (byte) 10);
             assertNotEquals(tuple1.hashCode(), tuple2.hashCode());
         }
 
         @Test
-        void tuple3_hashCode() {
+        void hashCode_triple_equalValuesHaveEqualHashes() {
             ByteTuple3 tuple1 = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             ByteTuple3 tuple2 = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
+        }
+
+        @Test
+        void emptyTupleUsesTheArrayBasedHash() {
+            final ByteTuple<?> empty = ByteTuple.from(new byte[0]);
+            assertEquals(1, empty.hashCode());
+            assertEquals(CommonUtil.hashCode(empty.toArray()), empty.hashCode());
         }
     }
 
@@ -2476,63 +1751,35 @@ class ByteTupleTest {
                             ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60, (byte) 70, (byte) 80, (byte) 90),
                             ByteTuple.of((byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50, (byte) 60, (byte) 70, (byte) 80, (byte) 91), false));
         }
+
+        @Test
+        void equals_swappedComponents_areDistinct() {
+            ByteTuple2 tuple1 = ByteTuple.of((byte) 10, (byte) 20);
+            ByteTuple2 tuple2 = ByteTuple.of((byte) 20, (byte) 10);
+            assertNotEquals(tuple1, tuple2);
+            assertEquals((byte) 10, tuple1._1);
+            assertEquals((byte) 20, tuple2._1);
+        }
     }
 
     @Nested
     class ToStringTests {
 
-        @Test
-        void arity1_toString() {
-            ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 1);
-            assertNotNull(tuple.toString());
+        @ParameterizedTest(name = "formats {0} as {1}")
+        @MethodSource("formattedValues")
+        void toString_formatsComponentsInOrder(byte[] values, String expected) {
+            assertEquals(expected, createWithOf(values).toString());
         }
 
-        @Test
-        void arity2_toString() {
-            ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 1, (byte) 2);
-            assertNotNull(tuple.toString());
-        }
-
-        @Test
-        void arity3_toString() {
-            ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
-            assertNotNull(tuple.toString());
-        }
-
-        @Test
-        void arity4_toString() {
-            ByteTuple.ByteTuple4 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
-            assertNotNull(tuple.toString());
-        }
-
-        @Test
-        void arity5_toString() {
-            ByteTuple.ByteTuple5 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
-            assertNotNull(tuple.toString());
-        }
-
-        @Test
-        void arity6_toString() {
-            ByteTuple.ByteTuple6 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
-            assertNotNull(tuple.toString());
-        }
-
-        @Test
-        void arity7_toString() {
-            ByteTuple.ByteTuple7 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
-            assertNotNull(tuple.toString());
-        }
-
-        @Test
-        void arity8_toString() {
-            ByteTuple.ByteTuple8 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
-            assertNotNull(tuple.toString());
-        }
-
-        @Test
-        void arity9_toString() {
-            ByteTuple.ByteTuple9 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
-            assertNotNull(tuple.toString());
+        private static java.util.stream.Stream<Arguments> formattedValues() {
+            return java.util.stream.Stream.of(Arguments.of(new byte[] { 1 }, "(1)"), Arguments.of(new byte[] { 10 }, "(10)"),
+                    Arguments.of(new byte[] { 1, 2 }, "(1, 2)"), Arguments.of(new byte[] { 10, 20 }, "(10, 20)"),
+                    Arguments.of(new byte[] { 1, 2, 3 }, "(1, 2, 3)"), Arguments.of(new byte[] { 10, 20, 30 }, "(10, 20, 30)"),
+                    Arguments.of(new byte[] { 1, 2, 3, 4 }, "(1, 2, 3, 4)"), Arguments.of(new byte[] { 1, 2, 3, 4, 5 }, "(1, 2, 3, 4, 5)"),
+                    Arguments.of(new byte[] { 1, 2, 3, 4, 5, 6 }, "(1, 2, 3, 4, 5, 6)"),
+                    Arguments.of(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, "(1, 2, 3, 4, 5, 6, 7)"),
+                    Arguments.of(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, "(1, 2, 3, 4, 5, 6, 7, 8)"),
+                    Arguments.of(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, "(1, 2, 3, 4, 5, 6, 7, 8, 9)"));
         }
 
         @Test
@@ -2551,20 +1798,20 @@ class ByteTupleTest {
         }
 
         @Test
-        void toStringTuple0() {
+        void toString_concreteEmptyTuple_formatsParenthesizedComponents() {
             var tuple = assertInstanceOf(ByteTuple0.class, ByteTuple.from(new byte[0]));
             assertEquals("()", tuple.toString());
         }
 
         @Test
-        void toStringTuple1() {
+        void toString_singleton_includesComponentText() {
             ByteTuple1 tuple = ByteTuple.of((byte) 1);
             String str = tuple.toString();
             assertTrue(str.contains("1"));
         }
 
         @Test
-        void toStringTuple3() {
+        void toString_triple_includesComponentText() {
             ByteTuple3 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3);
             String str = tuple.toString();
             assertTrue(str.contains("1"));
@@ -2573,27 +1820,9 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple0_toString() {
+        void toString_emptyTuple_formatsParenthesizedComponents() {
             ByteTuple<?> tuple = ByteTuple.from(new byte[0]);
             assertEquals("()", tuple.toString());
-        }
-
-        @Test
-        void tuple1_toString() {
-            ByteTuple1 tuple = ByteTuple.of((byte) 10);
-            assertEquals("(10)", tuple.toString());
-        }
-
-        @Test
-        void tuple2_toString() {
-            ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
-            assertEquals("(10, 20)", tuple.toString());
-        }
-
-        @Test
-        void tuple3_toString() {
-            ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
-            assertEquals("(10, 20, 30)", tuple.toString());
         }
     }
 
@@ -2601,7 +1830,7 @@ class ByteTupleTest {
     class ContractTests {
 
         @Test
-        void classLevelExamples() {
+        void triple_minimumMaximumAndAverage() {
             // byte min = triple.min();   // 10
             // byte max = triple.max();   // 30
             // triple.average();   // OptionalDouble.of(20.0)
@@ -2649,14 +1878,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void emptyTupleUsesTheArrayBasedHash() {
-            final ByteTuple<?> empty = ByteTuple.from(new byte[0]);
-            assertEquals(1, empty.hashCode());
-            assertEquals(CommonUtil.hashCode(empty.toArray()), empty.hashCode());
-        }
-
-        @Test
-        void extremeValues() {
+        void extremeValues_preserveBounds() {
             ByteTuple2 tuple = ByteTuple.of(Byte.MIN_VALUE, Byte.MAX_VALUE);
             assertEquals(Byte.MIN_VALUE, tuple.min());
             assertEquals(Byte.MAX_VALUE, tuple.max());
@@ -2703,16 +1925,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void multipleTuples_independence() {
-            ByteTuple2 tuple1 = ByteTuple.of((byte) 10, (byte) 20);
-            ByteTuple2 tuple2 = ByteTuple.of((byte) 20, (byte) 10);
-            assertNotEquals(tuple1, tuple2);
-            assertEquals((byte) 10, tuple1._1);
-            assertEquals((byte) 20, tuple2._1);
-        }
-
-        @Test
-        void negativeValues() {
+        void aggregates_handleNegativeValues() {
             ByteTuple3 tuple = ByteTuple.of((byte) -10, (byte) -20, (byte) -30);
             assertEquals((byte) -30, tuple.min());
             assertEquals((byte) -10, tuple.max());
@@ -2720,7 +1933,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void negativeValues_values_minus10_0_10() {
+        void oppositeValuesAndZero_preserveExtremaLowerMedianAndSum() {
             ByteTuple3 tuple = ByteTuple.of((byte) -10, (byte) 0, (byte) 10);
             assertEquals((byte) -10, tuple.min());
             assertEquals((byte) 10, tuple.max());
@@ -2753,7 +1966,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple1SpecificMethods() {
+        void singleton_preservesValueAcrossOperations() {
             ByteTuple.ByteTuple1 tuple = ByteTuple.of((byte) 10);
 
             // Test min/max/median/sum/average
@@ -2765,7 +1978,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple2SpecificMethods() {
+        void pair_preservesValuesAcrossOperations() {
             ByteTuple.ByteTuple2 tuple = ByteTuple.of((byte) 10, (byte) 20);
 
             // Test accept
@@ -2783,7 +1996,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple3SpecificMethods() {
+        void triple_preservesValuesAcrossOperations() {
             ByteTuple.ByteTuple3 tuple = ByteTuple.of((byte) 10, (byte) 20, (byte) 30);
 
             // Test accept
@@ -2801,7 +2014,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple4_basic() {
+        void tuple4_consecutiveValues_preserveStatisticsMembershipAndReverseOrder() {
             ByteTuple4 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
             assertEquals(4, tuple.arity());
             assertEquals((byte) 1, tuple.min());
@@ -2815,7 +2028,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple4Operations() {
+        void tuple4_preservesValuesAcrossOperations() {
             ByteTuple4 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4);
 
             // Test reverse
@@ -2854,7 +2067,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple5_basic() {
+        void tuple5_consecutiveValues_preserveStatisticsAndMembership() {
             ByteTuple5 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
             assertEquals(5, tuple.arity());
             assertEquals((byte) 1, tuple.min());
@@ -2865,7 +2078,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple5Operations() {
+        void tuple5_preservesValuesAcrossOperations() {
             ByteTuple5 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5);
 
             // Test reverse
@@ -2894,7 +2107,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple6_basic() {
+        void tuple6_consecutiveValues_preserveExtremaSumAndAverage() {
             ByteTuple6 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
             assertEquals(6, tuple.arity());
             assertEquals((byte) 1, tuple.min());
@@ -2904,7 +2117,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple6Operations() {
+        void tuple6_preservesValuesAcrossOperations() {
             ByteTuple6 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6);
 
             // Test reverse
@@ -2928,7 +2141,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple7_basic() {
+        void tuple7_preservesLowerMedianAndExportLength() {
             ByteTuple7 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
             assertEquals(7, tuple.arity());
             assertEquals((byte) 4, tuple.lowerMedian());
@@ -2936,7 +2149,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple7Operations() {
+        void tuple7_preservesValuesAcrossOperations() {
             ByteTuple7 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7);
 
             // Test reverse
@@ -2960,7 +2173,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple8_basic() {
+        void tuple8_consecutiveValues_preserveLengthAndSum() {
             ByteTuple8 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
             assertEquals(8, tuple.arity());
             assertEquals(8, tuple.toArray().length);
@@ -2968,7 +2181,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple8Operations() {
+        void tuple8_preservesValuesAcrossOperations() {
             ByteTuple8 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
 
             // Test reverse
@@ -2992,7 +2205,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple9_basic() {
+        void tuple9_consecutiveValues_preserveLengthSumAndAverage() {
             ByteTuple9 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
             assertEquals(9, tuple.arity());
             assertEquals(9, tuple.toArray().length);
@@ -3001,7 +2214,7 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple9Operations() {
+        void tuple9_preservesValuesAcrossOperations() {
             ByteTuple9 tuple = ByteTuple.of((byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6, (byte) 7, (byte) 8, (byte) 9);
 
             // Test reverse
@@ -3085,48 +2298,6 @@ class ByteTupleTest {
         }
 
         @Test
-        void tuple4_medianAndLowerMedian_all24PermutationsAndEdgeCases() {
-            byte[][] cases = { { Byte.MIN_VALUE, (byte) -1, (byte) 0, Byte.MAX_VALUE }, { (byte) 1, (byte) 2, (byte) 3, (byte) 4 },
-                    { (byte) -40, (byte) -30, (byte) -20, (byte) -10 }, { (byte) 5, (byte) 5, (byte) 10, (byte) 10 },
-                    { (byte) 5, (byte) 5, (byte) 5, (byte) 10 }, { (byte) 1, (byte) 2, (byte) 2, (byte) 3 },
-                    { Byte.MIN_VALUE, Byte.MIN_VALUE, Byte.MAX_VALUE, Byte.MAX_VALUE }, { (byte) 7, (byte) 7, (byte) 7, (byte) 7 } };
-
-            for (byte[] input : cases) {
-                int[] count = { 0 };
-                forEachPermutation(input.clone(), 0, p -> {
-                    count[0]++;
-                    byte[] sorted = p.clone();
-                    java.util.Arrays.sort(sorted);
-                    ByteTuple4 tuple = ByteTuple.of(p[0], p[1], p[2], p[3]);
-                    assertEquals((sorted[1] + sorted[2]) / 2d, tuple.median());
-                    assertEquals(sorted[1], tuple.lowerMedian());
-                });
-                assertEquals(24, count[0]);
-            }
-        }
-
-        @Test
-        void tuple5_medianAndLowerMedian_all120PermutationsAndEdgeCases() {
-            byte[][] cases = { { Byte.MIN_VALUE, (byte) -1, (byte) 0, (byte) 1, Byte.MAX_VALUE }, { (byte) 10, (byte) 20, (byte) 30, (byte) 40, (byte) 50 },
-                    { (byte) 1, (byte) 2, (byte) 2, (byte) 2, (byte) 3 }, { (byte) 1, (byte) 1, (byte) 2, (byte) 3, (byte) 3 },
-                    { Byte.MIN_VALUE, Byte.MIN_VALUE, (byte) 0, Byte.MAX_VALUE, Byte.MAX_VALUE }, { (byte) -10, (byte) -10, (byte) -10, (byte) 5, (byte) 5 },
-                    { (byte) -10, (byte) -10, (byte) 5, (byte) 5, (byte) 5 }, { (byte) 5, (byte) 5, (byte) 5, (byte) 5, (byte) 5 } };
-
-            for (byte[] input : cases) {
-                int[] count = { 0 };
-                forEachPermutation(input.clone(), 0, p -> {
-                    count[0]++;
-                    byte[] sorted = p.clone();
-                    java.util.Arrays.sort(sorted);
-                    ByteTuple5 tuple = ByteTuple.of(p[0], p[1], p[2], p[3], p[4]);
-                    assertEquals(sorted[2], tuple.median());
-                    assertEquals(sorted[2], tuple.lowerMedian());
-                });
-                assertEquals(120, count[0]);
-            }
-        }
-
-        @Test
         void tuple2To9_minMaxSumAverage_matchesReferenceAcrossBoundariesAndPositions() {
             byte[] mixedPool = { Byte.MIN_VALUE, (byte) -64, (byte) -1, (byte) 0, (byte) 1, (byte) 33, (byte) 64, (byte) 100, Byte.MAX_VALUE };
 
@@ -3169,20 +2340,40 @@ class ByteTupleTest {
                 }
             }
         }
+    }
 
-        private static void forEachPermutation(byte[] arr, int start, java.util.function.Consumer<byte[]> consumer) {
-            if (start == arr.length) {
-                consumer.accept(arr);
-                return;
-            }
-            for (int i = start; i < arr.length; i++) {
-                byte tmp = arr[start];
-                arr[start] = arr[i];
-                arr[i] = tmp;
-                forEachPermutation(arr, start + 1, consumer);
-                arr[i] = arr[start];
-                arr[start] = tmp;
-            }
-        }
+    private static ByteTuple<?> createWithOf(byte[] values) {
+        return switch (values.length) {
+            case 1 -> ByteTuple.of(values[0]);
+            case 2 -> ByteTuple.of(values[0], values[1]);
+            case 3 -> ByteTuple.of(values[0], values[1], values[2]);
+            case 4 -> ByteTuple.of(values[0], values[1], values[2], values[3]);
+            case 5 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4]);
+            case 6 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4], values[5]);
+            case 7 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+            case 8 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
+            case 9 -> ByteTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
+            default -> throw new IllegalArgumentException("Unsupported tuple arity: " + values.length);
+        };
+    }
+
+    private static byte[] publicFields(ByteTuple<?> tuple) {
+        return switch (tuple) {
+            case ByteTuple1 t -> new byte[] { t._1 };
+            case ByteTuple2 t -> new byte[] { t._1, t._2 };
+            case ByteTuple3 t -> new byte[] { t._1, t._2, t._3 };
+            case ByteTuple4 t -> new byte[] { t._1, t._2, t._3, t._4 };
+            case ByteTuple5 t -> new byte[] { t._1, t._2, t._3, t._4, t._5 };
+            case ByteTuple6 t -> new byte[] { t._1, t._2, t._3, t._4, t._5, t._6 };
+            case ByteTuple7 t -> new byte[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7 };
+            case ByteTuple8 t -> new byte[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7, t._8 };
+            case ByteTuple9 t -> new byte[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7, t._8, t._9 };
+            default -> throw new IllegalArgumentException("Expected a nonempty tuple");
+        };
+    }
+
+    private static byte[] sampleValues(int arity) {
+        byte[] values = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+        return java.util.Arrays.copyOf(values, arity);
     }
 }

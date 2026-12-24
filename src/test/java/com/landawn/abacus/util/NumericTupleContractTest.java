@@ -11,29 +11,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.NoSuchElementException;
 import java.util.Random;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class NumericTupleContractTest {
 
     @Nested
     class AggregateTests {
-
-        @Test
-        void intWideSumMatchesTheExactArrayTotalForAllArities() {
-            final int[] values = { Integer.MAX_VALUE, 1, -1, Integer.MIN_VALUE, 13, -7, 1000, 2, Integer.MAX_VALUE };
-            for (int arity = 0; arity <= values.length; arity++) {
-                final int[] prefix = Arrays.copyOf(values, arity);
-                final long total = Arrays.stream(prefix).asLongStream().sum();
-
-                assertEquals(total, IntTuple.from(prefix).sumToLong(), "arity " + arity);
-                assertEquals(total, ImmutableIntArray.copyOf(prefix).sumToLong());
-            }
-        }
 
         @Test
         void intAggregatesPreserveExactTotalsAndOverflowAcrossEveryArity() {
@@ -82,6 +73,18 @@ class NumericTupleContractTest {
 
     @Nested
     class SumTests {
+
+        @Test
+        void intWideSumMatchesTheExactArrayTotalForAllArities() {
+            final int[] values = { Integer.MAX_VALUE, 1, -1, Integer.MIN_VALUE, 13, -7, 1000, 2, Integer.MAX_VALUE };
+            for (int arity = 0; arity <= values.length; arity++) {
+                final int[] prefix = Arrays.copyOf(values, arity);
+                final long total = Arrays.stream(prefix).asLongStream().sum();
+
+                assertEquals(total, IntTuple.from(prefix).sumToLong(), "arity " + arity);
+                assertEquals(total, ImmutableIntArray.copyOf(prefix).sumToLong());
+            }
+        }
 
         @Test
         void compensatedDoubleSumCanStillDependOnElementOrder() {
@@ -418,10 +421,193 @@ class NumericTupleContractTest {
                 }
             }
         }
+
+        @Test
+        @SuppressWarnings("deprecation")
+        void longTupleAverageRecoversEveryCarryAfterRepeatedWraps() {
+            // Just below 2^63, adjacent doubles are 1024 apart. A one-unit change to
+            // the exact total moves the mean to one side of a rounding tie.
+            final long midpoint = Long.MAX_VALUE - 4095L + 512L;
+            for (final long center : new long[] { midpoint, -midpoint }) {
+                for (int count = 3; count <= 9; count++) {
+                    for (int carry = 0; carry < count; carry++) {
+                        final long[] values = new long[count];
+                        // Each decremented value has a remainder of 15 modulo 16.
+                        // Compensating in the last element preserves the exact mean.
+                        java.util.Arrays.fill(values, center);
+                        java.util.Arrays.fill(values, 0, carry, center - 1);
+                        for (int delta = -1; delta <= 1; delta++) {
+                            values[count - 1] = center + carry + delta;
+                            final BigDecimal offset = BigDecimal.valueOf(delta).divide(BigDecimal.valueOf(count), 64, RoundingMode.HALF_EVEN);
+                            final BigDecimal mean = BigDecimal.valueOf(center).add(offset);
+                            assertEquals(mean.doubleValue(), LongTuple.from(values).average().getAsDouble(), () -> java.util.Arrays.toString(values));
+                        }
+                    }
+                }
+            }
+        }
+
+        @Test
+        void longAveragesRecoverTheExactTotalAfterPrefixOverflow() {
+            for (int arity = 2; arity <= 9; arity++) {
+                // Compare against a decimal reference independent of the order of addition.
+                final long[][] longCases = { new long[arity], fillLongs(arity, Long.MAX_VALUE), fillLongs(arity, Long.MIN_VALUE), prefixOverflowPositive(arity),
+                        prefixOverflowNegative(arity) };
+                for (final long[] values : longCases) {
+                    final LongTuple<?> tuple = LongTuple.from(values);
+                    assertEquals(Double.doubleToLongBits(exactLongAverage(values)), Double.doubleToLongBits(tuple.average().getAsDouble()),
+                            Arrays.toString(values));
+                }
+            }
+        }
+
+        @Test
+        void longAveragesAndFloatAggregatesMatchReferenceBitsAtEveryNontrivialArity() {
+            final Random rng = new Random(0x99887766L);
+            for (int arity = 2; arity <= 9; arity++) {
+                for (int it = 0; it < 50; it++) {
+                    final long[] randLongs = new long[arity];
+                    final float[] randFloats = new float[arity];
+                    for (int i = 0; i < arity; i++) {
+                        randLongs[i] = (it % 2 == 0) ? (rng.nextBoolean() ? Long.MAX_VALUE - rng.nextInt(16) : Long.MIN_VALUE + rng.nextInt(16))
+                                : rng.nextLong();
+                        randFloats[i] = (it % 3 == 0) ? (i == 0 ? 1.0f : (i % 2 == 1 ? 1.0e38f : -1.0e38f)) : (rng.nextFloat() - 0.5f) * 1.0e20f;
+                    }
+                    final LongTuple<?> lt = LongTuple.from(randLongs);
+                    assertEquals(Double.doubleToLongBits(exactLongAverage(randLongs)), Double.doubleToLongBits(lt.average().getAsDouble()));
+
+                    final FloatTuple<?> ft = FloatTuple.from(randFloats);
+                    assertEquals(Float.floatToIntBits(N.sum(randFloats)), Float.floatToIntBits(ft.sum()));
+                    assertEquals(Double.doubleToLongBits(N.average(randFloats)), Double.doubleToLongBits(ft.average().getAsDouble()));
+                }
+            }
+        }
+
+        private static long[] fillLongs(final int arity, final long value) {
+            final long[] a = new long[arity];
+            Arrays.fill(a, value);
+            return a;
+        }
+
+        private static double exactLongAverage(final long[] values) {
+            BigDecimal sum = BigDecimal.ZERO;
+            for (final long value : values) {
+                sum = sum.add(BigDecimal.valueOf(value));
+            }
+
+            return sum.divide(BigDecimal.valueOf(values.length), java.math.MathContext.DECIMAL128).doubleValue();
+        }
+
+        private static long[] prefixOverflowPositive(final int arity) {
+            final long[] a = new long[arity];
+            a[0] = Long.MAX_VALUE;
+            a[1] = Long.MAX_VALUE;
+            if (arity > 2) {
+                a[2] = Long.MIN_VALUE;
+            }
+            return a;
+        }
+
+        private static long[] prefixOverflowNegative(final int arity) {
+            final long[] a = new long[arity];
+            a[0] = Long.MIN_VALUE;
+            a[1] = Long.MIN_VALUE;
+            if (arity > 2) {
+                a[2] = Long.MAX_VALUE;
+            }
+            return a;
+        }
     }
 
     @Nested
     class MedianTests {
+
+        @ParameterizedTest(name = "arity {0}")
+        @ValueSource(ints = { 4, 6, 8 })
+        void evenMediansCountEachOccurrenceOfThePrimitiveLimits(int size) {
+            final int[] ints = new int[size];
+            final long[] longs = new long[size];
+
+            // Cover every placement, including real minima equal to the extra value used by lower().
+            for (int mask = 0; mask < (1 << size); mask++) {
+                for (int i = 0; i < size; i++) {
+                    final boolean high = (mask & (1 << i)) != 0;
+                    ints[i] = high ? Integer.MAX_VALUE : Integer.MIN_VALUE;
+                    longs[i] = high ? Long.MAX_VALUE : Long.MIN_VALUE;
+                }
+
+                final int highs = Integer.bitCount(mask);
+                final int lowerInt = highs > size / 2 ? Integer.MAX_VALUE : Integer.MIN_VALUE;
+                final long lowerLong = highs > size / 2 ? Long.MAX_VALUE : Long.MIN_VALUE;
+                final IntTuple<?> intTuple = IntTuple.from(ints);
+                final LongTuple<?> longTuple = LongTuple.from(longs);
+                assertEquals(lowerInt, intTuple.lowerMedian());
+                assertEquals(lowerLong, longTuple.lowerMedian());
+                assertEquals(highs == size / 2 ? -0.5d : lowerInt, intTuple.median());
+                assertEquals(highs == size / 2 ? -0.5d : lowerLong, longTuple.median());
+            }
+        }
+
+        @Test
+        void intMediansPreserveTheMiddlePairAcrossAllGroupings() {
+            // Permute distinct values to exercise every possible grouping of minima and maxima.
+            checkPairings(new int[] { Integer.MIN_VALUE, -23, 17, Integer.MAX_VALUE }, 0);
+            checkPairings(new int[] { Integer.MIN_VALUE, -30, -23, 17, 30, Integer.MAX_VALUE }, 0);
+            checkPairings(new int[] { Integer.MIN_VALUE, -40, -30, -23, 17, 30, 40, Integer.MAX_VALUE }, 0);
+        }
+
+        @ParameterizedTest(name = "arity {0}")
+        @ValueSource(ints = { 4, 6, 8 })
+        void longMedianCandidatesRemainExactUntilTheFinalMean(int size) {
+            // The lower candidate is halfway between adjacent doubles. Rounding it
+            // before taking the mean would move the final result down by one ulp.
+            final long lo = (1L << 53) + 1;
+            final long hi = lo + 1;
+            final long[] values = new long[size];
+            java.util.Arrays.fill(values, 0, size / 2, Long.MIN_VALUE);
+            java.util.Arrays.fill(values, size / 2, size, Long.MAX_VALUE);
+            values[0] = hi;
+            values[size - 1] = lo;
+            final LongTuple<?> tuple = LongTuple.from(values);
+            assertEquals(lo, tuple.lowerMedian());
+            assertEquals(hi, tuple.median());
+
+            // The midpoint of this pair is just above a tie and its total exceeds Long.MAX_VALUE.
+            values[0] = Long.MAX_VALUE;
+            values[size - 1] = 1026L;
+            assertEquals(0x1.0000000000001p62, LongTuple.from(values).median());
+
+            final long[] odd = java.util.Arrays.copyOf(values, size + 1);
+            odd[size] = lo;
+            assertEquals(lo, LongTuple.from(odd).lowerMedian());
+        }
+
+        private static void checkPairings(final int[] values, final int start) {
+            if (start == values.length) {
+                final IntTuple<?> even = IntTuple.from(values);
+                assertEquals(-23, even.lowerMedian());
+                assertEquals(-3d, even.median());
+
+                final int[] odd = java.util.Arrays.copyOf(values, values.length + 1);
+                for (final int extra : new int[] { Integer.MIN_VALUE, -23, 0, 17, Integer.MAX_VALUE }) {
+                    odd[values.length] = extra;
+                    final int expected = Math.clamp(extra, -23, 17);
+                    final IntTuple<?> tuple = IntTuple.from(odd);
+                    assertEquals(expected, tuple.lowerMedian());
+                    assertEquals(expected, tuple.median());
+                }
+                return;
+            }
+
+            for (int i = start; i < values.length; i++) {
+                final int tmp = values[start];
+                values[start] = values[i];
+                values[i] = tmp;
+                checkPairings(values, start + 1);
+                values[i] = values[start];
+                values[start] = tmp;
+            }
+        }
 
         @Test
         void longPairMedianMatchesExactFullDomainMean() {
@@ -607,7 +793,7 @@ class NumericTupleContractTest {
         }
 
         @Test
-        void lowerMedianFloatingPointTotalOrder() {
+        void lowerMedianUsesFloatingPointTotalOrder() {
             final float[] floatValues = { Float.NEGATIVE_INFINITY, -Float.MAX_VALUE, -Float.MIN_VALUE, -0f, 0f, Float.MIN_VALUE, Float.MAX_VALUE,
                     Float.POSITIVE_INFINITY, Float.NaN, Float.intBitsToFloat(0x7FC00001) };
             final double[] doubleValues = { Double.NEGATIVE_INFINITY, -Double.MAX_VALUE, -Double.MIN_VALUE, -0d, 0d, Double.MIN_VALUE, Double.MAX_VALUE,
@@ -639,7 +825,7 @@ class NumericTupleContractTest {
         }
 
         @Test
-        void lowerMedianRandomizedOrdering() {
+        void lowerMedianMatchesSortedRandomInputs() {
             final Random random = new Random(0x5E1EC7L);
 
             for (int arity = 4; arity <= 9; arity++) {
@@ -742,24 +928,38 @@ class NumericTupleContractTest {
     }
 
     @Nested
-    class ValueContractTests {
+    class StreamTests {
 
-        @Test
-        void floatingPointTextPreservesPrecisionAndSpecialValues() {
-            final float[] floats = { -Float.MAX_VALUE, Float.MIN_VALUE, -0f, 0f, 1.2345678f, Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, -1f };
-            final double[] doubles = { -Double.MAX_VALUE, Double.MIN_VALUE, -0d, 0d, 1.2345678901234567, Double.NaN, Double.NEGATIVE_INFINITY,
-                    Double.POSITIVE_INFINITY, -1d };
-
-            for (int arity = 1; arity <= 9; arity++) {
-                final float[] f = Arrays.copyOf(floats, arity);
-                final double[] d = Arrays.copyOf(doubles, arity);
-                assertEquals(Arrays.toString(f).replace('[', '(').replace(']', ')'), FloatTuple.from(f).toString());
-                assertEquals(Arrays.toString(d).replace('[', '(').replace(']', ')'), DoubleTuple.from(d).toString());
+        @ParameterizedTest(name = "arity {0}")
+        @ValueSource(ints = { 2, 3, 4, 5, 6, 7, 8, 9 })
+        void streamPreservesNumericFieldOrder(int arity) {
+            final int[] ints = new int[arity];
+            final long[] longs = new long[arity];
+            final float[] floats = new float[arity];
+            final double[] doubles = new double[arity];
+            for (int i = 0; i < arity; i++) {
+                ints[i] = i * 7 - 3;
+                longs[i] = i * 11L - 5L;
+                floats[i] = i * 1.5f;
+                doubles[i] = i * 2.25d;
             }
+            final IntTuple<?> intTuple = IntTuple.from(ints);
+            final LongTuple<?> longTuple = LongTuple.from(longs);
+            final FloatTuple<?> floatTuple = FloatTuple.from(floats);
+            final DoubleTuple<?> doubleTuple = DoubleTuple.from(doubles);
+
+            assertArrayEquals(ints, intTuple.stream().toArray());
+            assertArrayEquals(longs, longTuple.stream().toArray());
+            assertArrayEquals(floats, floatTuple.stream().toArray());
+            assertArrayEquals(doubles, doubleTuple.stream().toArray());
         }
+    }
+
+    @Nested
+    class HashCodeTests {
 
         @Test
-        void unequalPermutationsCanHaveTheSameHashCode() {
+        void hashesDistinguishSignsAndAritiesButAllowLongCollisions() {
             // Mixed element hashing distinguishes signed-zero permutations and element-wise sign flips.
             final DoubleTuple.DoubleTuple3 first = DoubleTuple.of(0.0, -0.0, 1.0);
             final DoubleTuple.DoubleTuple3 second = DoubleTuple.of(-0.0, 0.0, 1.0);
@@ -782,98 +982,23 @@ class NumericTupleContractTest {
             assertNotEquals(longs, permutedLongs);
             assertEquals(longs.hashCode(), permutedLongs.hashCode());
         }
+    }
+
+    @Nested
+    class ToStringTests {
 
         @Test
-        void highArityMediansLongAveragesFloatSumsAndStreams() throws Exception {
-            for (int arity = 6; arity <= 9; arity++) {
-                for (final Class<?> family : new Class<?>[] { IntTuple.class, LongTuple.class, FloatTuple.class, DoubleTuple.class }) {
-                    final Class<?> subtype = Class.forName(family.getName() + "$" + family.getSimpleName() + arity);
-                    assertEquals(0, subtype.getDeclaredMethod("median").getExceptionTypes().length);
-                    assertEquals(0, subtype.getDeclaredMethod("lowerMedian").getExceptionTypes().length);
-                }
+        void floatingPointTextPreservesPrecisionAndSpecialValues() {
+            final float[] floats = { -Float.MAX_VALUE, Float.MIN_VALUE, -0f, 0f, 1.2345678f, Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, -1f };
+            final double[] doubles = { -Double.MAX_VALUE, Double.MIN_VALUE, -0d, 0d, 1.2345678901234567, Double.NaN, Double.NEGATIVE_INFINITY,
+                    Double.POSITIVE_INFINITY, -1d };
+
+            for (int arity = 1; arity <= 9; arity++) {
+                final float[] f = Arrays.copyOf(floats, arity);
+                final double[] d = Arrays.copyOf(doubles, arity);
+                assertEquals(Arrays.toString(f).replace('[', '(').replace(']', ')'), FloatTuple.from(f).toString());
+                assertEquals(Arrays.toString(d).replace('[', '(').replace(']', ')'), DoubleTuple.from(d).toString());
             }
-
-            final Random rng = new Random(0x99887766L);
-            for (int arity = 2; arity <= 9; arity++) {
-                // Compare against a decimal reference independent of the order of addition.
-                final long[][] longCases = { new long[arity], fillLongs(arity, Long.MAX_VALUE), fillLongs(arity, Long.MIN_VALUE), prefixOverflowPositive(arity),
-                        prefixOverflowNegative(arity) };
-                for (final long[] lc : longCases) {
-                    final LongTuple<?> lt = LongTuple.from(lc);
-                    assertEquals(Double.doubleToLongBits(exactLongAverage(lc)), Double.doubleToLongBits(lt.average().getAsDouble()), Arrays.toString(lc));
-                }
-                for (int it = 0; it < 50; it++) {
-                    final long[] randLongs = new long[arity];
-                    final float[] randFloats = new float[arity];
-                    for (int i = 0; i < arity; i++) {
-                        randLongs[i] = (it % 2 == 0) ? (rng.nextBoolean() ? Long.MAX_VALUE - rng.nextInt(16) : Long.MIN_VALUE + rng.nextInt(16))
-                                : rng.nextLong();
-                        randFloats[i] = (it % 3 == 0) ? (i == 0 ? 1.0f : (i % 2 == 1 ? 1.0e38f : -1.0e38f)) : (rng.nextFloat() - 0.5f) * 1.0e20f;
-                    }
-                    final LongTuple<?> lt = LongTuple.from(randLongs);
-                    assertEquals(Double.doubleToLongBits(exactLongAverage(randLongs)), Double.doubleToLongBits(lt.average().getAsDouble()));
-
-                    final FloatTuple<?> ft = FloatTuple.from(randFloats);
-                    assertEquals(Float.floatToIntBits(N.sum(randFloats)), Float.floatToIntBits(ft.sum()));
-                    assertEquals(Double.doubleToLongBits(N.average(randFloats)), Double.doubleToLongBits(ft.average().getAsDouble()));
-                }
-
-                // Verify stream order across arities 2..9.
-                final int[] ints = new int[arity];
-                final long[] longs = new long[arity];
-                final float[] floats = new float[arity];
-                final double[] doubles = new double[arity];
-                for (int i = 0; i < arity; i++) {
-                    ints[i] = i * 7 - 3;
-                    longs[i] = i * 11L - 5L;
-                    floats[i] = i * 1.5f;
-                    doubles[i] = i * 2.25d;
-                }
-                final IntTuple<?> itup = IntTuple.from(ints);
-                final LongTuple<?> ltup = LongTuple.from(longs);
-                final FloatTuple<?> ftup = FloatTuple.from(floats);
-                final DoubleTuple<?> dtup = DoubleTuple.from(doubles);
-
-                assertArrayEquals(ints, itup.stream().toArray());
-                assertArrayEquals(longs, ltup.stream().toArray());
-                assertArrayEquals(floats, ftup.stream().toArray());
-                assertArrayEquals(doubles, dtup.stream().toArray());
-            }
-        }
-
-        private static long[] fillLongs(final int arity, final long value) {
-            final long[] a = new long[arity];
-            Arrays.fill(a, value);
-            return a;
-        }
-
-        private static double exactLongAverage(final long[] values) {
-            BigDecimal sum = BigDecimal.ZERO;
-            for (final long value : values) {
-                sum = sum.add(BigDecimal.valueOf(value));
-            }
-
-            return sum.divide(BigDecimal.valueOf(values.length), java.math.MathContext.DECIMAL128).doubleValue();
-        }
-
-        private static long[] prefixOverflowPositive(final int arity) {
-            final long[] a = new long[arity];
-            a[0] = Long.MAX_VALUE;
-            a[1] = Long.MAX_VALUE;
-            if (arity > 2) {
-                a[2] = Long.MIN_VALUE;
-            }
-            return a;
-        }
-
-        private static long[] prefixOverflowNegative(final int arity) {
-            final long[] a = new long[arity];
-            a[0] = Long.MIN_VALUE;
-            a[1] = Long.MIN_VALUE;
-            if (arity > 2) {
-                a[2] = Long.MAX_VALUE;
-            }
-            return a;
         }
     }
 

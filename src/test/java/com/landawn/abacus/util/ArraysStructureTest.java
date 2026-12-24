@@ -24,10 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.reflect.Method;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.landawn.abacus.util.ArrayTestSupport.Value;
@@ -55,34 +57,144 @@ class ArraysStructureTest {
             assertEquals(12L, invokeArrayMethod(cubeCount, repeated));
         }
 
-        @Test
-        void booleanTotalCountOfElements2D() {
-            boolean[][] array = { { true, false, true }, null, { false, true, false } };
-            assertEquals(6, Arrays.totalElementCount(array));
+        @ParameterizedTest(name = "boolean[][] {0} gives {1}")
+        @MethodSource("booleanGrids")
+        void countsPresentElementsInBooleanGrids(boolean[][] input, int expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> booleanGrids() {
+            return Stream.of(//
+                    Arguments.of(new boolean[][] { { true, false, true }, null, { false, true, false } }, 6),
+                    Arguments.of(new boolean[][] { { true, false }, { true, false, true } }, 5), Arguments.of(null, 0),
+                    Arguments.of(new boolean[][] { { true, false }, { true }, { false, true, false } }, 6),
+                    Arguments.of(new boolean[][] { { true }, null, { false, false } }, 3),
+                    Arguments.of(new boolean[][] { { true, false }, { true }, { true, false, true } }, 6),
+                    Arguments.of(new boolean[][] { null, { true, false, true }, null, {} }, 3), Arguments.of(new boolean[][] {}, 0));
+        }
+
+        @ParameterizedTest(name = "boolean[][][] {0} gives {1}")
+        @MethodSource("booleanCubes")
+        void countsPresentElementsInBooleanCubes(boolean[][][] input, int expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> booleanCubes() {
+            return Stream.of(//
+                    Arguments.of(new boolean[][][] { { { true, false }, { true } }, { { false, true, false } } }, 6),
+                    Arguments.of(new boolean[][][] { { { true, false }, { true } }, { { false } } }, 4),
+                    Arguments.of(new boolean[][][] { { { true, false }, { true } } }, 3), Arguments.of(null, 0));
+        }
+
+        @ParameterizedTest(name = "char[][] {0} gives {1}")
+        @MethodSource("charGrids")
+        void countsPresentElementsInCharGrids(char[][] input, int expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> charGrids() {
+            return Stream.of(//
+                    Arguments.of(new char[][] { { 'a', 'b' }, { 'c' }, { 'd', 'e', 'f' } }, 6),
+                    Arguments.of(new char[][] { { 'a', 'b' }, { 'c', 'd', 'e' } }, 5));
         }
 
         @Test
-        void booleanTotalCountOfElements3D() {
-            boolean[][][] array = { { { true, false }, { true } }, { { false, true, false } } };
-            assertEquals(6, Arrays.totalElementCount(array));
+        void totalCountOfElements_char3D_addsRaggedRowLengths() {
+            char[][][] a = { { { 'a', 'b' }, { 'c' } }, { { 'd' } } };
+            long result = Arrays.totalElementCount(a);
+            assertEquals(4, result);
         }
 
         @Test
-        void byteTotalCountOfElements2D() {
-            // {{1,2,3}, null, {4,5}} => 5
-            byte[][] array = { { 1, 2, 3 }, null, { 4, 5 } };
-            assertEquals(5, Arrays.totalElementCount(array));
+        void interleavedPlanesCountEachOccurrenceAndObserveChangesBetweenCalls() {
+            // The two planes share a row but have different lengths, and the total does not fit in an int.
+            final int side = 1 << 11;
+            final byte[][] first = new byte[side][];
+            final byte[][] second = new byte[side + 1][];
+            final byte[] row = new byte[side];
+            java.util.Arrays.fill(first, row);
+            second[side] = row;
+            final byte[][][] cube = new byte[side][][];
+            java.util.Arrays.setAll(cube, i -> (i & 1) == 0 ? first : second);
+
+            final long pairs = side / 2;
+            assertEquals(pairs * (side + 1) * side, Arrays.totalElementCount(cube));
+            second[side] = null;
+            assertEquals(pairs * side * side, Arrays.totalElementCount(cube));
+        }
+
+        @ParameterizedTest(name = "byte[][] {0} gives {1}")
+        @MethodSource("byteGrids")
+        void countsPresentElementsInByteGrids(byte[][] input, int expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> byteGrids() {
+            return Stream.of(//
+                    Arguments.of(new byte[][] { { 1, 2, 3 }, null, { 4, 5 } }, 5), Arguments.of(new byte[][] { { 1, 2 }, { 3 }, { 4, 5, 6 } }, 6));
         }
 
         @Test
-        void byteTotalCountOfElements3D() {
-            // {{{1,2},{3}},{{4,5,6}}} => 6
-            byte[][][] array = { { { 1, 2 }, { 3 } }, { { 4, 5, 6 } } };
-            assertEquals(6, Arrays.totalElementCount(array));
+        void manyDistinctPlanesKeepLongCountsWhenRepeated() {
+            // The last plane's rows share storage but contribute 2^31 elements
+            // per visit, more than a flat array can hold.
+            final int distinct = 80;
+            final byte[][][] cube = new byte[2 * distinct][][];
+            long smallCount = 0;
+            for (int i = 0; i < distinct - 1; i++) {
+                final byte[][] plane = new byte[4096][];
+                plane[i] = new byte[i + 1];
+                cube[i] = plane;
+                smallCount += i + 1;
+            }
+
+            final byte[][] large = new byte[1 << 15][];
+            java.util.Arrays.fill(large, new byte[1 << 16]);
+            cube[distinct - 1] = large;
+            System.arraycopy(cube, 0, cube, distinct, distinct);
+            assertEquals(2 * (smallCount + (1L << 31)), Arrays.totalElementCount(cube));
+        }
+
+        @ParameterizedTest(name = "byte[][][] {0} gives {1}")
+        @MethodSource("byteCubes")
+        void countsPresentElementsInByteCubes(byte[][][] input, int expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> byteCubes() {
+            return Stream.of(//
+                    Arguments.of(new byte[][][] { { { 1, 2 }, { 3 } }, { { 4, 5, 6 } } }, 6),
+                    Arguments.of(new byte[][][] { { { 1, 2 }, { 3 } }, { { 4 } } }, 4));
         }
 
         @Test
-        void classJavadoc_totalElementCount3D() {
+        void totalCountOfElements_short2D_addsRaggedRowLengths() {
+            short[][] a = { { 1, 2 }, { 3 }, { 4, 5, 6 } };
+            long result = Arrays.totalElementCount(a);
+            assertEquals(6, result);
+        }
+
+        @Test
+        void totalCountOfElements_short3D_addsRaggedRowLengths() {
+            short[][][] a = { { { 1, 2 }, { 3 } }, { { 4 } } };
+            long result = Arrays.totalElementCount(a);
+            assertEquals(4, result);
+        }
+
+        @ParameterizedTest(name = "int[][] {0} gives {1}")
+        @MethodSource("intGrids")
+        void countsPresentElementsInIntGrids(int[][] input, int expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> intGrids() {
+            return Stream.of(//
+                    Arguments.of(new int[][] { { 1, 2 }, { 3, 4, 5 }, null, {} }, 5), Arguments.of(new int[][] { { 1, 2, 3 }, { 4, 5 } }, 5),
+                    Arguments.of(new int[][] { { 1, 2 }, { 3 }, { 4, 5, 6 } }, 6), Arguments.of(new int[][] { null, { 1, 2 }, null }, 2));
+        }
+
+        @Test
+        void totalElementCountMultipliesAllDimensionsOfAFullCube() {
             // 2x3x4 cube => 24 total elements
             int[][][] cube = new int[2][3][4];
             long totalElements = Arrays.totalElementCount(cube);
@@ -90,67 +202,25 @@ class ArraysStructureTest {
         }
 
         @Test
-        void doubleTotalElementCountAndMinMax() {
-            double[][] grid = { { 1, 2 }, { 3, 4, 5 }, null, {} };
-            assertEquals(5L, Arrays.totalElementCount(grid));
-            double[][][] cube = { { { 1 }, { 2, 3 } }, null, { { 4 } } };
-            assertEquals(4L, Arrays.totalElementCount(cube));
-            assertEquals(0, Arrays.minRowLength(grid));
-            assertEquals(3, Arrays.maxRowLength(grid));
+        void totalElementCount_3D_rejectsLongOverflow() {
+            // Real rows would need billions of visits to reach the limit, so supply the plane counts.
+            final int[][][] cube = { {}, null, { {} } };
+            final long half = 1L << 62;
+
+            assertEquals(Long.MAX_VALUE, Arrays.countPlanes(cube, plane -> plane == null ? 0 : half - plane.length));
+            assertThrows(ArithmeticException.class, () -> Arrays.countPlanes(cube, plane -> plane == null ? 0 : half));
         }
 
-        @Test
-        void fF_totalElementCount() {
-            Object[][] arr = { { "a", "b" }, { "c" }, { "d", "e", "f" } };
-            long count = Arrays.ff.totalElementCount(arr);
-            assertEquals(6L, count);
+        @ParameterizedTest(name = "int[][][] {0} gives {1}")
+        @MethodSource("intCubes")
+        void countsPresentElementsInIntCubes(int[][][] input, int expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
         }
 
-        @Test
-        void fF_totalElementCount_handlesNullSubArrays() {
-            Object[][] arr = { { 1, 2, 3 }, { 4, 5 }, null, { 6 } };
-            assertEquals(6L, ff.totalElementCount(arr));
-        }
-
-        @Test
-        void ff_totalElementCount_skipsNulls() {
-            final Integer[][] a = new Integer[][] { null, { 1, 2 }, null };
-            assertEquals(2L, ff.totalElementCount(a));
-        }
-
-        @Test
-        void fFF_totalElementCount() {
-            Object[][][] arr = { { { "a", "b" }, { "c" } }, { { "d", "e", "f" } } };
-            long count = Arrays.fff.totalElementCount(arr);
-            assertEquals(6L, count);
-        }
-
-        @Test
-        void fFF_totalElementCount_handlesNullsAtAllLevels() {
-            Object[][][] arr = { { { 1, 2 }, { 3 } }, null, { null, { 4, 5, 6 } } };
-            assertEquals(6L, fff.totalElementCount(arr));
-        }
-
-        @Test
-        void floatTotalElementCount() {
-            float[][] grid = { { 1.0f }, { 2.0f, 3.0f }, null };
-            assertEquals(3L, Arrays.totalElementCount(grid));
-            float[][][] cube = { { { 1.0f } }, { { 2.0f, 3.0f }, null }, null };
-            assertEquals(3L, Arrays.totalElementCount(cube));
-        }
-
-        @Test
-        void intTotalCountOfElements2D() {
-            // {{1,2},{3,4,5},null,{}} => 5
-            int[][] a = { { 1, 2 }, { 3, 4, 5 }, null, {} };
-            assertEquals(5, Arrays.totalElementCount(a));
-        }
-
-        @Test
-        void intTotalCountOfElements3D() {
-            // {{{1},{2,3}},null,{{4,5,6}}} => 6
-            int[][][] a = { { { 1 }, { 2, 3 } }, null, { { 4, 5, 6 } } };
-            assertEquals(6, Arrays.totalElementCount(a));
+        private static Stream<Arguments> intCubes() {
+            return Stream.of(//
+                    Arguments.of(new int[][][] { { { 1 }, { 2, 3 } }, null, { { 4, 5, 6 } } }, 6),
+                    Arguments.of(new int[][][] { { { 1, 2 }, { 3 } }, { { 4 } } }, 4));
         }
 
         @Test
@@ -162,7 +232,73 @@ class ArraysStructureTest {
         }
 
         @Test
-        void totalCountOfElements() {
+        void totalCountOfElements_long2D_addsRaggedRowLengths() {
+            long[][] a = { { 1L, 2L }, { 3L }, { 4L, 5L, 6L } };
+            long result = Arrays.totalElementCount(a);
+            assertEquals(6, result);
+        }
+
+        @Test
+        void totalCountOfElements_long3D_addsRaggedRowLengths() {
+            long[][][] a = { { { 1L, 2L }, { 3L } }, { { 4L } } };
+            long result = Arrays.totalElementCount(a);
+            assertEquals(4, result);
+        }
+
+        @Test
+        void floatTotalElementCount() {
+            float[][] grid = { { 1.0f }, { 2.0f, 3.0f }, null };
+            assertEquals(3L, Arrays.totalElementCount(grid));
+            float[][][] cube = { { { 1.0f } }, { { 2.0f, 3.0f }, null }, null };
+            assertEquals(3L, Arrays.totalElementCount(cube));
+        }
+
+        @Test
+        void totalCountOfElements_float2D_addsRaggedRowLengths() {
+            float[][] a = { { 1.0f, 2.0f }, { 3.0f }, { 4.0f, 5.0f, 6.0f } };
+            long result = Arrays.totalElementCount(a);
+            assertEquals(6, result);
+        }
+
+        @Test
+        void totalCountOfElements_float3D_addsRaggedRowLengths() {
+            float[][][] a = { { { 1.0f, 2.0f }, { 3.0f } }, { { 4.0f } } };
+            long result = Arrays.totalElementCount(a);
+            assertEquals(4, result);
+        }
+
+        @Test
+        void totalElementCount_float3DWithOnlyNullTwoDimensionalSubArraysIsZero() {
+            assertEquals(0L, Arrays.totalElementCount(new float[][][] { null, null }));
+        }
+
+        @Test
+        void totalCountOfElements_double2D_addsRaggedRowLengths() {
+            double[][] a = { { 1.0, 2.0 }, { 3.0 }, { 4.0, 5.0, 6.0 } };
+            long result = Arrays.totalElementCount(a);
+            assertEquals(6, result);
+        }
+
+        @ParameterizedTest(name = "double[][][] {0} gives {1}")
+        @MethodSource("doubleCubes")
+        void countsPresentElementsInDoubleCubes(double[][][] input, int expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> doubleCubes() {
+            return Stream.of(//
+                    Arguments.of(new double[][][] { { { 1.0, 2.0 }, { 3.0 } }, { { 4.0, 5.0 } } }, 5),
+                    Arguments.of(new double[][][] { { { 1.0, 2.0 }, { 3.0 } }, { { 4.0 } } }, 4));
+        }
+
+        @Test
+        void ff_totalElementCount_skipsNulls() {
+            final Integer[][] a = new Integer[][] { null, { 1, 2 }, null };
+            assertEquals(2L, ff.totalElementCount(a));
+        }
+
+        @Test
+        void totalElementCountIgnoresAbsentObjectRows() {
             // Test normal array
             Object[][] array = { { 1, 2, 3 }, { 4, 5 }, null, { 6 } };
             long total = ff.totalElementCount(array);
@@ -192,169 +328,20 @@ class ArraysStructureTest {
             assertEquals(10000, ff.totalElementCount(largeArray));
         }
 
-        @Test
-        void totalCountOfElements_2D_boolean() {
-            boolean[][] arr = { { true, false }, { true, false, true } };
-            long count = Arrays.totalElementCount(arr);
-            assertEquals(5L, count);
+        @ParameterizedTest(name = "Object[][] {0} gives {1}")
+        @MethodSource("objectGrids")
+        void countsPresentElementsInObjectGrids(Object[][] input, int expected) {
+            assertEquals(expected, ff.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> objectGrids() {
+            return Stream.of(//
+                    Arguments.of(new Object[][] { { "a", "b" }, { "c" }, { "d", "e", "f" } }, 6),
+                    Arguments.of(new Object[][] { { 1, 2, 3 }, { 4, 5 }, null, { 6 } }, 6));
         }
 
         @Test
-        void totalCountOfElements_2D_boolean_null() {
-            boolean[][] arr = null;
-            long count = Arrays.totalElementCount(arr);
-            assertEquals(0L, count);
-        }
-
-        @Test
-        void totalCountOfElements_2D_int() {
-            int[][] arr = { { 1, 2, 3 }, { 4, 5 } };
-            long count = Arrays.totalElementCount(arr);
-            assertEquals(5L, count);
-        }
-
-        @Test
-        void totalCountOfElements_3D_boolean() {
-            boolean[][][] arr = { { { true, false }, { true } }, { { false } } };
-            long count = Arrays.totalElementCount(arr);
-            assertEquals(4L, count);
-        }
-
-        @Test
-        void totalCountOfElements_3D_double() {
-            double[][][] arr = { { { 1.0, 2.0 }, { 3.0 } }, { { 4.0, 5.0 } } };
-            long count = Arrays.totalElementCount(arr);
-            assertEquals(5L, count);
-        }
-
-        @Test
-        void totalCountOfElements_boolean_2D() {
-            boolean[][] arr = { { true, false }, { true }, { false, true, false } };
-            long count = Arrays.totalElementCount(arr);
-            assertEquals(6L, count);
-        }
-
-        @Test
-        void totalCountOfElements_boolean_2D_withNulls() {
-            boolean[][] arr = { { true }, null, { false, false } };
-            long count = Arrays.totalElementCount(arr);
-            assertEquals(3L, count);
-        }
-
-        @Test
-        void totalCountOfElements_boolean2D() {
-            boolean[][] a = { { true, false }, { true }, { true, false, true } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void totalCountOfElements_boolean3D() {
-            boolean[][][] a = { { { true, false }, { true } }, { { false } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
-        }
-
-        @Test
-        void totalCountOfElements_byte2D() {
-            byte[][] a = { { 1, 2 }, { 3 }, { 4, 5, 6 } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void totalCountOfElements_byte3D() {
-            byte[][][] a = { { { 1, 2 }, { 3 } }, { { 4 } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
-        }
-
-        @Test
-        void totalCountOfElements_char2D() {
-            char[][] a = { { 'a', 'b' }, { 'c' }, { 'd', 'e', 'f' } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void totalCountOfElements_char3D() {
-            char[][][] a = { { { 'a', 'b' }, { 'c' } }, { { 'd' } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
-        }
-
-        @Test
-        void totalCountOfElements_double2D() {
-            double[][] a = { { 1.0, 2.0 }, { 3.0 }, { 4.0, 5.0, 6.0 } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void totalCountOfElements_double3D() {
-            double[][][] a = { { { 1.0, 2.0 }, { 3.0 } }, { { 4.0 } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
-        }
-
-        @Test
-        void totalCountOfElements_float2D() {
-            float[][] a = { { 1.0f, 2.0f }, { 3.0f }, { 4.0f, 5.0f, 6.0f } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void totalCountOfElements_float3D() {
-            float[][][] a = { { { 1.0f, 2.0f }, { 3.0f } }, { { 4.0f } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
-        }
-
-        @Test
-        void totalCountOfElements_int2D() {
-            int[][] a = { { 1, 2 }, { 3 }, { 4, 5, 6 } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void totalCountOfElements_int3D() {
-            int[][][] a = { { { 1, 2 }, { 3 } }, { { 4 } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
-        }
-
-        @Test
-        void totalCountOfElements_long2D() {
-            long[][] a = { { 1L, 2L }, { 3L }, { 4L, 5L, 6L } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void totalCountOfElements_long3D() {
-            long[][][] a = { { { 1L, 2L }, { 3L } }, { { 4L } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
-        }
-
-        @Test
-        void totalCountOfElements_short2D() {
-            short[][] a = { { 1, 2 }, { 3 }, { 4, 5, 6 } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void totalCountOfElements_short3D() {
-            short[][][] a = { { { 1, 2 }, { 3 } }, { { 4 } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
-        }
-
-        @Test
-        void totalCountOfElements_values_1_2_3_null_4_5_6() {
+        void totalElementCountIgnoresAbsentPlanesAndRows() {
             // Test with regular array
             Object[][][] array = { { { 1, 2 }, { 3 } }, null, { { 4, 5, 6 } } };
             long count = fff.totalElementCount(array);
@@ -382,28 +369,6 @@ class ArraysStructureTest {
         }
 
         @Test
-        void totalElementCount_2D_skipsNulls_boolean() {
-            final boolean[][] a = new boolean[][] { null, { true, false, true }, null, {} };
-            assertEquals(3L, Arrays.totalElementCount(a));
-        }
-
-        @Test
-        void totalElementCount_2D_skipsNulls_int() {
-            final int[][] a = new int[][] { null, { 1, 2 }, null };
-            assertEquals(2L, Arrays.totalElementCount(a));
-        }
-
-        @Test
-        void totalElementCount_3D_rejectsLongOverflow() {
-            // Real rows would need billions of visits to reach the limit, so supply the plane counts.
-            final int[][][] cube = { {}, null, { {} } };
-            final long half = 1L << 62;
-
-            assertEquals(Long.MAX_VALUE, Arrays.countPlanes(cube, plane -> plane == null ? 0 : half - plane.length));
-            assertThrows(ArithmeticException.class, () -> Arrays.countPlanes(cube, plane -> plane == null ? 0 : half));
-        }
-
-        @Test
         void firstPlaneKeepsItsFullCountAcrossAShortPlane() {
             // A single occurrence contributes more than 32 bits. Truncating its count
             // would leave only the extra element in each row.
@@ -415,146 +380,48 @@ class ArraysStructureTest {
         }
 
         @Test
-        void interleavedPlanesCountEachOccurrenceAndObserveChangesBetweenCalls() {
-            // The two planes share a row but have different lengths, and the total does not fit in an int.
-            final int side = 1 << 11;
-            final byte[][] first = new byte[side][];
-            final byte[][] second = new byte[side + 1][];
-            final byte[] row = new byte[side];
-            java.util.Arrays.fill(first, row);
-            second[side] = row;
-            final byte[][][] cube = new byte[side][][];
-            java.util.Arrays.setAll(cube, i -> (i & 1) == 0 ? first : second);
+        void totalElementCountCountsRepeatedPlanesAcrossGapsAndRecountsAfterMutation() {
+            final int[][] first = { { 1, 2 }, null };
+            final int[][] second = { {}, { 3, 4, 5 } };
+            final int[][][] cube = { null, first, first, null, null, second, second, {}, first };
+            assertEquals(12L, Arrays.totalElementCount(cube));
 
-            final long pairs = side / 2;
-            assertEquals(pairs * (side + 1) * side, Arrays.totalElementCount(cube));
-            second[side] = null;
-            assertEquals(pairs * side * side, Arrays.totalElementCount(cube));
+            first[1] = new int[2];
+            assertEquals(18L, Arrays.totalElementCount(cube));
+
+            final String[][] names = { { null, "A" }, null };
+            assertEquals(6L, Arrays.fff.totalElementCount(new String[][][] { names, names, null, {}, names }));
+        }
+
+        @ParameterizedTest(name = "Object[][][] {0} gives {1}")
+        @MethodSource("objectCubes")
+        void countsPresentElementsInObjectCubes(Object[][][] input, int expected) {
+            assertEquals(expected, fff.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> objectCubes() {
+            return Stream.of(//
+                    Arguments.of(new Object[][][] { { { "a", "b" }, { "c" } }, { { "d", "e", "f" } } }, 6),
+                    Arguments.of(new Object[][][] { { { 1, 2 }, { 3 } }, null, { null, { 4, 5, 6 } } }, 6));
         }
 
         @Test
-        void manyDistinctPlanesKeepLongCountsWhenRepeated() {
-            // The last plane's rows share storage but contribute 2^31 elements
-            // per visit, more than a flat array can hold.
-            final int distinct = 80;
-            final byte[][][] cube = new byte[2 * distinct][][];
-            long smallCount = 0;
-            for (int i = 0; i < distinct - 1; i++) {
-                final byte[][] plane = new byte[4096][];
-                plane[i] = new byte[i + 1];
-                cube[i] = plane;
-                smallCount += i + 1;
-            }
-
-            final byte[][] large = new byte[1 << 15][];
-            java.util.Arrays.fill(large, new byte[1 << 16]);
-            cube[distinct - 1] = large;
-            System.arraycopy(cube, 0, cube, distinct, distinct);
-            assertEquals(2 * (smallCount + (1L << 31)), Arrays.totalElementCount(cube));
-        }
-
-        @Test
-        void totalElementCount_3D_skipsNulls_int() {
-            final int[][][] a = new int[][][] { { { 1 }, { 2, 3 } }, null, { { 4, 5, 6 } } };
-            assertEquals(6L, Arrays.totalElementCount(a));
-        }
-
-        @Test
-        void totalElementCount_booleanArray2D() {
-            boolean[][] arr = { { true, false }, { true, false, true } };
-            long count = Arrays.totalElementCount(arr);
-
-            assertEquals(5, count);
-        }
-
-        @Test
-        void totalElementCount_booleanArray2DEmpty() {
-            boolean[][] arr = {};
-            long count = Arrays.totalElementCount(arr);
-            assertEquals(0, count);
-        }
-
-        @Test
-        void totalElementCount_booleanArray2DNull() {
-            long count = Arrays.totalElementCount((boolean[][]) null);
-            assertEquals(0, count);
-        }
-
-        @Test
-        void totalElementCount_booleanArray3D() {
-            boolean[][][] arr = { { { true, false }, { true } } };
-            long count = Arrays.totalElementCount(arr);
-
-            assertEquals(3, count);
-        }
-
-        @Test
-        void totalElementCount_booleanArray3DNull() {
-            long count = Arrays.totalElementCount((boolean[][][]) null);
-            assertEquals(0, count);
-        }
-
-        @Test
-        void totalElementCount_charArray2D() {
-            char[][] arr = { { 'a', 'b' }, { 'c', 'd', 'e' } };
-            long count = Arrays.totalElementCount(arr);
-
-            assertEquals(5, count);
-        }
-
-        @Test
-        void totalElementCount_float3DWithOnlyNullTwoDimensionalSubArraysIsZero() {
-            assertEquals(0L, Arrays.totalElementCount(new float[][][] { null, null }));
+        void totalElementCountSkipsMissingPlanesAndRowsOfEveryType() {
+            // Jagged/null planes across all 8 primitive types + Object[][][]
+            assertEquals(3L, Arrays.totalElementCount(new boolean[][][] { null, {}, { null, {}, { true, false } }, { { true } } }));
+            assertEquals(3L, Arrays.totalElementCount(new char[][][] { null, {}, { null, {}, { 'a', 'b' } }, { { 'c' } } }));
+            assertEquals(3L, Arrays.totalElementCount(new byte[][][] { null, {}, { null, {}, { 1, 2 } }, { { 3 } } }));
+            assertEquals(3L, Arrays.totalElementCount(new short[][][] { null, {}, { null, {}, { 1, 2 } }, { { 3 } } }));
+            assertEquals(3L, Arrays.totalElementCount(new int[][][] { null, {}, { null, {}, { 1, 2 } }, { { 3 } } }));
+            assertEquals(3L, Arrays.totalElementCount(new long[][][] { null, {}, { null, {}, { 1L, 2L } }, { { 3L } } }));
+            assertEquals(3L, Arrays.totalElementCount(new float[][][] { null, {}, { null, {}, { 1f, 2f } }, { { 3f } } }));
+            assertEquals(3L, Arrays.totalElementCount(new double[][][] { null, {}, { null, {}, { 1d, 2d } }, { { 3d } } }));
+            assertEquals(3L, fff.totalElementCount(new String[][][] { null, {}, { null, {}, { "a", "b" } }, { { "c" } } }));
         }
     }
 
     @Nested
     class MinRowLengthTests {
-
-        @Test
-        void booleanminRowLength() {
-            boolean[][] array = { { true, false, true }, { false }, { true, false } };
-            assertEquals(1, Arrays.minRowLength(array));
-        }
-
-        @Test
-        void byteminRowLength() {
-            // {{1,2,3},{4,5},{6,7,8,9}} => minLen 2
-            byte[][] array = { { 1, 2, 3 }, { 4, 5 }, { 6, 7, 8, 9 } };
-            assertEquals(2, Arrays.minRowLength(array));
-        }
-
-        @Test
-        void fF_minRowLength() {
-            Object[][] arr = { { "a", "b", "c" }, { "d" }, { "e", "f" } };
-            int minLen = Arrays.ff.minRowLength(arr);
-            assertEquals(1, minLen);
-        }
-
-        @Test
-        void genericMinimumRowLengthHandlesNullAndEmptyRowsAtEveryPosition() {
-            final Object[][] rows = { new String[3], new Number[2], new Value[4] };
-            assertEquals(2, Arrays.ff.minRowLength(rows));
-            assertEquals(0, Arrays.ff.minRowLength(null));
-            assertEquals(0, Arrays.ff.minRowLength(new Object[0][]));
-
-            for (int i = 0; i < rows.length; i++) {
-                final Object[] original = rows[i];
-                rows[i] = null;
-                assertEquals(0, Arrays.ff.minRowLength(rows));
-                rows[i] = new Object[0];
-                assertEquals(0, Arrays.ff.minRowLength(rows));
-                rows[i] = original;
-                assertEquals(2, Arrays.ff.minRowLength(rows));
-            }
-        }
-
-        @Test
-        void intminRowLength() {
-            // {{1,2,3},{4,5},null,{6}} => 0 (null sub-array has length 0)
-            int[][] a = { { 1, 2, 3 }, { 4, 5 }, null, { 6 } };
-            assertEquals(0, Arrays.minRowLength(a));
-        }
 
         @ParameterizedTest
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
@@ -581,33 +448,52 @@ class ArraysStructureTest {
             }
         }
 
-        @Test
-        void minRowLength() {
-            final String[][] a = { { "a", "b" }, { "c", "d", "d" } };
-            final String[][][] b = { { { "a", "b" } }, { { "1", "2" }, { "3", "4" } } };
-            final int[][][] c = Arrays.reshape(Array.rangeClosed(1, 9), 2, 3);
+        @ParameterizedTest(name = "boolean[][] {0} gives {1}")
+        @MethodSource("booleanGrids")
+        void minRowLengthTreatsMissingRowsAsEmptyInBooleanGrids(boolean[][] input, int expected) {
+            assertEquals(expected, Arrays.minRowLength(input));
+        }
 
-            assertEquals(2, ff.minRowLength(a));
-            assertEquals(3, ff.maxRowLength(a));
-            assertEquals(1, ff.minRowLength(b));
-            assertEquals(2, ff.maxRowLength(b));
-            assertEquals(1, ff.minRowLength(c));
-            assertEquals(2, ff.maxRowLength(c));
-
+        private static Stream<Arguments> booleanGrids() {
+            return Stream.of(//
+                    Arguments.of(new boolean[][] { { true, false, true }, { false }, { true, false } }, 1), Arguments.of(null, 0),
+                    Arguments.of(new boolean[][] { { true, false }, null, { true } }, 0),
+                    Arguments.of(new boolean[][] { { true, false }, { true }, { true, false, true } }, 1),
+                    Arguments.of(new boolean[][] { { true, false, true }, { true } }, 1), Arguments.of(new boolean[][] {}, 0));
         }
 
         @Test
-        void minRowLength_2D_boolean() {
-            boolean[][] arr = { { true, false, true }, { false }, { true, false } };
-            int minLen = Arrays.minRowLength(arr);
-            assertEquals(1, minLen);
+        void shortestCharRowCanBeInTheMiddle() {
+            char[][] a = { { 'a', 'b' }, { 'c' }, { 'd', 'e', 'f' } };
+            int result = Arrays.minRowLength(a);
+
+            assertEquals(1, result);
         }
 
         @Test
-        void minRowLength_2D_boolean_null() {
-            boolean[][] arr = null;
-            int minLen = Arrays.minRowLength(arr);
-            assertEquals(0, minLen);
+        void minRowLengthFindsTheShortestByteRow() {
+            // {{1,2,3},{4,5},{6,7,8,9}} => minLen 2
+            byte[][] array = { { 1, 2, 3 }, { 4, 5 }, { 6, 7, 8, 9 } };
+            assertEquals(2, Arrays.minRowLength(array));
+        }
+
+        @Test
+        void minRowLength_emptyOuter_returnsZero_int() {
+            assertEquals(0, Arrays.minRowLength(new int[0][]));
+            assertEquals(0, Arrays.minRowLength((int[][]) null));
+        }
+
+        @ParameterizedTest(name = "int[][] {0} gives {1}")
+        @MethodSource("intGrids")
+        void minRowLengthTreatsMissingRowsAsEmptyInIntGrids(int[][] input, int expected) {
+            assertEquals(expected, Arrays.minRowLength(input));
+        }
+
+        private static Stream<Arguments> intGrids() {
+            return Stream.of(//
+                    Arguments.of(new int[][] { { 1, 2, 3 }, { 4, 5 }, null, { 6 } }, 0), Arguments.of(new int[][] { { 1, 2, 3 }, { 4, 5 }, { 6, 7, 8, 9 } }, 2),
+                    Arguments.of(new int[][] { {} }, 0), Arguments.of(new int[][] { { 1, 2 }, { 3 }, { 4, 5, 6 } }, 1),
+                    Arguments.of(new int[][] { null, { 1 }, null, { 1, 2 } }, 0));
         }
 
         @Test
@@ -618,85 +504,32 @@ class ArraysStructureTest {
         }
 
         @Test
-        void minRowLength_2D_int() {
-            int[][] arr = { { 1, 2, 3 }, { 4, 5 }, { 6, 7, 8, 9 } };
-            int minLen = Arrays.minRowLength(arr);
-            assertEquals(2, minLen);
+        void minRowLengthFindsTheShortestObjectRow() {
+            Object[][] arr = { { "a", "b", "c" }, { "d" }, { "e", "f" } };
+            int minLen = Arrays.ff.minRowLength(arr);
+            assertEquals(1, minLen);
         }
 
         @Test
-        void minRowLength_boolean_2D_withNulls() {
-            boolean[][] arr = { { true, false }, null, { true } };
-            int minLen = Arrays.minRowLength(arr);
-            assertEquals(0, minLen);
+        void genericMinimumRowLengthHandlesNullAndEmptyRowsAtEveryPosition() {
+            final Object[][] rows = { new String[3], new Number[2], new Value[4] };
+            assertEquals(2, Arrays.ff.minRowLength(rows));
+            assertEquals(0, Arrays.ff.minRowLength(null));
+            assertEquals(0, Arrays.ff.minRowLength(new Object[0][]));
+
+            for (int i = 0; i < rows.length; i++) {
+                final Object[] original = rows[i];
+                rows[i] = null;
+                assertEquals(0, Arrays.ff.minRowLength(rows));
+                rows[i] = new Object[0];
+                assertEquals(0, Arrays.ff.minRowLength(rows));
+                rows[i] = original;
+                assertEquals(2, Arrays.ff.minRowLength(rows));
+            }
         }
 
         @Test
-        void minRowLength_boolean2D() {
-            boolean[][] a = { { true, false }, { true }, { true, false, true } };
-            int result = Arrays.minRowLength(a);
-
-            assertEquals(1, result);
-        }
-
-        @Test
-        void minRowLength_booleanArray2D() {
-            boolean[][] arr = { { true, false, true }, { true } };
-            int min = Arrays.minRowLength(arr);
-
-            assertEquals(1, min);
-        }
-
-        @Test
-        void minRowLength_booleanArray2DEmpty() {
-            boolean[][] arr = {};
-            int min = Arrays.minRowLength(arr);
-            assertEquals(0, min);
-        }
-
-        @Test
-        void minRowLength_booleanArray2DNull() {
-            int min = Arrays.minRowLength((boolean[][]) null);
-            assertEquals(0, min);
-        }
-
-        @Test
-        void minRowLength_char2D() {
-            char[][] a = { { 'a', 'b' }, { 'c' }, { 'd', 'e', 'f' } };
-            int result = Arrays.minRowLength(a);
-
-            assertEquals(1, result);
-        }
-
-        @Test
-        void minRowLength_emptyOuter_returnsZero_int() {
-            assertEquals(0, Arrays.minRowLength(new int[0][]));
-            assertEquals(0, Arrays.minRowLength((int[][]) null));
-        }
-
-        @Test
-        void minRowLength_emptyRow_returnsZero_int() {
-            final int[][] a = new int[][] { {} };
-            assertEquals(0, Arrays.minRowLength(a));
-        }
-
-        @Test
-        void minRowLength_int2D() {
-            int[][] a = { { 1, 2 }, { 3 }, { 4, 5, 6 } };
-            int result = Arrays.minRowLength(a);
-
-            assertEquals(1, result);
-        }
-
-        @Test
-        void minRowLength_nullRow_returnsZero_int() {
-            // javadoc: "A null sub-array is considered to have a length of 0"
-            final int[][] a = new int[][] { null, { 1 }, null, { 1, 2 } };
-            assertEquals(0, Arrays.minRowLength(a));
-        }
-
-        @Test
-        void minRowLength_values_1_2_3_4_5_null_6() {
+        void minRowLengthTreatsMissingObjectRowsAsEmpty() {
             // Test normal array
             Object[][] array = { { 1, 2, 3 }, { 4, 5 }, null, { 6 } };
             int minLen = ff.minRowLength(array);
@@ -738,65 +571,64 @@ class ArraysStructureTest {
             assertEquals(3, invokeArrayMethod(method, rows));
         }
 
-        @Test
-        void booleanmaxRowLength() {
-            boolean[][] array = { { true, false, true }, { false }, { true, false } };
-            assertEquals(3, Arrays.maxRowLength(array));
+        @ParameterizedTest(name = "boolean[][] {0} gives {1}")
+        @MethodSource("booleanGrids")
+        void maxRowLengthIgnoresMissingRowsInBooleanGrids(boolean[][] input, int expected) {
+            assertEquals(expected, Arrays.maxRowLength(input));
+        }
+
+        private static Stream<Arguments> booleanGrids() {
+            return Stream.of(//
+                    Arguments.of(new boolean[][] { { true, false, true }, { false }, { true, false } }, 3),
+                    Arguments.of(new boolean[][] { { true, false }, { true, false, true }, { false } }, 3), Arguments.of(null, 0),
+                    Arguments.of(new boolean[][] { { true }, null, { true, false, false } }, 3),
+                    Arguments.of(new boolean[][] { { true, false }, { true }, { true, false, true } }, 3),
+                    Arguments.of(new boolean[][] { { true, false, true }, { true } }, 3), Arguments.of(new boolean[][] {}, 0));
         }
 
         @Test
-        void bytemaxRowLength() {
+        void longestCharRowCanBeLast() {
+            char[][] a = { { 'a', 'b' }, { 'c' }, { 'd', 'e', 'f' } };
+            int result = Arrays.maxRowLength(a);
+
+            assertEquals(3, result);
+        }
+
+        @Test
+        void maxRowLengthFindsTheLongestByteRowDespiteANullRow() {
             // {{1,2}, null, {3,4,5,6}} => maxLen 4
             byte[][] array = { { 1, 2 }, null, { 3, 4, 5, 6 } };
             assertEquals(4, Arrays.maxRowLength(array));
         }
 
-        @Test
-        void classJavadoc_minmaxRowLength() {
-            // {{1,2,3,4},{5,6,7,8},{9,10,11,12}} => minLen=4, maxLen=4
-            int[][] array2D = { { 1, 2, 3, 4 }, { 5, 6, 7, 8 }, { 9, 10, 11, 12 } };
-            assertEquals(4, Arrays.minRowLength(array2D));
-            assertEquals(4, Arrays.maxRowLength(array2D));
+        @ParameterizedTest(name = "int[][] {0} gives {1}")
+        @MethodSource("intGrids")
+        void maxRowLengthIgnoresMissingRowsInIntGrids(int[][] input, int expected) {
+            assertEquals(expected, Arrays.maxRowLength(input));
+        }
+
+        private static Stream<Arguments> intGrids() {
+            return Stream.of(//
+                    Arguments.of(new int[][] { { 1 }, { 2, 3 }, null, { 4, 5, 6 } }, 3), Arguments.of(new int[][] { { 1, 2 }, { 3, 4, 5, 6 }, { 7 } }, 4),
+                    Arguments.of(new int[][] { null, null }, 0), Arguments.of(new int[][] { { 1, 2 }, { 3 }, { 4, 5, 6 } }, 3));
         }
 
         @Test
-        void fF_maxRowLength() {
+        void maxRowLength_2D_double() {
+            double[][] arr = { { 1.0 }, { 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
+            int maxLen = Arrays.maxRowLength(arr);
+            assertEquals(3, maxLen);
+        }
+
+        @Test
+        void maxRowLengthFindsTheLongestObjectRow() {
             Object[][] arr = { { "a", "b", "c" }, { "d" }, { "e", "f" } };
             int maxLen = Arrays.ff.maxRowLength(arr);
             assertEquals(3, maxLen);
         }
 
         @Test
-        void fF_minmaxRowLength() {
-            Object[][] arr = { { 1, 2, 3 }, { 4, 5 }, null, { 6 } };
-            assertEquals(0, ff.minRowLength(arr));
-            assertEquals(3, ff.maxRowLength(arr));
-        }
-
-        @Test
-        void floatMinmaxRowLength() {
-            float[][] grid = { { 1.0f, 2.0f }, { 3.0f }, null };
-            assertEquals(0, Arrays.minRowLength(grid));
-            float[][] grid2 = { { 1.0f }, { 2.0f, 3.0f, 4.0f }, null };
-            assertEquals(3, Arrays.maxRowLength(grid2));
-        }
-
-        @Test
-        void intmaxRowLength() {
-            // {{1},{2,3},null,{4,5,6}} => 3
-            int[][] a = { { 1 }, { 2, 3 }, null, { 4, 5, 6 } };
-            assertEquals(3, Arrays.maxRowLength(a));
-        }
-
-        @Test
-        void longMinmaxRowLength() {
-            long[][] a = { { 1L, 2L, 3L }, { 4L, 5L }, null, { 6L } };
-            assertEquals(0, Arrays.minRowLength(a));
-            assertEquals(3, Arrays.maxRowLength(a));
-        }
-
-        @Test
-        void maxRowLength() {
+        void maxRowLengthHandlesNullEmptyAndUniformObjectRows() {
             // Test normal array
             Object[][] array = { { 1, 2, 3 }, { 4, 5 }, null, { 6 } };
             int maxLen = ff.maxRowLength(array);
@@ -821,105 +653,6 @@ class ArraysStructureTest {
             // Test uniform length
             Object[][] uniform = { { 1, 2 }, { 3, 4 }, { 5, 6 } };
             assertEquals(2, ff.maxRowLength(uniform));
-        }
-
-        @Test
-        void maxRowLength_2D_boolean() {
-            boolean[][] arr = { { true, false }, { true, false, true }, { false } };
-            int maxLen = Arrays.maxRowLength(arr);
-            assertEquals(3, maxLen);
-        }
-
-        @Test
-        void maxRowLength_2D_boolean_null() {
-            boolean[][] arr = null;
-            int maxLen = Arrays.maxRowLength(arr);
-            assertEquals(0, maxLen);
-        }
-
-        @Test
-        void maxRowLength_2D_double() {
-            double[][] arr = { { 1.0 }, { 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
-            int maxLen = Arrays.maxRowLength(arr);
-            assertEquals(3, maxLen);
-        }
-
-        @Test
-        void maxRowLength_2D_int() {
-            int[][] arr = { { 1, 2 }, { 3, 4, 5, 6 }, { 7 } };
-            int maxLen = Arrays.maxRowLength(arr);
-            assertEquals(4, maxLen);
-        }
-
-        @Test
-        void maxRowLength_allNullRows_returnsZero_int() {
-            final int[][] a = new int[][] { null, null };
-            assertEquals(0, Arrays.maxRowLength(a));
-        }
-
-        @Test
-        void maxRowLength_boolean_2D() {
-            boolean[][] arr = { { true, false, true }, { false }, { true, false } };
-            int maxLen = Arrays.maxRowLength(arr);
-            assertEquals(3, maxLen);
-        }
-
-        @Test
-        void maxRowLength_boolean_2D_withNulls() {
-            boolean[][] arr = { { true }, null, { true, false, false } };
-            int maxLen = Arrays.maxRowLength(arr);
-            assertEquals(3, maxLen);
-        }
-
-        @Test
-        void maxRowLength_boolean2D() {
-            boolean[][] a = { { true, false }, { true }, { true, false, true } };
-            int result = Arrays.maxRowLength(a);
-
-            assertEquals(3, result);
-        }
-
-        @Test
-        void maxRowLength_booleanArray2D() {
-            boolean[][] arr = { { true, false, true }, { true } };
-            int max = Arrays.maxRowLength(arr);
-
-            assertEquals(3, max);
-        }
-
-        @Test
-        void maxRowLength_booleanArray2DEmpty() {
-            boolean[][] arr = {};
-            int max = Arrays.maxRowLength(arr);
-            assertEquals(0, max);
-        }
-
-        @Test
-        void maxRowLength_booleanArray2DNull() {
-            int max = Arrays.maxRowLength((boolean[][]) null);
-            assertEquals(0, max);
-        }
-
-        @Test
-        void maxRowLength_char2D() {
-            char[][] a = { { 'a', 'b' }, { 'c' }, { 'd', 'e', 'f' } };
-            int result = Arrays.maxRowLength(a);
-
-            assertEquals(3, result);
-        }
-
-        @Test
-        void maxRowLength_int2D() {
-            int[][] a = { { 1, 2 }, { 3 }, { 4, 5, 6 } };
-            int result = Arrays.maxRowLength(a);
-
-            assertEquals(3, result);
-        }
-
-        @Test
-        void maxRowLength_mixedRows_int() {
-            final int[][] a = new int[][] { { 1 }, { 2, 3 }, null, { 4, 5, 6 } };
-            assertEquals(3, Arrays.maxRowLength(a));
         }
     }
 }

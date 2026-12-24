@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import com.landawn.abacus.util.BooleanTuple;
 import com.landawn.abacus.util.ByteTuple;
@@ -27,7 +29,34 @@ import com.landawn.abacus.util.ShortTuple;
 class PrimitiveTupleApiTest {
 
     @Test
-    void mixedFamiliesSupportWholeTupleOperations() {
+    @SuppressWarnings("deprecation")
+    void arrayFactoryResultCanBeNarrowedAfterCheckingItsRuntimeArity() {
+        final int[] values = { 4, 8 };
+        final IntTuple<?> tuple = IntTuple.from(values);
+        values[0] = 0;
+        final IntTuple.IntTuple2 pair = assertInstanceOf(IntTuple.IntTuple2.class, tuple);
+        assertEquals(4, pair._1);
+        assertEquals(8, pair._2);
+        assertSame(IntTuple.of(), IntTuple.from(null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("families")
+    void arrayFactoriesCannotInferAnArbitraryArityFromTheAssignmentTarget(Class<?> family) throws ReflectiveOperationException {
+        final Class<?> arrayType = family.getMethod("toArray").getReturnType();
+        final var factory = family.getMethod("from", arrayType);
+        assertEquals(0, factory.getTypeParameters().length, family.getName());
+        final var result = (ParameterizedType) factory.getGenericReturnType();
+        assertEquals(family, result.getRawType());
+        assertTrue(result.getActualTypeArguments()[0] instanceof WildcardType, family.getName());
+    }
+
+    static Class<?>[] families() {
+        return PrimitiveTuple.class.getPermittedSubclasses();
+    }
+
+    @Test
+    void mixedFamiliesPreserveTypeIdentityAndEncounterOrderAcrossWholeTupleOperations() {
         final List<PrimitiveTuple<?>> tuples = List.of(BooleanTuple.of(), ByteTuple.of((byte) 3), CharTuple.of('a', 'b'), ShortTuple.of((short) 1, (short) 2),
                 IntTuple.of(1, 2, 3), LongTuple.of(4L, 5L), FloatTuple.of(-0f, 0f), DoubleTuple.of(1d, Double.NaN));
 
@@ -50,29 +79,5 @@ class PrimitiveTupleApiTest {
             assertEquals(reversed, tuple.map(PrimitiveTuple::reversed));
         }
         assertEquals(tuples, visited);
-    }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void arrayFactoryResultCanBeNarrowedAfterCheckingItsRuntimeArity() {
-        final int[] values = { 4, 8 };
-        final IntTuple<?> tuple = IntTuple.from(values);
-        values[0] = 0;
-        final IntTuple.IntTuple2 pair = assertInstanceOf(IntTuple.IntTuple2.class, tuple);
-        assertEquals(4, pair._1);
-        assertEquals(8, pair._2);
-        assertSame(IntTuple.of(), IntTuple.from(null));
-    }
-
-    @Test
-    void arrayFactoriesCannotInferAnArbitraryArityFromTheAssignmentTarget() throws ReflectiveOperationException {
-        for (final Class<?> family : PrimitiveTuple.class.getPermittedSubclasses()) {
-            final Class<?> arrayType = family.getMethod("toArray").getReturnType();
-            final var factory = family.getMethod("from", arrayType);
-            assertEquals(0, factory.getTypeParameters().length, family.getName());
-            final var result = (ParameterizedType) factory.getGenericReturnType();
-            assertEquals(family, result.getRawType());
-            assertTrue(result.getActualTypeArguments()[0] instanceof WildcardType, family.getName());
-        }
     }
 }

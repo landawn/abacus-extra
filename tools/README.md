@@ -36,4 +36,4 @@ Assertion discovery follows unqualified and `this` helper calls through enclosin
 
 The public-method audit includes explicitly public methods in nested production types and distinguishes varargs from ordinary array parameters. Calls are matched by name and argument count without symbol resolution. Helper calls, implicit record accessors, generic dispatch, and same-arity overloads can produce false positives or negatives. Use fresh JaCoCo reports and a behavior matrix to assess coverage.
 
-For test ownership and conventions, see [src/test/README.md](../src/test/README.md). The original cleanup is recorded in [report/unit-test-cleanup.md](../report/unit-test-cleanup.md). The latest plan, consolidation mapping, and measurements are in [report/unit-test-maintenance.md](../report/unit-test-maintenance.md).
+See [test ownership and conventions](../src/test/README.md) and the [latest suite comparison](../report/unit-test-reorganization.md). The [original cleanup](../report/unit-test-cleanup.md) and [subsequent maintenance](../report/unit-test-maintenance.md) describe earlier versions.

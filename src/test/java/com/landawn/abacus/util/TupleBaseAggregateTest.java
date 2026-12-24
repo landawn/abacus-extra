@@ -2,9 +2,6 @@ package com.landawn.abacus.util;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,7 +12,7 @@ import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-/** Checks aggregates, traversal and defensive exports through the sealed tuple APIs. */
+/** Checks aggregates and traversal through the sealed tuple APIs. */
 class TupleBaseAggregateTest {
 
     @Nested
@@ -412,197 +409,6 @@ class TupleBaseAggregateTest {
             assertThrows(IllegalArgumentException.class, () -> values.forEach(null));
 
             assertEquals(List.of(3.0, 1.0, 2.0), seen);
-        }
-    }
-
-    @Nested
-    class ExportAndEqualityTests {
-
-        @Test
-        void booleanExportsAndEquality() {
-            BooleanTuple<?> empty = BooleanTuple.of();
-            BooleanTuple<?> single = BooleanTuple.of(true);
-            BooleanTuple<?> triple = BooleanTuple.of(true, false, true);
-            BooleanTuple.BooleanTuple3 tripleCopy = BooleanTuple.of(true, false, true);
-            BooleanTuple.BooleanTuple3 tripleDiff = BooleanTuple.of(true, true, true);
-
-            boolean[] exported = triple.toArray();
-            assertArrayEquals(new boolean[] { true, false, true }, exported);
-            assertNotSame(exported, triple.toArray());
-            exported[0] = false;
-            assertTrue(triple.toArray()[0]);
-            assertArrayEquals(new boolean[0], empty.toArray());
-
-            assertEquals(1, empty.hashCode());
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { true }), single.hashCode());
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { false }), BooleanTuple.of(false).hashCode());
-            assertEquals(tripleCopy.hashCode(), triple.hashCode());
-
-            assertTrue(triple.equals(triple));
-            assertTrue(triple.equals(tripleCopy));
-            assertFalse(triple.equals(tripleDiff));
-            assertFalse(triple.equals(single));
-            assertFalse(triple.equals(null));
-            assertFalse(triple.equals("not a tuple"));
-        }
-
-        @Test
-        void byteCharShortIntLongExportsAndEquality() {
-            // ByteTuple
-            ByteTuple<?> byteEmpty = ByteTuple.of();
-            ByteTuple<?> bytePair = ByteTuple.of((byte) 1, (byte) -2);
-            byte[] byteArr = bytePair.toArray();
-            assertArrayEquals(new byte[] { 1, -2 }, byteArr);
-            assertNotSame(byteArr, bytePair.toArray());
-            assertArrayEquals(new byte[0], byteEmpty.toArray());
-            assertEquals(1, byteEmpty.hashCode());
-            assertEquals(java.util.Arrays.hashCode(new byte[] { 1, -2 }), bytePair.hashCode());
-            assertTrue(bytePair.equals(bytePair));
-            assertTrue(bytePair.equals(ByteTuple.of((byte) 1, (byte) -2)));
-            assertFalse(bytePair.equals(ByteTuple.of((byte) 1, (byte) 3)));
-            assertFalse(bytePair.equals(ByteTuple.of((byte) 1)));
-            assertFalse(bytePair.equals(null));
-
-            // CharTuple
-            CharTuple<?> charEmpty = CharTuple.of();
-            CharTuple<?> charPair = CharTuple.of('A', 'Z');
-            char[] charArr = charPair.toArray();
-            assertArrayEquals(new char[] { 'A', 'Z' }, charArr);
-            assertNotSame(charArr, charPair.toArray());
-            assertArrayEquals(new char[0], charEmpty.toArray());
-            assertEquals(1, charEmpty.hashCode());
-            assertEquals(java.util.Arrays.hashCode(new char[] { 'A', 'Z' }), charPair.hashCode());
-            assertTrue(charPair.equals(charPair));
-            assertTrue(charPair.equals(CharTuple.of('A', 'Z')));
-            assertFalse(charPair.equals(CharTuple.of('A', 'B')));
-            assertFalse(charPair.equals(CharTuple.of('A')));
-            assertFalse(charPair.equals(null));
-
-            // ShortTuple
-            ShortTuple<?> shortEmpty = ShortTuple.of();
-            ShortTuple<?> shortPair = ShortTuple.of((short) -5, (short) 9);
-            short[] shortArr = shortPair.toArray();
-            assertArrayEquals(new short[] { -5, 9 }, shortArr);
-            assertNotSame(shortArr, shortPair.toArray());
-            assertArrayEquals(new short[0], shortEmpty.toArray());
-            assertEquals(1, shortEmpty.hashCode());
-            assertEquals(java.util.Arrays.hashCode(new short[] { -5, 9 }), shortPair.hashCode());
-            assertTrue(shortPair.equals(shortPair));
-            assertTrue(shortPair.equals(ShortTuple.of((short) -5, (short) 9)));
-            assertFalse(shortPair.equals(ShortTuple.of((short) -5, (short) 0)));
-            assertFalse(shortPair.equals(ShortTuple.of((short) -5)));
-            assertFalse(shortPair.equals(null));
-
-            // IntTuple
-            IntTuple<?> intEmpty = IntTuple.of();
-            IntTuple<?> intPair = IntTuple.of(10, 20);
-            int[] intArr = intPair.toArray();
-            assertArrayEquals(new int[] { 10, 20 }, intArr);
-            assertNotSame(intArr, intPair.toArray());
-            assertArrayEquals(new int[0], intEmpty.toArray());
-            assertEquals(1, intEmpty.hashCode());
-            assertEquals(java.util.Arrays.hashCode(new int[] { 10, 20 }), intPair.hashCode());
-            assertTrue(intPair.equals(intPair));
-            assertTrue(intPair.equals(IntTuple.of(10, 20)));
-            assertFalse(intPair.equals(IntTuple.of(10, 21)));
-            assertFalse(intPair.equals(IntTuple.of(10)));
-            assertFalse(intPair.equals(null));
-
-            // LongTuple
-            LongTuple<?> longEmpty = LongTuple.of();
-            LongTuple<?> longPair = LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE);
-            long[] longArr = longPair.toArray();
-            assertArrayEquals(new long[] { Long.MIN_VALUE, Long.MAX_VALUE }, longArr);
-            assertNotSame(longArr, longPair.toArray());
-            assertArrayEquals(new long[0], longEmpty.toArray());
-            assertEquals(1, longEmpty.hashCode());
-            assertEquals(java.util.Arrays.hashCode(new long[] { Long.MIN_VALUE, Long.MAX_VALUE }), longPair.hashCode());
-            assertTrue(longPair.equals(longPair));
-            assertTrue(longPair.equals(LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE)));
-            assertFalse(longPair.equals(LongTuple.of(Long.MIN_VALUE, 0L)));
-            assertFalse(longPair.equals(LongTuple.of(Long.MIN_VALUE)));
-            assertFalse(longPair.equals(null));
-        }
-
-        @Test
-        void floatAndDoubleExportsAndEqualityHandleSignedZeroAndNaN() {
-            // FloatTuple
-            FloatTuple<?> floatEmpty = FloatTuple.of();
-            FloatTuple<?> floatNaN = FloatTuple.of(Float.NaN, -0.0f);
-            FloatTuple<?> floatPayloadNaN = FloatTuple.of(Float.intBitsToFloat(0x7fc00001), -0.0f);
-            float[] floatArr = floatNaN.toArray();
-            assertEquals(2, floatArr.length);
-            assertNotSame(floatArr, floatNaN.toArray());
-            assertArrayEquals(new float[0], floatEmpty.toArray());
-            assertEquals(1, floatEmpty.hashCode());
-            assertEquals(31 * (31 + mixHash(Float.hashCode(Float.NaN))) + mixHash(Float.hashCode(-0.0f)), floatNaN.hashCode());
-            assertEquals(floatNaN.hashCode(), floatPayloadNaN.hashCode());
-            assertNotEquals(FloatTuple.of(0.0f).hashCode(), FloatTuple.of(-0.0f).hashCode());
-            assertTrue(floatNaN.equals(floatNaN));
-            assertTrue(floatNaN.equals(floatPayloadNaN));
-            assertFalse(floatNaN.equals(FloatTuple.of(Float.NaN, 0.0f)));
-            assertFalse(floatNaN.equals(FloatTuple.of(Float.NaN)));
-            assertFalse(floatNaN.equals(null));
-
-            // DoubleTuple
-            DoubleTuple<?> doubleEmpty = DoubleTuple.of();
-            DoubleTuple<?> doubleNaN = DoubleTuple.of(Double.NaN, -0.0);
-            DoubleTuple<?> doublePayloadNaN = DoubleTuple.of(Double.longBitsToDouble(0x7ff8000000000001L), -0.0);
-            double[] doubleArr = doubleNaN.toArray();
-            assertEquals(2, doubleArr.length);
-            assertNotSame(doubleArr, doubleNaN.toArray());
-            assertArrayEquals(new double[0], doubleEmpty.toArray());
-            assertEquals(1, doubleEmpty.hashCode());
-            assertEquals(31 * (31 + mixHash(Double.hashCode(Double.NaN))) + mixHash(Double.hashCode(-0.0)), doubleNaN.hashCode());
-            assertEquals(doubleNaN.hashCode(), doublePayloadNaN.hashCode());
-            assertNotEquals(DoubleTuple.of(0.0).hashCode(), DoubleTuple.of(-0.0).hashCode());
-            assertTrue(doubleNaN.equals(doubleNaN));
-            assertTrue(doubleNaN.equals(doublePayloadNaN));
-            assertFalse(doubleNaN.equals(DoubleTuple.of(Double.NaN, 0.0)));
-            assertFalse(doubleNaN.equals(DoubleTuple.of(Double.NaN)));
-            assertFalse(doubleNaN.equals(null));
-        }
-
-        private int mixHash(int h) {
-            h ^= h >>> 16;
-            h *= 0x85ebca6b;
-            return h ^ (h >>> 13);
-        }
-
-        @Test
-        void toStringAndStreamPreserveEncounterOrder() {
-            assertEquals("()", BooleanTuple.of().toString());
-            assertEquals("(true)", BooleanTuple.of(true).toString());
-            assertEquals("(true, false, true)", BooleanTuple.of(true, false, true).toString());
-
-            assertEquals("()", ByteTuple.of().toString());
-            assertEquals("(1, -2, 3)", ByteTuple.of((byte) 1, (byte) -2, (byte) 3).toString());
-
-            assertEquals("()", CharTuple.of().toString());
-            assertEquals("(A, Z)", CharTuple.of('A', 'Z').toString());
-
-            assertEquals("()", ShortTuple.of().toString());
-            assertEquals("(-5, 9)", ShortTuple.of((short) -5, (short) 9).toString());
-
-            assertEquals("()", IntTuple.of().toString());
-            assertEquals("(10, 20, 30)", IntTuple.of(10, 20, 30).toString());
-
-            assertEquals("()", LongTuple.of().toString());
-            assertEquals("(" + Long.MIN_VALUE + ", " + Long.MAX_VALUE + ")", LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE).toString());
-
-            assertEquals("()", FloatTuple.of().toString());
-            assertEquals("(NaN, -0.0)", FloatTuple.of(Float.NaN, -0.0f).toString());
-
-            assertEquals("()", DoubleTuple.of().toString());
-            assertEquals("(NaN, -0.0, Infinity)", DoubleTuple.of(Double.NaN, -0.0, Double.POSITIVE_INFINITY).toString());
-
-            final BooleanTuple<?> booleans = BooleanTuple.of(true, false, true);
-            assertEquals(List.of(true, false, true), booleans.stream().toList());
-
-            final IntTuple<?> ints = IntTuple.of(7, 8, 9);
-            final int[] streamed = ints.stream().toArray();
-            streamed[0] = 0;
-            assertArrayEquals(new int[] { 7, 8, 9 }, ints.stream().toArray());
         }
     }
 }

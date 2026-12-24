@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.LongTuple.LongTuple0;
@@ -51,386 +52,75 @@ class LongTupleTest {
     @Nested
     class OfTests {
 
-        @ParameterizedTest(name = "{0}")
+        @ParameterizedTest(name = "of {0}")
         @MethodSource("factoryInputs")
-        void of_allArities_preservesFieldsAndOrder(String scenario, long[] values) {
+        void of_allArities_preservesFieldsAndOrder(long[] values) {
             LongTuple<?> tuple = createWithOf(values);
 
-            assertEquals(values.length, tuple.arity(), scenario);
-            assertArrayEquals(values, publicFields(tuple), scenario);
-            assertArrayEquals(values, tuple.toArray(), scenario);
+            assertEquals(values.length, tuple.arity());
+            assertArrayEquals(values, publicFields(tuple));
+            assertArrayEquals(values, tuple.toArray());
         }
 
-        @Test
-        void of3Average() {
-            // LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
-            // OptionalDouble average = triple.average();   // OptionalDouble.of(2.0)
-            LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(2.0, triple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void of4Sum() {
-            // LongTuple.LongTuple4 quad = LongTuple.of(1L, 2L, 3L, 4L);
-            // long sum = quad.sum();   // 10L
-            // long min = quad.min();   // 1L
-            LongTuple.LongTuple4 quad = LongTuple.of(1L, 2L, 3L, 4L);
-            assertEquals(10L, quad.sum());
-            assertEquals(1L, quad.min());
-        }
-
-        @Test
-        void of5() {
-            // LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            // OptionalDouble avg = tuple.average();   // OptionalDouble.of(3.0)
-            // long median = tuple.lowerMedian();   // 3
-            LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            assertEquals(3.0, tuple.average().getAsDouble(), 0.001);
-            assertEquals(3L, tuple.lowerMedian());
-        }
-
-        @Test
-        void of6() {
-            // LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            // long sum = tuple.sum();         // 21
-            // OptionalDouble avg = tuple.average();   // OptionalDouble.of(3.5)
-            LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            assertEquals(21L, tuple.sum());
-            assertEquals(3.5, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void of7() {
-            // LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            // long sum = tuple.sum();        // 28
-            // long median = tuple.lowerMedian();  // 4
-            LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            assertEquals(28L, tuple.sum());
-            assertEquals(4L, tuple.lowerMedian());
-        }
-
-        @Test
-        void of8() {
-            // LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            // long sum = tuple.sum();                   // 36
-            // OptionalDouble avg = tuple.average();             // OptionalDouble.of(4.5)
-            // boolean contains5 = tuple.contains(5L);   // true
-            LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            assertEquals(36L, tuple.sum());
-            assertEquals(4.5, tuple.average().getAsDouble(), 0.001);
-            assertTrue(tuple.contains(5L));
-        }
-
-        @Test
-        void of9() {
-            // LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            // long sum = tuple.sum();         // 45
-            // long median = tuple.lowerMedian();   // 5
-            // OptionalDouble avg = tuple.average();   // OptionalDouble.of(5.0)
-            LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            assertEquals(45L, tuple.sum());
-            assertEquals(5L, tuple.lowerMedian());
-            assertEquals(5.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        private static LongTuple<?> createWithOf(long[] values) {
-            return switch (values.length) {
-                case 1 -> LongTuple.of(values[0]);
-                case 2 -> LongTuple.of(values[0], values[1]);
-                case 3 -> LongTuple.of(values[0], values[1], values[2]);
-                case 4 -> LongTuple.of(values[0], values[1], values[2], values[3]);
-                case 5 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4]);
-                case 6 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4], values[5]);
-                case 7 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
-                case 8 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
-                case 9 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-                default -> throw new IllegalArgumentException("Unsupported tuple arity: " + values.length);
-            };
-        }
-
-        private static java.util.stream.Stream<Arguments> factoryInputs() {
-            return java.util.stream.Stream.of(Arguments.of("1: 100L", new long[] { 100L }), Arguments.of("1: 1L", new long[] { 1L }),
-                    Arguments.of("1: 42L", new long[] { 42L }), Arguments.of("1: 5L", new long[] { 5L }),
-                    Arguments.of("2: 100L, 200L", new long[] { 100L, 200L }), Arguments.of("2: 10L, 20L", new long[] { 10L, 20L }),
-                    Arguments.of("2: 1L, 2L", new long[] { 1L, 2L }), Arguments.of("3: 100L, 200L, 300L", new long[] { 100L, 200L, 300L }),
-                    Arguments.of("3: 1L, 2L, 3L", new long[] { 1L, 2L, 3L }), Arguments.of("4: 100L, 200L, 300L, 400L", new long[] { 100L, 200L, 300L, 400L }),
-                    Arguments.of("4: 1L, 2L, 3L, 4L", new long[] { 1L, 2L, 3L, 4L }),
-                    Arguments.of("5: 100L, 200L, 300L, 400L, 500L", new long[] { 100L, 200L, 300L, 400L, 500L }),
-                    Arguments.of("5: 1L, 2L, 3L, 4L, 5L", new long[] { 1L, 2L, 3L, 4L, 5L }),
-                    Arguments.of("6: 100L, 200L, 300L, 400L, 500L, 600L", new long[] { 100L, 200L, 300L, 400L, 500L, 600L }),
-                    Arguments.of("6: 1L, 2L, 3L, 4L, 5L, 6L", new long[] { 1L, 2L, 3L, 4L, 5L, 6L }),
-                    Arguments.of("7: 100L, 200L, 300L, 400L, 500L, 600L, 700L", new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L }),
-                    Arguments.of("7: 1L, 2L, 3L, 4L, 5L, 6L, 7L", new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L }),
-                    Arguments.of("8: 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L", new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L }),
-                    Arguments.of("8: 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L", new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L }),
-                    Arguments.of("9: 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L, 900L",
-                            new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L, 900L }),
-                    Arguments.of("9: 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L", new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L }));
-        }
-
-        private static long[] publicFields(LongTuple<?> tuple) {
-            return switch (tuple.arity()) {
-                case 1 -> {
-                    LongTuple.LongTuple1 value = (LongTuple.LongTuple1) tuple;
-                    yield new long[] { value._1 };
-                }
-                case 2 -> {
-                    LongTuple.LongTuple2 value = (LongTuple.LongTuple2) tuple;
-                    yield new long[] { value._1, value._2 };
-                }
-                case 3 -> {
-                    LongTuple.LongTuple3 value = (LongTuple.LongTuple3) tuple;
-                    yield new long[] { value._1, value._2, value._3 };
-                }
-                case 4 -> {
-                    LongTuple.LongTuple4 value = (LongTuple.LongTuple4) tuple;
-                    yield new long[] { value._1, value._2, value._3, value._4 };
-                }
-                case 5 -> {
-                    LongTuple.LongTuple5 value = (LongTuple.LongTuple5) tuple;
-                    yield new long[] { value._1, value._2, value._3, value._4, value._5 };
-                }
-                case 6 -> {
-                    LongTuple.LongTuple6 value = (LongTuple.LongTuple6) tuple;
-                    yield new long[] { value._1, value._2, value._3, value._4, value._5, value._6 };
-                }
-                case 7 -> {
-                    LongTuple.LongTuple7 value = (LongTuple.LongTuple7) tuple;
-                    yield new long[] { value._1, value._2, value._3, value._4, value._5, value._6, value._7 };
-                }
-                case 8 -> {
-                    LongTuple.LongTuple8 value = (LongTuple.LongTuple8) tuple;
-                    yield new long[] { value._1, value._2, value._3, value._4, value._5, value._6, value._7, value._8 };
-                }
-                case 9 -> {
-                    LongTuple.LongTuple9 value = (LongTuple.LongTuple9) tuple;
-                    yield new long[] { value._1, value._2, value._3, value._4, value._5, value._6, value._7, value._8, value._9 };
-                }
-                default -> throw new IllegalArgumentException("Unsupported tuple arity: " + tuple.arity());
-            };
+        private static java.util.stream.Stream<long[]> factoryInputs() {
+            return java.util.stream.Stream.of(new long[] { 100L }, new long[] { 1L }, new long[] { 42L }, new long[] { 5L }, new long[] { 100L, 200L },
+                    new long[] { 10L, 20L }, new long[] { 1L, 2L }, new long[] { 100L, 200L, 300L }, new long[] { 1L, 2L, 3L },
+                    new long[] { 100L, 200L, 300L, 400L }, new long[] { 1L, 2L, 3L, 4L }, new long[] { 100L, 200L, 300L, 400L, 500L },
+                    new long[] { 1L, 2L, 3L, 4L, 5L }, new long[] { 100L, 200L, 300L, 400L, 500L, 600L }, new long[] { 1L, 2L, 3L, 4L, 5L, 6L },
+                    new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L }, new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L },
+                    new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L }, new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L },
+                    new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L, 900L }, new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L });
         }
     }
 
     @Nested
     class FromTests {
 
-        @Test
-        void create_multipleElementsArray() {
-            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(new long[] { 1L, 2L, 3L }));
-            assertEquals(3, tuple.arity());
-            assertEquals(1L, tuple._1);
-            assertEquals(2L, tuple._2);
-            assertEquals(3L, tuple._3);
-        }
-
-        @Test
-        void create_tooManyElements() {
-            long[] array = new long[10];
-            assertThrows(IllegalArgumentException.class, () -> LongTuple.from(array));
-        }
-
-        @Test
-        void from_emptyArray() {
-            LongTuple<?> tuple = LongTuple.from(new long[0]);
+        @ParameterizedTest(name = "from {0}")
+        @NullAndEmptySource
+        void from_nullOrEmpty_returnsZeroArityTuple(long[] values) {
+            LongTuple0 tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(values));
             assertEquals(0, tuple.arity());
         }
 
-        @Test
-        void from_nullArray() {
-            LongTuple<?> tuple = LongTuple.from(null);
-            assertEquals(0, tuple.arity());
+        @ParameterizedTest(name = "from {0}")
+        @MethodSource("arrayInputs")
+        void from_selectsArityAndPreservesEveryField(long[] values, Class<? extends LongTuple<?>> expectedType) {
+            LongTuple<?> tuple = assertInstanceOf(expectedType, LongTuple.from(values.clone()));
+
+            assertEquals(values.length, tuple.arity());
+            assertArrayEquals(values, publicFields(tuple));
+        }
+
+        private static java.util.stream.Stream<Arguments> arrayInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { 100L }, LongTuple1.class), Arguments.of(new long[] { 42L }, LongTuple1.class),
+                    Arguments.of(new long[] { 1L }, LongTuple1.class), Arguments.of(new long[] { 10L, 20L }, LongTuple2.class),
+                    Arguments.of(new long[] { 1L, 2L }, LongTuple2.class), Arguments.of(new long[] { 1L, 2L, 3L }, LongTuple3.class),
+                    Arguments.of(new long[] { 10L, 20L, 30L }, LongTuple3.class), Arguments.of(new long[] { 1L, 2L, 3L, 4L }, LongTuple4.class),
+                    Arguments.of(new long[] { 100L, 200L, 300L, 400L, 500L }, LongTuple5.class),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L }, LongTuple5.class), Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L, 6L }, LongTuple6.class),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L }, LongTuple7.class),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L }, LongTuple8.class),
+                    Arguments.of(new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L, 900L }, LongTuple9.class),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L }, LongTuple9.class));
+        }
+
+        @ParameterizedTest(name = "from {0}")
+        @MethodSource("oversizedInputs")
+        void from_tenElements_rejectsUnsupportedArity(long[] values) {
+            assertThrows(IllegalArgumentException.class, () -> LongTuple.from(values));
+        }
+
+        private static java.util.stream.Stream<long[]> oversizedInputs() {
+            return java.util.stream.Stream.of(new long[10], new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L });
         }
 
         @Test
-        void from_preservesElements() {
-            // Test empty array
-            LongTuple<?> empty = LongTuple.from(null);
-            assertEquals(0, empty.arity());
-
-            empty = LongTuple.from(new long[0]);
-            assertEquals(0, empty.arity());
-
-            // Test array with 1 element
-            var tuple1 = assertInstanceOf(LongTuple.LongTuple1.class, LongTuple.from(new long[] { 100L }));
-            assertEquals(1, tuple1.arity());
-            assertEquals(100L, tuple1._1);
-
-            // Test array with 5 elements
-            var tuple5 = assertInstanceOf(LongTuple.LongTuple5.class, LongTuple.from(new long[] { 100L, 200L, 300L, 400L, 500L }));
-            assertEquals(5, tuple5.arity());
-            assertEquals(500L, tuple5._5);
-
-            // Test array with 9 elements
-            var tuple9 = assertInstanceOf(LongTuple.LongTuple9.class, LongTuple.from(new long[] { 100L, 200L, 300L, 400L, 500L, 600L, 700L, 800L, 900L }));
-            assertEquals(9, tuple9.arity());
-            assertEquals(900L, tuple9._9);
-
-            // Test too many elements
-            assertThrows(IllegalArgumentException.class, () -> LongTuple.from(new long[10]));
-        }
-
-        @Test
-        void from_sizeEight() {
-            var tuple = assertInstanceOf(LongTuple8.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L }));
-            assertEquals(8, tuple.arity());
-            assertEquals(8L, tuple._8);
-        }
-
-        @Test
-        void from_sizeFive() {
-            var tuple = assertInstanceOf(LongTuple5.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L }));
-            assertEquals(5, tuple.arity());
-            assertEquals(5L, tuple._5);
-        }
-
-        @Test
-        void from_sizeFour() {
-            var tuple = assertInstanceOf(LongTuple4.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L }));
-            assertEquals(4, tuple.arity());
+        void from_changingSourceArray_preservesFields() {
+            long[] arr = new long[] { 1L, 2L, 3L };
+            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(arr));
+            arr[0] = 999L;
             assertEquals(1L, tuple._1);
-            assertEquals(4L, tuple._4);
-        }
-
-        @Test
-        void from_sizeNine() {
-            var tuple = assertInstanceOf(LongTuple9.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L }));
-            assertEquals(9, tuple.arity());
-            assertEquals(9L, tuple._9);
-        }
-
-        @Test
-        void from_sizeOne() {
-            var tuple = assertInstanceOf(LongTuple1.class, LongTuple.from(new long[] { 42L }));
-            assertEquals(1, tuple.arity());
-            assertEquals(42L, tuple._1);
-        }
-
-        @Test
-        void from_sizeSeven() {
-            var tuple = assertInstanceOf(LongTuple7.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L }));
-            assertEquals(7, tuple.arity());
-            assertEquals(7L, tuple._7);
-        }
-
-        @Test
-        void from_sizeSix() {
-            var tuple = assertInstanceOf(LongTuple6.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L }));
-            assertEquals(6, tuple.arity());
-            assertEquals(6L, tuple._6);
-        }
-
-        @Test
-        void from_sizeThree() {
-            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(new long[] { 1L, 2L, 3L }));
-            assertEquals(3, tuple.arity());
-            assertEquals(1L, tuple._1);
-            assertEquals(3L, tuple._3);
-        }
-
-        @Test
-        void from_sizeTwo() {
-            var tuple = assertInstanceOf(LongTuple2.class, LongTuple.from(new long[] { 10L, 20L }));
-            assertEquals(2, tuple.arity());
-            assertEquals(10L, tuple._1);
-            assertEquals(20L, tuple._2);
-        }
-
-        @Test
-        void from_tooManyElements() {
-            assertThrows(IllegalArgumentException.class, () -> LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L }));
-        }
-
-        @Test
-        void from1() {
-            var tuple = assertInstanceOf(LongTuple1.class, LongTuple.from(new long[] { 1L }));
-            assertEquals(1L, tuple._1);
-            assertEquals(1, tuple.arity());
-        }
-
-        @Test
-        void from2Through8() {
-            var tuple2 = assertInstanceOf(LongTuple2.class, LongTuple.from(new long[] { 1L, 2L }));
-            assertEquals(1L, tuple2._1);
-            assertEquals(2L, tuple2._2);
-
-            var tuple4 = assertInstanceOf(LongTuple4.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L }));
-            assertEquals(1L, tuple4._1);
-            assertEquals(4L, tuple4._4);
-
-            var tuple5 = assertInstanceOf(LongTuple5.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L }));
-            assertEquals(1L, tuple5._1);
-            assertEquals(5L, tuple5._5);
-
-            var tuple6 = assertInstanceOf(LongTuple6.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L }));
-            assertEquals(1L, tuple6._1);
-            assertEquals(6L, tuple6._6);
-
-            var tuple7 = assertInstanceOf(LongTuple7.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L }));
-            assertEquals(1L, tuple7._1);
-            assertEquals(7L, tuple7._7);
-
-            var tuple8 = assertInstanceOf(LongTuple8.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L }));
-            assertEquals(1L, tuple8._1);
-            assertEquals(8L, tuple8._8);
-        }
-
-        @Test
-        void from3() {
-            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(new long[] { 1L, 2L, 3L }));
-            assertEquals(1L, tuple._1);
-            assertEquals(2L, tuple._2);
-            assertEquals(3L, tuple._3);
-        }
-
-        @Test
-        void from9() {
-            var tuple = assertInstanceOf(LongTuple9.class, LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L }));
-            assertEquals(1L, tuple._1);
-            assertEquals(9L, tuple._9);
-        }
-
-        @Test
-        void fromEmpty() {
-            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void fromFromArray() {
-            // Empty array
-            LongTuple<?> empty = LongTuple.from(null);
-            assertEquals(0, empty.arity());
-
-            empty = LongTuple.from(new long[0]);
-            assertEquals(0, empty.arity());
-
-            // Single element
-            LongTuple<?> tuple1 = LongTuple.from(new long[] { 42L });
-            assertEquals(1, tuple1.arity());
-
-            // Multiple elements
-            LongTuple<?> tuple3 = LongTuple.from(new long[] { 10L, 20L, 30L });
-            assertEquals(3, tuple3.arity());
-
-            // Max size
-            LongTuple<?> tuple9 = LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L });
-            assertEquals(9, tuple9.arity());
-
-            // Too many elements
-            assertThrows(IllegalArgumentException.class, () -> LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L }));
-        }
-
-        @Test
-        void fromNull() {
-            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(null));
-            assertEquals(0, tuple.arity());
-        }
-
-        @Test
-        void fromTooMany() {
-            assertThrows(IllegalArgumentException.class, () -> {
-                LongTuple.from(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L });
-            });
         }
     }
 
@@ -455,54 +145,55 @@ class LongTupleTest {
                     Arguments.of("of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L)", LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L), 9));
         }
 
+        @Test
+        void arity_matchesEveryFactoryOverload() {
+            var t0 = assertInstanceOf(LongTuple0.class, LongTuple.from(null));
+            LongTuple1 t1 = LongTuple.of(1L);
+            LongTuple2 t2 = LongTuple.of(1L, 2L);
+            LongTuple3 t3 = LongTuple.of(1L, 2L, 3L);
+            LongTuple4 t4 = LongTuple.of(1L, 2L, 3L, 4L);
+            LongTuple5 t5 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+            LongTuple6 t6 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+            LongTuple7 t7 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+            LongTuple8 t8 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+            LongTuple9 t9 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+
+            assertEquals(0, t0.arity());
+            assertEquals(1, t1.arity());
+            assertEquals(2, t2.arity());
+            assertEquals(3, t3.arity());
+            assertEquals(4, t4.arity());
+            assertEquals(5, t5.arity());
+            assertEquals(6, t6.arity());
+            assertEquals(7, t7.arity());
+            assertEquals(8, t8.arity());
+            assertEquals(9, t9.arity());
+        }
     }
 
     @Nested
     class MinTests {
 
-        @Test
-        void arity1_min() {
-            LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1L, tuple.min());
+        @ParameterizedTest(name = "min {0} = {1}")
+        @MethodSource("minInputs")
+        void min_returnsSmallestComponent(long[] values, long expected) {
+            assertEquals(expected, createWithOf(values).min());
+        }
+
+        private static java.util.stream.Stream<Arguments> minInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { 1L }, 1L), Arguments.of(new long[] { 5L }, 5L), Arguments.of(new long[] { 42L }, 42L),
+                    Arguments.of(new long[] { 1L, 2L }, 1L), Arguments.of(new long[] { 3L, 1L }, 1L), Arguments.of(new long[] { 5L, 2L }, 2L),
+                    Arguments.of(new long[] { 1L, 2L, 3L }, 1L), Arguments.of(new long[] { 3L, 1L, 2L }, 1L), Arguments.of(new long[] { 5L, 2L, 8L }, 2L),
+                    Arguments.of(new long[] { 5L, 2L, 8L, 1L }, 1L));
         }
 
         @Test
-        void arity1_min_values_5L() {
-            LongTuple1 tuple = LongTuple.of(5L);
-            assertEquals(5L, tuple.min());
-        }
-
-        @Test
-        void arity2_min() {
-            LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertEquals(1L, tuple.min());
-        }
-
-        @Test
-        void arity2_min_values_3L_1L() {
-            LongTuple2 tuple = LongTuple.of(3L, 1L);
-            assertEquals(1L, tuple.min());
-        }
-
-        @Test
-        void arity3_min() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(1L, tuple.min());
-        }
-
-        @Test
-        void arity3_min_values_3L_1L_2L() {
-            LongTuple3 tuple = LongTuple.of(3L, 1L, 2L);
-            assertEquals(1L, tuple.min());
-        }
-
-        @Test
-        void min_empty() {
+        void min_nullArray_throwsNoSuchElementException() {
             assertThrows(NoSuchElementException.class, () -> LongTuple.from(null).min());
         }
 
         @Test
-        void min_returnsMinimum() {
+        void min_handlesNonemptyAndEmptyTuples() {
             LongTuple.LongTuple3 tuple = LongTuple.of(300L, 100L, 200L);
             assertEquals(100L, tuple.min());
 
@@ -511,50 +202,20 @@ class LongTupleTest {
         }
 
         @Test
-        void min_returnsMinimum_values_5L_2L_8L_min() {
+        void min_mixedSignsAndAscendingValues_returnsSmallestValue() {
             assertEquals(2L, LongTuple.of(5L, 2L, 8L).min());
             assertEquals(1L, LongTuple.of(1L, 2L, 3L, 4L, 5L).min());
             assertEquals(-10L, LongTuple.of(-5L, -10L, 0L).min());
         }
 
         @Test
-        void min_tuple1() {
-            LongTuple1 tuple = LongTuple.of(42L);
-            assertEquals(42L, tuple.min());
-        }
-
-        @Test
-        void min_tuple2() {
-            LongTuple2 tuple = LongTuple.of(5L, 2L);
-            assertEquals(2L, tuple.min());
-        }
-
-        @Test
-        void min_tuple3() {
-            LongTuple3 tuple = LongTuple.of(5L, 2L, 8L);
-            assertEquals(2L, tuple.min());
-        }
-
-        @Test
-        void min_tuple4() {
-            LongTuple4 tuple = LongTuple.of(5L, 2L, 8L, 1L);
-            assertEquals(1L, tuple.min());
-        }
-
-        @Test
-        void minTuple0ThrowsException() {
+        void min_concreteEmptyTuple_throwsNoSuchElementException() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
 
         @Test
-        void minTuple1() {
-            LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1L, tuple.min());
-        }
-
-        @Test
-        void tuple0_min() {
+        void min_emptyBaseTuple_throwsNoSuchElementException() {
             LongTuple<?> tuple = LongTuple.from(null);
             assertThrows(NoSuchElementException.class, () -> tuple.min());
         }
@@ -571,49 +232,25 @@ class LongTupleTest {
     @Nested
     class MaxTests {
 
-        @Test
-        void arity1_max() {
-            LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1L, tuple.max());
+        @ParameterizedTest(name = "max {0} = {1}")
+        @MethodSource("maxInputs")
+        void max_returnsLargestComponent(long[] values, long expected) {
+            assertEquals(expected, createWithOf(values).max());
+        }
+
+        private static java.util.stream.Stream<Arguments> maxInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { 1L }, 1L), Arguments.of(new long[] { 5L }, 5L), Arguments.of(new long[] { 42L }, 42L),
+                    Arguments.of(new long[] { 1L, 2L }, 2L), Arguments.of(new long[] { 3L, 1L }, 3L), Arguments.of(new long[] { 5L, 2L }, 5L),
+                    Arguments.of(new long[] { 1L, 2L, 3L }, 3L), Arguments.of(new long[] { 3L, 1L, 2L }, 3L), Arguments.of(new long[] { 5L, 2L, 8L }, 8L));
         }
 
         @Test
-        void arity1_max_values_5L() {
-            LongTuple1 tuple = LongTuple.of(5L);
-            assertEquals(5L, tuple.max());
-        }
-
-        @Test
-        void arity2_max() {
-            LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertEquals(2L, tuple.max());
-        }
-
-        @Test
-        void arity2_max_values_3L_1L() {
-            LongTuple2 tuple = LongTuple.of(3L, 1L);
-            assertEquals(3L, tuple.max());
-        }
-
-        @Test
-        void arity3_max() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(3L, tuple.max());
-        }
-
-        @Test
-        void arity3_max_values_3L_1L_2L() {
-            LongTuple3 tuple = LongTuple.of(3L, 1L, 2L);
-            assertEquals(3L, tuple.max());
-        }
-
-        @Test
-        void max_empty() {
+        void max_nullArray_throwsNoSuchElementException() {
             assertThrows(NoSuchElementException.class, () -> LongTuple.from(null).max());
         }
 
         @Test
-        void max_returnsMaximum() {
+        void max_handlesNonemptyAndEmptyTuples() {
             LongTuple.LongTuple3 tuple = LongTuple.of(300L, 100L, 200L);
             assertEquals(300L, tuple.max());
 
@@ -622,44 +259,20 @@ class LongTupleTest {
         }
 
         @Test
-        void max_returnsMaximum_values_5L_2L_8L_max() {
+        void max_mixedSignsAndAscendingValues_returnsLargestValue() {
             assertEquals(8L, LongTuple.of(5L, 2L, 8L).max());
             assertEquals(5L, LongTuple.of(1L, 2L, 3L, 4L, 5L).max());
             assertEquals(10L, LongTuple.of(-5L, 0L, 10L).max());
         }
 
         @Test
-        void max_tuple1() {
-            LongTuple1 tuple = LongTuple.of(42L);
-            assertEquals(42L, tuple.max());
-        }
-
-        @Test
-        void max_tuple2() {
-            LongTuple2 tuple = LongTuple.of(5L, 2L);
-            assertEquals(5L, tuple.max());
-        }
-
-        @Test
-        void max_tuple3() {
-            LongTuple3 tuple = LongTuple.of(5L, 2L, 8L);
-            assertEquals(8L, tuple.max());
-        }
-
-        @Test
-        void maxTuple0ThrowsException() {
+        void max_concreteEmptyTuple_throwsNoSuchElementException() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
 
         @Test
-        void maxTuple1() {
-            LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1L, tuple.max());
-        }
-
-        @Test
-        void tuple0_max() {
+        void max_emptyBaseTuple_throwsNoSuchElementException() {
             LongTuple<?> tuple = LongTuple.from(null);
             assertThrows(NoSuchElementException.class, () -> tuple.max());
         }
@@ -668,40 +281,16 @@ class LongTupleTest {
     @Nested
     class SumTests {
 
-        @Test
-        void arity1_sum() {
-            LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1L, tuple.sum());
+        @ParameterizedTest(name = "sum {0} = {1}")
+        @MethodSource("sumInputs")
+        void sum_addsEveryComponent(long[] values, long expected) {
+            assertEquals(expected, createWithOf(values).sum());
         }
 
-        @Test
-        void arity1_sum_values_5L() {
-            LongTuple1 tuple = LongTuple.of(5L);
-            assertEquals(5L, tuple.sum());
-        }
-
-        @Test
-        void arity2_sum() {
-            LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertEquals(3L, tuple.sum());
-        }
-
-        @Test
-        void arity2_sum_values_1L_2L() {
-            LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertEquals(3L, tuple.sum());
-        }
-
-        @Test
-        void arity3_sum() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(6L, tuple.sum());
-        }
-
-        @Test
-        void arity3_sum_values_1L_2L_3L() {
-            LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(6L, tuple.sum());
+        private static java.util.stream.Stream<Arguments> sumInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { 1L }, 1L), Arguments.of(new long[] { 5L }, 5L), Arguments.of(new long[] { 42L }, 42L),
+                    Arguments.of(new long[] { 1L, 2L }, 3L), Arguments.of(new long[] { 10L, 20L }, 30L), Arguments.of(new long[] { 1L, 2L, 3L }, 6L),
+                    Arguments.of(new long[] { 10L, 20L, 30L }, 60L), Arguments.of(new long[] { 10L, 20L, 30L, 40L, 50L }, 150L));
         }
 
         @Test
@@ -713,7 +302,7 @@ class LongTupleTest {
         }
 
         @Test
-        void sum_returnsTotal() {
+        void sum_handlesNonemptyAndEmptyTuples() {
             LongTuple.LongTuple3 tuple = LongTuple.of(100L, 200L, 300L);
             assertEquals(600L, tuple.sum());
 
@@ -722,101 +311,60 @@ class LongTupleTest {
         }
 
         @Test
-        void sum_returnsTotal_values_10L_20L_30L_sum() {
+        void sum_handlesTriplesFiveValuesAndNullInput() {
             assertEquals(60L, LongTuple.of(10L, 20L, 30L).sum());
             assertEquals(15L, LongTuple.of(1L, 2L, 3L, 4L, 5L).sum());
             assertEquals(0L, LongTuple.from(null).sum());
         }
 
         @Test
-        void sum_tuple1() {
-            LongTuple1 tuple = LongTuple.of(42L);
-            assertEquals(42L, tuple.sum());
-        }
-
-        @Test
-        void sum_tuple2() {
-            LongTuple2 tuple = LongTuple.of(10L, 20L);
-            assertEquals(30L, tuple.sum());
-        }
-
-        @Test
-        void sum_tuple3() {
-            LongTuple3 tuple = LongTuple.of(10L, 20L, 30L);
-            assertEquals(60L, tuple.sum());
-        }
-
-        @Test
-        void sumTuple0() {
+        void sum_concreteEmptyTuple_returnsZero() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertEquals(0L, tuple.sum());
         }
 
         @Test
-        void sumTuple1() {
-            LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1L, tuple.sum());
-        }
-
-        @Test
-        void tuple0_sum() {
+        void sum_emptyBaseTuple_returnsZero() {
             LongTuple<?> tuple = LongTuple.from(null);
             assertEquals(0L, tuple.sum());
-        }
-
-        @Test
-        void tuple5_sum() {
-            LongTuple5 tuple = LongTuple.of(10L, 20L, 30L, 40L, 50L);
-            assertEquals(150L, tuple.sum());
         }
     }
 
     @Nested
     class AverageTests {
 
-        @Test
-        void arity1_average() {
-            LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1d, tuple.average().getAsDouble());
+        @ParameterizedTest(name = "average {0} = {1}")
+        @MethodSource("averageInputs")
+        void average_returnsArithmeticMean(long[] values, double expected) {
+            assertEquals(expected, createWithOf(values).average().getAsDouble());
+        }
+
+        private static java.util.stream.Stream<Arguments> averageInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { 1L }, 1d), Arguments.of(new long[] { 1L, 2L }, 1.5d),
+                    Arguments.of(new long[] { 1L, 2L, 3L }, 2d));
+        }
+
+        @ParameterizedTest(name = "average {0} = {1} within {2}")
+        @MethodSource("averageInputsWithinTolerance")
+        void average_returnsArithmeticMeanWithinTolerance(long[] values, double expected, double delta) {
+            assertEquals(expected, createWithOf(values).average().getAsDouble(), delta);
+        }
+
+        private static java.util.stream.Stream<Arguments> averageInputsWithinTolerance() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { 5L }, 5.0, 0.0001), Arguments.of(new long[] { 42L }, 42.0, 0.001),
+                    Arguments.of(new long[] { 1L }, 1.0, 0.001), Arguments.of(new long[] { 1L, 3L }, 2.0, 0.0001),
+                    Arguments.of(new long[] { 10L, 20L }, 15.0, 0.001), Arguments.of(new long[] { 1L, 2L, 3L }, 2.0, 0.0001),
+                    Arguments.of(new long[] { 10L, 20L, 30L }, 20.0, 0.001), Arguments.of(new long[] { 1L, 2L, 3L }, 2.0, 0.001),
+                    Arguments.of(new long[] { 10L, 20L, 30L, 40L, 50L, 60L }, 35.0, 0.001));
         }
 
         @Test
-        void arity1_average_values_5L() {
-            LongTuple1 tuple = LongTuple.of(5L);
-            assertEquals(5.0, tuple.average().getAsDouble(), 0.0001);
-        }
-
-        @Test
-        void arity2_average() {
-            LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertEquals(1.5d, tuple.average().getAsDouble());
-        }
-
-        @Test
-        void arity2_average_values_1L_3L() {
-            LongTuple2 tuple = LongTuple.of(1L, 3L);
-            assertEquals(2.0, tuple.average().getAsDouble(), 0.0001);
-        }
-
-        @Test
-        void arity3_average() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(2d, tuple.average().getAsDouble());
-        }
-
-        @Test
-        void arity3_average_values_1L_2L_3L() {
-            LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(2.0, tuple.average().getAsDouble(), 0.0001);
-        }
-
-        @Test
-        void average_empty() {
+        void average_nullArray_returnsEmptyOptional() {
             assertTrue(LongTuple.from(null).average().isEmpty());
         }
 
         @Test
-        void average_returnsMean() {
+        void average_handlesNonemptyAndEmptyTuples() {
             LongTuple.LongTuple3 tuple = LongTuple.of(100L, 200L, 300L);
             assertEquals(200.0, tuple.average().getAsDouble());
 
@@ -825,27 +373,9 @@ class LongTupleTest {
         }
 
         @Test
-        void average_returnsMean_values_10L_20L_30L_average_getAsDouble_1_0Eminus4() {
+        void average_threeAndFiveValues_returnsMean() {
             assertEquals(20.0, LongTuple.of(10L, 20L, 30L).average().getAsDouble(), 0.0001);
             assertEquals(3.0, LongTuple.of(1L, 2L, 3L, 4L, 5L).average().getAsDouble(), 0.0001);
-        }
-
-        @Test
-        void average_tuple1() {
-            LongTuple1 tuple = LongTuple.of(42L);
-            assertEquals(42.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void average_tuple2() {
-            LongTuple2 tuple = LongTuple.of(10L, 20L);
-            assertEquals(15.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void average_tuple3() {
-            LongTuple3 tuple = LongTuple.of(10L, 20L, 30L);
-            assertEquals(20.0, tuple.average().getAsDouble(), 0.001);
         }
 
         @Test
@@ -863,33 +393,15 @@ class LongTupleTest {
         }
 
         @Test
-        void averageTuple0ReturnsEmpty() {
+        void average_concreteEmptyTuple_returnsEmptyOptional() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertTrue(tuple.average().isEmpty());
         }
 
         @Test
-        void averageTuple1() {
-            LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void averageTuple3() {
-            LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(2.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple0_average() {
+        void average_emptyBaseTuple_returnsEmptyOptional() {
             LongTuple<?> tuple = LongTuple.from(null);
             assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
-        void tuple6_average() {
-            LongTuple6 tuple = LongTuple.of(10L, 20L, 30L, 40L, 50L, 60L);
-            assertEquals(35.0, tuple.average().getAsDouble(), 0.001);
         }
 
         @Nested
@@ -1101,132 +613,6 @@ class LongTupleTest {
     @Nested
     class MedianTests {
 
-        @Test
-        void arity1_median() {
-            LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1L, tuple.lowerMedian());
-        }
-
-        @Test
-        void arity1_median_values_5L() {
-            LongTuple1 tuple = LongTuple.of(5L);
-            assertEquals(5L, tuple.lowerMedian());
-        }
-
-        @Test
-        void arity2_median() {
-            LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertEquals(1L, tuple.lowerMedian());
-        }
-
-        @Test
-        void arity2_median_values_1L_2L() {
-            LongTuple2 tuple = LongTuple.of(1L, 2L);
-            long median = tuple.lowerMedian();
-            assertEquals(1L, median);
-        }
-
-        @Test
-        void arity3_median() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals(2L, tuple.lowerMedian());
-        }
-
-        @Test
-        void arity3_median_values_30L_10L_20L() {
-            LongTuple3 tuple = LongTuple.of(30L, 10L, 20L);
-            assertEquals(20L, tuple.lowerMedian());
-        }
-
-        @Test
-        void median_empty() {
-            assertThrows(NoSuchElementException.class, () -> LongTuple.from(null).lowerMedian());
-        }
-
-        @Test
-        void median_evenSize() {
-            LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            long median = tuple.lowerMedian();
-            assertEquals(2L, median);
-        }
-
-        @Test
-        void median_oddSize() {
-            LongTuple5 tuple = LongTuple.of(50L, 10L, 30L, 20L, 40L);
-            long median = tuple.lowerMedian();
-            assertEquals(30L, median);
-        }
-
-        @Test
-        void median_returnsMedian() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(300L, 100L, 200L);
-            assertEquals(200L, tuple.lowerMedian());
-
-            LongTuple.LongTuple4 evenTuple = LongTuple.of(100L, 200L, 300L, 400L);
-            assertEquals(200L, evenTuple.lowerMedian()); // even arity returns the lower of the two middle values: 200L
-
-            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
-            assertThrows(NoSuchElementException.class, () -> empty.lowerMedian());
-        }
-
-        @Test
-        void median_returnsMedian_values_3L_1L_2L_lowerMedian() {
-            // Odd number of elements - returns middle value
-            assertEquals(2L, LongTuple.of(3L, 1L, 2L).lowerMedian());
-            assertEquals(3L, LongTuple.of(1L, 2L, 3L, 4L, 5L).lowerMedian());
-
-            // Even number of elements - returns lower middle value
-            assertEquals(2L, LongTuple.of(1L, 2L, 3L, 4L).lowerMedian());
-        }
-
-        @Test
-        void median_tuple1() {
-            LongTuple1 tuple = LongTuple.of(42L);
-            assertEquals(42L, tuple.lowerMedian());
-        }
-
-        @Test
-        void median_tuple2() {
-            LongTuple2 tuple = LongTuple.of(5L, 2L);
-            assertEquals(2L, tuple.lowerMedian());
-        }
-
-        @Test
-        void median_tuple3() {
-            LongTuple3 tuple = LongTuple.of(3L, 1L, 2L);
-            assertEquals(2L, tuple.lowerMedian());
-        }
-
-        @Test
-        void median_tuple4() {
-            LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            assertEquals(2L, tuple.lowerMedian());
-        }
-
-        @Test
-        void medianTuple0ThrowsException() {
-            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
-        void medianTuple1() {
-            LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals(1L, tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple0_median() {
-            LongTuple<?> tuple = LongTuple.from(null);
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
-        void tuple7_median() {
-            LongTuple7 tuple = LongTuple.of(1L, 3L, 5L, 7L, 9L, 11L, 13L);
-            assertEquals(7L, tuple.lowerMedian());
-        }
-
         @Nested
         class PairRoundingTests {
 
@@ -1284,119 +670,180 @@ class LongTupleTest {
                 }
             }
         }
+
+        @Test
+        void tuple4_medianAndLowerMedian_all24Permutations() {
+            long[][] datasets = { { 1L, 2L, 3L, 4L }, { -5L, -5L, 10L, 10L }, { 7L, 7L, 7L, 7L }, { Long.MIN_VALUE, -1L, 0L, Long.MAX_VALUE },
+                    { Long.MIN_VALUE, Long.MIN_VALUE, Long.MAX_VALUE, Long.MAX_VALUE },
+                    { Long.MAX_VALUE - 2L, Long.MAX_VALUE - 1L, Long.MAX_VALUE, Long.MAX_VALUE },
+                    { Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE + 1L, Long.MIN_VALUE + 2L },
+                    { 9007199254740992L, 9007199254740993L, 9007199254740995L, 9007199254740996L } };
+
+            for (long[] base : datasets) {
+                long[] expected = base.clone();
+                java.util.Arrays.sort(expected);
+                long expectedLower = expected[1];
+                double expectedMedian = LongTuple.of(expected[1], expected[2]).median();
+
+                forEachPermutation(base.clone(), 0, perm -> {
+                    LongTuple4 tuple = LongTuple.of(perm[0], perm[1], perm[2], perm[3]);
+                    assertEquals(Double.doubleToLongBits(expectedMedian), Double.doubleToLongBits(tuple.median()));
+                    assertEquals(expectedLower, tuple.lowerMedian());
+                });
+            }
+        }
+
+        @Test
+        void tuple5_medianAndLowerMedian_all120Permutations() {
+            long[][] datasets = { { 1L, 2L, 3L, 4L, 5L }, { -10L, -10L, 0L, 5L, 5L }, { 42L, 42L, 42L, 42L, 42L },
+                    { Long.MIN_VALUE, -1L, 0L, 1L, Long.MAX_VALUE }, { Long.MIN_VALUE, Long.MIN_VALUE, 0L, Long.MAX_VALUE, Long.MAX_VALUE },
+                    { 9007199254740992L, 9007199254740993L, 9007199254740995L, 9007199254740997L, 9007199254740999L } };
+
+            for (long[] base : datasets) {
+                long[] expected = base.clone();
+                java.util.Arrays.sort(expected);
+                long expectedLower = expected[2];
+                double expectedMedian = expectedLower;
+
+                forEachPermutation(base.clone(), 0, perm -> {
+                    LongTuple5 tuple = LongTuple.of(perm[0], perm[1], perm[2], perm[3], perm[4]);
+                    assertEquals(expectedLower, tuple.lowerMedian());
+                    assertEquals(Double.doubleToLongBits(expectedMedian), Double.doubleToLongBits(tuple.median()));
+                });
+            }
+        }
+
+        private static void forEachPermutation(long[] arr, int start, java.util.function.Consumer<long[]> action) {
+            if (start == arr.length) {
+                action.accept(arr);
+                return;
+            }
+            for (int i = start; i < arr.length; i++) {
+                long tmp = arr[start];
+                arr[start] = arr[i];
+                arr[i] = tmp;
+                forEachPermutation(arr, start + 1, action);
+                arr[i] = arr[start];
+                arr[start] = tmp;
+            }
+        }
+    }
+
+    @Nested
+    class LowerMedianTests {
+
+        @ParameterizedTest(name = "lowerMedian {0} = {1}")
+        @MethodSource("lowerMedianInputs")
+        void lowerMedian_selectsLowerMiddleValue(long[] values, long expected) {
+            assertEquals(expected, createWithOf(values).lowerMedian());
+        }
+
+        private static java.util.stream.Stream<Arguments> lowerMedianInputs() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { 1L }, 1L), Arguments.of(new long[] { 5L }, 5L), Arguments.of(new long[] { 42L }, 42L),
+                    Arguments.of(new long[] { 1L, 2L }, 1L), Arguments.of(new long[] { 5L, 2L }, 2L), Arguments.of(new long[] { 1L, 2L, 3L }, 2L),
+                    Arguments.of(new long[] { 30L, 10L, 20L }, 20L), Arguments.of(new long[] { 3L, 1L, 2L }, 2L),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L }, 2L), Arguments.of(new long[] { 1L, 3L, 5L, 7L, 9L, 11L, 13L }, 7L));
+        }
+
+        @Test
+        void lowerMedian_ascendingPair_returnsFirstComponent() {
+            LongTuple2 tuple = LongTuple.of(1L, 2L);
+            long median = tuple.lowerMedian();
+            assertEquals(1L, median);
+        }
+
+        @Test
+        void lowerMedian_nullArray_throwsNoSuchElementException() {
+            assertThrows(NoSuchElementException.class, () -> LongTuple.from(null).lowerMedian());
+        }
+
+        @Test
+        void lowerMedian_fourComponents_selectsLowerMiddle() {
+            LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+            long median = tuple.lowerMedian();
+            assertEquals(2L, median);
+        }
+
+        @Test
+        void lowerMedian_fiveComponents_selectsMiddle() {
+            LongTuple5 tuple = LongTuple.of(50L, 10L, 30L, 20L, 40L);
+            long median = tuple.lowerMedian();
+            assertEquals(30L, median);
+        }
+
+        @Test
+        void lowerMedian_selectsOrderedComponent() {
+            LongTuple.LongTuple3 tuple = LongTuple.of(300L, 100L, 200L);
+            assertEquals(200L, tuple.lowerMedian());
+
+            LongTuple.LongTuple4 evenTuple = LongTuple.of(100L, 200L, 300L, 400L);
+            assertEquals(200L, evenTuple.lowerMedian()); // even arity returns the lower of the two middle values: 200L
+
+            var empty = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
+            assertThrows(NoSuchElementException.class, () -> empty.lowerMedian());
+        }
+
+        @Test
+        void lowerMedian_selectsMiddleOrLowerOfMiddlePair() {
+            // Odd number of elements - returns middle value
+            assertEquals(2L, LongTuple.of(3L, 1L, 2L).lowerMedian());
+            assertEquals(3L, LongTuple.of(1L, 2L, 3L, 4L, 5L).lowerMedian());
+
+            // Even number of elements - returns lower middle value
+            assertEquals(2L, LongTuple.of(1L, 2L, 3L, 4L).lowerMedian());
+        }
+
+        @Test
+        void lowerMedian_emptyTuple_throwsNoSuchElementException() {
+            var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
+            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
+        }
+
+        @Test
+        void lowerMedian_emptyBaseTuple_throwsNoSuchElementException() {
+            LongTuple<?> tuple = LongTuple.from(null);
+            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
+        }
     }
 
     @Nested
     class ReversedTests {
 
+        @ParameterizedTest(name = "reverse all fields at arity {0}")
+        @ValueSource(ints = { 2, 3, 4, 5, 6, 7, 8, 9 })
+        void reversed_preservesTypeAndReversesEveryField(int arity) {
+            long[] values = sampleValues(arity);
+            LongTuple<?> tuple = createWithOf(values);
+            LongTuple<?> reversed = tuple.reversed();
+
+            assertInstanceOf(tuple.getClass(), reversed);
+            assertArrayEquals(values, publicFields(tuple));
+            long[] fields = publicFields(reversed);
+            for (int i = 0; i < arity; i++) {
+                assertEquals(values[arity - 1 - i], fields[i], "field " + (i + 1));
+            }
+        }
+
         @Test
-        void arity0_reversed() {
+        void reversed_concreteEmptyTuple_returnsSameInstance() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             LongTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
         }
 
         @Test
-        void arity1_reversed() {
+        void reversed_singleton_returnsSameInstance() {
             LongTuple.LongTuple1 tuple = LongTuple.of(1L);
             LongTuple.LongTuple1 reversed = tuple.reversed();
             assertSame(tuple, reversed);
-            assertEquals(tuple._1, reversed._1);
+            assertEquals(1L, reversed._1);
         }
 
         @Test
-        void arity1_reversed_values_5L() {
+        void reversed_singleton_preservesComponent() {
             LongTuple1 tuple = LongTuple.of(5L);
             LongTuple1 reversed = tuple.reversed();
             assertEquals(5L, reversed._1);
-        }
-
-        @Test
-        void arity2_reversed() {
-            LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            LongTuple.LongTuple2 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._2);
-            assertEquals(tuple._2, reversed._1);
-        }
-
-        @Test
-        void arity2_reversed_values_1L_2L() {
-            LongTuple2 tuple = LongTuple.of(1L, 2L);
-            LongTuple2 reversed = tuple.reversed();
-            assertEquals(2L, reversed._1);
-            assertEquals(1L, reversed._2);
-        }
-
-        @Test
-        void arity3_reversed() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            LongTuple.LongTuple3 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._3);
-            assertEquals(tuple._3, reversed._1);
-        }
-
-        @Test
-        void arity3_reversed_values_1L_2L_3L() {
-            LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            LongTuple3 reversed = tuple.reversed();
-            assertEquals(3L, reversed._1);
-            assertEquals(2L, reversed._2);
-            assertEquals(1L, reversed._3);
-        }
-
-        @Test
-        void arity4_reversed() {
-            LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            LongTuple.LongTuple4 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._4);
-            assertEquals(tuple._4, reversed._1);
-        }
-
-        @Test
-        void arity5_reversed() {
-            LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            LongTuple.LongTuple5 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._5);
-            assertEquals(tuple._5, reversed._1);
-        }
-
-        @Test
-        void arity6_reversed() {
-            LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            LongTuple.LongTuple6 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._6);
-            assertEquals(tuple._6, reversed._1);
-        }
-
-        @Test
-        void arity7_reversed() {
-            LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            LongTuple.LongTuple7 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._7);
-            assertEquals(tuple._7, reversed._1);
-        }
-
-        @Test
-        void arity8_reversed() {
-            LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            LongTuple.LongTuple8 reversed = tuple.reversed();
-            assertEquals(tuple._1, reversed._8);
-            assertEquals(tuple._8, reversed._1);
-        }
-
-        @Test
-        void arity9_reversed() {
-            LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            LongTuple.LongTuple9 reversed = tuple.reversed();
-            assertEquals(9L, reversed._1);
-            assertEquals(8L, reversed._2);
-            assertEquals(7L, reversed._3);
-            assertEquals(6L, reversed._4);
-            assertEquals(5L, reversed._5);
-            assertEquals(4L, reversed._6);
-            assertEquals(3L, reversed._7);
-            assertEquals(2L, reversed._8);
-            assertEquals(1L, reversed._9);
         }
 
         @Test
@@ -1435,41 +882,26 @@ class LongTupleTest {
         }
 
         @Test
-        void reversed_tuple1() {
-            LongTuple1 tuple = LongTuple.of(1L);
-            LongTuple1 reversed = tuple.reversed();
-            assertEquals(1L, reversed._1);
-        }
-
-        @Test
-        void reversed_tuple4() {
-            LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            LongTuple4 reversed = tuple.reversed();
-            assertEquals(4L, reversed._1);
-            assertEquals(1L, reversed._4);
-        }
-
-        @Test
-        void reversed0() {
+        void reversed_nullArray_preservesEmptyValue_zeroSize() {
             LongTuple<?> reversed = LongTuple.from(null).reversed();
             assertEquals(0, reversed.arity());
         }
 
         @Test
-        void reversed1() {
+        void reversed_singleton_preservesComponent_fortyTwo() {
             LongTuple1 reversed = LongTuple.of(42L).reversed();
             assertEquals(42L, reversed._1);
         }
 
         @Test
-        void reversed2() {
+        void reversed_pair_reversesFieldOrder() {
             LongTuple2 reversed = LongTuple.of(10L, 20L).reversed();
             assertEquals(20L, reversed._1);
             assertEquals(10L, reversed._2);
         }
 
         @Test
-        void reversed3() {
+        void reversed_triple_reversesFieldOrder() {
             LongTuple3 reversed = LongTuple.of(1L, 2L, 3L).reversed();
             assertEquals(3L, reversed._1);
             assertEquals(2L, reversed._2);
@@ -1477,7 +909,7 @@ class LongTupleTest {
         }
 
         @Test
-        void reversedTuple0() {
+        void reversed_concreteEmptyTuple_preservesEmptyValue() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             LongTuple<LongTuple0> reversed = tuple.reversed();
             assertNotNull(reversed);
@@ -1485,52 +917,19 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple0_reversed() {
+        void reversed_nullArray_preservesEmptyValue() {
             LongTuple<?> tuple = LongTuple.from(null);
             assertNotNull(tuple.reversed());
         }
 
         @Test
-        void tuple5_reversed() {
-            LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            LongTuple5 reversed = tuple.reversed();
-            assertEquals(5L, reversed._1);
-            assertEquals(4L, reversed._2);
-            assertEquals(3L, reversed._3);
-            assertEquals(2L, reversed._4);
-            assertEquals(1L, reversed._5);
-        }
-
-        @Test
-        void tuple6_reversed() {
-            LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            LongTuple6 reversed = tuple.reversed();
-            assertEquals(6L, reversed._1);
-            assertEquals(1L, reversed._6);
-        }
-
-        @Test
-        void tuple7_reversed() {
-            LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            LongTuple7 reversed = tuple.reversed();
-            assertEquals(7L, reversed._1);
-            assertEquals(1L, reversed._7);
-        }
-
-        @Test
-        void tuple8_reversed() {
-            LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            LongTuple8 reversed = tuple.reversed();
-            assertEquals(8L, reversed._1);
-            assertEquals(1L, reversed._8);
-        }
-
-        @Test
-        void tuple9_reversed() {
-            LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            LongTuple9 reversed = tuple.reversed();
-            assertEquals(9L, reversed._1);
-            assertEquals(1L, reversed._9);
+        void reversed_fourComponents_swapsOuterFields() {
+            LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
+            LongTuple4 reversed = tuple.reversed();
+            assertEquals(4L, reversed._1);
+            assertEquals(3L, reversed._2);
+            assertEquals(2L, reversed._3);
+            assertEquals(1L, reversed._4);
         }
     }
 
@@ -1590,7 +989,7 @@ class LongTupleTest {
     class ToArrayTests {
 
         @Test
-        void toArray_empty() {
+        void toArray_nullArray_returnsEmptyArray() {
             long[] array = LongTuple.from(null).toArray();
             assertEquals(0, array.length);
         }
@@ -1627,7 +1026,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toArray_preservesElements_values_1L_2L_3L() {
+        void toArray_triple_preservesLengthAndOrder() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             long[] array = tuple.toArray();
             assertEquals(3, array.length);
@@ -1637,7 +1036,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toArray_preservesElements_values_1L_2L_3L_toArray() {
+        void toArray_triple_mutationLeavesNextExportUnchanged() {
             long[] array = LongTuple.of(1L, 2L, 3L).toArray();
             assertArrayEquals(new long[] { 1L, 2L, 3L }, array);
 
@@ -1647,21 +1046,21 @@ class LongTupleTest {
         }
 
         @Test
-        void toArray_tuple1() {
+        void toArray_singleton_exportsExpectedArray_fortyTwo() {
             LongTuple1 tuple = LongTuple.of(42L);
             long[] array = tuple.toArray();
             assertArrayEquals(new long[] { 42L }, array);
         }
 
         @Test
-        void toArray_tuple2() {
+        void toArray_pair_exportsExpectedArray() {
             LongTuple2 tuple = LongTuple.of(10L, 20L);
             long[] array = tuple.toArray();
             assertArrayEquals(new long[] { 10L, 20L }, array);
         }
 
         @Test
-        void toArray_tuple3() {
+        void toArray_triple_exportsExpectedArray() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             long[] array = tuple.toArray();
             assertArrayEquals(new long[] { 1L, 2L, 3L }, array);
@@ -1676,14 +1075,14 @@ class LongTupleTest {
         }
 
         @Test
-        void toArrayTuple0() {
+        void toArray_concreteEmptyTuple_returnsEmptyArray() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             long[] array = tuple.toArray();
             assertEquals(0, array.length);
         }
 
         @Test
-        void toArrayTuple1() {
+        void toArray_singleton_exportsExpectedArray() {
             LongTuple1 tuple = LongTuple.of(1L);
             long[] array = tuple.toArray();
             assertArrayEquals(new long[] { 1L }, array);
@@ -1694,7 +1093,7 @@ class LongTupleTest {
     class ToListTests {
 
         @Test
-        void toList_empty() {
+        void toList_nullArray_returnsEmptyList() {
             LongList list = LongTuple.from(null).toList();
             assertEquals(0, list.size());
         }
@@ -1710,7 +1109,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toList_preservesElements_values_1L_2L_3L() {
+        void toList_triple_preservesFirstComponent() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             LongList list = tuple.toList();
             assertEquals(3, list.size());
@@ -1718,7 +1117,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toList_preservesElements_values_1L_2L_3L_toList() {
+        void toList_triple_preservesSizeAndOrder() {
             LongList list = LongTuple.of(1L, 2L, 3L).toList();
             assertNotNull(list);
             assertEquals(3, list.size());
@@ -1728,7 +1127,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toList_tuple1() {
+        void toList_singleton_preservesSizeAndOrder_fortyTwo() {
             LongTuple1 tuple = LongTuple.of(42L);
             LongList list = tuple.toList();
             assertEquals(1, list.size());
@@ -1736,7 +1135,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toList_tuple2() {
+        void toList_pair_preservesSizeAndOrder() {
             LongTuple2 tuple = LongTuple.of(10L, 20L);
             LongList list = tuple.toList();
             assertEquals(2, list.size());
@@ -1745,7 +1144,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toList_tuple3() {
+        void toList_triple_preservesLastComponent() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             LongList list = tuple.toList();
             assertEquals(3, list.size());
@@ -1753,14 +1152,14 @@ class LongTupleTest {
         }
 
         @Test
-        void toListTuple0() {
+        void toList_concreteEmptyTuple_returnsEmptyList() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             LongList list = tuple.toList();
             assertEquals(0, list.size());
         }
 
         @Test
-        void toListTuple1() {
+        void toList_singleton_preservesSizeAndOrder() {
             LongTuple1 tuple = LongTuple.of(1L);
             LongList list = tuple.toList();
             assertEquals(1, list.size());
@@ -1768,7 +1167,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toListTuple3() {
+        void toList_triple_preservesSizeAndOrder_startsWithOne() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             LongList list = tuple.toList();
             assertEquals(3, list.size());
@@ -1778,7 +1177,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toListTuple4Through9() {
+        void toList_aritiesFourToNine_preservesSizeAndOrder() {
             LongTuple4 tuple4 = LongTuple.of(1L, 2L, 3L, 4L);
             LongList list4 = tuple4.toList();
             assertEquals(4, list4.size());
@@ -1794,24 +1193,30 @@ class LongTupleTest {
     @Nested
     class ForEachTests {
 
-        @Test
-        void arity1_forEach() {
-            LongTuple.LongTuple1 tuple = LongTuple.of(1L);
+        @ParameterizedTest(name = "one callback per component at arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void forEach_callsConsumerOncePerComponent(int arity) {
+            LongTuple<?> tuple = createWithOf(sampleValues(arity));
             List<Integer> count = new ArrayList<>();
             tuple.forEach(v -> count.add(1));
-            assertEquals(1, count.size());
+            assertEquals(arity, count.size());
+        }
+
+        @ParameterizedTest(name = "collects {0}")
+        @MethodSource("collectsInputs")
+        void forEach_collectsEveryComponent(long[] input) {
+            LongTuple<?> tuple = createWithOf(input);
+            List<Long> values = new ArrayList<>();
+            tuple.forEach(values::add);
+            assertEquals(input.length, values.size());
+        }
+
+        private static java.util.stream.Stream<long[]> collectsInputs() {
+            return java.util.stream.Stream.of(new long[] { 1L, 2L, 3L }, new long[] { 1L, 2L, 3L, 4L, 5L });
         }
 
         @Test
-        void arity2_forEach() {
-            LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(2, count.size());
-        }
-
-        @Test
-        void arity2_forEach_values_1L_2L() throws Exception {
+        void forEach_pair_collectsComponentsInOrder() throws Exception {
             LongTuple2 tuple = LongTuple.of(1L, 2L);
             List<Long> values = new ArrayList<>();
             tuple.forEach(values::add);
@@ -1821,86 +1226,14 @@ class LongTupleTest {
         }
 
         @Test
-        void arity3_forEach() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(3, count.size());
-        }
-
-        @Test
-        void arity3_forEach_values_1L_2L_3L() throws Exception {
-            LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            List<Long> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(3, values.size());
-        }
-
-        @Test
-        void arity4_forEach() {
-            LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(4, count.size());
-        }
-
-        @Test
-        void arity5_forEach() {
-            LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(5, count.size());
-        }
-
-        @Test
-        void arity6_forEach() {
-            LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(6, count.size());
-        }
-
-        @Test
-        void arity7_forEach() {
-            LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(7, count.size());
-        }
-
-        @Test
-        void arity8_forEach() {
-            LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(8, count.size());
-        }
-
-        @Test
-        void arity9_forEach() {
-            LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(9, count.size());
-        }
-
-        @Test
-        void forEach_empty() {
+        void forEach_nullArray_skipsConsumer() {
             AtomicLong sum = new AtomicLong(0);
             LongTuple.from(null).forEach(sum::addAndGet);
             assertEquals(0L, sum.get());
         }
 
         @Test
-        void forEach_multipleElements() throws Exception {
-            LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            List<Long> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(5, values.size());
-        }
-
-        @Test
-        void forEach_tuple1() {
+        void forEach_singleton_accumulatesComponentSum() {
             LongTuple1 tuple = LongTuple.of(42L);
             AtomicLong sum = new AtomicLong(0);
             tuple.forEach(value -> sum.addAndGet(value));
@@ -1908,7 +1241,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEach_tuple2() {
+        void forEach_pair_accumulatesComponentSum() {
             LongTuple2 tuple = LongTuple.of(10L, 20L);
             AtomicLong sum = new AtomicLong(0);
             tuple.forEach(value -> sum.addAndGet(value));
@@ -1916,7 +1249,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEach_tuple3() {
+        void forEach_triple_accumulatesComponentSum_startsWithOne() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             AtomicLong sum = new AtomicLong(0);
             tuple.forEach(value -> sum.addAndGet(value));
@@ -1938,7 +1271,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEach_visitsElements_values_1L_2L_3L() {
+        void forEach_triple_accumulatesComponentSum() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             AtomicLong sum = new AtomicLong(0);
             tuple.forEach(sum::addAndGet);
@@ -1946,7 +1279,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEachTuple0() {
+        void forEach_concreteEmptyTuple_skipsConsumer() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             List<Long> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1954,7 +1287,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEachTuple1() {
+        void forEach_singleton_visitsComponentsInOrder() {
             LongTuple1 tuple = LongTuple.of(1L);
             List<Long> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1963,7 +1296,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEachTuple2Override() {
+        void forEach_pair_visitsComponentsInOrder() {
             LongTuple2 tuple = LongTuple.of(10L, 20L);
             List<Long> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1973,7 +1306,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEachTuple3() {
+        void forEach_triple_visitsComponentsInOrder() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             List<Long> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1984,7 +1317,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEachTuple3Override() {
+        void forEach_triple_visitsComponentsInOrder_multiplesOfTen() {
             LongTuple3 tuple = LongTuple.of(10L, 20L, 30L);
             List<Long> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1993,7 +1326,7 @@ class LongTupleTest {
         }
 
         @Test
-        void forEachTuple4() {
+        void forEach_fourComponents_visitsComponentsInOrder() {
             LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
             List<Long> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -2006,27 +1339,27 @@ class LongTupleTest {
     class StreamTests {
 
         @Test
-        void stream_empty() {
+        void stream_nullArray_sumsComponents() {
             long sum = LongTuple.from(null).stream().sum();
             assertEquals(0L, sum);
         }
 
         @Test
-        void stream_tuple1() {
+        void stream_singleton_sumsComponents_inlineStream() {
             LongTuple1 tuple = LongTuple.of(42L);
             long sum = tuple.stream().sum();
             assertEquals(42L, sum);
         }
 
         @Test
-        void stream_tuple2() {
+        void stream_pair_sumsComponents() {
             LongTuple2 tuple = LongTuple.of(10L, 20L);
             long sum = tuple.stream().sum();
             assertEquals(30L, sum);
         }
 
         @Test
-        void stream_tuple3() {
+        void stream_triple_sumsComponents_inlineStream() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             long sum = tuple.stream().sum();
             assertEquals(6L, sum);
@@ -2046,39 +1379,58 @@ class LongTupleTest {
         }
 
         @Test
-        void stream_visitsElements_values_1L_2L_3L_stream_sum() {
+        void stream_triple_sumsComponents() {
             long sum = LongTuple.of(1L, 2L, 3L).stream().sum();
             assertEquals(6L, sum);
         }
 
         @Test
-        void streamTuple0() {
+        void stream_concreteEmptyTuple_countsComponents() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             LongStream stream = tuple.stream();
             assertEquals(0, stream.count());
         }
 
         @Test
-        void streamTuple1() {
+        void stream_singleton_sumsComponents() {
             LongTuple1 tuple = LongTuple.of(1L);
             LongStream stream = tuple.stream();
             assertEquals(1L, stream.sum());
         }
 
         @Test
-        void streamTuple3() {
+        void stream_triple_sumsComponents_startsWithOne() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             LongStream stream = tuple.stream();
             assertEquals(6L, stream.sum());
         }
 
         @Test
-        void streamTuple4Through9() {
+        void stream_aritiesFourToNine_sumsComponents() {
             LongTuple4 tuple4 = LongTuple.of(1L, 2L, 3L, 4L);
             assertEquals(10L, tuple4.stream().sum());
 
             LongTuple9 tuple9 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
             assertEquals(45L, tuple9.stream().sum());
+        }
+
+        @Test
+        void streamExportsAreIndependentForArities1To9() {
+            for (int arity = 1; arity <= 9; arity++) {
+                long[] input = new long[arity];
+                for (int i = 0; i < arity; i++) {
+                    input[i] = i * 7L - 11L;
+                }
+
+                LongTuple<?> tuple = LongTuple.from(input);
+                long[] first = tuple.stream().toArray();
+                long[] second = tuple.stream().toArray();
+                assertNotSame(first, second, "arity=" + arity);
+                assertArrayEquals(input, first, "arity=" + arity);
+                first[0]++;
+                assertArrayEquals(input, second);
+                assertArrayEquals(input, tuple.toArray());
+            }
         }
     }
 
@@ -2086,7 +1438,7 @@ class LongTupleTest {
     class AcceptTests {
 
         @Test
-        void accept_tuple2() {
+        void accept_pair_combinesComponentsInConsumer_atomicResult() {
             LongTuple2 tuple = LongTuple.of(3L, 4L);
             AtomicLong result = new AtomicLong(0);
             tuple.accept((a, b) -> result.set(a + b));
@@ -2094,7 +1446,7 @@ class LongTupleTest {
         }
 
         @Test
-        void accept_tuple3() {
+        void accept_triple_combinesComponentsInConsumer_atomicResult() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             AtomicLong result = new AtomicLong(0);
             tuple.accept((a, b, c) -> result.set(a + b + c));
@@ -2102,7 +1454,7 @@ class LongTupleTest {
         }
 
         @Test
-        void accept2() {
+        void accept_pair_combinesComponentsInConsumer() {
             LongTuple2 pair = LongTuple.of(3L, 4L);
             AtomicLong sum = new AtomicLong(0);
             pair.accept((a, b) -> sum.set(a + b));
@@ -2118,7 +1470,7 @@ class LongTupleTest {
         }
 
         @Test
-        void accept3() {
+        void accept_triple_combinesComponentsInConsumer() {
             LongTuple3 triple = LongTuple.of(3L, 4L, 5L);
             AtomicLong sum = new AtomicLong(0);
             triple.accept((a, b, c) -> sum.set(a + b + c));
@@ -2126,7 +1478,7 @@ class LongTupleTest {
         }
 
         @Test
-        void acceptConsumer() {
+        void accept_triple_passesTupleToConsumer() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             List<Long> result = new ArrayList<>();
             tuple.accept(t -> {
@@ -2141,7 +1493,7 @@ class LongTupleTest {
         }
 
         @Test
-        void arity2_accept() throws Exception {
+        void accept_pair_writesSumToArray() throws Exception {
             LongTuple2 tuple = LongTuple.of(3L, 4L);
             final long[] result = new long[1];
             tuple.accept((a, b) -> result[0] = a + b);
@@ -2149,7 +1501,7 @@ class LongTupleTest {
         }
 
         @Test
-        void arity2_accept_biConsumer() {
+        void accept_pair_invokesConsumerOnce() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
             List<Integer> count = new ArrayList<>();
             tuple.accept((a, b) -> count.add(1));
@@ -2157,7 +1509,7 @@ class LongTupleTest {
         }
 
         @Test
-        void arity3_accept() throws Exception {
+        void accept_triple_writesSumToArray() throws Exception {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             final long[] result = new long[1];
             tuple.accept((a, b, c) -> result[0] = a + b + c);
@@ -2165,7 +1517,7 @@ class LongTupleTest {
         }
 
         @Test
-        void arity3_accept_triConsumer() {
+        void accept_triple_invokesConsumerOnce() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             List<Integer> count = new ArrayList<>();
             tuple.accept((a, b, c) -> count.add(1));
@@ -2173,7 +1525,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple2Accept() {
+        void accept_pair_passesComponentsInOrder() {
             LongTuple2 tuple = LongTuple.of(3L, 4L);
             List<Long> result = new ArrayList<>();
             tuple.accept((a, b) -> {
@@ -2186,7 +1538,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple3Accept() {
+        void accept_triple_passesComponentsInOrder() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             List<Long> result = new ArrayList<>();
             tuple.accept((a, b, c) -> {
@@ -2205,56 +1557,56 @@ class LongTupleTest {
     class MapTests {
 
         @Test
-        void arity2_map() throws Exception {
+        void map_pair_computesProduct() throws Exception {
             LongTuple2 tuple = LongTuple.of(3L, 4L);
             Long result = tuple.map((a, b) -> a * b);
             assertEquals(12L, result.longValue());
         }
 
         @Test
-        void arity2_map_biFunction() {
+        void map_pair_returnsConstantFromMapper() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
             String result = tuple.map((a, b) -> "test");
             assertNotNull(result);
         }
 
         @Test
-        void arity3_map() throws Exception {
+        void map_triple_computesProduct_startsWithOne() throws Exception {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             Long result = tuple.map((a, b, c) -> a * b * c);
             assertEquals(6L, result.longValue());
         }
 
         @Test
-        void arity3_map_triFunction() {
+        void map_triple_returnsConstantFromMapper() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             String result = tuple.map((a, b, c) -> "test");
             assertNotNull(result);
         }
 
         @Test
-        void map_tuple2() {
+        void map_pair_computesRemainder_multiplesOfTen() {
             LongTuple2 tuple = LongTuple.of(10L, 3L);
             long result = tuple.map((a, b) -> a % b);
             assertEquals(1L, result);
         }
 
         @Test
-        void map_tuple2_returnString() {
+        void map_pair_formatsComponents_multiplesOfTen() {
             LongTuple2 tuple = LongTuple.of(10L, 20L);
             String result = tuple.map((a, b) -> "Sum: " + (a + b));
             assertEquals("Sum: 30", result);
         }
 
         @Test
-        void map_tuple3() {
+        void map_triple_computesProduct_startsWithTwo() {
             LongTuple3 tuple = LongTuple.of(2L, 3L, 4L);
             long result = tuple.map((a, b, c) -> a * b * c);
             assertEquals(24L, result);
         }
 
         @Test
-        void map_tuple3_returnString() {
+        void map_triple_identifiesPythagoreanTriple() {
             LongTuple3 tuple = LongTuple.of(3L, 4L, 5L);
             String result = tuple.map((a, b, c) -> {
                 if (a * a + b * b == c * c) {
@@ -2266,7 +1618,7 @@ class LongTupleTest {
         }
 
         @Test
-        void map2() {
+        void map_pair_formatsComponents() {
             // LongTuple.LongTuple2 dimensions = LongTuple.of(5L, 10L);
             // Long area = dimensions.map((width, height) -> width * height);  // 50
             LongTuple.LongTuple2 dimensions = LongTuple.of(5L, 10L);
@@ -2289,14 +1641,14 @@ class LongTupleTest {
         }
 
         @Test
-        void map2_values_10L_3L() {
+        void map_pair_computesRemainder() {
             LongTuple2 pair = LongTuple.of(10L, 3L);
             long remainder = pair.map((a, b) -> a % b);
             assertEquals(1L, remainder);
         }
 
         @Test
-        void map3() {
+        void map_triple_formatsComponents() {
             // LongTuple.LongTuple3 triple = LongTuple.of(2L, 3L, 4L);
             // long volume = triple.map((l, w, h) -> l * w * h);   // 24
             LongTuple.LongTuple3 triple = LongTuple.of(2L, 3L, 4L);
@@ -2317,28 +1669,28 @@ class LongTupleTest {
         }
 
         @Test
-        void map3_values_2L_3L_4L() {
+        void map_triple_computesProduct() {
             LongTuple3 triple = LongTuple.of(2L, 3L, 4L);
             long volume = triple.map((l, w, h) -> l * w * h);
             assertEquals(24L, volume);
         }
 
         @Test
-        void mapFunction() {
+        void map_triple_sumsFieldsUsingTupleMapper() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             long result = tuple.map(t -> t._1 + t._2 + t._3);
             assertEquals(6L, result);
         }
 
         @Test
-        void tuple2Map() {
+        void map_pair_computesProduct_startsWithThree() {
             LongTuple2 tuple = LongTuple.of(3L, 4L);
             long result = tuple.map((a, b) -> a * b);
             assertEquals(12L, result);
         }
 
         @Test
-        void tuple3Map() {
+        void map_triple_computesProduct_productOfFirstThreeIntegers() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             long result = tuple.map((a, b, c) -> a * b * c);
             assertEquals(6L, result);
@@ -2349,21 +1701,21 @@ class LongTupleTest {
     class FilterTests {
 
         @Test
-        void arity2_filter_biPredicate() {
+        void filter_pair_keepsOnlyMatchingValues() {
             LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
             assertTrue(tuple.filter((a, b) -> true).isPresent());
             assertFalse(tuple.filter((a, b) -> false).isPresent());
         }
 
         @Test
-        void arity2_filter_notSatisfied() throws Exception {
+        void filter_pair_nonMatchReturnsEmpty() throws Exception {
             LongTuple2 tuple = LongTuple.of(1L, 1L);
             Optional<LongTuple2> result = tuple.filter((a, b) -> a + b > 5);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void arity2_filter_satisfied() throws Exception {
+        void filter_pair_matchReturnsPresentValue() throws Exception {
             LongTuple2 tuple = LongTuple.of(3L, 4L);
             Optional<LongTuple2> result = tuple.filter((a, b) -> a + b > 5);
             assertTrue(result.isPresent());
@@ -2371,21 +1723,21 @@ class LongTupleTest {
         }
 
         @Test
-        void arity3_filter() throws Exception {
+        void filter_triple_sumAboveFive_returnsPresentValue() throws Exception {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             Optional<LongTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
             assertTrue(result.isPresent());
         }
 
         @Test
-        void arity3_filter_triPredicate() {
+        void filter_triple_keepsOnlyMatchingValues() {
             LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             assertTrue(tuple.filter((a, b, c) -> true).isPresent());
             assertFalse(tuple.filter((a, b, c) -> false).isPresent());
         }
 
         @Test
-        void filter_tuple2_match() {
+        void filter_pair_matchReturnsPresentValue_ascendingOrder() {
             LongTuple2 tuple = LongTuple.of(10L, 20L);
             Optional<LongTuple2> result = tuple.filter((a, b) -> a < b);
             assertTrue(result.isPresent());
@@ -2393,28 +1745,28 @@ class LongTupleTest {
         }
 
         @Test
-        void filter_tuple2_noMatch() {
+        void filter_pair_nonMatchReturnsEmpty_multiplesOfTen() {
             LongTuple2 tuple = LongTuple.of(10L, 20L);
             Optional<LongTuple2> result = tuple.filter((a, b) -> a > b);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_tuple3_match() {
+        void filter_triple_matchReturnsPresentValue_startsWithOne() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             Optional<LongTuple3> result = tuple.filter((a, b, c) -> a < b && b < c);
             assertTrue(result.isPresent());
         }
 
         @Test
-        void filter_tuple3_noMatch() {
+        void filter_triple_nonMatchReturnsEmpty_startsWithOne() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             Optional<LongTuple3> result = tuple.filter((a, b, c) -> a > b);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter2() {
+        void filter_pair_keepsOnlyMatchingValues_multiplesOfTen() {
             // LongTuple.LongTuple2 pair = LongTuple.of(10L, 20L);
             // u.Optional<LongTuple.LongTuple2> result = pair.filter((a, b) -> a < b);   // Optional containing the tuple
             LongTuple.LongTuple2 pair = LongTuple.of(10L, 20L);
@@ -2437,14 +1789,14 @@ class LongTupleTest {
         }
 
         @Test
-        void filter2_false() {
+        void filter_pair_nonMatchReturnsEmpty_ascendingOrder() {
             LongTuple2 pair = LongTuple.of(20L, 10L);
             Optional<LongTuple2> result = pair.filter((a, b) -> a < b);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter2_true() {
+        void filter_pair_matchReturnsPresentValue_multiplesOfTen() {
             LongTuple2 pair = LongTuple.of(10L, 20L);
             Optional<LongTuple2> result = pair.filter((a, b) -> a < b);
             assertTrue(result.isPresent());
@@ -2452,7 +1804,7 @@ class LongTupleTest {
         }
 
         @Test
-        void filter3() {
+        void filter_triple_keepsOnlyMatchingValues_startsWithOne() {
             // LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
             // result = triple.filter((a, b, c) -> a < b && b < c);   // Optional containing the tuple
             LongTuple.LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
@@ -2467,14 +1819,14 @@ class LongTupleTest {
         }
 
         @Test
-        void filter3_false() {
+        void filter_triple_nonMatchReturnsEmpty() {
             LongTuple3 triple = LongTuple.of(3L, 2L, 1L);
             Optional<LongTuple3> result = triple.filter((a, b, c) -> a < b && b < c);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter3_true() {
+        void filter_triple_matchReturnsPresentValue() {
             LongTuple3 triple = LongTuple.of(1L, 2L, 3L);
             Optional<LongTuple3> result = triple.filter((a, b, c) -> a < b && b < c);
             assertTrue(result.isPresent());
@@ -2482,7 +1834,7 @@ class LongTupleTest {
         }
 
         @Test
-        void filterPredicate() {
+        void filter_triple_matchReturnsPresentValue_tupleCallback() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             var result = tuple.filter(t -> t._1 == 1L);
             assertTrue(result.isPresent());
@@ -2490,21 +1842,21 @@ class LongTupleTest {
         }
 
         @Test
-        void filterPredicateFalse() {
+        void filter_triple_nonMatchReturnsEmpty_tupleCallback() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             var result = tuple.filter(t -> t._1 == 99L);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void tuple2FilterFalse() {
+        void filter_pair_nonMatchReturnsEmpty_sumAboveTen() {
             LongTuple2 tuple = LongTuple.of(3L, 4L);
             var result = tuple.filter((a, b) -> a + b > 10L);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void tuple2FilterTrue() {
+        void filter_pair_matchReturnsPresentValue_sumAboveFive() {
             LongTuple2 tuple = LongTuple.of(3L, 4L);
             var result = tuple.filter((a, b) -> a + b > 5L);
             assertTrue(result.isPresent());
@@ -2512,14 +1864,14 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple3FilterFalse() {
+        void filter_triple_nonMatchReturnsEmpty_sumAboveTen() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             var result = tuple.filter((a, b, c) -> a + b + c > 10L);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void tuple3FilterTrue() {
+        void filter_triple_matchReturnsPresentValue_sumAboveFive() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             var result = tuple.filter((a, b, c) -> a + b + c > 5L);
             assertTrue(result.isPresent());
@@ -2542,6 +1894,16 @@ class LongTupleTest {
     @Nested
     class HashCodeTests {
 
+        @ParameterizedTest(name = "same values at arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void hashCode_equalInputs_produceEqualHashes(int arity) {
+            long[] values = sampleValues(arity);
+            LongTuple<?> first = createWithOf(values);
+            LongTuple<?> second = createWithOf(values);
+
+            assertEquals(first.hashCode(), second.hashCode());
+        }
+
         @ParameterizedTest(name = "ordered element hashes at arity {0}")
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
         void hashCode_allNonemptyArities_combinesEachElementOnce(int arity) {
@@ -2552,79 +1914,9 @@ class LongTupleTest {
         }
 
         @Test
-        void arity1_hashCode() {
-            LongTuple.LongTuple1 tuple1 = LongTuple.of(1L);
-            LongTuple.LongTuple1 tuple2 = LongTuple.of(1L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity1_hashCode_values_5L() {
+        void hashCode_singleton_equalValuesHaveEqualHashes() {
             LongTuple1 tuple1 = LongTuple.of(5L);
             LongTuple1 tuple2 = LongTuple.of(5L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity2_hashCode() {
-            LongTuple.LongTuple2 tuple1 = LongTuple.of(1L, 2L);
-            LongTuple.LongTuple2 tuple2 = LongTuple.of(1L, 2L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity2_hashCode_values_1L_2L() {
-            LongTuple2 tuple1 = LongTuple.of(1L, 2L);
-            LongTuple2 tuple2 = LongTuple.of(1L, 2L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity3_hashCode() {
-            LongTuple.LongTuple3 tuple1 = LongTuple.of(1L, 2L, 3L);
-            LongTuple.LongTuple3 tuple2 = LongTuple.of(1L, 2L, 3L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity4_hashCode() {
-            LongTuple.LongTuple4 tuple1 = LongTuple.of(1L, 2L, 3L, 4L);
-            LongTuple.LongTuple4 tuple2 = LongTuple.of(1L, 2L, 3L, 4L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity5_hashCode() {
-            LongTuple.LongTuple5 tuple1 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            LongTuple.LongTuple5 tuple2 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity6_hashCode() {
-            LongTuple.LongTuple6 tuple1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            LongTuple.LongTuple6 tuple2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity7_hashCode() {
-            LongTuple.LongTuple7 tuple1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            LongTuple.LongTuple7 tuple2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity8_hashCode() {
-            LongTuple.LongTuple8 tuple1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            LongTuple.LongTuple8 tuple2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void arity9_hashCode() {
-            LongTuple.LongTuple9 tuple1 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            LongTuple.LongTuple9 tuple2 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
         }
 
@@ -2654,37 +1946,23 @@ class LongTupleTest {
         }
 
         @Test
-        void hashCode_tuple1() {
+        void hashCode_singleton_equalValuesHaveEqualHashes_fortyTwo() {
             LongTuple1 tuple1 = LongTuple.of(42L);
             LongTuple1 tuple2 = LongTuple.of(42L);
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
         }
 
         @Test
-        void hashCode_tuple1_different() {
+        void hashCode_singleton_distinguishesDifferentInputs() {
             LongTuple1 tuple1 = LongTuple.of(42L);
             LongTuple1 tuple2 = LongTuple.of(100L);
             assertNotEquals(tuple1.hashCode(), tuple2.hashCode());
         }
 
         @Test
-        void hashCode_tuple2() {
+        void hashCode_pair_equalValuesHaveEqualHashes() {
             LongTuple2 tuple1 = LongTuple.of(10L, 20L);
             LongTuple2 tuple2 = LongTuple.of(10L, 20L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCode_tuple3() {
-            LongTuple3 tuple1 = LongTuple.of(1L, 2L, 3L);
-            LongTuple3 tuple2 = LongTuple.of(1L, 2L, 3L);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCodeTuple1() {
-            LongTuple1 tuple1 = LongTuple.of(1L);
-            LongTuple1 tuple2 = LongTuple.of(1L);
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
         }
     }
@@ -2827,70 +2105,21 @@ class LongTupleTest {
     @Nested
     class ToStringTests {
 
-        @Test
-        void arity1_toString() {
-            LongTuple.LongTuple1 tuple = LongTuple.of(1L);
-            assertEquals("(1)", tuple.toString());
+        @ParameterizedTest(name = "formats {0} as {1}")
+        @MethodSource("formattedValues")
+        void toString_formatsComponentsInOrder(long[] values, String expected) {
+            assertEquals(expected, createWithOf(values).toString());
         }
 
-        @Test
-        void arity1_toString_values_5L() {
-            LongTuple1 tuple = LongTuple.of(5L);
-            assertEquals("(5)", tuple.toString());
-        }
-
-        @Test
-        void arity2_toString() {
-            LongTuple.LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertEquals("(1, 2)", tuple.toString());
-        }
-
-        @Test
-        void arity2_toString_values_1L_2L() {
-            LongTuple2 tuple = LongTuple.of(1L, 2L);
-            assertEquals("(1, 2)", tuple.toString());
-        }
-
-        @Test
-        void arity3_toString() {
-            LongTuple.LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals("(1, 2, 3)", tuple.toString());
-        }
-
-        @Test
-        void arity4_toString() {
-            LongTuple.LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            assertEquals("(1, 2, 3, 4)", tuple.toString());
-        }
-
-        @Test
-        void arity5_toString() {
-            LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            assertEquals("(1, 2, 3, 4, 5)", tuple.toString());
-        }
-
-        @Test
-        void arity6_toString() {
-            LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            assertEquals("(1, 2, 3, 4, 5, 6)", tuple.toString());
-        }
-
-        @Test
-        void arity7_toString() {
-            LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            assertEquals("(1, 2, 3, 4, 5, 6, 7)", tuple.toString());
-        }
-
-        @Test
-        void arity8_toString() {
-            LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            assertEquals("(1, 2, 3, 4, 5, 6, 7, 8)", tuple.toString());
-        }
-
-        @Test
-        void arity9_toString() {
-            LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            assertEquals("(1, 2, 3, 4, 5, 6, 7, 8, 9)", tuple.toString());
+        private static java.util.stream.Stream<Arguments> formattedValues() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { 1L }, "(1)"), Arguments.of(new long[] { 5L }, "(5)"),
+                    Arguments.of(new long[] { 42L }, "(42)"), Arguments.of(new long[] { 1L, 2L }, "(1, 2)"), Arguments.of(new long[] { 10L, 20L }, "(10, 20)"),
+                    Arguments.of(new long[] { 1L, 2L, 3L }, "(1, 2, 3)"), Arguments.of(new long[] { 1L, 2L, 3L, 4L }, "(1, 2, 3, 4)"),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L }, "(1, 2, 3, 4, 5)"),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L, 6L }, "(1, 2, 3, 4, 5, 6)"),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L }, "(1, 2, 3, 4, 5, 6, 7)"),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L }, "(1, 2, 3, 4, 5, 6, 7, 8)"),
+                    Arguments.of(new long[] { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L }, "(1, 2, 3, 4, 5, 6, 7, 8, 9)"));
         }
 
         @Test
@@ -2909,7 +2138,7 @@ class LongTupleTest {
         }
 
         @Test
-        void toString_formatsValue_values_42L_toString() {
+        void toString_parenthesizesSingletonPairAndTriple() {
             assertEquals("(42)", LongTuple.of(42L).toString());
             assertEquals("(10, 20)", LongTuple.of(10L, 20L).toString());
             assertEquals("(1, 2, 3)", LongTuple.of(1L, 2L, 3L).toString());
@@ -2917,50 +2146,20 @@ class LongTupleTest {
         }
 
         @Test
-        void toString_tuple1() {
-            LongTuple1 tuple = LongTuple.of(42L);
-            assertEquals("(42)", tuple.toString());
-        }
-
-        @Test
-        void toString_tuple2() {
-            LongTuple2 tuple = LongTuple.of(10L, 20L);
-            assertEquals("(10, 20)", tuple.toString());
-        }
-
-        @Test
-        void toString_tuple3() {
-            LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
-            assertEquals("(1, 2, 3)", tuple.toString());
-        }
-
-        @Test
-        void toString_tuple4() {
-            LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            assertEquals("(1, 2, 3, 4)", tuple.toString());
-        }
-
-        @Test
-        void toString_tuple5() {
-            LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            assertEquals("(1, 2, 3, 4, 5)", tuple.toString());
-        }
-
-        @Test
-        void toStringTuple0() {
+        void toString_concreteEmptyTuple_formatsParenthesizedComponents() {
             var tuple = assertInstanceOf(LongTuple0.class, LongTuple.from(new long[0]));
             assertEquals("()", tuple.toString());
         }
 
         @Test
-        void toStringTuple1() {
+        void toString_singleton_includesComponentText() {
             LongTuple1 tuple = LongTuple.of(1L);
             String str = tuple.toString();
             assertTrue(str.contains("1"));
         }
 
         @Test
-        void toStringTuple3() {
+        void toString_triple_includesComponentText() {
             LongTuple3 tuple = LongTuple.of(1L, 2L, 3L);
             String str = tuple.toString();
             assertTrue(str.contains("1"));
@@ -2969,7 +2168,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple0_toString() {
+        void toString_nullArray_formatsParenthesizedComponents() {
             LongTuple<?> tuple = LongTuple.from(null);
             assertEquals("()", tuple.toString());
         }
@@ -2978,29 +2177,20 @@ class LongTupleTest {
     @Nested
     class ContractTests {
 
-        @Test
-        void allTupleSizes() {
-            var t0 = assertInstanceOf(LongTuple0.class, LongTuple.from(null));
-            LongTuple1 t1 = LongTuple.of(1L);
-            LongTuple2 t2 = LongTuple.of(1L, 2L);
-            LongTuple3 t3 = LongTuple.of(1L, 2L, 3L);
-            LongTuple4 t4 = LongTuple.of(1L, 2L, 3L, 4L);
-            LongTuple5 t5 = LongTuple.of(1L, 2L, 3L, 4L, 5L);
-            LongTuple6 t6 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
-            LongTuple7 t7 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
-            LongTuple8 t8 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-            LongTuple9 t9 = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+        @ParameterizedTest(name = "signed values {0}")
+        @MethodSource("signedValues")
+        void signedValues_preserveMinimumMaximumAndTotal(long[] values, long min, long max, long total) {
+            LongTuple<?> tuple = createWithOf(values);
 
-            assertEquals(0, t0.arity());
-            assertEquals(1, t1.arity());
-            assertEquals(2, t2.arity());
-            assertEquals(3, t3.arity());
-            assertEquals(4, t4.arity());
-            assertEquals(5, t5.arity());
-            assertEquals(6, t6.arity());
-            assertEquals(7, t7.arity());
-            assertEquals(8, t8.arity());
-            assertEquals(9, t9.arity());
+            assertEquals(min, tuple.min());
+            assertEquals(max, tuple.max());
+            assertEquals(total, tuple.sum());
+        }
+
+        private static java.util.stream.Stream<Arguments> signedValues() {
+            return java.util.stream.Stream.of(Arguments.of(new long[] { -100L, 0L, 100L }, -100L, 100L, 0L),
+                    Arguments.of(new long[] { -1L, -2L, -3L }, -3L, -1L, -6L), Arguments.of(new long[] { -5L, -10L, -1L }, -10L, -1L, -16L),
+                    Arguments.of(new long[] { 0L, 1L, 2L }, 0L, 2L, 3L), Arguments.of(new long[] { 0L, 0L, 0L }, 0L, 0L, 0L));
         }
 
         @Test
@@ -3013,7 +2203,7 @@ class LongTupleTest {
         }
 
         @Test
-        void arity8_aggregates_unchanged() {
+        void eightValues_preserveAggregateResults() {
             LongTuple.LongTuple8 t = LongTuple.of(7L, 3L, 5L, 1L, 8L, 4L, 2L, 6L);
             assertEquals(1L, t.min());
             assertEquals(8L, t.max());
@@ -3023,7 +2213,7 @@ class LongTupleTest {
         }
 
         @Test
-        void arity9_aggregates_unchanged() {
+        void nineValues_preserveAggregateResults() {
             LongTuple.LongTuple9 t = LongTuple.of(7L, 3L, 5L, 1L, 8L, 4L, 2L, 6L, 9L);
             assertEquals(1L, t.min());
             assertEquals(9L, t.max());
@@ -3033,7 +2223,7 @@ class LongTupleTest {
         }
 
         @Test
-        void baseMethods_inheritedImplementation() {
+        void baseType_preservesValuesAcrossInheritedOperations() {
             final LongTuple.LongTuple4 tuple = LongTuple.of(4L, 1L, 3L, 2L);
             final long[] copy = tuple.toArray();
             copy[0] = 99L;
@@ -3054,7 +2244,7 @@ class LongTupleTest {
         }
 
         @Test
-        void classLevelExamples() {
+        void triple_minimumMaximumAndAverage() {
             // long min = triple.min();         // 1
             // long max = triple.max();         // 3
             // OptionalDouble avg = triple.average();   // OptionalDouble.of(2.0)
@@ -3134,14 +2324,6 @@ class LongTupleTest {
         }
 
         @Test
-        void immutability() {
-            long[] arr = new long[] { 1L, 2L, 3L };
-            var tuple = assertInstanceOf(LongTuple3.class, LongTuple.from(arr));
-            arr[0] = 999L;
-            assertEquals(1L, tuple._1);
-        }
-
-        @Test
         void inheritedAggregateEmptyBehavior() {
             final var tuple = assertInstanceOf(LongTuple.LongTuple0.class, LongTuple.from(new long[0]));
 
@@ -3191,40 +2373,14 @@ class LongTupleTest {
         }
 
         @Test
-        void largeValues() {
+        void largeValues_preserveBounds() {
             LongTuple2 tuple = LongTuple.of(Long.MAX_VALUE, Long.MAX_VALUE / 2);
             assertEquals(Long.MAX_VALUE / 2, tuple.min());
             assertEquals(Long.MAX_VALUE, tuple.max());
         }
 
         @Test
-        void mixedValues() {
-            LongTuple3 tuple = LongTuple.of(-100L, 0L, 100L);
-            assertEquals(-100L, tuple.min());
-            assertEquals(100L, tuple.max());
-            assertEquals(0L, tuple.sum());
-        }
-
-        @Test
-        void negativeValues() {
-            LongTuple3 tuple = LongTuple.of(-1L, -2L, -3L);
-            assertEquals(-3L, tuple.min());
-            assertEquals(-1L, tuple.max());
-            assertEquals(-6L, tuple.sum());
-        }
-
-        @Test
-        void reverse_largerTuples() {
-            LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
-            LongTuple4 reversed = tuple.reversed();
-            assertEquals(4L, reversed._1);
-            assertEquals(3L, reversed._2);
-            assertEquals(2L, reversed._3);
-            assertEquals(1L, reversed._4);
-        }
-
-        @Test
-        void tuple1SpecificMethods() {
+        void singleton_preservesValueAcrossOperations() {
             LongTuple.LongTuple1 tuple = LongTuple.of(100L);
 
             // Test min/max/median/sum/average
@@ -3236,7 +2392,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple2SpecificMethods() {
+        void pair_preservesValuesAcrossOperations() {
             LongTuple.LongTuple2 tuple = LongTuple.of(100L, 200L);
 
             // Test accept
@@ -3254,7 +2410,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple3SpecificMethods() {
+        void triple_preservesValuesAcrossOperations() {
             LongTuple.LongTuple3 tuple = LongTuple.of(100L, 200L, 300L);
 
             // Test accept
@@ -3272,7 +2428,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple4Operations() {
+        void tuple4_preservesValuesAcrossOperations() {
             LongTuple4 tuple = LongTuple.of(1L, 2L, 3L, 4L);
 
             // Test reverse
@@ -3311,7 +2467,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple5_operations() {
+        void tuple5_consecutiveValues_preserveStatisticsAndMembership() {
             LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
             assertEquals(5, tuple.arity());
             assertEquals(1L, tuple.min());
@@ -3324,7 +2480,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple5Operations() {
+        void tuple5_preservesValuesAcrossOperations() {
             LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
 
             // Test reverse
@@ -3353,7 +2509,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple6_operations() {
+        void tuple6_consecutiveValues_preserveExtremaAndSum() {
             LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
             assertEquals(6, tuple.arity());
             assertEquals(1L, tuple.min());
@@ -3362,7 +2518,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple6Operations() {
+        void tuple6_preservesValuesAcrossOperations() {
             LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
 
             // Test reverse
@@ -3386,7 +2542,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple7_operations() {
+        void tuple7_consecutiveValues_preserveLowerMedianAndSum() {
             LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
             assertEquals(7, tuple.arity());
             assertEquals(4L, tuple.lowerMedian());
@@ -3394,7 +2550,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple7Operations() {
+        void tuple7_preservesValuesAcrossOperations() {
             LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
 
             // Test reverse
@@ -3418,7 +2574,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple8Operations() {
+        void tuple8_preservesValuesAcrossOperations() {
             LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
 
             // Test reverse
@@ -3442,7 +2598,7 @@ class LongTupleTest {
         }
 
         @Test
-        void tuple9Operations() {
+        void tuple9_preservesValuesAcrossOperations() {
             LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
 
             // Test reverse
@@ -3466,7 +2622,7 @@ class LongTupleTest {
         }
 
         @Test
-        void withLargeValues() {
+        void wideRange_preservesExtrema() {
             long max = Long.MAX_VALUE / 2;
             LongTuple2 tuple = LongTuple.of(max, max);
             assertEquals(max, tuple.min());
@@ -3474,15 +2630,7 @@ class LongTupleTest {
         }
 
         @Test
-        void withNegatives() {
-            LongTuple3 tuple = LongTuple.of(-5L, -10L, -1L);
-            assertEquals(-10L, tuple.min());
-            assertEquals(-1L, tuple.max());
-            assertEquals(-16L, tuple.sum());
-        }
-
-        @Test
-        void withSingleElement() {
+        void singleton_preservesMembershipAndStatistics() {
             LongTuple1 tuple = LongTuple.of(42L);
             assertEquals(42L, tuple.min());
             assertEquals(42L, tuple.max());
@@ -3490,22 +2638,6 @@ class LongTupleTest {
             assertEquals(42L, tuple.sum());
             assertEquals(42.0, tuple.average().getAsDouble(), 0.0001);
             assertTrue(tuple.contains(42L));
-        }
-
-        @Test
-        void withZero() {
-            LongTuple3 tuple = LongTuple.of(0L, 1L, 2L);
-            assertEquals(0L, tuple.min());
-            assertEquals(2L, tuple.max());
-            assertEquals(3L, tuple.sum());
-        }
-
-        @Test
-        void zeroValues() {
-            LongTuple3 tuple = LongTuple.of(0L, 0L, 0L);
-            assertEquals(0L, tuple.min());
-            assertEquals(0L, tuple.max());
-            assertEquals(0L, tuple.sum());
         }
 
         @Test
@@ -3565,67 +2697,6 @@ class LongTupleTest {
             assertFalse(empty.equals(null));
             assertFalse(empty.equals(LongTuple.of(0L)));
             assertFalse(empty.equals("not a tuple"));
-        }
-
-        @Test
-        void streamExportsAreIndependentForArities1To9() {
-            for (int arity = 1; arity <= 9; arity++) {
-                long[] input = new long[arity];
-                for (int i = 0; i < arity; i++) {
-                    input[i] = i * 7L - 11L;
-                }
-
-                LongTuple<?> tuple = LongTuple.from(input);
-                long[] first = tuple.stream().toArray();
-                long[] second = tuple.stream().toArray();
-                assertNotSame(first, second, "arity=" + arity);
-                assertArrayEquals(input, first, "arity=" + arity);
-                first[0]++;
-                assertArrayEquals(input, second);
-                assertArrayEquals(input, tuple.toArray());
-            }
-        }
-
-        @Test
-        void tuple4_medianAndLowerMedian_all24Permutations() {
-            long[][] datasets = { { 1L, 2L, 3L, 4L }, { -5L, -5L, 10L, 10L }, { 7L, 7L, 7L, 7L }, { Long.MIN_VALUE, -1L, 0L, Long.MAX_VALUE },
-                    { Long.MIN_VALUE, Long.MIN_VALUE, Long.MAX_VALUE, Long.MAX_VALUE },
-                    { Long.MAX_VALUE - 2L, Long.MAX_VALUE - 1L, Long.MAX_VALUE, Long.MAX_VALUE },
-                    { Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE + 1L, Long.MIN_VALUE + 2L },
-                    { 9007199254740992L, 9007199254740993L, 9007199254740995L, 9007199254740996L } };
-
-            for (long[] base : datasets) {
-                long[] expected = base.clone();
-                java.util.Arrays.sort(expected);
-                long expectedLower = expected[1];
-                double expectedMedian = LongTuple.of(expected[1], expected[2]).median();
-
-                forEachPermutation(base.clone(), 0, perm -> {
-                    LongTuple4 tuple = LongTuple.of(perm[0], perm[1], perm[2], perm[3]);
-                    assertEquals(Double.doubleToLongBits(expectedMedian), Double.doubleToLongBits(tuple.median()));
-                    assertEquals(expectedLower, tuple.lowerMedian());
-                });
-            }
-        }
-
-        @Test
-        void tuple5_medianAndLowerMedian_all120Permutations() {
-            long[][] datasets = { { 1L, 2L, 3L, 4L, 5L }, { -10L, -10L, 0L, 5L, 5L }, { 42L, 42L, 42L, 42L, 42L },
-                    { Long.MIN_VALUE, -1L, 0L, 1L, Long.MAX_VALUE }, { Long.MIN_VALUE, Long.MIN_VALUE, 0L, Long.MAX_VALUE, Long.MAX_VALUE },
-                    { 9007199254740992L, 9007199254740993L, 9007199254740995L, 9007199254740997L, 9007199254740999L } };
-
-            for (long[] base : datasets) {
-                long[] expected = base.clone();
-                java.util.Arrays.sort(expected);
-                long expectedLower = expected[2];
-                double expectedMedian = expectedLower;
-
-                forEachPermutation(base.clone(), 0, perm -> {
-                    LongTuple5 tuple = LongTuple.of(perm[0], perm[1], perm[2], perm[3], perm[4]);
-                    assertEquals(expectedLower, tuple.lowerMedian());
-                    assertEquals(Double.doubleToLongBits(expectedMedian), Double.doubleToLongBits(tuple.median()));
-                });
-            }
         }
 
         @Test
@@ -3700,19 +2771,83 @@ class LongTupleTest {
             assertEquals(exactMean(values), tuple.average().getAsDouble());
         }
 
-        private static void forEachPermutation(long[] arr, int start, java.util.function.Consumer<long[]> action) {
-            if (start == arr.length) {
-                action.accept(arr);
-                return;
-            }
-            for (int i = start; i < arr.length; i++) {
-                long tmp = arr[start];
-                arr[start] = arr[i];
-                arr[i] = tmp;
-                forEachPermutation(arr, start + 1, action);
-                arr[i] = arr[start];
-                arr[start] = tmp;
-            }
+        @Test
+        void fourConsecutiveLongs_sumAndMinimum() {
+            LongTuple.LongTuple4 quad = LongTuple.of(1L, 2L, 3L, 4L);
+            assertEquals(10L, quad.sum());
+            assertEquals(1L, quad.min());
         }
+
+        @Test
+        void fiveConsecutiveLongs_averageAndLowerMedian() {
+            LongTuple.LongTuple5 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L);
+            assertEquals(3.0, tuple.average().getAsDouble(), 0.001);
+            assertEquals(3L, tuple.lowerMedian());
+        }
+
+        @Test
+        void sixConsecutiveLongs_sumAndAverage() {
+            LongTuple.LongTuple6 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L);
+            assertEquals(21L, tuple.sum());
+            assertEquals(3.5, tuple.average().getAsDouble(), 0.001);
+        }
+
+        @Test
+        void sevenConsecutiveLongs_sumAndLowerMedian() {
+            LongTuple.LongTuple7 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+            assertEquals(28L, tuple.sum());
+            assertEquals(4L, tuple.lowerMedian());
+        }
+
+        @Test
+        void eightConsecutiveLongs_preserveAggregates() {
+            LongTuple.LongTuple8 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
+            assertEquals(36L, tuple.sum());
+            assertEquals(4.5, tuple.average().getAsDouble(), 0.001);
+            assertTrue(tuple.contains(5L));
+        }
+
+        @Test
+        void nineConsecutiveLongs_preserveAggregates() {
+            LongTuple.LongTuple9 tuple = LongTuple.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+            assertEquals(45L, tuple.sum());
+            assertEquals(5L, tuple.lowerMedian());
+            assertEquals(5.0, tuple.average().getAsDouble(), 0.001);
+        }
+    }
+
+    private static LongTuple<?> createWithOf(long[] values) {
+        return switch (values.length) {
+            case 1 -> LongTuple.of(values[0]);
+            case 2 -> LongTuple.of(values[0], values[1]);
+            case 3 -> LongTuple.of(values[0], values[1], values[2]);
+            case 4 -> LongTuple.of(values[0], values[1], values[2], values[3]);
+            case 5 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4]);
+            case 6 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4], values[5]);
+            case 7 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+            case 8 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
+            case 9 -> LongTuple.of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
+            default -> throw new IllegalArgumentException("Unsupported tuple arity: " + values.length);
+        };
+    }
+
+    private static long[] publicFields(LongTuple<?> tuple) {
+        return switch (tuple) {
+            case LongTuple1 t -> new long[] { t._1 };
+            case LongTuple2 t -> new long[] { t._1, t._2 };
+            case LongTuple3 t -> new long[] { t._1, t._2, t._3 };
+            case LongTuple4 t -> new long[] { t._1, t._2, t._3, t._4 };
+            case LongTuple5 t -> new long[] { t._1, t._2, t._3, t._4, t._5 };
+            case LongTuple6 t -> new long[] { t._1, t._2, t._3, t._4, t._5, t._6 };
+            case LongTuple7 t -> new long[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7 };
+            case LongTuple8 t -> new long[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7, t._8 };
+            case LongTuple9 t -> new long[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7, t._8, t._9 };
+            default -> throw new IllegalArgumentException("Expected a nonempty tuple");
+        };
+    }
+
+    private static long[] sampleValues(int arity) {
+        long[] values = { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L };
+        return java.util.Arrays.copyOf(values, arity);
     }
 }

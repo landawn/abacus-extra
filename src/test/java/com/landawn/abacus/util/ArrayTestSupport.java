@@ -13,10 +13,13 @@
  */
 package com.landawn.abacus.util;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -31,6 +34,19 @@ final class ArrayTestSupport {
     static final int ITERATIONS = 500;
 
     static final class Value {
+    }
+
+    // Callers hold the JUnit SYSTEM_OUT resource lock for the duration of the capture.
+    static String captureStandardOutput(Runnable action) {
+        final PrintStream original = System.out;
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (PrintStream redirect = new PrintStream(output, true, StandardCharsets.UTF_8)) {
+            System.setOut(redirect);
+            action.run();
+        } finally {
+            System.setOut(original);
+        }
+        return output.toString(StandardCharsets.UTF_8);
     }
 
     static Stream<Class<?>> primitiveTypes() {
@@ -51,6 +67,10 @@ final class ArrayTestSupport {
 
     static Class<?> arrayType(Class<?> elementType, int dimensions) {
         return Array.newInstance(elementType, new int[dimensions]).getClass();
+    }
+
+    static Object[] arrayWithDimensions(final int dimensions) {
+        return (Object[]) Array.newInstance(Object.class, new int[dimensions]);
     }
 
     static Object primitiveValue(Class<?> type, int value) {
