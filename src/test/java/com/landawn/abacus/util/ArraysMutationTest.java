@@ -90,13 +90,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void invertingANullBooleanVectorIsANoOp() {
-            boolean[] input = null;
-            assertDoesNotThrow(() -> Arrays.updateAll(input, b -> !b));
-            assertNull(input);
-        }
-
-        @Test
         void constantOperatorsReplaceAllBooleanEntries() {
             boolean[] allTrue = { true, true, true };
             Arrays.updateAll(allTrue, b -> false);
@@ -105,11 +98,6 @@ class ArraysMutationTest {
             boolean[] allFalse = { false, false, false };
             Arrays.updateAll(allFalse, b -> true);
             assertArrayEquals(new boolean[] { true, true, true }, allFalse);
-        }
-
-        @Test
-        void identityUpdateAcceptsANullBooleanVector() {
-            assertDoesNotThrow(() -> Arrays.updateAll((boolean[]) null, b -> b));
         }
 
         @ParameterizedTest(name = "invert {0} in place")
@@ -138,11 +126,6 @@ class ArraysMutationTest {
                     Arguments.of(new boolean[][] { { true, false }, { false, true } }, new boolean[][] { { false, true }, { true, false } }),
                     Arguments.of(new boolean[][] { { true, false }, { true, false } }, new boolean[][] { { false, true }, { false, true } }),
                     Arguments.of(new boolean[][] { { true }, { false, true, false } }, new boolean[][] { { false }, { true, false, true } }));
-        }
-
-        @Test
-        void identityUpdateAcceptsANullBooleanGrid() {
-            assertDoesNotThrow(() -> Arrays.updateAll((boolean[][]) null, b -> b));
         }
 
         @Test
@@ -176,14 +159,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void updateAll_charArray_uppercasesLetters() {
-            char[] a = { 'a', 'b', 'c' };
-            Arrays.updateAll(a, c -> Character.toUpperCase(c));
-
-            assertArrayEquals(new char[] { 'A', 'B', 'C' }, a);
-        }
-
-        @Test
         void updateAllUppercasesCharactersInPlace() {
             char[] arr = { 'a', 'b', 'c' };
             Arrays.updateAll(arr, c -> Character.toUpperCase(c));
@@ -208,17 +183,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void updateAll_char2D_uppercasesLetters() {
-            char[][] a = { { 'a', 'b' }, { 'c', 'd' } };
-            Arrays.updateAll(a, c -> Character.toUpperCase(c));
-
-            assertEquals('A', a[0][0]);
-            assertEquals('B', a[0][1]);
-            assertEquals('C', a[1][0]);
-            assertEquals('D', a[1][1]);
-        }
-
-        @Test
         void updateAll_3D_char_fillsWithLowercaseZ() {
             char[][][] arr = { { { 'x', 'y' } } };
             Arrays.updateAll(arr, c -> 'z');
@@ -236,15 +200,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void updateAll_1D_byte_doublesEachByte() {
-            byte[] arr = { 1, 2, 3, 4 };
-            Arrays.updateAll(arr, b -> (byte) (b * 2));
-            assertEquals(2, arr[0]);
-            assertEquals(4, arr[1]);
-            assertEquals(8, arr[3]);
-        }
-
-        @Test
         void updateAllDoublesBothBytes() {
             final byte[] a = { 1, 2 };
             Arrays.updateAll(a, b -> (byte) (b * 2));
@@ -257,14 +212,6 @@ class ArraysMutationTest {
             Arrays.updateAll(a, b -> (byte) (b * 2));
 
             assertArrayEquals(new byte[] { 2, 4, 6, 8 }, a);
-        }
-
-        @Test
-        void updateAll_2D_byte_addsTen() {
-            byte[][] arr = { { 1, 2 }, { 3, 4 } };
-            Arrays.updateAll(arr, b -> (byte) (b + 10));
-            assertEquals(11, arr[0][0]);
-            assertEquals(14, arr[1][1]);
         }
 
         @Test
@@ -380,20 +327,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void doublingANullIntVectorIsANoOp() {
-            int[] arr = null;
-            assertDoesNotThrow(() -> Arrays.updateAll(arr, i -> i * 2));
-        }
-
-        @Test
-        void doublingAnEmptyIntVectorPreservesItsLength() {
-            int[] a = {};
-            Arrays.updateAll(a, i -> i * 2);
-
-            assertEquals(0, a.length);
-        }
-
-        @Test
         void updateAllMultipliesEveryIntByTen() {
             final int[] a = { 1, 2, 3 };
             Arrays.updateAll(a, i -> i * 10);
@@ -417,18 +350,6 @@ class ArraysMutationTest {
             assertEquals(101, a[0]);
             assertEquals(102, a[1]);
             assertEquals(1099, a[2]);
-        }
-
-        @Test
-        void updateAll_int_empty_isNoOp() {
-            final int[] a = new int[0];
-            Arrays.updateAll(a, i -> i + 1);
-            assertEquals(0, a.length);
-        }
-
-        @Test
-        void updateAll_int_null_isNoOp() {
-            assertDoesNotThrow(() -> Arrays.updateAll((int[]) null, i -> i + 1));
         }
 
         @Test
@@ -470,11 +391,6 @@ class ArraysMutationTest {
             Arrays.updateAll(arr, i -> i + 100);
             assertEquals(101, arr[0][0]);
             assertEquals(104, arr[1][1]);
-        }
-
-        @Test
-        void updateAll_int_2D_null_isNoOp() {
-            assertDoesNotThrow(() -> Arrays.updateAll((int[][]) null, i -> i + 1));
         }
 
         @Test
@@ -697,12 +613,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void doublingANullDoubleVectorIsANoOp() {
-            double[] arr = null;
-            assertDoesNotThrow(() -> Arrays.updateAll(arr, d -> d * 2));
-        }
-
-        @Test
         void updateAll_doubleArray_scalesByOneAndAHalf() {
             double[] a = { 1.0, 2.0, 3.0 };
             Arrays.updateAll(a, d -> d * 1.5);
@@ -755,29 +665,12 @@ class ArraysMutationTest {
         }
 
         @Test
-        void ff_updateAll_nullInputIsIgnored() {
-            String[][] arr = null;
-            Arrays.ff.updateAll(arr, String::toUpperCase);
-            assertNull(arr);
-        }
-
-        @Test
         void ff_updateAll_skipsNullSubArrays() throws Exception {
             String[][] arr = { { "a", "b" }, null, { "c" } };
             ff.updateAll(arr, String::toUpperCase);
             assertArrayEquals(new String[] { "A", "B" }, arr[0]);
             assertNull(arr[1]);
             assertArrayEquals(new String[] { "C" }, arr[2]);
-        }
-
-        @Test
-        void ff_updateAll_uppercasesStrings() {
-            String[][] arr = { { "hello", "world" }, { "foo", "bar" } };
-            Arrays.ff.updateAll(arr, String::toUpperCase);
-            assertEquals("HELLO", arr[0][0]);
-            assertEquals("WORLD", arr[0][1]);
-            assertEquals("FOO", arr[1][0]);
-            assertEquals("BAR", arr[1][1]);
         }
 
         @Test
@@ -839,16 +732,6 @@ class ArraysMutationTest {
             String[][][] arr = null;
             Arrays.fff.updateAll(arr, String::toUpperCase);
             assertNull(arr);
-        }
-
-        @Test
-        void fff_updateAll_uppercasesStrings() {
-            String[][][] arr = { { { "hello", "world" } }, { { "foo", "bar" } } };
-            Arrays.fff.updateAll(arr, String::toUpperCase);
-            assertEquals("HELLO", arr[0][0][0]);
-            assertEquals("WORLD", arr[0][0][1]);
-            assertEquals("FOO", arr[1][0][0]);
-            assertEquals("BAR", arr[1][0][1]);
         }
 
         @Test
@@ -976,29 +859,10 @@ class ArraysMutationTest {
         }
 
         @Test
-        void clearingTrueEntriesInANullBooleanVectorIsANoOp() {
-            boolean[] input = null;
-            assertDoesNotThrow(() -> Arrays.replaceIf(input, b -> b, false));
-            assertNull(input);
-        }
-
-        @Test
         void replaceIfSetsFalseEntriesToTrue() {
             boolean[] input = { true, false, true, false };
             Arrays.replaceIf(input, b -> !b, true);
             assertArrayEquals(new boolean[] { true, true, true, true }, input);
-        }
-
-        @Test
-        void unconditionalReplacementPreservesAnEmptyBooleanVector() {
-            boolean[] arr = {};
-            Arrays.replaceIf(arr, b -> true, false);
-            assertEquals(0, arr.length);
-        }
-
-        @Test
-        void unconditionalReplacementAcceptsANullBooleanVector() {
-            assertDoesNotThrow(() -> Arrays.replaceIf((boolean[]) null, b -> true, false));
         }
 
         @ParameterizedTest(name = "clear true entries in {0}")
@@ -1334,22 +1198,11 @@ class ArraysMutationTest {
         }
 
         @Test
-        void clearingPositiveIntsAcceptsANullVector() {
-            int[] arr = null;
-            assertDoesNotThrow(() -> Arrays.replaceIf(arr, i -> i > 0, 0));
-        }
-
-        @Test
         void replaceIf_allMatches() {
             int[] a = { 2, 4, 6, 8 };
             Arrays.replaceIf(a, i -> i % 2 == 0, 0);
 
             assertArrayEquals(new int[] { 0, 0, 0, 0 }, a);
-        }
-
-        @Test
-        void replaceIf_int_null_isNoOp() {
-            assertDoesNotThrow(() -> Arrays.replaceIf((int[]) null, i -> true, 999));
         }
 
         @Test
@@ -1550,16 +1403,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void replaceIf_1D_float_zerosValuesAboveTwoAndAHalf() {
-            float[] arr = { 1.0f, 2.0f, 3.0f, 4.0f };
-            Arrays.replaceIf(arr, f -> f > 2.5f, 0.0f);
-            assertEquals(1.0f, arr[0], 0.001f);
-            assertEquals(2.0f, arr[1], 0.001f);
-            assertEquals(0.0f, arr[2], 0.001f);
-            assertEquals(0.0f, arr[3], 0.001f);
-        }
-
-        @Test
         void replaceIf_float_naNReplacement() {
             final float[] a = { 1.0f, 2.0f };
             Arrays.replaceIf(a, f -> f == 1.0f, Float.NaN);
@@ -1622,12 +1465,6 @@ class ArraysMutationTest {
             assertEquals(2.5, arr[1], 0.001);
             assertEquals(0.0, arr[2], 0.001);
             assertEquals(0.0, arr[3], 0.001);
-        }
-
-        @Test
-        void clearingPositiveDoublesAcceptsANullVector() {
-            double[] arr = null;
-            assertDoesNotThrow(() -> Arrays.replaceIf(arr, d -> d > 0, 0.0));
         }
 
         @Test
@@ -1716,13 +1553,6 @@ class ArraysMutationTest {
             assertEquals(2.2, a[0][0][1], 0.0001);
             assertEquals(0.0, a[0][0][2], 0.0001);
             assertEquals(0.0, a[0][0][3], 0.0001);
-        }
-
-        @Test
-        void ff_replaceIf_nullInputIsIgnored() {
-            Integer[][] arr = null;
-            Arrays.ff.replaceIf(arr, val -> val == null, 0);
-            assertNull(arr);
         }
 
         @Test
@@ -1856,18 +1686,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void fff_replaceIf_replacesNullsWithZero() {
-            Integer[][][] arr = { { { 1, 2, null } }, { { 3, null, 5 } } };
-            Arrays.fff.replaceIf(arr, val -> val == null, 0);
-            assertEquals(1, arr[0][0][0]);
-            assertEquals(2, arr[0][0][1]);
-            assertEquals(0, arr[0][0][2]);
-            assertEquals(3, arr[1][0][0]);
-            assertEquals(0, arr[1][0][1]);
-            assertEquals(5, arr[1][0][2]);
-        }
-
-        @Test
         void replaceIfReplacesNullsAndSelectedIntegersInACube() throws Exception {
             // Test replacing null values
             Integer[][][] arr = { { { 1, 2, null } }, { { 3, null, 5 } } };
@@ -1948,6 +1766,31 @@ class ArraysMutationTest {
             assertSame(row, java.lang.reflect.Array.get(rows, 2));
         }
 
+        @ParameterizedTest(name = "{0}, dimension {1}: visits every element in row order")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#nestedPrimitiveArrayCases")
+        void mutateViaFlatArray_nestedPrimitiveArrays_visitsEveryElementInOrder(Class<?> elementType, int dimensions) throws Throwable {
+            Object firstRow = primitiveArray(elementType, 1, 2);
+            Object secondRow = primitiveArray(elementType, 3);
+            Object grid = nestedArray(elementType, 2, firstRow, secondRow);
+            Object input = dimensions == 2 ? grid : nestedArray(elementType, 3, grid, nestedArray(elementType, 2, primitiveArray(elementType, 4)));
+            int expectedLength = dimensions == 2 ? 3 : 4;
+            java.lang.reflect.Method method = arrayMethod("mutateViaFlatArray", elementType, dimensions, 2);
+            int[] visited = { 0 };
+            Object action = callback(method.getParameterTypes()[1], values -> {
+                Object flat = values[0];
+                int length = java.lang.reflect.Array.getLength(flat);
+                visited[0] += length;
+                assertEquals(expectedLength, length);
+                for (int i = 0; i < expectedLength; i++) {
+                    assertEquals(primitiveValue(elementType, i + 1), java.lang.reflect.Array.get(flat, i));
+                }
+                return null;
+            });
+
+            invokeArrayMethod(method, input, action);
+            assertEquals(expectedLength, visited[0]);
+        }
+
         @ParameterizedTest
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
         void repeatedSparsePlanesPreserveDuplicateRowsAndOffsets(final Class<?> type) throws Throwable {
@@ -1987,30 +1830,6 @@ class ArraysMutationTest {
             assertThrows(IndexOutOfBoundsException.class, () -> invokeArrayMethod(mutate, cube, action));
             assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 10), plane[0]));
             assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 9, 8), tail));
-        }
-
-        @Test
-        void flatMutationSkipsTheCallbackForANullBooleanGrid() {
-            boolean[] invoked = { false };
-            assertDoesNotThrow(() -> Arrays.mutateViaFlatArray((boolean[][]) null, subArray -> invoked[0] = true));
-            assertFalse(invoked[0], "The callback should not run for a null 2D array");
-        }
-
-        @Test
-        void mutateViaFlatArray_2D_boolean_visitsEveryElement() {
-            boolean[][] arr = { { true, false }, { false, true } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(4, count[0]);
-        }
-
-        @Test
-        void nullBooleanGridBypassesAThrowingFlatMutation() {
-            boolean[][] arr = null;
-            assertDoesNotThrow(() -> Arrays.mutateViaFlatArray(arr, flat -> {
-                // Should not execute
-                throw new RuntimeException("Should not be called");
-            }));
         }
 
         @Test
@@ -2083,16 +1902,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArrayVisitsEveryBooleanInTheGrid() {
-            boolean[][] arr = { { true, false }, { true, false } };
-            int[] count = { 0 };
-
-            Arrays.mutateViaFlatArray(arr, subArray -> count[0] += subArray.length);
-
-            assertEquals(4, count[0]);
-        }
-
-        @Test
         void flatBooleanMutationPropagatesTheOriginalCheckedException() {
             boolean[][] input = { { true, false }, { true } };
             Exception failure = new Exception("Test exception");
@@ -2101,14 +1910,6 @@ class ArraysMutationTest {
                 throw failure;
             }));
             assertSame(failure, thrown);
-        }
-
-        @Test
-        void mutateViaFlatArray_3D_boolean_visitsEveryElement() {
-            boolean[][][] arr = { { { true, false } }, { { true } } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
         }
 
         @Test
@@ -2174,30 +1975,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArray_2D_char_visitsEveryElement() {
-            char[][] arr = { { 'a', 'b' }, { 'c' } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_3D_char_visitsEveryElement() {
-            char[][][] arr = { { { 'x', 'y' } }, { { 'z' } } };
-            final int[] sum = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> sum[0] += subArr.length);
-            assertEquals(3, sum[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_2D_byte_visitsEveryElement() {
-            byte[][] arr = { { 1, 2 }, { 3, 4 } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(4, count[0]);
-        }
-
-        @Test
         void mutateViaFlatArray_2D_nullRowsArePreserved_byte() {
             final byte[][] a = new byte[][] { { 3, 1 }, null, {}, { 7, 2 } };
             Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));
@@ -2208,27 +1985,12 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArray_3D_byte_visitsEveryElement() {
-            byte[][][] arr = { { { 1, 2 } }, { { 3 } } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_2D_short_visitsEveryElement() {
-            short[][] arr = { { 10, 20 }, { 30 } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_3D_short_visitsEveryElement() {
-            short[][][] arr = { { { 100, 200 } }, { { 300 } } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
+        void mutateViaFlatArray_byteGrid_sortsValuesInRowOrder() {
+            // mutateViaFlatArray({{3,1},{4,2}}, t -> sort(t)) => {{1,2},{3,4}}
+            byte[][] arr = { { 3, 1 }, { 4, 2 } };
+            Arrays.mutateViaFlatArray(arr, t -> java.util.Arrays.sort(t));
+            assertArrayEquals(new byte[] { 1, 2 }, arr[0]);
+            assertArrayEquals(new byte[] { 3, 4 }, arr[1]);
         }
 
         @Test
@@ -2242,16 +2004,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArray_2D_emptyOuter_isNoop() {
-            // null input -> no-op (and no NPE)
-            Arrays.mutateViaFlatArray((int[][]) null, t -> java.util.Arrays.sort(t));
-            // empty outer -> no-op
-            final int[][] empty = new int[0][];
-            Arrays.mutateViaFlatArray(empty, t -> java.util.Arrays.sort(t));
-            assertEquals(0, empty.length);
-        }
-
-        @Test
         void mutateViaFlatArraySumsIntegersAcrossRows() {
             int[][] arr = { { 1, 2, 3 }, { 4, 5 } };
             final int[] sum = { 0 };
@@ -2261,20 +2013,6 @@ class ArraysMutationTest {
                 }
             });
             assertEquals(15, sum[0]);
-        }
-
-        @Test
-        void flatMutationSkipsTheCallbackForANullIntGrid() {
-            int[][] arr = null;
-            final int[] sum = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> sum[0]++); // Should not throw exception
-            assertEquals(0, sum[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_2D_nullAction_throws() {
-            final int[][] a = { { 1, 2 } };
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mutateViaFlatArray(a, null));
         }
 
         @Test
@@ -2326,14 +2064,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArray_3D_int_visitsEveryElement() {
-            int[][][] arr = { { { 1, 2 }, { 3 } }, { { 4 } } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(4, count[0]);
-        }
-
-        @Test
         void mutateViaFlatArray_3D_sortPreservesNested_int() {
             final int[][][] a = new int[][][] { { { 5, 2 }, null }, { {}, { 8, 1 } } };
             Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));
@@ -2359,35 +2089,11 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArray_2D_long_visitsEveryElement() {
-            long[][] arr = { { 100L, 200L }, { 300L } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_3D_long_visitsEveryElement() {
-            long[][][] arr = { { { 1000L, 2000L } }, { { 3000L } } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_2D_float_visitsEveryElement() {
-            float[][] arr = { { 1.1f, 2.2f }, { 3.3f } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_3D_float_visitsEveryElement() {
-            float[][][] arr = { { { 1.0f, 2.0f } }, { { 3.0f } } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
+        void mutateViaFlatArray_floatGrid_sortsValuesInRowOrder() {
+            float[][] grid = { { 4.0f, 1.0f }, { 3.0f, 2.0f } };
+            Arrays.mutateViaFlatArray(grid, t -> java.util.Arrays.sort(t));
+            assertArrayEquals(new float[] { 1.0f, 2.0f }, grid[0], 0.0f);
+            assertArrayEquals(new float[] { 3.0f, 4.0f }, grid[1], 0.0f);
         }
 
         @Test
@@ -2426,11 +2132,12 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArray_3D_double_visitsEveryElement() {
-            double[][][] arr = { { { 10.5, 20.5 } }, { { 30.5 } } };
-            final int[] count = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> count[0] += subArr.length);
-            assertEquals(3, count[0]);
+        void mutateViaFlatArray_doubleCube_sortsValuesInRowOrder() {
+            double[][][] cube = { { { 9.0, 2.0 } }, { { 5.0 }, { 1.0 } } };
+            Arrays.mutateViaFlatArray(cube, arr -> java.util.Arrays.sort(arr));
+            assertArrayEquals(new double[] { 1.0, 2.0 }, cube[0][0], 0.0);
+            assertArrayEquals(new double[] { 5.0 }, cube[1][0], 0.0);
+            assertArrayEquals(new double[] { 9.0 }, cube[1][1], 0.0);
         }
 
         @Test
@@ -2453,14 +2160,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void ff_mutateViaFlatArray_nullInputIsIgnored() {
-            String[][] arr = null;
-            assertDoesNotThrow(() -> Arrays.ff.mutateViaFlatArray(arr, flat -> {
-                throw new RuntimeException("Should not be called");
-            }));
-        }
-
-        @Test
         void ff_mutateViaFlatArray_nullAndEmpty_areNoOps() {
             assertDoesNotThrow(() -> Arrays.ff.mutateViaFlatArray((Object[][]) null, flat -> flat[0] = 1));
             assertDoesNotThrow(() -> Arrays.fff.mutateViaFlatArray((Object[][][]) null, flat -> flat[0] = 1));
@@ -2473,14 +2172,6 @@ class ArraysMutationTest {
             assertDoesNotThrow(() -> Arrays.ff.mutateViaFlatArray(emptyRows, flat -> java.util.Arrays.sort(flat)));
             assertEquals(0, emptyRows[0].length);
             assertNull(emptyRows[1]);
-        }
-
-        @Test
-        void ff_mutateViaFlatArray_sortsAcrossRows() throws Exception {
-            Integer[][] arr = { { 3, 1, 4 }, { 1, 5, 9 } };
-            ff.mutateViaFlatArray(arr, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new Integer[] { 1, 1, 3 }, arr[0]);
-            assertArrayEquals(new Integer[] { 4, 5, 9 }, arr[1]);
         }
 
         @Test
@@ -2539,14 +2230,6 @@ class ArraysMutationTest {
             Arrays.ff.mutateViaFlatArray(a, flat -> java.util.Arrays.sort(flat));
 
             assertArrayEquals(new String[] { "a", "b" }, a[0]);
-        }
-
-        @Test
-        void ff_mutateViaFlatArray_sortsTheGridInPlace() {
-            Integer[][] arr = { { 3, 1, 4 }, { 1, 5, 9 } };
-            Arrays.ff.mutateViaFlatArray(arr, flat -> java.util.Arrays.sort(flat));
-            assertArrayEquals(new Integer[] { 1, 1, 3 }, arr[0]);
-            assertArrayEquals(new Integer[] { 4, 5, 9 }, arr[1]);
         }
 
         @Test
@@ -2646,16 +2329,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArray_rejectsNullActionForEmptyInputs() {
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mutateViaFlatArray((boolean[][]) null, null));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mutateViaFlatArray(new int[0][][], null));
-            assertThrows(IllegalArgumentException.class, () -> ff.mutateViaFlatArray((Integer[][]) null, null));
-            assertThrows(IllegalArgumentException.class, () -> ff.mutateViaFlatArray(new Integer[0][], null));
-            assertThrows(IllegalArgumentException.class, () -> fff.mutateViaFlatArray((Integer[][][]) null, null));
-            assertThrows(IllegalArgumentException.class, () -> fff.mutateViaFlatArray(new Integer[0][][], null));
-        }
-
-        @Test
         void objectFlatMutationSharesElementObjectsEvenWhenActionThrows() {
             final StringBuilder value = new StringBuilder("before");
             final StringBuilder[][] grid = { { value } };
@@ -2738,32 +2411,6 @@ class ArraysMutationTest {
             final Object[][][] a = { { new String[] { "p", "q" } } };
 
             assertThrows(ArrayStoreException.class, () -> Arrays.fff.mutateViaFlatArray(a, flat -> flat[0] = Integer.valueOf(9)));
-        }
-
-        @Test
-        void fff_mutateViaFlatArray_nullInputIsIgnored() {
-            String[][][] arr = null;
-            assertDoesNotThrow(() -> Arrays.fff.mutateViaFlatArray(arr, flat -> {
-                throw new RuntimeException("Should not be called");
-            }));
-        }
-
-        @Test
-        void fff_mutateViaFlatArray_sortsAcrossAllLevels() throws Exception {
-            Integer[][][] arr = { { { 5, 2 } }, { { 9, 1 } }, { { 3, 7 } } };
-            fff.mutateViaFlatArray(arr, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new Integer[] { 1, 2 }, arr[0][0]);
-            assertArrayEquals(new Integer[] { 3, 5 }, arr[1][0]);
-            assertArrayEquals(new Integer[] { 7, 9 }, arr[2][0]);
-        }
-
-        @Test
-        void fff_mutateViaFlatArray_sortsTheCubeInPlace() {
-            Integer[][][] arr = { { { 5, 2 } }, { { 9, 1 } }, { { 3, 7 } } };
-            Arrays.fff.mutateViaFlatArray(arr, flat -> java.util.Arrays.sort(flat));
-            assertArrayEquals(new Integer[] { 1, 2 }, arr[0][0]);
-            assertArrayEquals(new Integer[] { 3, 5 }, arr[1][0]);
-            assertArrayEquals(new Integer[] { 7, 9 }, arr[2][0]);
         }
 
         @Test
@@ -3326,32 +2973,6 @@ class ArraysMutationTest {
             });
             assertArrayEquals(new int[] { 22, 23 }, cubeRow);
             assertSame(cube[0][0], cube[2][0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_byteGrid_sortsValuesInRowOrder() {
-            // mutateViaFlatArray({{3,1},{4,2}}, t -> sort(t)) => {{1,2},{3,4}}
-            byte[][] arr = { { 3, 1 }, { 4, 2 } };
-            Arrays.mutateViaFlatArray(arr, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new byte[] { 1, 2 }, arr[0]);
-            assertArrayEquals(new byte[] { 3, 4 }, arr[1]);
-        }
-
-        @Test
-        void mutateViaFlatArray_doubleCube_sortsValuesInRowOrder() {
-            double[][][] cube = { { { 9.0, 2.0 } }, { { 5.0 }, { 1.0 } } };
-            Arrays.mutateViaFlatArray(cube, arr -> java.util.Arrays.sort(arr));
-            assertArrayEquals(new double[] { 1.0, 2.0 }, cube[0][0], 0.0);
-            assertArrayEquals(new double[] { 5.0 }, cube[1][0], 0.0);
-            assertArrayEquals(new double[] { 9.0 }, cube[1][1], 0.0);
-        }
-
-        @Test
-        void mutateViaFlatArray_floatGrid_sortsValuesInRowOrder() {
-            float[][] grid = { { 4.0f, 1.0f }, { 3.0f, 2.0f } };
-            Arrays.mutateViaFlatArray(grid, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new float[] { 1.0f, 2.0f }, grid[0], 0.0f);
-            assertArrayEquals(new float[] { 3.0f, 4.0f }, grid[1], 0.0f);
         }
     }
 }

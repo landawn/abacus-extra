@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -422,38 +421,6 @@ class SmallTupleContractTest {
             assertSame(failure, assertThrows(IOException.class, () -> shortTuple.forEach(value -> {
                 throw failure;
             })));
-        }
-    }
-
-    @Nested
-    class CallbackTests {
-
-        @Test
-        void emptyTuplesRemainValuesForWholeTupleCallbacks() {
-            final PrimitiveTuple<?>[] tuples = { BooleanTuple.from(null), ByteTuple.from(null), CharTuple.from(null), ShortTuple.from(null),
-                    IntTuple.from(null), LongTuple.from(null), FloatTuple.from(null), DoubleTuple.from(null) };
-
-            for (final PrimitiveTuple<?> tuple : tuples) {
-                final int[] calls = new int[3];
-
-                assertEquals(0, tuple.arity());
-                tuple.accept(value -> {
-                    assertSame(tuple, value);
-                    calls[0]++;
-                });
-                assertSame(tuple, tuple.map(value -> {
-                    calls[1]++;
-                    return value;
-                }));
-                assertSame(tuple, tuple.filter(value -> {
-                    assertSame(tuple, value);
-                    calls[2]++;
-                    return true;
-                }).get());
-                assertArrayEquals(new int[] { 1, 1, 1 }, calls);
-                assertTrue(tuple.filter(value -> false).isEmpty());
-                assertSame(tuple, tuple.toOptional().get());
-            }
         }
     }
 

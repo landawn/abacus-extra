@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -16,12 +17,11 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import com.landawn.abacus.util.IntTuple.IntTuple2;
 
 /** Contracts implemented separately by the primitive families, outside the PrimitiveTuple API. */
 class TupleFamilyContractTest {
@@ -103,8 +103,198 @@ class TupleFamilyContractTest {
         }
 
         @Test
+        void emptyBaseTypeAggregatesReturnIdentityOrThrowAcrossNumericFamilies() {
+            final ByteTuple<?> emptyByte = ByteTuple.of();
+            assertThrows(NoSuchElementException.class, emptyByte::min);
+            assertThrows(NoSuchElementException.class, emptyByte::max);
+            assertThrows(NoSuchElementException.class, emptyByte::median);
+            assertThrows(NoSuchElementException.class, emptyByte::lowerMedian);
+            assertEquals(0, emptyByte.sum());
+            assertTrue(emptyByte.average().isEmpty());
+
+            final CharTuple<?> emptyChar = CharTuple.of();
+            assertThrows(NoSuchElementException.class, emptyChar::min);
+            assertThrows(NoSuchElementException.class, emptyChar::max);
+            assertThrows(NoSuchElementException.class, emptyChar::median);
+            assertThrows(NoSuchElementException.class, emptyChar::lowerMedian);
+            assertEquals(0, emptyChar.sum());
+            assertTrue(emptyChar.average().isEmpty());
+
+            final ShortTuple<?> emptyShort = ShortTuple.of();
+            assertThrows(NoSuchElementException.class, emptyShort::min);
+            assertThrows(NoSuchElementException.class, emptyShort::max);
+            assertThrows(NoSuchElementException.class, emptyShort::median);
+            assertThrows(NoSuchElementException.class, emptyShort::lowerMedian);
+            assertEquals(0, emptyShort.sum());
+            assertTrue(emptyShort.average().isEmpty());
+
+            final IntTuple<?> emptyInt = IntTuple.of();
+            assertThrows(NoSuchElementException.class, emptyInt::min);
+            assertThrows(NoSuchElementException.class, emptyInt::max);
+            assertThrows(NoSuchElementException.class, emptyInt::median);
+            assertThrows(NoSuchElementException.class, emptyInt::lowerMedian);
+            assertEquals(0, emptyInt.sum());
+            assertTrue(emptyInt.average().isEmpty());
+
+            final LongTuple<?> emptyLong = LongTuple.of();
+            assertThrows(NoSuchElementException.class, emptyLong::min);
+            assertThrows(NoSuchElementException.class, emptyLong::max);
+            assertThrows(NoSuchElementException.class, emptyLong::median);
+            assertThrows(NoSuchElementException.class, emptyLong::lowerMedian);
+            assertEquals(0L, emptyLong.sum());
+            assertTrue(emptyLong.average().isEmpty());
+
+            final FloatTuple<?> emptyFloat = FloatTuple.of();
+            assertThrows(NoSuchElementException.class, emptyFloat::min);
+            assertThrows(NoSuchElementException.class, emptyFloat::max);
+            assertThrows(NoSuchElementException.class, emptyFloat::median);
+            assertThrows(NoSuchElementException.class, emptyFloat::lowerMedian);
+            assertEquals(0, Float.compare(0.0f, emptyFloat.sum()));
+            assertEquals(0.0, emptyFloat.sumToDouble());
+            assertTrue(emptyFloat.average().isEmpty());
+
+            final DoubleTuple<?> emptyDouble = DoubleTuple.of();
+            assertThrows(NoSuchElementException.class, emptyDouble::min);
+            assertThrows(NoSuchElementException.class, emptyDouble::max);
+            assertThrows(NoSuchElementException.class, emptyDouble::median);
+            assertThrows(NoSuchElementException.class, emptyDouble::lowerMedian);
+            assertEquals(0, Double.compare(0.0, emptyDouble.sum()));
+            assertTrue(emptyDouble.average().isEmpty());
+        }
+
+        @Test
+        void baseTypeAggregatesDispatchPolymorphicallyForIntegralFamilies() {
+            final ByteTuple<?> byteValues = ByteTuple.of((byte) 5, (byte) -1, (byte) 2);
+            final ByteTuple<?> bytePair = ByteTuple.of((byte) 10, (byte) 30);
+            assertEquals((byte) -1, byteValues.min());
+            assertEquals((byte) 5, byteValues.max());
+            assertEquals(6, byteValues.sum());
+            assertEquals(2.0, byteValues.average().getAsDouble());
+            assertEquals(2.0, byteValues.median());
+            assertEquals((byte) 2, byteValues.lowerMedian());
+            assertEquals(20.0, bytePair.median());
+            assertEquals((byte) 10, bytePair.lowerMedian());
+            assertArrayEquals(new byte[] { 5, -1, 2 }, byteValues.toArray());
+
+            final CharTuple<?> charValues = CharTuple.of('b', 'A', 'c');
+            final CharTuple<?> charPair = CharTuple.of('d', 'b');
+            assertEquals('A', charValues.min());
+            assertEquals('c', charValues.max());
+            assertEquals('A' + 'b' + 'c', charValues.sum());
+            assertEquals(('A' + 'b' + 'c') / 3d, charValues.average().getAsDouble());
+            assertEquals(98d, charValues.median());
+            assertEquals('b', charValues.lowerMedian());
+            assertEquals(99d, charPair.median());
+            assertEquals('b', charPair.lowerMedian());
+            assertEquals(32767.5d, CharTuple.of(Character.MAX_VALUE, Character.MIN_VALUE).median());
+            assertArrayEquals(new char[] { 'b', 'A', 'c' }, charValues.toArray());
+
+            final ShortTuple<?> shortValues = ShortTuple.of((short) 30_000, (short) -30_000, (short) 1);
+            final ShortTuple<?> shortPair = ShortTuple.of((short) 10, (short) 30);
+            assertEquals((short) -30_000, shortValues.min());
+            assertEquals((short) 30_000, shortValues.max());
+            assertEquals(1, shortValues.sum());
+            assertEquals(1.0 / 3.0, shortValues.average().getAsDouble());
+            assertEquals(1.0, shortValues.median());
+            assertEquals((short) 1, shortValues.lowerMedian());
+            assertEquals(20.0, shortPair.median());
+            assertEquals((short) 10, shortPair.lowerMedian());
+            assertArrayEquals(new short[] { 30_000, -30_000, 1 }, shortValues.toArray());
+
+            final IntTuple<?> intValues = IntTuple.of(30, 10, 20);
+            final IntTuple<?> intEven = IntTuple.of(8, 2, 6, 4);
+            final IntTuple<?> intPair = IntTuple.of(-5, -1);
+            assertEquals(10, intValues.min());
+            assertEquals(30, intValues.max());
+            assertEquals(60, intValues.sum());
+            assertEquals(20.0, intValues.average().getAsDouble());
+            assertEquals(20.0, intValues.median());
+            assertEquals(20, intValues.lowerMedian());
+            assertEquals(5.0, intEven.median());
+            assertEquals(4, intEven.lowerMedian());
+            assertEquals(-3.0, intPair.median());
+            assertEquals(-5, intPair.lowerMedian());
+            assertArrayEquals(new int[] { 30, 10, 20 }, intValues.toArray());
+            assertThrows(ArithmeticException.class, () -> IntTuple.of(Integer.MAX_VALUE, 1).sum());
+            assertThrows(ArithmeticException.class, () -> IntTuple.of(Integer.MIN_VALUE, -1).sum());
+            assertEquals(Integer.MAX_VALUE, IntTuple.of(Integer.MAX_VALUE, Integer.MAX_VALUE).average().getAsDouble());
+
+            final LongTuple<?> longValues = LongTuple.of(30L, 10L, 20L);
+            assertEquals(10L, longValues.min());
+            assertEquals(30L, longValues.max());
+            assertEquals(60L, longValues.sum());
+            assertEquals(20.0, longValues.average().getAsDouble());
+            assertEquals(20.0, longValues.median());
+            assertEquals(20L, longValues.lowerMedian());
+            assertEquals(25.0, LongTuple.of(10L, 20L, 30L, 40L).median());
+            assertEquals(10L, LongTuple.of(10L, 40L).lowerMedian());
+            assertEquals(Long.MIN_VALUE, LongTuple.of(Long.MAX_VALUE, 1L).sum());
+            assertEquals(Long.MAX_VALUE, LongTuple.of(Long.MIN_VALUE, -1L).sum());
+            assertArrayEquals(new long[] { 30L, 10L, 20L }, longValues.toArray());
+        }
+
+        @Test
+        void baseTypeAggregatesDispatchPolymorphicallyForFloatingPointFamilies() {
+            final FloatTuple<?> floatValues = FloatTuple.of(3.0f, 1.0f, 2.0f);
+            final FloatTuple<?> floatZeros = FloatTuple.of(0.0f, -0.0f);
+            final FloatTuple<?> floatNaN = FloatTuple.of(1.0f, Float.NaN);
+            final FloatTuple<?> floatSingle = FloatTuple.of(-4.5f);
+
+            assertEquals(0, Float.compare(1.0f, floatValues.min()));
+            assertEquals(0, Float.compare(3.0f, floatValues.max()));
+            assertEquals(0, Float.compare(6.0f, floatValues.sum()));
+            assertEquals(6.0, floatValues.sumToDouble());
+            assertEquals(2.0, floatValues.average().getAsDouble());
+            assertEquals(2.0, floatValues.median());
+            assertEquals(0, Float.compare(2.0f, floatValues.lowerMedian()));
+            assertEquals(2.5, FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).median());
+            assertEquals(0, Float.compare(1.0f, FloatTuple.of(1.0f, 4.0f).lowerMedian()));
+            assertEquals(0, Float.compare(-0.0f, floatZeros.min()));
+            assertEquals(0, Float.compare(0.0f, floatZeros.max()));
+            assertEquals(0, Float.compare(0.0f, FloatTuple.of(-0.0f, -0.0f).sum()));
+            assertTrue(Float.isNaN(floatNaN.min()));
+            assertTrue(Float.isNaN(floatNaN.max()));
+            assertTrue(Float.isNaN(floatNaN.sum()));
+            assertTrue(Double.isNaN(floatNaN.sumToDouble()));
+            assertTrue(Double.isNaN(FloatTuple.of(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY).median()));
+            assertEquals(0, Float.compare(Float.POSITIVE_INFINITY, FloatTuple.of(1.0f, Float.POSITIVE_INFINITY).sum()));
+            assertEquals(0, Float.compare(-4.5f, floatSingle.min()));
+            assertEquals(0, Float.compare(-4.5f, floatSingle.max()));
+            assertArrayEquals(new float[] { 3.0f, 1.0f, 2.0f }, floatValues.toArray());
+
+            final DoubleTuple<?> doubleValues = DoubleTuple.of(3.0, 1.0, 2.0);
+            final DoubleTuple<?> doubleZeros = DoubleTuple.of(0.0, -0.0);
+            final DoubleTuple<?> doubleNaN = DoubleTuple.of(1.0, Double.NaN);
+            final DoubleTuple<?> doubleOverflow = DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE, Double.NEGATIVE_INFINITY);
+            final DoubleTuple<?> doubleSingle = DoubleTuple.of(-4.5);
+
+            assertEquals(0, Double.compare(1.0, doubleValues.min()));
+            assertEquals(0, Double.compare(3.0, doubleValues.max()));
+            assertEquals(0, Double.compare(6.0, doubleValues.sum()));
+            assertEquals(2.0, doubleValues.average().getAsDouble());
+            assertEquals(2.0, doubleValues.median());
+            assertEquals(0, Double.compare(2.0, doubleValues.lowerMedian()));
+            assertEquals(2.5, DoubleTuple.of(1.0, 2.0, 3.0, 4.0).median());
+            assertEquals(0, Double.compare(1.0, DoubleTuple.of(1.0, 4.0).lowerMedian()));
+            assertEquals(0, Double.compare(-0.0, doubleZeros.min()));
+            assertEquals(0, Double.compare(0.0, doubleZeros.max()));
+            assertEquals(0, Double.compare(0.0, DoubleTuple.of(-0.0, -0.0).sum()));
+            assertTrue(Double.isNaN(doubleNaN.min()));
+            assertTrue(Double.isNaN(doubleNaN.max()));
+            assertTrue(Double.isNaN(doubleNaN.sum()));
+            assertEquals(0, Double.compare(Double.NEGATIVE_INFINITY, doubleOverflow.sum()));
+            assertEquals(0, Double.compare(Double.NEGATIVE_INFINITY, doubleOverflow.average().getAsDouble()));
+            assertEquals(Double.MAX_VALUE, DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).average().getAsDouble());
+            assertTrue(Double.isNaN(DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).median()));
+            assertEquals(0, Double.compare(-4.5, doubleSingle.min()));
+            assertEquals(0, Double.compare(-4.5, doubleSingle.max()));
+            assertArrayEquals(new double[] { 3.0, 1.0, 2.0 }, doubleValues.toArray());
+        }
+
+        @Test
         void statisticalMedianReturnsDoubleAndIsNotDeprecated() throws ReflectiveOperationException {
-            for (final Class<?> family : List.of(ByteTuple.class, ShortTuple.class, IntTuple.class, LongTuple.class, FloatTuple.class, DoubleTuple.class)) {
+            for (final Class<?> family : List.of(ByteTuple.class, CharTuple.class, ShortTuple.class, IntTuple.class, LongTuple.class, FloatTuple.class,
+                    DoubleTuple.class)) {
                 assertEquals(double.class, family.getMethod("median").getReturnType());
                 assertFalse(family.getMethod("median").isAnnotationPresent(Deprecated.class));
             }
@@ -156,6 +346,77 @@ class TupleFamilyContractTest {
             assertEquals("'action' cannot be null", assertThrows(IllegalArgumentException.class, () -> FloatTuple.of(1F).forEach(null)).getMessage());
             assertEquals("'action' cannot be null", assertThrows(IllegalArgumentException.class, () -> DoubleTuple.of(1D).forEach(null)).getMessage());
         }
+
+        @Test
+        void baseTypeForEachVisitsElementsInOrderAndSkipsEmptyAcrossAllFamilies() {
+            final BooleanTuple<?> booleans = BooleanTuple.of(true, false, true);
+            final List<Boolean> seenBooleans = new ArrayList<>();
+            booleans.forEach(seenBooleans::add);
+            assertEquals(List.of(true, false, true), seenBooleans);
+            final int[] emptyCalls = { 0 };
+            BooleanTuple.of().forEach(value -> emptyCalls[0]++);
+            assertEquals(0, emptyCalls[0]);
+
+            final ByteTuple<?> bytes = ByteTuple.of((byte) 3, (byte) 1, (byte) 2);
+            final List<Byte> seenBytes = new ArrayList<>();
+            bytes.forEach(seenBytes::add);
+            assertEquals(List.of((byte) 3, (byte) 1, (byte) 2), seenBytes);
+
+            final CharTuple<?> chars = CharTuple.of('C', 'A', 'B');
+            final List<Character> seenChars = new ArrayList<>();
+            chars.forEach(seenChars::add);
+            assertEquals(List.of('C', 'A', 'B'), seenChars);
+
+            final ShortTuple<?> shorts = ShortTuple.of((short) 3, (short) 1, (short) 2);
+            final List<Short> seenShorts = new ArrayList<>();
+            shorts.forEach(seenShorts::add);
+            assertEquals(List.of((short) 3, (short) 1, (short) 2), seenShorts);
+
+            final IntTuple<?> ints = IntTuple.of(4, 5, 6);
+            final List<Integer> seenInts = new ArrayList<>();
+            ints.forEach(seenInts::add);
+            assertEquals(List.of(4, 5, 6), seenInts);
+
+            final LongTuple<?> longs = LongTuple.of(3L, 1L, 2L);
+            final List<Long> seenLongs = new ArrayList<>();
+            longs.forEach(seenLongs::add);
+            assertEquals(List.of(3L, 1L, 2L), seenLongs);
+
+            final FloatTuple<?> floats = FloatTuple.of(3.0f, 1.0f, 2.0f);
+            final List<Float> seenFloats = new ArrayList<>();
+            floats.forEach(seenFloats::add);
+            assertEquals(List.of(3.0f, 1.0f, 2.0f), seenFloats);
+
+            final DoubleTuple<?> doubles = DoubleTuple.of(3.0, 1.0, 2.0);
+            final List<Double> seenDoubles = new ArrayList<>();
+            doubles.forEach(seenDoubles::add);
+            assertEquals(List.of(3.0, 1.0, 2.0), seenDoubles);
+        }
+
+        @Test
+        void baseTypeForEachStopsImmediatelyWhenActionThrows() {
+            final BooleanTuple<?> booleans = BooleanTuple.of(true, false);
+            final List<Boolean> seenBooleans = new ArrayList<>();
+            final IllegalStateException booleanFailure = assertThrows(IllegalStateException.class, () -> booleans.forEach(value -> {
+                seenBooleans.add(value);
+                if (!value) {
+                    throw new IllegalStateException("stop");
+                }
+            }));
+            assertEquals("stop", booleanFailure.getMessage());
+            assertEquals(List.of(true, false), seenBooleans);
+
+            final IntTuple<?> ints = IntTuple.of(4, 5, 6);
+            final List<Integer> seenInts = new ArrayList<>();
+            final IllegalStateException intFailure = assertThrows(IllegalStateException.class, () -> ints.forEach(value -> {
+                seenInts.add(value);
+                if (value == 5) {
+                    throw new IllegalStateException("stop");
+                }
+            }));
+            assertEquals("stop", intFailure.getMessage());
+            assertEquals(List.of(4, 5), seenInts);
+        }
     }
 
     @Nested
@@ -179,11 +440,37 @@ class TupleFamilyContractTest {
     @Nested
     class AcceptTests {
 
-        @Test
-        void unpackingAcceptRejectsANullIntPairConsumer() {
-            IntTuple2 tuple = IntTuple.of(10, 20);
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("nullUnpackingConsumers")
+        void unpackingAcceptRejectsNullConsumerForPairsAndTriples(String typeName, Executable call) {
+            assertThrows(IllegalArgumentException.class, call, typeName);
+        }
 
-            assertThrows(IllegalArgumentException.class, () -> tuple.accept((Throwables.IntBiConsumer<RuntimeException>) null));
+        static Stream<Arguments> nullUnpackingConsumers() {
+            return Stream.of(
+                    Arguments.of("BooleanTuple2",
+                            (Executable) () -> BooleanTuple.of(true, false).accept((Throwables.BooleanBiConsumer<RuntimeException>) null)),
+                    Arguments.of("BooleanTuple3",
+                            (Executable) () -> BooleanTuple.of(true, false, true).accept((Throwables.BooleanTriConsumer<RuntimeException>) null)),
+                    Arguments.of("ByteTuple2", (Executable) () -> ByteTuple.of((byte) 1, (byte) 2).accept((Throwables.ByteBiConsumer<RuntimeException>) null)),
+                    Arguments.of("ByteTuple3",
+                            (Executable) () -> ByteTuple.of((byte) 1, (byte) 2, (byte) 3).accept((Throwables.ByteTriConsumer<RuntimeException>) null)),
+                    Arguments.of("CharTuple2", (Executable) () -> CharTuple.of('a', 'b').accept((Throwables.CharBiConsumer<RuntimeException>) null)),
+                    Arguments.of("CharTuple3", (Executable) () -> CharTuple.of('a', 'b', 'c').accept((Throwables.CharTriConsumer<RuntimeException>) null)),
+                    Arguments.of("ShortTuple2",
+                            (Executable) () -> ShortTuple.of((short) 1, (short) 2).accept((Throwables.ShortBiConsumer<RuntimeException>) null)),
+                    Arguments.of("ShortTuple3",
+                            (Executable) () -> ShortTuple.of((short) 1, (short) 2, (short) 3).accept((Throwables.ShortTriConsumer<RuntimeException>) null)),
+                    Arguments.of("IntTuple2", (Executable) () -> IntTuple.of(10, 20).accept((Throwables.IntBiConsumer<RuntimeException>) null)),
+                    Arguments.of("IntTuple3", (Executable) () -> IntTuple.of(10, 20, 30).accept((Throwables.IntTriConsumer<RuntimeException>) null)),
+                    Arguments.of("LongTuple2", (Executable) () -> LongTuple.of(10L, 20L).accept((Throwables.LongBiConsumer<RuntimeException>) null)),
+                    Arguments.of("LongTuple3", (Executable) () -> LongTuple.of(10L, 20L, 30L).accept((Throwables.LongTriConsumer<RuntimeException>) null)),
+                    Arguments.of("FloatTuple2", (Executable) () -> FloatTuple.of(1.0f, 2.0f).accept((Throwables.FloatBiConsumer<RuntimeException>) null)),
+                    Arguments.of("FloatTuple3",
+                            (Executable) () -> FloatTuple.of(1.0f, 2.0f, 3.0f).accept((Throwables.FloatTriConsumer<RuntimeException>) null)),
+                    Arguments.of("DoubleTuple2", (Executable) () -> DoubleTuple.of(1.0, 2.0).accept((Throwables.DoubleBiConsumer<RuntimeException>) null)),
+                    Arguments.of("DoubleTuple3",
+                            (Executable) () -> DoubleTuple.of(1.0, 2.0, 3.0).accept((Throwables.DoubleTriConsumer<RuntimeException>) null)));
         }
     }
 
@@ -233,22 +520,76 @@ class TupleFamilyContractTest {
             assertEquals(6.0, DoubleTuple.of(1.0, 2.0, 3.0).<Number, RuntimeException> map(doubleTri));
         }
 
-        @Test
-        void unpackingMapRejectsANullIntPairMapper() {
-            IntTuple2 tuple = IntTuple.of(10, 20);
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("nullUnpackingMappers")
+        void unpackingMapRejectsNullMapperForPairsAndTriples(String typeName, Executable call) {
+            assertThrows(IllegalArgumentException.class, call, typeName);
+        }
 
-            assertThrows(IllegalArgumentException.class, () -> tuple.map((Throwables.IntBiFunction<String, RuntimeException>) null));
+        static Stream<Arguments> nullUnpackingMappers() {
+            return Stream.of(
+                    Arguments.of("BooleanTuple2",
+                            (Executable) () -> BooleanTuple.of(true, false).map((Throwables.BooleanBiFunction<String, RuntimeException>) null)),
+                    Arguments.of("BooleanTuple3",
+                            (Executable) () -> BooleanTuple.of(true, false, true).map((Throwables.BooleanTriFunction<String, RuntimeException>) null)),
+                    Arguments.of("ByteTuple2",
+                            (Executable) () -> ByteTuple.of((byte) 1, (byte) 2).map((Throwables.ByteBiFunction<String, RuntimeException>) null)),
+                    Arguments.of("ByteTuple3",
+                            (Executable) () -> ByteTuple.of((byte) 1, (byte) 2, (byte) 3).map((Throwables.ByteTriFunction<String, RuntimeException>) null)),
+                    Arguments.of("CharTuple2", (Executable) () -> CharTuple.of('a', 'b').map((Throwables.CharBiFunction<String, RuntimeException>) null)),
+                    Arguments.of("CharTuple3", (Executable) () -> CharTuple.of('a', 'b', 'c').map((Throwables.CharTriFunction<String, RuntimeException>) null)),
+                    Arguments.of("ShortTuple2",
+                            (Executable) () -> ShortTuple.of((short) 1, (short) 2).map((Throwables.ShortBiFunction<String, RuntimeException>) null)),
+                    Arguments.of("ShortTuple3",
+                            (Executable) () -> ShortTuple.of((short) 1, (short) 2, (short) 3)
+                                    .map((Throwables.ShortTriFunction<String, RuntimeException>) null)),
+                    Arguments.of("IntTuple2", (Executable) () -> IntTuple.of(10, 20).map((Throwables.IntBiFunction<String, RuntimeException>) null)),
+                    Arguments.of("IntTuple3", (Executable) () -> IntTuple.of(10, 20, 30).map((Throwables.IntTriFunction<String, RuntimeException>) null)),
+                    Arguments.of("LongTuple2", (Executable) () -> LongTuple.of(10L, 20L).map((Throwables.LongBiFunction<String, RuntimeException>) null)),
+                    Arguments.of("LongTuple3", (Executable) () -> LongTuple.of(10L, 20L, 30L).map((Throwables.LongTriFunction<String, RuntimeException>) null)),
+                    Arguments.of("FloatTuple2", (Executable) () -> FloatTuple.of(1.0f, 2.0f).map((Throwables.FloatBiFunction<String, RuntimeException>) null)),
+                    Arguments.of("FloatTuple3",
+                            (Executable) () -> FloatTuple.of(1.0f, 2.0f, 3.0f).map((Throwables.FloatTriFunction<String, RuntimeException>) null)),
+                    Arguments.of("DoubleTuple2", (Executable) () -> DoubleTuple.of(1.0, 2.0).map((Throwables.DoubleBiFunction<String, RuntimeException>) null)),
+                    Arguments.of("DoubleTuple3",
+                            (Executable) () -> DoubleTuple.of(1.0, 2.0, 3.0).map((Throwables.DoubleTriFunction<String, RuntimeException>) null)));
         }
     }
 
     @Nested
     class FilterTests {
 
-        @Test
-        void unpackingFilterRejectsANullIntPairPredicate() {
-            IntTuple2 tuple = IntTuple.of(10, 20);
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("nullUnpackingPredicates")
+        void unpackingFilterRejectsNullPredicateForPairsAndTriples(String typeName, Executable call) {
+            assertThrows(IllegalArgumentException.class, call, typeName);
+        }
 
-            assertThrows(IllegalArgumentException.class, () -> tuple.filter((Throwables.IntBiPredicate<RuntimeException>) null));
+        static Stream<Arguments> nullUnpackingPredicates() {
+            return Stream.of(
+                    Arguments.of("BooleanTuple2",
+                            (Executable) () -> BooleanTuple.of(true, false).filter((Throwables.BooleanBiPredicate<RuntimeException>) null)),
+                    Arguments.of("BooleanTuple3",
+                            (Executable) () -> BooleanTuple.of(true, false, true).filter((Throwables.BooleanTriPredicate<RuntimeException>) null)),
+                    Arguments.of("ByteTuple2", (Executable) () -> ByteTuple.of((byte) 1, (byte) 2).filter((Throwables.ByteBiPredicate<RuntimeException>) null)),
+                    Arguments.of("ByteTuple3",
+                            (Executable) () -> ByteTuple.of((byte) 1, (byte) 2, (byte) 3).filter((Throwables.ByteTriPredicate<RuntimeException>) null)),
+                    Arguments.of("CharTuple2", (Executable) () -> CharTuple.of('a', 'b').filter((Throwables.CharBiPredicate<RuntimeException>) null)),
+                    Arguments.of("CharTuple3", (Executable) () -> CharTuple.of('a', 'b', 'c').filter((Throwables.CharTriPredicate<RuntimeException>) null)),
+                    Arguments.of("ShortTuple2",
+                            (Executable) () -> ShortTuple.of((short) 1, (short) 2).filter((Throwables.ShortBiPredicate<RuntimeException>) null)),
+                    Arguments.of("ShortTuple3",
+                            (Executable) () -> ShortTuple.of((short) 1, (short) 2, (short) 3).filter((Throwables.ShortTriPredicate<RuntimeException>) null)),
+                    Arguments.of("IntTuple2", (Executable) () -> IntTuple.of(10, 20).filter((Throwables.IntBiPredicate<RuntimeException>) null)),
+                    Arguments.of("IntTuple3", (Executable) () -> IntTuple.of(10, 20, 30).filter((Throwables.IntTriPredicate<RuntimeException>) null)),
+                    Arguments.of("LongTuple2", (Executable) () -> LongTuple.of(10L, 20L).filter((Throwables.LongBiPredicate<RuntimeException>) null)),
+                    Arguments.of("LongTuple3", (Executable) () -> LongTuple.of(10L, 20L, 30L).filter((Throwables.LongTriPredicate<RuntimeException>) null)),
+                    Arguments.of("FloatTuple2", (Executable) () -> FloatTuple.of(1.0f, 2.0f).filter((Throwables.FloatBiPredicate<RuntimeException>) null)),
+                    Arguments.of("FloatTuple3",
+                            (Executable) () -> FloatTuple.of(1.0f, 2.0f, 3.0f).filter((Throwables.FloatTriPredicate<RuntimeException>) null)),
+                    Arguments.of("DoubleTuple2", (Executable) () -> DoubleTuple.of(1.0, 2.0).filter((Throwables.DoubleBiPredicate<RuntimeException>) null)),
+                    Arguments.of("DoubleTuple3",
+                            (Executable) () -> DoubleTuple.of(1.0, 2.0, 3.0).filter((Throwables.DoubleTriPredicate<RuntimeException>) null)));
         }
     }
 

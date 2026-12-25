@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -34,8 +33,8 @@ import com.landawn.abacus.util.ShortTuple.ShortTuple6;
 import com.landawn.abacus.util.ShortTuple.ShortTuple7;
 import com.landawn.abacus.util.ShortTuple.ShortTuple8;
 import com.landawn.abacus.util.ShortTuple.ShortTuple9;
-import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.stream.ShortStream;
+import com.landawn.abacus.util.u.Optional;
 
 class ShortTupleTest {
 
@@ -138,31 +137,6 @@ class ShortTupleTest {
                     Arguments.of("of((short)1, (short)2, (short)3, (short)4, (short)5, (short)6, (short)7, (short)8, (short)9)",
                             ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9), 9));
         }
-
-        @Test
-        void arity_matchesEveryFactoryOverload() {
-            var t0 = assertInstanceOf(ShortTuple0.class, ShortTuple.from(null));
-            ShortTuple1 t1 = ShortTuple.of((short) 1);
-            ShortTuple2 t2 = ShortTuple.of((short) 1, (short) 2);
-            ShortTuple3 t3 = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            ShortTuple4 t4 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-            ShortTuple5 t5 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-            ShortTuple6 t6 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-            ShortTuple7 t7 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
-            ShortTuple8 t8 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
-            ShortTuple9 t9 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
-
-            assertEquals(0, t0.arity());
-            assertEquals(1, t1.arity());
-            assertEquals(2, t2.arity());
-            assertEquals(3, t3.arity());
-            assertEquals(4, t4.arity());
-            assertEquals(5, t5.arity());
-            assertEquals(6, t6.arity());
-            assertEquals(7, t7.arity());
-            assertEquals(8, t8.arity());
-            assertEquals(9, t9.arity());
-        }
     }
 
     @Nested
@@ -178,40 +152,17 @@ class ShortTupleTest {
             return java.util.stream.Stream.of(Arguments.of(new short[] { 1 }, (short) 1), Arguments.of(new short[] { 5 }, (short) 5),
                     Arguments.of(new short[] { 1, 2 }, (short) 1), Arguments.of(new short[] { 3, 1 }, (short) 1), Arguments.of(new short[] { 5, 2 }, (short) 2),
                     Arguments.of(new short[] { 1, 2, 3 }, (short) 1), Arguments.of(new short[] { 3, 1, 2 }, (short) 1),
-                    Arguments.of(new short[] { 5, 2, 8 }, (short) 2), Arguments.of(new short[] { 5, 2, 8, 1 }, (short) 1));
+                    Arguments.of(new short[] { 5, 2, 8 }, (short) 2), Arguments.of(new short[] { 15, 5, 10 }, (short) 5),
+                    Arguments.of(new short[] { -5, -10, 0 }, (short) -10), Arguments.of(new short[] { 5, 2, 8, 1 }, (short) 1),
+                    Arguments.of(new short[] { 1, 2, 3, 4, 5 }, (short) 1));
         }
 
         @Test
-        void min_nullArray_throwsNoSuchElementException() {
-            assertThrows(NoSuchElementException.class, () -> ShortTuple.from(null).min());
-        }
-
-        @Test
-        void min_handlesNonemptyAndEmptyTuples() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 15, (short) 5, (short) 10);
-            assertEquals(5, tuple.min());
-
-            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertThrows(NoSuchElementException.class, () -> empty.min());
-        }
-
-        @Test
-        void min_mixedSignsAndAscendingValues_returnsSmallestValue() {
-            assertEquals((short) 2, ShortTuple.of((short) 5, (short) 2, (short) 8).min());
-            assertEquals((short) 1, ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).min());
-            assertEquals((short) -10, ShortTuple.of((short) -5, (short) -10, (short) 0).min());
-        }
-
-        @Test
-        void min_concreteEmptyTuple_throwsNoSuchElementException() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertThrows(NoSuchElementException.class, () -> tuple.min());
-        }
-
-        @Test
-        void min_emptyBaseTuple_throwsNoSuchElementException() {
-            ShortTuple<?> tuple = ShortTuple.from(null);
-            assertThrows(NoSuchElementException.class, () -> tuple.min());
+        void min_emptyTuple_throwsNoSuchElementException() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            ShortTuple<?> fromNull = ShortTuple.from(null);
+            assertThrows(NoSuchElementException.class, concrete::min);
+            assertThrows(NoSuchElementException.class, fromNull::min);
         }
     }
 
@@ -228,44 +179,20 @@ class ShortTupleTest {
             return java.util.stream.Stream.of(Arguments.of(new short[] { 1 }, (short) 1), Arguments.of(new short[] { 5 }, (short) 5),
                     Arguments.of(new short[] { 1, 2 }, (short) 2), Arguments.of(new short[] { 3, 1 }, (short) 3), Arguments.of(new short[] { 5, 2 }, (short) 5),
                     Arguments.of(new short[] { 1, 2, 3 }, (short) 3), Arguments.of(new short[] { 3, 1, 2 }, (short) 3),
-                    Arguments.of(new short[] { 5, 2, 8 }, (short) 8));
+                    Arguments.of(new short[] { 5, 2, 8 }, (short) 8), Arguments.of(new short[] { 15, 5, 10 }, (short) 15),
+                    Arguments.of(new short[] { -5, 0, 10 }, (short) 10), Arguments.of(new short[] { 1, 2, 3, 4, 5 }, (short) 5));
         }
 
         @Test
-        void max_nullArray_throwsNoSuchElementException() {
-            assertThrows(NoSuchElementException.class, () -> ShortTuple.from(null).max());
+        void max_emptyTuple_throwsNoSuchElementException() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            ShortTuple<?> fromNull = ShortTuple.from(null);
+            assertThrows(NoSuchElementException.class, concrete::max);
+            assertThrows(NoSuchElementException.class, fromNull::max);
         }
 
         @Test
-        void max_handlesNonemptyAndEmptyTuples() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 15, (short) 5, (short) 10);
-            assertEquals(15, tuple.max());
-
-            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertThrows(NoSuchElementException.class, () -> empty.max());
-        }
-
-        @Test
-        void max_mixedSignsAndAscendingValues_returnsLargestValue() {
-            assertEquals((short) 8, ShortTuple.of((short) 5, (short) 2, (short) 8).max());
-            assertEquals((short) 5, ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).max());
-            assertEquals((short) 10, ShortTuple.of((short) -5, (short) 0, (short) 10).max());
-        }
-
-        @Test
-        void max_concreteEmptyTuple_throwsNoSuchElementException() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertThrows(NoSuchElementException.class, () -> tuple.max());
-        }
-
-        @Test
-        void max_emptyBaseTuple_throwsNoSuchElementException() {
-            ShortTuple<?> tuple = ShortTuple.from(null);
-            assertThrows(NoSuchElementException.class, () -> tuple.max());
-        }
-
-        @Test
-        void withMaxValues() {
+        void max_halfMaxValuePair_matchesMinAndMax() {
             short max = Short.MAX_VALUE / 2;
             ShortTuple2 tuple = ShortTuple.of(max, max);
             assertEquals(max, tuple.min());
@@ -284,43 +211,17 @@ class ShortTupleTest {
 
         private static java.util.stream.Stream<Arguments> sumInputs() {
             return java.util.stream.Stream.of(Arguments.of(new short[] { 1 }, 1), Arguments.of(new short[] { 5 }, 5), Arguments.of(new short[] { 1, 2 }, 3),
-                    Arguments.of(new short[] { 5, 2 }, 7), Arguments.of(new short[] { 1, 2, 3 }, 6));
+                    Arguments.of(new short[] { 5, 2 }, 7), Arguments.of(new short[] { 1, 2, 3 }, 6), Arguments.of(new short[] { 5, 10, 15 }, 30),
+                    Arguments.of(new short[] { 10, 20, 30 }, 60), Arguments.of(new short[] { 100, 200, 300 }, 600),
+                    Arguments.of(new short[] { 1, 2, 3, 4, 5 }, 15));
         }
 
         @Test
-        void sum_returnsInt() {
-            ShortTuple3 tuple = ShortTuple.of((short) 100, (short) 200, (short) 300);
-            int sum = tuple.sum();
-            assertEquals(600, sum);
-            // Note: sum() returns int (not short) for ShortTuple
-        }
-
-        @Test
-        void sum_handlesNonemptyAndEmptyTuples() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            assertEquals(30, tuple.sum());
-
-            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertEquals(0, empty.sum());
-        }
-
-        @Test
-        void sum_handlesTriplesFiveValuesAndNullInput() {
-            assertEquals(60, ShortTuple.of((short) 10, (short) 20, (short) 30).sum());
-            assertEquals(15, ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).sum());
-            assertEquals(0, ShortTuple.from(null).sum());
-        }
-
-        @Test
-        void sum_concreteEmptyTuple_returnsZero() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertEquals(0, tuple.sum());
-        }
-
-        @Test
-        void sum_emptyBaseTuple_returnsZero() {
-            ShortTuple<?> tuple = ShortTuple.from(null);
-            assertEquals(0, tuple.sum());
+        void sum_emptyTuple_returnsZero() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            ShortTuple<?> fromNull = ShortTuple.from(null);
+            assertEquals(0, concrete.sum());
+            assertEquals(0, fromNull.sum());
         }
     }
 
@@ -334,58 +235,19 @@ class ShortTupleTest {
         }
 
         private static java.util.stream.Stream<Arguments> averageInputs() {
-            return java.util.stream.Stream.of(Arguments.of(new short[] { 1 }, 1.0), Arguments.of(new short[] { 1, 2 }, 1.5),
-                    Arguments.of(new short[] { 1, 2, 3 }, 2.0));
-        }
-
-        @ParameterizedTest(name = "average {0} = {1} within {2}")
-        @MethodSource("averageInputsWithinTolerance")
-        void average_returnsArithmeticMeanWithinTolerance(short[] values, double expected, double delta) {
-            assertEquals(expected, createWithOf(values).average().getAsDouble(), delta);
-        }
-
-        private static java.util.stream.Stream<Arguments> averageInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new short[] { 5 }, 5.0, 0.0001), Arguments.of(new short[] { 5 }, 5.0, 0.001),
-                    Arguments.of(new short[] { 1 }, 1.0, 0.001), Arguments.of(new short[] { 1, 3 }, 2.0, 0.0001),
-                    Arguments.of(new short[] { 4, 6 }, 5.0, 0.001), Arguments.of(new short[] { 1, 2, 3 }, 2.0, 0.0001),
-                    Arguments.of(new short[] { 1, 2, 3 }, 2.0, 0.001), Arguments.of(new short[] { 1, 2, 3, 4 }, 2.5, 0.001));
+            return java.util.stream.Stream.of(Arguments.of(new short[] { 1 }, 1.0), Arguments.of(new short[] { 5 }, 5.0),
+                    Arguments.of(new short[] { 1, 2 }, 1.5), Arguments.of(new short[] { 1, 3 }, 2.0), Arguments.of(new short[] { 4, 6 }, 5.0),
+                    Arguments.of(new short[] { -1, 1 }, 0.0), Arguments.of(new short[] { Short.MIN_VALUE, Short.MAX_VALUE }, -0.5),
+                    Arguments.of(new short[] { 1, 2, 3 }, 2.0), Arguments.of(new short[] { 5, 10, 15 }, 10.0), Arguments.of(new short[] { 10, 20, 30 }, 20.0),
+                    Arguments.of(new short[] { 1, 2, 3, 4 }, 2.5), Arguments.of(new short[] { 1, 2, 3, 4, 5 }, 3.0));
         }
 
         @Test
-        void average_nullArray_returnsEmptyOptional() {
-            assertTrue(ShortTuple.from(null).average().isEmpty());
-        }
-
-        @Test
-        void average_handlesNonemptyAndEmptyTuples() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            assertEquals(10.0, tuple.average().getAsDouble());
-
-            final ShortTuple.ShortTuple2 balanced = ShortTuple.of((short) -1, (short) 1);
-            assertTrue(balanced.average().isPresent());
-            assertEquals(0.0, balanced.average().getAsDouble());
-            assertEquals(-0.5, ShortTuple.of(Short.MIN_VALUE, Short.MAX_VALUE).average().getAsDouble());
-
-            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertTrue(empty.average().isEmpty());
-        }
-
-        @Test
-        void average_threeAndFiveValues_returnsMean() {
-            assertEquals(20.0, ShortTuple.of((short) 10, (short) 20, (short) 30).average().getAsDouble(), 0.0001);
-            assertEquals(3.0, ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).average().getAsDouble(), 0.0001);
-        }
-
-        @Test
-        void average_concreteEmptyTuple_returnsEmptyOptional() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
-        void average_emptyBaseTuple_returnsEmptyOptional() {
-            ShortTuple<?> tuple = ShortTuple.from(null);
-            assertTrue(tuple.average().isEmpty());
+        void average_emptyTuple_returnsEmptyOptional() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            ShortTuple<?> fromNull = ShortTuple.from(null);
+            assertTrue(concrete.average().isEmpty());
+            assertTrue(fromNull.average().isEmpty());
         }
     }
 
@@ -394,21 +256,21 @@ class ShortTupleTest {
 
         @Test
         void median_singleton_comparesMedianWithLowerMedian() {
-            ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
+            ShortTuple1 tuple = ShortTuple.of((short) 1);
             assertEquals(1.0, tuple.median());
             assertEquals((short) 1, tuple.lowerMedian());
         }
 
         @Test
         void median_pair_comparesMedianWithLowerMedian() {
-            ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
+            ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
             assertEquals(1.5, tuple.median());
             assertEquals((short) 1, tuple.lowerMedian());
         }
 
         @Test
         void median_triple_comparesMedianWithLowerMedian() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
             assertEquals(2.0, tuple.median());
             assertEquals((short) 2, tuple.lowerMedian());
         }
@@ -484,9 +346,11 @@ class ShortTupleTest {
 
         private static java.util.stream.Stream<Arguments> lowerMedianInputs() {
             return java.util.stream.Stream.of(Arguments.of(new short[] { 5 }, (short) 5), Arguments.of(new short[] { 1 }, (short) 1),
-                    Arguments.of(new short[] { 5, 2 }, (short) 2), Arguments.of(new short[] { 30, 10, 20 }, (short) 20),
+                    Arguments.of(new short[] { 1, 2 }, (short) 1), Arguments.of(new short[] { 5, 2 }, (short) 2),
+                    Arguments.of(new short[] { 15, 5, 10 }, (short) 10), Arguments.of(new short[] { 30, 10, 20 }, (short) 20),
                     Arguments.of(new short[] { 1, 3, 2 }, (short) 2), Arguments.of(new short[] { 3, 1, 2 }, (short) 2),
-                    Arguments.of(new short[] { 1, 2, 3, 4 }, (short) 2));
+                    Arguments.of(new short[] { 1, 2, 3, 4 }, (short) 2), Arguments.of(new short[] { 5, 10, 15, 20 }, (short) 10),
+                    Arguments.of(new short[] { 1, 2, 3, 4, 5 }, (short) 3), Arguments.of(new short[] { 50, 10, 30, 20, 40 }, (short) 30));
         }
 
         @Test
@@ -500,63 +364,11 @@ class ShortTupleTest {
         }
 
         @Test
-        void lowerMedian_ascendingPair_returnsFirstComponent() {
-            ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            short median = tuple.lowerMedian();
-            assertEquals((short) 1, median);
-        }
-
-        @Test
-        void lowerMedian_nullArray_throwsNoSuchElementException() {
-            assertThrows(NoSuchElementException.class, () -> ShortTuple.from(null).lowerMedian());
-        }
-
-        @Test
-        void lowerMedian_fourComponents_selectsLowerMiddle() {
-            ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-            short median = tuple.lowerMedian();
-            assertEquals((short) 2, median);
-        }
-
-        @Test
-        void lowerMedian_fiveComponents_selectsMiddle() {
-            ShortTuple5 tuple = ShortTuple.of((short) 50, (short) 10, (short) 30, (short) 20, (short) 40);
-            short median = tuple.lowerMedian();
-            assertEquals((short) 30, median);
-        }
-
-        @Test
-        void lowerMedian_selectsOrderedComponent() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 15, (short) 5, (short) 10);
-            assertEquals(10, tuple.lowerMedian());
-
-            ShortTuple.ShortTuple4 evenTuple = ShortTuple.of((short) 5, (short) 10, (short) 15, (short) 20);
-            assertEquals((short) 10, evenTuple.lowerMedian()); // even arity returns the lower of the two middle values: 10
-
-            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertThrows(NoSuchElementException.class, () -> empty.lowerMedian());
-        }
-
-        @Test
-        void lowerMedian_selectsMiddleOrLowerOfMiddlePair() {
-            // Odd number of elements - returns middle value
-            assertEquals((short) 2, ShortTuple.of((short) 3, (short) 1, (short) 2).lowerMedian());
-            assertEquals((short) 3, ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5).lowerMedian());
-
-            // Even number of elements - returns lower middle value
-            assertEquals((short) 2, ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4).lowerMedian());
-        }
-
-        @Test
         void lowerMedian_emptyTuple_throwsNoSuchElementException() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
-        }
-
-        @Test
-        void lowerMedian_emptyBaseTuple_throwsNoSuchElementException() {
-            ShortTuple<?> tuple = ShortTuple.from(null);
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            ShortTuple<?> fromNull = ShortTuple.from(null);
+            assertThrows(NoSuchElementException.class, concrete::lowerMedian);
+            assertThrows(NoSuchElementException.class, fromNull::lowerMedian);
         }
     }
 
@@ -579,111 +391,32 @@ class ShortTupleTest {
         }
 
         @Test
-        void reversed_concreteEmptyTuple_returnsSameInstance() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            ShortTuple0 reversed = tuple.reversed();
-            assertSame(tuple, reversed);
+        void reversed_emptyTuple_returnsSameInstance() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            ShortTuple0 reversed = concrete.reversed();
+            assertNotNull(reversed);
+            assertSame(concrete, reversed);
+            assertEquals(0, reversed.arity());
+
+            ShortTuple<?> fromNull = ShortTuple.from(null);
+            assertSame(fromNull, fromNull.reversed());
         }
 
         @Test
         void reversed_singleton_returnsSameInstance() {
-            ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 1);
-            ShortTuple.ShortTuple1 reversed = tuple.reversed();
-            assertSame(tuple, reversed);
-            assertEquals(1, reversed._1);
-        }
-
-        @Test
-        void reversed_singleton_preservesComponent() {
-            ShortTuple1 tuple = ShortTuple.of((short) 5);
+            ShortTuple1 tuple = ShortTuple.of((short) 42);
             ShortTuple1 reversed = tuple.reversed();
-            assertEquals((short) 5, reversed._1);
-        }
-
-        @Test
-        void reversed_reversesElementOrder() {
-            // Test Tuple0
-            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
-            ShortTuple.ShortTuple0 reversedEmpty = empty.reversed();
-            assertEquals(0, reversedEmpty.arity());
-
-            // Test Tuple1
-            ShortTuple.ShortTuple1 tuple1 = ShortTuple.of((short) 5);
-            ShortTuple.ShortTuple1 reversed1 = tuple1.reversed();
-            assertEquals(5, reversed1._1);
-
-            // Test Tuple2
-            ShortTuple.ShortTuple2 tuple2 = ShortTuple.of((short) 5, (short) 10);
-            ShortTuple.ShortTuple2 reversed2 = tuple2.reversed();
-            assertEquals(10, reversed2._1);
-            assertEquals(5, reversed2._2);
-
-            // Test Tuple3
-            ShortTuple.ShortTuple3 tuple3 = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            ShortTuple.ShortTuple3 reversed3 = tuple3.reversed();
-            assertEquals(15, reversed3._1);
-            assertEquals(10, reversed3._2);
-            assertEquals(5, reversed3._3);
-
-            // Test larger tuples
-            ShortTuple.ShortTuple5 tuple5 = ShortTuple.of((short) 5, (short) 10, (short) 15, (short) 20, (short) 25);
-            ShortTuple.ShortTuple5 reversed5 = tuple5.reversed();
-            assertEquals(25, reversed5._1);
-            assertEquals(20, reversed5._2);
-            assertEquals(15, reversed5._3);
-            assertEquals(10, reversed5._4);
-            assertEquals(5, reversed5._5);
-        }
-
-        @Test
-        void reversed_nullArray_preservesEmptyValue_zeroSize() {
-            ShortTuple<?> reversed = ShortTuple.from(null).reversed();
-            assertEquals(0, reversed.arity());
-        }
-
-        @Test
-        void reversed_singleton_preservesComponent_fortyTwo() {
-            ShortTuple1 reversed = ShortTuple.of((short) 42).reversed();
+            assertSame(tuple, reversed);
             assertEquals((short) 42, reversed._1);
         }
 
         @Test
-        void reversed_pair_reversesFieldOrder() {
-            ShortTuple2 reversed = ShortTuple.of((short) 10, (short) 20).reversed();
+        void reversed_pair_returnsDistinctTupleWithReversedFields() {
+            ShortTuple2 tuple = ShortTuple.of((short) 10, (short) 20);
+            ShortTuple2 reversed = tuple.reversed();
+            assertNotSame(tuple, reversed);
             assertEquals((short) 20, reversed._1);
             assertEquals((short) 10, reversed._2);
-        }
-
-        @Test
-        void reversed_triple_reversesFieldOrder() {
-            ShortTuple3 reversed = ShortTuple.of((short) 1, (short) 2, (short) 3).reversed();
-            assertEquals((short) 3, reversed._1);
-            assertEquals((short) 2, reversed._2);
-            assertEquals((short) 1, reversed._3);
-        }
-
-        @Test
-        void reversed_concreteEmptyTuple_preservesEmptyValue() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            ShortTuple<ShortTuple0> reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertEquals(0, reversed.arity());
-        }
-
-        @Test
-        void reversed_nullArray_preservesEmptyValue() {
-            ShortTuple<?> tuple = ShortTuple.from(null);
-            assertNotNull(tuple.reversed());
-        }
-
-        @Test
-        void reversed_fourComponents_swapsOuterFields() {
-            ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-            ShortTuple4 reversed = tuple.reversed();
-            assertEquals((short) 4, reversed._1);
-            assertEquals((short) 3, reversed._2);
-            assertEquals((short) 2, reversed._3);
-            assertEquals((short) 1, reversed._4);
         }
     }
 
@@ -758,110 +491,33 @@ class ShortTupleTest {
     class ToArrayTests {
 
         @Test
-        void toArray_nullArray_returnsEmptyArray() {
-            short[] array = ShortTuple.from(null).toArray();
-            assertEquals(0, array.length);
-        }
-
-        @Test
-        void toArray_independence() {
+        void toArray_returnsDistinctCopies() {
             ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
             short[] arr1 = tuple.toArray();
             short[] arr2 = tuple.toArray();
+            assertNotSame(arr1, arr2);
             arr1[0] = 999;
             assertEquals((short) 1, arr2[0]);
-        }
-
-        @Test
-        void toArray_modification() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            short[] array = tuple.toArray();
-            array[0] = (short) 99;
             assertEquals((short) 1, tuple._1);
         }
 
         @Test
-        void toArray_preservesElements() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            short[] array = tuple.toArray();
-            assertEquals(3, array.length);
-            assertEquals(5, array[0]);
-            assertEquals(10, array[1]);
-            assertEquals(15, array[2]);
-
-            // Ensure it's a copy
-            array[0] = 50;
-            assertEquals(5, tuple._1);
+        void toArray_emptyTuple_returnsEmptyArray() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            assertEquals(0, concrete.toArray().length);
+            assertEquals(0, ShortTuple.from(null).toArray().length);
         }
 
-        @Test
-        void toArray_triple_preservesLengthAndOrder() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            short[] array = tuple.toArray();
-            assertEquals(3, array.length);
-            assertEquals((short) 1, array[0]);
-            assertEquals((short) 2, array[1]);
-            assertEquals((short) 3, array[2]);
-        }
+        @ParameterizedTest(name = "toArray at arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void toArray_allNonEmptyArities_exportsEveryComponent(int arity) {
+            short[] expected = sampleValues(arity);
+            ShortTuple<?> tuple = createWithOf(expected);
+            short[] exported = tuple.toArray();
 
-        @Test
-        void toArray_triple_mutationLeavesNextExportUnchanged() {
-            short[] array = ShortTuple.of((short) 1, (short) 2, (short) 3).toArray();
-            assertArrayEquals(new short[] { 1, 2, 3 }, array);
-
-            // Test that modifications to returned array don't affect tuple
-            array[0] = 999;
-            assertEquals((short) 1, ShortTuple.of((short) 1, (short) 2, (short) 3).toArray()[0]);
-        }
-
-        @Test
-        void toArray_singleton_exportsExpectedArray_arrayComparison() {
-            ShortTuple1 tuple = ShortTuple.of((short) 1);
-            short[] array = tuple.toArray();
-            assertArrayEquals(new short[] { 1 }, array);
-        }
-
-        @Test
-        void toArray_pair_exportsExpectedArray() {
-            ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            short[] array = tuple.toArray();
-            assertArrayEquals(new short[] { 1, 2 }, array);
-        }
-
-        @Test
-        void toArray_triple_exportsExpectedArray_startsWithOne() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            short[] array = tuple.toArray();
-            assertArrayEquals(new short[] { 1, 2, 3 }, array);
-        }
-
-        @Test
-        void toArrayModificationDoesNotAffectTuple() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            short[] array = tuple.toArray();
-            array[0] = (short) 100;
-            assertEquals((short) 1, tuple._1);
-        }
-
-        @Test
-        void toArray_concreteEmptyTuple_returnsEmptyArray() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            short[] array = tuple.toArray();
-            assertEquals(0, array.length);
-        }
-
-        @Test
-        void toArray_singleton_exportsExpectedArray() {
-            ShortTuple1 tuple = ShortTuple.of((short) 1);
-            short[] array = tuple.toArray();
-            assertArrayEquals(new short[] { (short) 1 }, array);
-        }
-
-        @Test
-        void toArray_triple_exportsExpectedArray() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            short[] array = tuple.toArray();
-            assertArrayEquals(new short[] { (short) 1, (short) 2, (short) 3 }, array);
+            assertNotNull(exported);
+            assertEquals(arity, exported.length);
+            assertArrayEquals(expected, exported);
         }
     }
 
@@ -869,79 +525,37 @@ class ShortTupleTest {
     class ToListTests {
 
         @Test
-        void toList_nullArray_returnsEmptyList() {
-            ShortList list = ShortTuple.from(null).toList();
-            assertEquals(0, list.size());
-        }
-
-        @Test
-        void toList_preservesElements() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
+        void toList_mutationLeavesTupleUnchanged() {
+            ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
             ShortList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals(5, list.get(0));
-            assertEquals(10, list.get(1));
-            assertEquals(15, list.get(2));
+            list.set(0, (short) 99);
+            assertEquals((short) 5, tuple._1);
         }
 
         @Test
-        void toList_triple_preservesFirstComponent() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            ShortList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals((short) 1, list.get(0));
+        void toList_emptyTuple_returnsEmptyList() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            assertEquals(0, concrete.toList().size());
+            assertEquals(0, ShortTuple.from(null).toList().size());
         }
 
         @Test
-        void toList_triple_preservesSizeAndOrder() {
-            ShortList list = ShortTuple.of((short) 1, (short) 2, (short) 3).toList();
-            assertNotNull(list);
-            assertEquals(3, list.size());
-            assertEquals((short) 1, list.get(0));
-            assertEquals((short) 2, list.get(1));
-            assertEquals((short) 3, list.get(2));
-        }
+        void toList_smallArities_preservesSizeAndOrder() {
+            ShortList list1 = ShortTuple.of((short) 1).toList();
+            assertEquals(1, list1.size());
+            assertEquals((short) 1, list1.get(0));
 
-        @Test
-        void toList_singleton_preservesSizeAndOrder() {
-            ShortTuple1 tuple = ShortTuple.of((short) 1);
-            ShortList list = tuple.toList();
-            assertEquals(1, list.size());
-            assertEquals((short) 1, list.get(0));
-        }
+            ShortList list2 = ShortTuple.of((short) 1, (short) 2).toList();
+            assertEquals(2, list2.size());
+            assertEquals((short) 1, list2.get(0));
+            assertEquals((short) 2, list2.get(1));
 
-        @Test
-        void toList_pair_preservesSizeAndOrder() {
-            ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            ShortList list = tuple.toList();
-            assertEquals(2, list.size());
-            assertEquals((short) 1, list.get(0));
-            assertEquals((short) 2, list.get(1));
-        }
-
-        @Test
-        void toList_triple_preservesLastComponent() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            ShortList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals((short) 3, list.get(2));
-        }
-
-        @Test
-        void toList_concreteEmptyTuple_returnsEmptyList() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            ShortList list = tuple.toList();
-            assertEquals(0, list.size());
-        }
-
-        @Test
-        void toList_triple_preservesSizeAndOrder_startsWithOne() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            ShortList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals((short) 1, list.get(0));
-            assertEquals((short) 2, list.get(1));
-            assertEquals((short) 3, list.get(2));
+            ShortList list3 = ShortTuple.of((short) 5, (short) 10, (short) 15).toList();
+            assertNotNull(list3);
+            assertEquals(3, list3.size());
+            assertEquals((short) 5, list3.get(0));
+            assertEquals((short) 10, list3.get(1));
+            assertEquals((short) 15, list3.get(2));
         }
 
         @Test
@@ -961,167 +575,33 @@ class ShortTupleTest {
     @Nested
     class ForEachTests {
 
-        @ParameterizedTest(name = "one callback per component at arity {0}")
+        @ParameterizedTest(name = "visits every component in order at arity {0}")
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void forEach_callsConsumerOncePerComponent(int arity) {
-            ShortTuple<?> tuple = createWithOf(sampleValues(arity));
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(arity, count.size());
-        }
-
-        @ParameterizedTest(name = "collects {0}")
-        @MethodSource("collectsInputs")
-        void forEach_collectsEveryComponent(short[] input) {
-            ShortTuple<?> tuple = createWithOf(input);
+        void forEach_visitsEveryComponentInOrder(int arity) {
+            short[] expected = sampleValues(arity);
+            ShortTuple<?> tuple = createWithOf(expected);
             List<Short> values = new ArrayList<>();
             tuple.forEach(values::add);
-            assertEquals(input.length, values.size());
-        }
 
-        private static java.util.stream.Stream<short[]> collectsInputs() {
-            return java.util.stream.Stream.of(new short[] { 1, 2, 3 }, new short[] { 1, 2, 3, 4, 5 });
-        }
-
-        @ParameterizedTest(name = "counts {0}")
-        @MethodSource("countsInputs")
-        void forEach_countsEveryComponent(short[] input) {
-            ShortTuple<?> tuple = createWithOf(input);
-            AtomicInteger count = new AtomicInteger(0);
-            tuple.forEach(value -> count.incrementAndGet());
-            assertEquals(input.length, count.get());
-        }
-
-        private static java.util.stream.Stream<short[]> countsInputs() {
-            return java.util.stream.Stream.of(new short[] { 1, 2, 3, 4, 5 }, new short[] { 1, 2, 3, 4, 5, 6 }, new short[] { 1, 2, 3, 4, 5, 6, 7 },
-                    new short[] { 1, 2, 3, 4, 5, 6, 7, 8 }, new short[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+            assertEquals(arity, values.size());
+            for (int i = 0; i < arity; i++) {
+                assertEquals(expected[i], values.get(i));
+            }
         }
 
         @Test
-        void forEach_pair_collectsComponentsInOrder() throws Exception {
-            ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            List<Short> values = new ArrayList<>();
-            tuple.forEach(values::add);
-            assertEquals(2, values.size());
-            assertEquals((short) 1, values.get(0).shortValue());
-            assertEquals((short) 2, values.get(1).shortValue());
+        void forEach_emptyTuple_skipsConsumer() {
+            List<Short> result = new ArrayList<>();
+            assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0])).forEach(result::add);
+            ShortTuple.from(null).forEach(result::add);
+            assertTrue(result.isEmpty());
         }
 
         @Test
-        void forEach_nullArray_skipsConsumer() {
-            AtomicInteger sum = new AtomicInteger(0);
-            ShortTuple.from(null).forEach(v -> sum.addAndGet(v));
-            assertEquals(0, sum.get());
-        }
-
-        @Test
-        void forEach_singleton_accumulatesComponentSum() {
-            ShortTuple1 tuple = ShortTuple.of((short) 1);
-            AtomicInteger sum = new AtomicInteger(0);
-            tuple.forEach(value -> sum.addAndGet(value));
-            assertEquals(1, sum.get());
-        }
-
-        @Test
-        void forEach_pair_accumulatesComponentSum() {
-            ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            AtomicInteger sum = new AtomicInteger(0);
-            tuple.forEach(value -> sum.addAndGet(value));
-            assertEquals(3, sum.get());
-        }
-
-        @Test
-        void forEach_triple_accumulatesComponentSum_sumOfFirstThreeIntegers() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            AtomicInteger sum = new AtomicInteger(0);
-            tuple.forEach(value -> sum.addAndGet(value));
-            assertEquals(6, sum.get());
-        }
-
-        @Test
-        void forEach_fourComponents_accumulatesComponentSum() {
-            ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-            AtomicInteger sum = new AtomicInteger(0);
-            tuple.forEach(value -> sum.addAndGet(value));
-            assertEquals(10, sum.get());
-        }
-
-        @Test
-        void forEach_visitsElements() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
+        void forEach_accumulatesSum() {
             int[] sum = { 0 };
-            tuple.forEach(s -> sum[0] += s);
+            ShortTuple.of((short) 5, (short) 10, (short) 15).forEach(s -> sum[0] += s);
             assertEquals(30, sum[0]);
-
-            // Test Tuple2 forEach
-            ShortTuple.ShortTuple2 tuple2 = ShortTuple.of((short) 5, (short) 10);
-            int[] count = { 0 };
-            tuple2.forEach(s -> count[0]++);
-            assertEquals(2, count[0]);
-        }
-
-        @Test
-        void forEach_triple_accumulatesComponentSum() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            AtomicInteger sum = new AtomicInteger(0);
-            tuple.forEach(v -> sum.addAndGet(v));
-            assertEquals(6, sum.get());
-        }
-
-        @Test
-        void forEach_concreteEmptyTuple_skipsConsumer() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            List<Short> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(0, result.size());
-        }
-
-        @Test
-        void forEach_singleton_visitsComponentsInOrder() {
-            ShortTuple1 tuple = ShortTuple.of((short) 1);
-            List<Short> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(1, result.size());
-            assertEquals(Short.valueOf((short) 1), result.get(0));
-        }
-
-        @Test
-        void forEach_pair_visitsComponentsInOrder() {
-            ShortTuple2 tuple = ShortTuple.of((short) 10, (short) 20);
-            List<Short> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(2, result.size());
-            assertEquals(Short.valueOf((short) 10), result.get(0));
-            assertEquals(Short.valueOf((short) 20), result.get(1));
-        }
-
-        @Test
-        void forEach_triple_visitsComponentsInOrder() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            List<Short> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(3, result.size());
-            assertEquals(Short.valueOf((short) 1), result.get(0));
-            assertEquals(Short.valueOf((short) 2), result.get(1));
-            assertEquals(Short.valueOf((short) 3), result.get(2));
-        }
-
-        @Test
-        void forEach_triple_visitsComponentsInOrder_multiplesOfTen() {
-            ShortTuple3 tuple = ShortTuple.of((short) 10, (short) 20, (short) 30);
-            List<Short> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(3, result.size());
-            assertEquals(Short.valueOf((short) 30), result.get(2));
-        }
-
-        @Test
-        void forEach_fourComponents_visitsComponentsInOrder() {
-            ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-            List<Short> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(4, result.size());
-            assertEquals(Short.valueOf((short) 4), result.get(3));
         }
     }
 
@@ -1129,70 +609,29 @@ class ShortTupleTest {
     class StreamTests {
 
         @Test
-        void stream_nullArray_sumsComponents() {
-            int sum = ShortTuple.from(null).stream().sum();
-            assertEquals(0, sum);
+        void stream_emptyTuple_hasZeroCountAndSum() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            ShortStream stream = concrete.stream();
+            assertEquals(0, stream.count());
+            assertEquals(0, ShortTuple.from(null).stream().sum());
         }
 
         @Test
-        void stream_singleton_sumsComponents_inlineStream() {
-            ShortTuple1 tuple = ShortTuple.of((short) 1);
-            int sum = tuple.stream().sum();
-            assertEquals(1, sum);
+        void stream_singleton_sumsComponent() {
+            assertEquals(1, ShortTuple.of((short) 1).stream().sum());
         }
 
         @Test
         void stream_pair_sumsComponents() {
-            ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            int sum = tuple.stream().sum();
-            assertEquals(3, sum);
+            assertEquals(3, ShortTuple.of((short) 1, (short) 2).stream().sum());
         }
 
         @Test
-        void stream_triple_sumsComponents_inlineStream() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            int sum = tuple.stream().sum();
-            assertEquals(6, sum);
-        }
-
-        @Test
-        void stream_visitsElements() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            short[] array = tuple.stream().toArray();
-            assertEquals(3, array.length);
-            assertEquals(5, array[0]);
-            assertEquals(10, array[1]);
-            assertEquals(15, array[2]);
-
-            long count = tuple.stream().filter(s -> s > 7).count();
-            assertEquals(2, count);
-        }
-
-        @Test
-        void stream_triple_sumsComponents() {
-            int sum = ShortTuple.of((short) 1, (short) 2, (short) 3).stream().sum();
-            assertEquals(6, sum);
-        }
-
-        @Test
-        void stream_concreteEmptyTuple_countsComponents() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            ShortStream stream = tuple.stream();
-            assertEquals(0, stream.count());
-        }
-
-        @Test
-        void stream_singleton_sumsComponents() {
-            ShortTuple1 tuple = ShortTuple.of((short) 1);
-            ShortStream stream = tuple.stream();
-            assertEquals(1, stream.sum());
-        }
-
-        @Test
-        void stream_triple_sumsComponents_typedStream() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            ShortStream stream = tuple.stream();
-            assertEquals(6, stream.sum());
+        void stream_triple_exportsFiltersAndSumsComponents() {
+            ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
+            assertArrayEquals(new short[] { 5, 10, 15 }, tuple.stream().toArray());
+            assertEquals(2, tuple.stream().filter(s -> s > 7).count());
+            assertEquals(6, ShortTuple.of((short) 1, (short) 2, (short) 3).stream().sum());
         }
 
         @Test
@@ -1209,46 +648,6 @@ class ShortTupleTest {
     class AcceptTests {
 
         @Test
-        void accept_pair_passesFactorsToConsumer() {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 5);
-            AtomicInteger result = new AtomicInteger(0);
-            tuple.accept((a, b) -> result.set(a * b));
-            assertEquals(15, result.get());
-        }
-
-        @Test
-        void accept_triple_combinesComponentsInConsumer_atomicResult() {
-            ShortTuple3 tuple = ShortTuple.of((short) 2, (short) 3, (short) 5);
-            AtomicInteger result = new AtomicInteger(0);
-            tuple.accept((a, b, c) -> result.set(a + b + c));
-            assertEquals(10, result.get());
-        }
-
-        @Test
-        void accept_pair_combinesComponentsInConsumer() {
-            ShortTuple2 pair = ShortTuple.of((short) 3, (short) 4);
-            AtomicInteger sum = new AtomicInteger(0);
-            pair.accept((a, b) -> sum.set(a + b));
-            assertEquals(7, sum.get());
-        }
-
-        @Test
-        void accept2_exception() throws Exception {
-            ShortTuple2 pair = ShortTuple.of((short) 3, (short) 4);
-            assertThrows(IllegalArgumentException.class, () -> pair.accept((a, b) -> {
-                throw new IllegalArgumentException("test");
-            }));
-        }
-
-        @Test
-        void accept_triple_combinesComponentsInConsumer() {
-            ShortTuple3 triple = ShortTuple.of((short) 3, (short) 4, (short) 5);
-            AtomicInteger sum = new AtomicInteger(0);
-            triple.accept((a, b, c) -> sum.set(a + b + c));
-            assertEquals(12, sum.get());
-        }
-
-        @Test
         void accept_triple_passesTupleToConsumer() {
             ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
             List<Short> result = new ArrayList<>();
@@ -1257,70 +656,51 @@ class ShortTupleTest {
                 result.add(t._2);
                 result.add(t._3);
             });
-            assertEquals(3, result.size());
-            assertEquals((short) 1, result.get(0));
-            assertEquals((short) 2, result.get(1));
-            assertEquals((short) 3, result.get(2));
+            assertEquals(List.of((short) 1, (short) 2, (short) 3), result);
         }
 
         @Test
-        void accept_pair_writesSumToArray() throws Exception {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 4);
-            final int[] result = new int[1];
-            tuple.accept((a, b) -> result[0] = a + b);
-            assertEquals(7, result[0]);
-        }
+        void accept_pair_invokesConsumerOnceAndPassesComponentsInOrder() {
+            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 5);
+            List<Short> captured = new ArrayList<>();
+            int[] product = { 0 };
+            int[] sum = { 0 };
 
-        @Test
-        void accept_pair_invokesConsumerOnce() {
-            ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            List<Integer> count = new ArrayList<>();
-            tuple.accept((a, b) -> count.add(1));
-            assertEquals(1, count.size());
-        }
-
-        @Test
-        void accept_triple_writesSumToArray() throws Exception {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            final int[] result = new int[1];
-            tuple.accept((a, b, c) -> result[0] = a + b + c);
-            assertEquals(6, result[0]);
-        }
-
-        @Test
-        void accept_triple_invokesConsumerOnce() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            List<Integer> count = new ArrayList<>();
-            tuple.accept((a, b, c) -> count.add(1));
-            assertEquals(1, count.size());
-        }
-
-        @Test
-        void accept_pair_passesComponentsInOrder() {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 4);
-            List<Short> result = new ArrayList<>();
             tuple.accept((a, b) -> {
-                result.add(a);
-                result.add(b);
+                captured.add(a);
+                captured.add(b);
+                product[0] = a * b;
+                sum[0] = a + b;
             });
-            assertEquals(2, result.size());
-            assertEquals(Short.valueOf((short) 3), result.get(0));
-            assertEquals(Short.valueOf((short) 4), result.get(1));
+
+            assertEquals(List.of((short) 3, (short) 5), captured);
+            assertEquals(15, product[0]);
+            assertEquals(8, sum[0]);
         }
 
         @Test
-        void accept_triple_passesComponentsInOrder() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            List<Short> result = new ArrayList<>();
+        void accept_pair_propagatesConsumerException() {
+            ShortTuple2 pair = ShortTuple.of((short) 3, (short) 4);
+            assertThrows(IllegalArgumentException.class, () -> pair.accept((a, b) -> {
+                throw new IllegalArgumentException("test");
+            }));
+        }
+
+        @Test
+        void accept_triple_invokesConsumerOnceAndPassesComponentsInOrder() {
+            ShortTuple3 tuple = ShortTuple.of((short) 3, (short) 4, (short) 5);
+            List<Short> captured = new ArrayList<>();
+            int[] sum = { 0 };
+
             tuple.accept((a, b, c) -> {
-                result.add(a);
-                result.add(b);
-                result.add(c);
+                captured.add(a);
+                captured.add(b);
+                captured.add(c);
+                sum[0] = a + b + c;
             });
-            assertEquals(3, result.size());
-            assertEquals(Short.valueOf((short) 1), result.get(0));
-            assertEquals(Short.valueOf((short) 2), result.get(1));
-            assertEquals(Short.valueOf((short) 3), result.get(2));
+
+            assertEquals(List.of((short) 3, (short) 4, (short) 5), captured);
+            assertEquals(12, sum[0]);
         }
     }
 
@@ -1328,88 +708,24 @@ class ShortTupleTest {
     class MapTests {
 
         @Test
-        void map_pair_computesProduct() throws Exception {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 4);
-            Integer result = tuple.map((a, b) -> a * b);
-            assertEquals(12, result.intValue());
-        }
-
-        @Test
-        void map_pair_returnsConstantFromMapper() {
-            ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            String result = tuple.map((a, b) -> "test");
-            assertEquals("test", result);
-        }
-
-        @Test
-        void map_triple_computesProduct() throws Exception {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            Integer result = tuple.map((a, b, c) -> a * b * c);
-            assertEquals(6, result.intValue());
-        }
-
-        @Test
-        void map_triple_returnsConstantFromMapper() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            String result = tuple.map((a, b, c) -> "test");
-            assertEquals("test", result);
-        }
-
-        @Test
-        void map_pair_computesProduct_threeTimesFive() {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 5);
-            int result = tuple.map((a, b) -> a * b);
-            assertEquals(15, result);
-        }
-
-        @Test
-        void map_triple_computesProduct_primeFactors() {
-            ShortTuple3 tuple = ShortTuple.of((short) 2, (short) 3, (short) 5);
-            int result = tuple.map((a, b, c) -> a * b * c);
-            assertEquals(30, result);
-        }
-
-        @Test
-        void map_pair_computesRemainder() {
-            ShortTuple2 pair = ShortTuple.of((short) 10, (short) 3);
-            int remainder = pair.map((a, b) -> a % b);
-            assertEquals(1, remainder);
-        }
-
-        @Test
-        void map2_exception() {
+        void map_pair_supportsArithmeticConstantAndExceptions() {
             ShortTuple2 pair = ShortTuple.of((short) 3, (short) 4);
+            assertEquals("test", pair.map((a, b) -> "test"));
+            assertEquals(12, (int) pair.map((a, b) -> a * b));
+            assertEquals(1, (int) ShortTuple.of((short) 10, (short) 3).map((a, b) -> a % b));
+
             assertThrows(IllegalArgumentException.class, () -> pair.map((a, b) -> {
                 throw new IllegalArgumentException("test");
             }));
         }
 
         @Test
-        void map_triple_computesProduct_startsWithTwo() {
-            ShortTuple3 triple = ShortTuple.of((short) 2, (short) 3, (short) 4);
-            int volume = triple.map((l, w, h) -> l * w * h);
-            assertEquals(24, volume);
-        }
-
-        @Test
-        void map_triple_sumsFieldsUsingTupleMapper() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            int result = tuple.map(t -> t._1 + t._2 + t._3);
-            assertEquals(6, result);
-        }
-
-        @Test
-        void map_pair_computesProduct_startsWithThree() {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 4);
-            int result = tuple.map((a, b) -> a * b);
-            assertEquals(12, result);
-        }
-
-        @Test
-        void map_triple_computesProduct_productOfFirstThreeIntegers() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            int result = tuple.map((a, b, c) -> a * b * c);
-            assertEquals(6, result);
+        void map_triple_supportsWholeTupleAndUnpackedTransformations() {
+            ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
+            assertEquals(6, (int) triple.map(t -> t._1 + t._2 + t._3));
+            assertEquals("test", triple.map((a, b, c) -> "test"));
+            assertEquals(6, (int) triple.map((a, b, c) -> a * b * c));
+            assertEquals(24, (int) ShortTuple.of((short) 2, (short) 3, (short) 4).map((l, w, h) -> l * w * h));
         }
     }
 
@@ -1417,151 +733,49 @@ class ShortTupleTest {
     class FilterTests {
 
         @Test
-        void filter_pair_keepsOnlyMatchingValues() {
-            ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 2);
-            assertTrue(tuple.filter((a, b) -> true).isPresent());
-            assertFalse(tuple.filter((a, b) -> false).isPresent());
-        }
-
-        @Test
-        void filter_pair_nonMatchReturnsEmpty() throws Exception {
-            ShortTuple2 tuple = ShortTuple.of((short) 1, (short) 1);
-            Optional<ShortTuple2> result = tuple.filter((a, b) -> a + b > 5);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_pair_matchReturnsPresentValue() throws Exception {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 4);
-            Optional<ShortTuple2> result = tuple.filter((a, b) -> a + b > 5);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_triple_sumAboveFive_returnsPresentValue() throws Exception {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            Optional<ShortTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
-            assertTrue(result.isPresent());
-        }
-
-        @Test
-        void filter_triple_keepsOnlyMatchingValues() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            assertTrue(tuple.filter((a, b, c) -> true).isPresent());
-            assertFalse(tuple.filter((a, b, c) -> false).isPresent());
-        }
-
-        @Test
-        void filter_pair_matchReturnsPresentValue_ascendingOrder() {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 5);
-            Optional<ShortTuple2> result = tuple.filter((a, b) -> a < b);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_pair_nonMatchReturnsEmpty_descendingOrder() {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 5);
-            Optional<ShortTuple2> result = tuple.filter((a, b) -> a > b);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_triple_matchReturnsPresentValue_startsWithTwo() {
-            ShortTuple3 tuple = ShortTuple.of((short) 2, (short) 3, (short) 5);
-            Optional<ShortTuple3> result = tuple.filter((a, b, c) -> a < b && b < c);
-            assertTrue(result.isPresent());
-        }
-
-        @Test
-        void filter_triple_nonMatchReturnsEmpty_startsWithTwo() {
-            ShortTuple3 tuple = ShortTuple.of((short) 2, (short) 3, (short) 5);
-            Optional<ShortTuple3> result = tuple.filter((a, b, c) -> a > b);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter2_exception() {
+        void filter_pair_returnsPresentOnMatchEmptyOnMismatchAndPropagatesExceptions() {
             ShortTuple2 pair = ShortTuple.of((short) 3, (short) 4);
+            assertTrue(pair.filter((a, b) -> true).isPresent());
+            assertFalse(pair.filter((a, b) -> false).isPresent());
+
+            Optional<ShortTuple2> matchedSum = pair.filter((a, b) -> a + b > 5);
+            assertTrue(matchedSum.isPresent());
+            assertEquals(pair, matchedSum.get());
+            assertFalse(pair.filter((a, b) -> a + b > 10).isPresent());
+            assertFalse(ShortTuple.of((short) 1, (short) 1).filter((a, b) -> a + b > 5).isPresent());
+
+            Optional<ShortTuple2> matchedOrder = pair.filter((a, b) -> a < b);
+            assertTrue(matchedOrder.isPresent());
+            assertEquals(pair, matchedOrder.get());
+            assertFalse(pair.filter((a, b) -> a > b).isPresent());
+            assertFalse(ShortTuple.of((short) 20, (short) 10).filter((a, b) -> a < b).isPresent());
+
             assertThrows(IllegalArgumentException.class, () -> pair.filter((a, b) -> {
                 throw new IllegalArgumentException("test");
             }));
         }
 
         @Test
-        void filter_pair_nonMatchReturnsEmpty_ascendingOrder() {
-            ShortTuple2 pair = ShortTuple.of((short) 20, (short) 10);
-            Optional<ShortTuple2> result = pair.filter((a, b) -> a < b);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_pair_matchReturnsPresentValue_multiplesOfTen() {
-            ShortTuple2 pair = ShortTuple.of((short) 10, (short) 20);
-            Optional<ShortTuple2> result = pair.filter((a, b) -> a < b);
-            assertTrue(result.isPresent());
-            assertEquals(pair, result.get());
-        }
-
-        @Test
-        void filter_triple_nonMatchReturnsEmpty() {
-            ShortTuple3 triple = ShortTuple.of((short) 3, (short) 2, (short) 1);
-            Optional<ShortTuple3> result = triple.filter((a, b, c) -> a < b && b < c);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_triple_matchReturnsPresentValue() {
+        void filter_triple_supportsWholeTupleAndUnpackedPredicates() {
             ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            Optional<ShortTuple3> result = triple.filter((a, b, c) -> a < b && b < c);
-            assertTrue(result.isPresent());
-            assertEquals(triple, result.get());
-        }
+            Optional<ShortTuple3> wholeMatch = triple.filter(t -> t._1 == (short) 1);
+            assertTrue(wholeMatch.isPresent());
+            assertEquals(triple, wholeMatch.get());
+            assertFalse(triple.filter(t -> t._1 == (short) 99).isPresent());
 
-        @Test
-        void filter_triple_matchReturnsPresentValue_tupleCallback() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            var result = tuple.filter(t -> t._1 == (short) 1);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
+            assertTrue(triple.filter((a, b, c) -> true).isPresent());
+            assertFalse(triple.filter((a, b, c) -> false).isPresent());
 
-        @Test
-        void filter_triple_nonMatchReturnsEmpty_tupleCallback() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            var result = tuple.filter(t -> t._1 == (short) 99);
-            assertFalse(result.isPresent());
-        }
+            Optional<ShortTuple3> sumMatch = triple.filter((a, b, c) -> a + b + c > 5);
+            assertTrue(sumMatch.isPresent());
+            assertEquals(triple, sumMatch.get());
+            assertFalse(triple.filter((a, b, c) -> a + b + c > 10).isPresent());
 
-        @Test
-        void filter_pair_nonMatchReturnsEmpty_sumAboveTen() {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 4);
-            var result = tuple.filter((a, b) -> a + b > 10);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_pair_matchReturnsPresentValue_sumAboveFive() {
-            ShortTuple2 tuple = ShortTuple.of((short) 3, (short) 4);
-            var result = tuple.filter((a, b) -> a + b > 5);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_triple_nonMatchReturnsEmpty_sumAboveTen() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            var result = tuple.filter((a, b, c) -> a + b + c > 10);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_triple_matchReturnsPresentValue_sumAboveFive() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            var result = tuple.filter((a, b, c) -> a + b + c > 5);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
+            Optional<ShortTuple3> orderMatch = triple.filter((a, b, c) -> a < b && b < c);
+            assertTrue(orderMatch.isPresent());
+            assertEquals(triple, orderMatch.get());
+            assertFalse(triple.filter((a, b, c) -> a > b).isPresent());
+            assertFalse(ShortTuple.of((short) 3, (short) 2, (short) 1).filter((a, b, c) -> a < b && b < c).isPresent());
         }
     }
 
@@ -1591,34 +805,25 @@ class ShortTupleTest {
         }
 
         @Test
-        void hashCode_singleton_equalValuesHaveEqualHashes() {
-            ShortTuple1 tuple1 = ShortTuple.of((short) 5);
-            ShortTuple1 tuple2 = ShortTuple.of((short) 5);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
         void hashCode_consistency() {
             ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            int hash1 = tuple.hashCode();
-            int hash2 = tuple.hashCode();
-            assertEquals(hash1, hash2);
+            assertEquals(tuple.hashCode(), tuple.hashCode());
         }
 
         @Test
         void hashCode_matchesValueContract() {
-            ShortTuple.ShortTuple3 tuple1 = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            ShortTuple.ShortTuple3 tuple2 = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            ShortTuple.ShortTuple3 tuple3 = ShortTuple.of((short) 5, (short) 10, (short) 16);
+            ShortTuple3 tuple1 = ShortTuple.of((short) 5, (short) 10, (short) 15);
+            ShortTuple3 tuple2 = ShortTuple.of((short) 5, (short) 10, (short) 15);
+            ShortTuple3 tuple3 = ShortTuple.of((short) 5, (short) 10, (short) 16);
 
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
             assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
 
             // Test specific hashcodes (seed 1, matching java.util.Arrays.hashCode)
-            ShortTuple.ShortTuple1 single = ShortTuple.of((short) 5);
+            ShortTuple1 single = ShortTuple.of((short) 5);
             assertEquals(31 + 5, single.hashCode());
 
-            ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 5, (short) 10);
+            ShortTuple2 pair = ShortTuple.of((short) 5, (short) 10);
             assertEquals(31 * (31 + 5) + 10, pair.hashCode());
         }
 
@@ -1642,12 +847,12 @@ class ShortTupleTest {
             }
             ShortTuple<?> tuple = ShortTuple.from(values);
             // A separately constructed empty value verifies equality independently of the factory singleton.
-            ShortTuple<?> equal = arity == 0 ? new ShortTuple.ShortTuple0() : ShortTuple.from(values.clone());
+            ShortTuple<?> equal = arity == 0 ? new ShortTuple0() : ShortTuple.from(values.clone());
             assertNotSame(tuple, equal);
             assertTrue(tuple.equals(tuple));
             assertTrue(tuple.equals(equal));
             assertTrue(equal.equals(tuple));
-            ShortTuple<?> third = arity == 0 ? new ShortTuple.ShortTuple0() : ShortTuple.from(values.clone());
+            ShortTuple<?> third = arity == 0 ? new ShortTuple0() : ShortTuple.from(values.clone());
             assertNotSame(equal, third);
             assertTrue(equal.equals(third));
             assertTrue(tuple.equals(third), "equality must be transitive");
@@ -1688,11 +893,11 @@ class ShortTupleTest {
         @Test
         void arity9_equalsAndHashCode_differInOneField() {
             short[] base = { 10, 20, 30, 40, 50, 60, 70, 80, 90 };
-            ShortTuple.ShortTuple9 t = ShortTuple.of(base[0], base[1], base[2], base[3], base[4], base[5], base[6], base[7], base[8]);
+            ShortTuple9 t = ShortTuple.of(base[0], base[1], base[2], base[3], base[4], base[5], base[6], base[7], base[8]);
             for (int i = 0; i < 9; i++) {
                 short[] diff = base.clone();
                 diff[i] = (short) (diff[i] + 1);
-                ShortTuple.ShortTuple9 other = ShortTuple.of(diff[0], diff[1], diff[2], diff[3], diff[4], diff[5], diff[6], diff[7], diff[8]);
+                ShortTuple9 other = ShortTuple.of(diff[0], diff[1], diff[2], diff[3], diff[4], diff[5], diff[6], diff[7], diff[8]);
                 assertNotEquals(t, other, "field _" + (i + 1) + " should affect equals");
                 assertNotEquals(t.hashCode(), other.hashCode(), "field _" + (i + 1) + " should affect hashCode");
             }
@@ -1847,63 +1052,20 @@ class ShortTupleTest {
 
         private static java.util.stream.Stream<Arguments> formattedValues() {
             return java.util.stream.Stream.of(Arguments.of(new short[] { 1 }, "(1)"), Arguments.of(new short[] { 5 }, "(5)"),
-                    Arguments.of(new short[] { 1, 2 }, "(1, 2)"), Arguments.of(new short[] { 1, 2, 3 }, "(1, 2, 3)"),
-                    Arguments.of(new short[] { 1, 2, 3, 4 }, "(1, 2, 3, 4)"), Arguments.of(new short[] { 1, 2, 3, 4, 5 }, "(1, 2, 3, 4, 5)"),
-                    Arguments.of(new short[] { 1, 2, 3, 4, 5, 6 }, "(1, 2, 3, 4, 5, 6)"),
+                    Arguments.of(new short[] { 42 }, "(42)"), Arguments.of(new short[] { 1, 2 }, "(1, 2)"), Arguments.of(new short[] { 5, 10 }, "(5, 10)"),
+                    Arguments.of(new short[] { 10, 20 }, "(10, 20)"), Arguments.of(new short[] { 1, 2, 3 }, "(1, 2, 3)"),
+                    Arguments.of(new short[] { 5, 10, 15 }, "(5, 10, 15)"), Arguments.of(new short[] { 1, 2, 3, 4 }, "(1, 2, 3, 4)"),
+                    Arguments.of(new short[] { 1, 2, 3, 4, 5 }, "(1, 2, 3, 4, 5)"), Arguments.of(new short[] { 1, 2, 3, 4, 5, 6 }, "(1, 2, 3, 4, 5, 6)"),
                     Arguments.of(new short[] { 1, 2, 3, 4, 5, 6, 7 }, "(1, 2, 3, 4, 5, 6, 7)"),
                     Arguments.of(new short[] { 1, 2, 3, 4, 5, 6, 7, 8 }, "(1, 2, 3, 4, 5, 6, 7, 8)"),
                     Arguments.of(new short[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, "(1, 2, 3, 4, 5, 6, 7, 8, 9)"));
         }
 
         @Test
-        void toString_formatsValue() {
-            var empty = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertEquals("()", empty.toString());
-
-            ShortTuple.ShortTuple1 single = ShortTuple.of((short) 5);
-            assertEquals("(5)", single.toString());
-
-            ShortTuple.ShortTuple2 pair = ShortTuple.of((short) 5, (short) 10);
-            assertEquals("(5, 10)", pair.toString());
-
-            ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 5, (short) 10, (short) 15);
-            assertEquals("(5, 10, 15)", triple.toString());
-        }
-
-        @Test
-        void toString_parenthesizesSingletonPairAndTriple() {
-            assertEquals("(42)", ShortTuple.of((short) 42).toString());
-            assertEquals("(10, 20)", ShortTuple.of((short) 10, (short) 20).toString());
-            assertEquals("(1, 2, 3)", ShortTuple.of((short) 1, (short) 2, (short) 3).toString());
+        void toString_emptyTuple_formatsEmptyParentheses() {
+            var concrete = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
+            assertEquals("()", concrete.toString());
             assertEquals("()", ShortTuple.from(null).toString());
-        }
-
-        @Test
-        void toString_concreteEmptyTuple_formatsParenthesizedComponents() {
-            var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
-            assertEquals("()", tuple.toString());
-        }
-
-        @Test
-        void toString_singleton_includesComponentText() {
-            ShortTuple1 tuple = ShortTuple.of((short) 1);
-            String str = tuple.toString();
-            assertTrue(str.contains("1"));
-        }
-
-        @Test
-        void toString_triple_includesComponentText() {
-            ShortTuple3 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            String str = tuple.toString();
-            assertTrue(str.contains("1"));
-            assertTrue(str.contains("2"));
-            assertTrue(str.contains("3"));
-        }
-
-        @Test
-        void toString_nullArray_formatsParenthesizedComponents() {
-            ShortTuple<?> tuple = ShortTuple.from(null);
-            assertEquals("()", tuple.toString());
         }
     }
 
@@ -1927,39 +1089,19 @@ class ShortTupleTest {
                     Arguments.of(new short[] { 0, 0, 0 }, (short) 0, (short) 0, 0));
         }
 
-        @Test
-        void arity4_statisticalOperations() {
-            ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-            assertEquals((short) 1, tuple.min());
-            assertEquals((short) 4, tuple.max());
-            assertEquals(10, tuple.sum());
-            assertEquals(2.5, tuple.average().getAsDouble(), 0.0001);
-        }
-
-        @Test
-        void triple_minimumMaximumAndAverage() {
-            // short min = triple.min();         // 1
-            // short max = triple.max();         // 3
-            // triple.average();    // OptionalDouble.of(2.0)
-            ShortTuple.ShortTuple3 triple = ShortTuple.of((short) 1, (short) 2, (short) 3);
-            assertEquals((short) 1, triple.min());
-            assertEquals((short) 3, triple.max());
-            assertEquals(2.0, triple.average().getAsDouble(), 0.001);
-        }
-
         @ParameterizedTest(name = "arity {0}: default exports are detached")
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
         void defaultConstructors_exportDefaultValuesInIndependentArrays(int arity) {
             ShortTuple<?> tuple = switch (arity) {
-                case 1 -> new ShortTuple.ShortTuple1();
-                case 2 -> new ShortTuple.ShortTuple2();
-                case 3 -> new ShortTuple.ShortTuple3();
-                case 4 -> new ShortTuple.ShortTuple4();
-                case 5 -> new ShortTuple.ShortTuple5();
-                case 6 -> new ShortTuple.ShortTuple6();
-                case 7 -> new ShortTuple.ShortTuple7();
-                case 8 -> new ShortTuple.ShortTuple8();
-                case 9 -> new ShortTuple.ShortTuple9();
+                case 1 -> new ShortTuple1();
+                case 2 -> new ShortTuple2();
+                case 3 -> new ShortTuple3();
+                case 4 -> new ShortTuple4();
+                case 5 -> new ShortTuple5();
+                case 6 -> new ShortTuple6();
+                case 7 -> new ShortTuple7();
+                case 8 -> new ShortTuple8();
+                case 9 -> new ShortTuple9();
                 default -> throw new IllegalArgumentException("Unsupported tuple arity: " + arity);
             };
             short[] expected = new short[arity];
@@ -1986,7 +1128,7 @@ class ShortTupleTest {
 
         @Test
         void inheritedAggregateEmptyBehavior() {
-            final var tuple = assertInstanceOf(ShortTuple.ShortTuple0.class, ShortTuple.from(new short[0]));
+            final var tuple = assertInstanceOf(ShortTuple0.class, ShortTuple.from(new short[0]));
 
             assertThrows(NoSuchElementException.class, tuple::min);
             assertThrows(NoSuchElementException.class, tuple::max);
@@ -1996,8 +1138,8 @@ class ShortTupleTest {
         }
 
         @Test
-        void inheritedOperations_preserveTupleValues() throws Exception {
-            final ShortTuple.ShortTuple4 tuple = ShortTuple.of((short) 9, (short) 2, (short) 5, (short) 1);
+        void inheritedOperations_preserveTupleValues() {
+            final ShortTuple4 tuple = ShortTuple.of((short) 9, (short) 2, (short) 5, (short) 1);
             final short[] firstArray = tuple.toArray();
             final short[] secondArray = tuple.toArray();
             final List<Short> visited = new ArrayList<>();
@@ -2033,277 +1175,88 @@ class ShortTupleTest {
 
         @Test
         void singleton_preservesValueAcrossOperations() {
-            ShortTuple.ShortTuple1 tuple = ShortTuple.of((short) 5);
+            ShortTuple1 tuple = ShortTuple.of((short) 42);
 
-            // Test min/max/median/sum/average
-            assertEquals(5, tuple.min());
-            assertEquals(5, tuple.max());
-            assertEquals(5, tuple.lowerMedian());
-            assertEquals(5, tuple.sum());
-            assertEquals(5.0, tuple.average().getAsDouble());
+            assertEquals((short) 42, tuple.min());
+            assertEquals((short) 42, tuple.max());
+            assertEquals((short) 42, tuple.lowerMedian());
+            assertEquals(42, tuple.sum());
+            assertEquals(42.0, tuple.average().getAsDouble());
+            assertTrue(tuple.contains((short) 42));
         }
 
         @Test
         void pair_preservesValuesAcrossOperations() {
-            ShortTuple.ShortTuple2 tuple = ShortTuple.of((short) 5, (short) 10);
+            ShortTuple2 tuple = ShortTuple.of((short) 5, (short) 10);
 
-            // Test accept
             int[] sum = { 0 };
             tuple.accept((a, b) -> sum[0] = a + b);
             assertEquals(15, sum[0]);
 
-            // Test map
             int result = tuple.map((a, b) -> a + b);
             assertEquals(15, result);
 
-            // Test filter
             assertTrue(tuple.filter((a, b) -> a < b).isPresent());
             assertFalse(tuple.filter((a, b) -> a > b).isPresent());
         }
 
         @Test
         void triple_preservesValuesAcrossOperations() {
-            ShortTuple.ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
+            ShortTuple3 tuple = ShortTuple.of((short) 5, (short) 10, (short) 15);
 
-            // Test accept
             int[] sum = { 0 };
             tuple.accept((a, b, c) -> sum[0] = a + b + c);
             assertEquals(30, sum[0]);
 
-            // Test map
             int result = tuple.map((a, b, c) -> a + b + c);
             assertEquals(30, result);
 
-            // Test filter
             assertTrue(tuple.filter((a, b, c) -> a < b && b < c).isPresent());
             assertFalse(tuple.filter((a, b, c) -> a > b).isPresent());
         }
 
-        @Test
-        void tuple4_preservesValuesAcrossOperations() {
-            ShortTuple4 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
+        @ParameterizedTest(name = "arity {0}: preserves values across operations")
+        @ValueSource(ints = { 4, 5, 6, 7, 8, 9 })
+        void highArity_preservesValuesAcrossOperations(int arity) {
+            short[] values = sampleValues(arity);
+            short[] changed = values.clone();
+            changed[arity - 1] = (short) (changed[arity - 1] + 1);
 
-            // Test reverse
-            ShortTuple4 reversed = tuple.reversed();
-            assertEquals((short) 4, reversed._1);
-            assertEquals((short) 3, reversed._2);
-            assertEquals((short) 2, reversed._3);
-            assertEquals((short) 1, reversed._4);
+            ShortTuple<?> tuple = createWithOf(values);
+            ShortTuple<?> equalCopy = createWithOf(values);
+            ShortTuple<?> different = createWithOf(changed);
+            ShortTuple<?> reversed = tuple.reversed();
 
-            // Test contains
-            assertTrue(tuple.contains((short) 1));
-            assertTrue(tuple.contains((short) 4));
+            assertEquals(arity, tuple.arity());
+            short[] reversedFields = publicFields(reversed);
+            for (int i = 0; i < arity; i++) {
+                assertEquals(values[arity - 1 - i], reversedFields[i]);
+            }
+
+            assertTrue(tuple.contains(values[0]));
+            assertTrue(tuple.contains(values[arity - 1]));
             assertFalse(tuple.contains((short) 99));
+            assertArrayEquals(values, tuple.toArray());
 
-            // Test toArray
-            assertArrayEquals(new short[] { 1, 2, 3, 4 }, tuple.toArray());
-
-            // Test min/max/median/sum/average via base class
+            int expectedSum = arity * (arity + 1) / 2;
             assertEquals((short) 1, tuple.min());
-            assertEquals((short) 4, tuple.max());
-            assertEquals((short) 2, tuple.lowerMedian());
-            assertEquals(10, tuple.sum());
-            assertEquals(2.5, tuple.average().getAsDouble(), 0.001);
+            assertEquals((short) arity, tuple.max());
+            assertEquals((short) ((arity + 1) / 2), tuple.lowerMedian());
+            assertEquals(expectedSum, tuple.sum());
+            assertEquals((double) expectedSum / arity, tuple.average().getAsDouble(), 0.0001);
 
-            // Test hashCode and equals
-            ShortTuple4 tuple2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4);
-            ShortTuple4 tuple3 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 5);
-            assertEquals(tuple.hashCode(), tuple2.hashCode());
-            assertEquals(tuple, tuple2);
-            assertNotEquals(tuple, tuple3);
+            assertEquals(tuple.hashCode(), equalCopy.hashCode());
+            assertEquals(tuple, equalCopy);
+            assertNotEquals(tuple, different);
 
-            // Test toString
-            String str = tuple.toString();
-            assertTrue(str.contains("1"));
-            assertTrue(str.contains("4"));
-        }
-
-        @Test
-        void tuple5_consecutiveValues_preserveStatisticsAndMembership() {
-            ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-            assertEquals(5, tuple.arity());
-            assertEquals((short) 1, tuple.min());
-            assertEquals((short) 5, tuple.max());
-            assertEquals((short) 3, tuple.lowerMedian());
-            assertEquals(15, tuple.sum());
-            assertEquals(3.0, tuple.average().getAsDouble(), 0.001);
-            assertTrue(tuple.contains((short) 3));
-            assertFalse(tuple.contains((short) 10));
-        }
-
-        @Test
-        void tuple5_preservesValuesAcrossOperations() {
-            ShortTuple5 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-
-            // Test reverse
-            ShortTuple5 reversed = tuple.reversed();
-            assertEquals((short) 5, reversed._1);
-            assertEquals((short) 1, reversed._5);
-
-            // Test contains
-            assertTrue(tuple.contains((short) 1));
-            assertTrue(tuple.contains((short) 5));
-            assertFalse(tuple.contains((short) 99));
-
-            // Test toArray
-            assertArrayEquals(new short[] { 1, 2, 3, 4, 5 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals((short) 1, tuple.min());
-            assertEquals((short) 5, tuple.max());
-            assertEquals((short) 3, tuple.lowerMedian());
-            assertEquals(15, tuple.sum());
-            assertEquals(3.0, tuple.average().getAsDouble(), 0.001);
-
-            // Test equals
-            ShortTuple5 tuple2 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
-            assertEquals(tuple, tuple2);
-        }
-
-        @Test
-        void tuple6_consecutiveValues_preserveExtremaAndSum() {
-            ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-            assertEquals(6, tuple.arity());
-            assertEquals((short) 1, tuple.min());
-            assertEquals((short) 6, tuple.max());
-            assertEquals(21, tuple.sum());
-        }
-
-        @Test
-        void tuple6_preservesValuesAcrossOperations() {
-            ShortTuple6 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6);
-
-            // Test reverse
-            ShortTuple6 reversed = tuple.reversed();
-            assertEquals((short) 6, reversed._1);
-            assertEquals((short) 1, reversed._6);
-
-            // Test contains
-            assertTrue(tuple.contains((short) 1));
-            assertTrue(tuple.contains((short) 6));
-            assertFalse(tuple.contains((short) 99));
-
-            // Test toArray
-            assertArrayEquals(new short[] { 1, 2, 3, 4, 5, 6 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals((short) 1, tuple.min());
-            assertEquals((short) 6, tuple.max());
-            assertEquals(21, tuple.sum());
-            assertEquals(3.5, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple7_consecutiveValues_preserveLowerMedianAndSum() {
-            ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
-            assertEquals(7, tuple.arity());
-            assertEquals((short) 4, tuple.lowerMedian());
-            assertEquals(28, tuple.sum());
-        }
-
-        @Test
-        void tuple7_preservesValuesAcrossOperations() {
-            ShortTuple7 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
-
-            // Test reverse
-            ShortTuple7 reversed = tuple.reversed();
-            assertEquals((short) 7, reversed._1);
-            assertEquals((short) 1, reversed._7);
-
-            // Test contains
-            assertTrue(tuple.contains((short) 1));
-            assertTrue(tuple.contains((short) 7));
-            assertFalse(tuple.contains((short) 99));
-
-            // Test toArray
-            assertArrayEquals(new short[] { 1, 2, 3, 4, 5, 6, 7 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals((short) 1, tuple.min());
-            assertEquals((short) 7, tuple.max());
-            assertEquals(28, tuple.sum());
-            assertEquals(4.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple8_consecutiveValues_preserveMaximumAndSum() {
-            ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
-            assertEquals(8, tuple.arity());
-            assertEquals((short) 8, tuple.max());
-            assertEquals(36, tuple.sum());
-        }
-
-        @Test
-        void tuple8_preservesValuesAcrossOperations() {
-            ShortTuple8 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8);
-
-            // Test reverse
-            ShortTuple8 reversed = tuple.reversed();
-            assertEquals((short) 8, reversed._1);
-            assertEquals((short) 1, reversed._8);
-
-            // Test contains
-            assertTrue(tuple.contains((short) 1));
-            assertTrue(tuple.contains((short) 8));
-            assertFalse(tuple.contains((short) 99));
-
-            // Test toArray
-            assertArrayEquals(new short[] { 1, 2, 3, 4, 5, 6, 7, 8 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals((short) 1, tuple.min());
-            assertEquals((short) 8, tuple.max());
-            assertEquals(36, tuple.sum());
-            assertEquals(4.5, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple9_consecutiveValues_preserveLowerMedianSumAndAverage() {
-            ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
-            assertEquals(9, tuple.arity());
-            assertEquals((short) 5, tuple.lowerMedian());
-            assertEquals(45, tuple.sum());
-            assertEquals(5.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple9_preservesValuesAcrossOperations() {
-            ShortTuple9 tuple = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7, (short) 8, (short) 9);
-
-            // Test reverse
-            ShortTuple9 reversed = tuple.reversed();
-            assertEquals((short) 9, reversed._1);
-            assertEquals((short) 1, reversed._9);
-
-            // Test contains
-            assertTrue(tuple.contains((short) 1));
-            assertTrue(tuple.contains((short) 9));
-            assertFalse(tuple.contains((short) 99));
-
-            // Test toArray
-            assertArrayEquals(new short[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals((short) 1, tuple.min());
-            assertEquals((short) 9, tuple.max());
-            assertEquals(45, tuple.sum());
-            assertEquals(5.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void singleton_preservesMembershipAndStatistics() {
-            ShortTuple1 tuple = ShortTuple.of((short) 42);
-            assertEquals((short) 42, tuple.min());
-            assertEquals((short) 42, tuple.max());
-            assertEquals((short) 42, tuple.lowerMedian());
-            assertEquals(42, tuple.sum());
-            assertEquals(42.0, tuple.average().getAsDouble(), 0.0001);
-            assertTrue(tuple.contains((short) 42));
+            String text = tuple.toString();
+            assertTrue(text.contains("1"));
+            assertTrue(text.contains(String.valueOf(arity)));
         }
 
         @Test
         void highArity_aggregatesAndMembership_preserveValues() {
-            ShortTuple.ShortTuple4 tuple4 = ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 3);
+            ShortTuple4 tuple4 = ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 3);
             assertEquals((short) 1, tuple4.min());
             assertEquals((short) 9, tuple4.max());
             assertEquals((short) 3, tuple4.lowerMedian());
@@ -2311,22 +1264,21 @@ class ShortTupleTest {
             assertEquals(5.0, tuple4.average().getAsDouble());
             assertTrue(tuple4.contains((short) 3));
 
-            ShortTuple.ShortTuple5 tuple5 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
+            ShortTuple5 tuple5 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5);
             assertTrue(tuple5.contains((short) 5));
 
-            ShortTuple.ShortTuple6 tuple6 = ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 3, (short) 5, (short) 11);
+            ShortTuple6 tuple6 = ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 3, (short) 5, (short) 11);
             assertEquals((short) 5, tuple6.lowerMedian());
             assertTrue(tuple6.contains((short) 11));
 
-            ShortTuple.ShortTuple7 tuple7 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
+            ShortTuple7 tuple7 = ShortTuple.of((short) 1, (short) 2, (short) 3, (short) 4, (short) 5, (short) 6, (short) 7);
             assertTrue(tuple7.contains((short) 7));
 
-            ShortTuple.ShortTuple8 tuple8 = ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 3, (short) 5, (short) 11, (short) 13, (short) 15);
+            ShortTuple8 tuple8 = ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 3, (short) 5, (short) 11, (short) 13, (short) 15);
             assertEquals((short) 7, tuple8.lowerMedian());
             assertTrue(tuple8.contains((short) 15));
 
-            ShortTuple.ShortTuple9 tuple9 = ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 3, (short) 5, (short) 11, (short) 13, (short) 15,
-                    (short) 17);
+            ShortTuple9 tuple9 = ShortTuple.of((short) 9, (short) 1, (short) 7, (short) 3, (short) 5, (short) 11, (short) 13, (short) 15, (short) 17);
             assertEquals((short) 9, tuple9.lowerMedian());
             assertTrue(tuple9.contains((short) 17));
         }

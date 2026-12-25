@@ -45,7 +45,6 @@ class ArraysConversionTest {
         private static Stream<Arguments> byteVectors() {
             return Stream.of(Arguments.of(null, new boolean[0]), Arguments.of(new byte[0], new boolean[0]),
                     Arguments.of(new byte[] { 1, 0, 1, 0 }, new boolean[] { true, false, true, false }),
-                    Arguments.of(new byte[] { 1, 0, -1, 5 }, new boolean[] { true, false, false, true }),
                     Arguments.of(new byte[] { -1, 0, 1, 127, -128 }, new boolean[] { false, false, true, true, false }),
                     Arguments.of(new byte[] { 0, 1, 0, 1 }, new boolean[] { false, true, false, true }),
                     Arguments.of(new byte[] { 1, 0, -1, 5, Byte.MAX_VALUE, Byte.MIN_VALUE, -128 },
@@ -96,7 +95,6 @@ class ArraysConversionTest {
 
         private static Stream<Arguments> intVectors() {
             return Stream.of(Arguments.of(null, new boolean[0]), Arguments.of(new int[0], new boolean[0]),
-                    Arguments.of(new int[] { 1, 0, -1, 5 }, new boolean[] { true, false, false, true }),
                     Arguments.of(new int[] { Integer.MIN_VALUE, 0, 1, Integer.MAX_VALUE, -1 }, new boolean[] { false, false, true, true, false }),
                     Arguments.of(new int[] { 0, 1, 0, 1 }, new boolean[] { false, true, false, true }),
                     Arguments.of(new int[] { 1, 0, -1, 5, Integer.MAX_VALUE, Integer.MIN_VALUE }, new boolean[] { true, false, false, true, true, false }),
@@ -388,9 +386,7 @@ class ArraysConversionTest {
         private static Stream<Arguments> byteVectors() {
             return Stream.of(Arguments.of(null, new int[0]), Arguments.of(new byte[0], new int[0]),
                     Arguments.of(new byte[] { 1, 2, 3, 4 }, new int[] { 1, 2, 3, 4 }),
-                    Arguments.of(new byte[] { -1, -128, 0, 127 }, new int[] { -1, -128, 0, 127 }),
-                    Arguments.of(new byte[] { -1, -128, 0, 1, 127 }, new int[] { -1, -128, 0, 1, 127 }),
-                    Arguments.of(new byte[] { 1, 2, 3 }, new int[] { 1, 2, 3 }), Arguments.of(new byte[] { 1 }, new int[] { 1 }));
+                    Arguments.of(new byte[] { -1, -128, 0, 1, 127 }, new int[] { -1, -128, 0, 1, 127 }), Arguments.of(new byte[] { 1 }, new int[] { 1 }));
         }
 
         @ParameterizedTest(name = "byte[][] {0} -> {1}")
@@ -616,7 +612,7 @@ class ArraysConversionTest {
 
         private static Stream<Arguments> byteVectors() {
             return Stream.of(Arguments.of(null, new long[0]), Arguments.of(new byte[0], new long[0]),
-                    Arguments.of(new byte[] { 1, 2, 3 }, new long[] { 1, 2, 3 }), Arguments.of(new byte[] { -1, -128, 127 }, new long[] { -1, -128, 127 }),
+                    Arguments.of(new byte[] { 1, 2, 3 }, new long[] { 1, 2, 3 }),
                     Arguments.of(new byte[] { -1, -128, 0, 127 }, new long[] { -1, -128, 0, 127 }), Arguments.of(new byte[] { 1 }, new long[] { 1 }));
         }
 
@@ -660,7 +656,6 @@ class ArraysConversionTest {
         private static Stream<Arguments> shortVectors() {
             return Stream.of(Arguments.of(null, new long[0]), Arguments.of(new short[0], new long[0]),
                     Arguments.of(new short[] { 10, 20, 30 }, new long[] { 10, 20, 30 }),
-                    Arguments.of(new short[] { -1, Short.MIN_VALUE, Short.MAX_VALUE }, new long[] { -1, Short.MIN_VALUE, Short.MAX_VALUE }),
                     Arguments.of(new short[] { -1, Short.MIN_VALUE, Short.MAX_VALUE, 0 }, new long[] { -1, Short.MIN_VALUE, Short.MAX_VALUE, 0 }),
                     Arguments.of(new short[] { 1 }, new long[] { 1 }));
         }
@@ -796,8 +791,6 @@ class ArraysConversionTest {
         private static Stream<Arguments> doubleVectors() {
             return Stream.of(Arguments.of(null, new long[0]), Arguments.of(new double[0], new long[0]),
                     Arguments.of(new double[] { 1.5, 2.7, 3.9 }, new long[] { 1, 2, 3 }),
-                    Arguments.of(new double[] { Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY },
-                            new long[] { 0, Long.MAX_VALUE, Long.MIN_VALUE }),
                     Arguments.of(new double[] { 1.7, -1.7, 0.5, -0.5 }, new long[] { 1, -1, 0, 0 }),
                     Arguments.of(new double[] { 1.9, 2.9, 3.9 }, new long[] { 1, 2, 3 }),
                     Arguments.of(new double[] { Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 1.9, -2.1 },

@@ -223,53 +223,51 @@ class ArraysStructureTest {
                     Arguments.of(new int[][][] { { { 1, 2 }, { 3 } }, { { 4 } } }, 4));
         }
 
-        @Test
-        void longTotalElementCount2DAnd3D() {
-            long[][] a2 = { { 1, 2 }, { 3, 4, 5 }, null };
-            assertEquals(5L, Arrays.totalElementCount(a2));
-            long[][][] a3 = { { { 1 }, { 2, 3 } }, null, { { 4, 5, 6 } } };
-            assertEquals(6L, Arrays.totalElementCount(a3));
+        @ParameterizedTest(name = "long[][] {0} gives {1}")
+        @MethodSource("longGrids")
+        void countsPresentElementsInLongGrids(long[][] input, long expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
         }
 
-        @Test
-        void totalCountOfElements_long2D_addsRaggedRowLengths() {
-            long[][] a = { { 1L, 2L }, { 3L }, { 4L, 5L, 6L } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
+        private static Stream<Arguments> longGrids() {
+            return Stream.of(//
+                    Arguments.of(new long[][] { { 1L, 2L }, { 3L, 4L, 5L }, null }, 5L), Arguments.of(new long[][] { { 1L, 2L }, { 3L }, { 4L, 5L, 6L } }, 6L));
         }
 
-        @Test
-        void totalCountOfElements_long3D_addsRaggedRowLengths() {
-            long[][][] a = { { { 1L, 2L }, { 3L } }, { { 4L } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
+        @ParameterizedTest(name = "long[][][] {0} gives {1}")
+        @MethodSource("longCubes")
+        void countsPresentElementsInLongCubes(long[][][] input, long expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
         }
 
-        @Test
-        void floatTotalElementCount() {
-            float[][] grid = { { 1.0f }, { 2.0f, 3.0f }, null };
-            assertEquals(3L, Arrays.totalElementCount(grid));
-            float[][][] cube = { { { 1.0f } }, { { 2.0f, 3.0f }, null }, null };
-            assertEquals(3L, Arrays.totalElementCount(cube));
+        private static Stream<Arguments> longCubes() {
+            return Stream.of(//
+                    Arguments.of(new long[][][] { { { 1L }, { 2L, 3L } }, null, { { 4L, 5L, 6L } } }, 6L),
+                    Arguments.of(new long[][][] { { { 1L, 2L }, { 3L } }, { { 4L } } }, 4L));
         }
 
-        @Test
-        void totalCountOfElements_float2D_addsRaggedRowLengths() {
-            float[][] a = { { 1.0f, 2.0f }, { 3.0f }, { 4.0f, 5.0f, 6.0f } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(6, result);
+        @ParameterizedTest(name = "float[][] {0} gives {1}")
+        @MethodSource("floatGrids")
+        void countsPresentElementsInFloatGrids(float[][] input, long expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
         }
 
-        @Test
-        void totalCountOfElements_float3D_addsRaggedRowLengths() {
-            float[][][] a = { { { 1.0f, 2.0f }, { 3.0f } }, { { 4.0f } } };
-            long result = Arrays.totalElementCount(a);
-            assertEquals(4, result);
+        private static Stream<Arguments> floatGrids() {
+            return Stream.of(//
+                    Arguments.of(new float[][] { { 1.0f }, { 2.0f, 3.0f }, null }, 3L),
+                    Arguments.of(new float[][] { { 1.0f, 2.0f }, { 3.0f }, { 4.0f, 5.0f, 6.0f } }, 6L));
         }
 
-        @Test
-        void totalElementCount_float3DWithOnlyNullTwoDimensionalSubArraysIsZero() {
-            assertEquals(0L, Arrays.totalElementCount(new float[][][] { null, null }));
+        @ParameterizedTest(name = "float[][][] {0} gives {1}")
+        @MethodSource("floatCubes")
+        void countsPresentElementsInFloatCubes(float[][][] input, long expected) {
+            assertEquals(expected, Arrays.totalElementCount(input));
+        }
+
+        private static Stream<Arguments> floatCubes() {
+            return Stream.of(//
+                    Arguments.of(new float[][][] { { { 1.0f } }, { { 2.0f, 3.0f }, null }, null }, 3L),
+                    Arguments.of(new float[][][] { { { 1.0f, 2.0f }, { 3.0f } }, { { 4.0f } } }, 4L), Arguments.of(new float[][][] { null, null }, 0L));
         }
 
         @Test
@@ -289,12 +287,6 @@ class ArraysStructureTest {
             return Stream.of(//
                     Arguments.of(new double[][][] { { { 1.0, 2.0 }, { 3.0 } }, { { 4.0, 5.0 } } }, 5),
                     Arguments.of(new double[][][] { { { 1.0, 2.0 }, { 3.0 } }, { { 4.0 } } }, 4));
-        }
-
-        @Test
-        void ff_totalElementCount_skipsNulls() {
-            final Integer[][] a = new Integer[][] { null, { 1, 2 }, null };
-            assertEquals(2L, ff.totalElementCount(a));
         }
 
         @Test
@@ -330,14 +322,13 @@ class ArraysStructureTest {
 
         @ParameterizedTest(name = "Object[][] {0} gives {1}")
         @MethodSource("objectGrids")
-        void countsPresentElementsInObjectGrids(Object[][] input, int expected) {
+        void countsPresentElementsInObjectGrids(Object[][] input, long expected) {
             assertEquals(expected, ff.totalElementCount(input));
         }
 
         private static Stream<Arguments> objectGrids() {
             return Stream.of(//
-                    Arguments.of(new Object[][] { { "a", "b" }, { "c" }, { "d", "e", "f" } }, 6),
-                    Arguments.of(new Object[][] { { 1, 2, 3 }, { 4, 5 }, null, { 6 } }, 6));
+                    Arguments.of(new Object[][] { { "a", "b" }, { "c" }, { "d", "e", "f" } }, 6L), Arguments.of(new Integer[][] { null, { 1, 2 }, null }, 2L));
         }
 
         @Test
@@ -475,12 +466,6 @@ class ArraysStructureTest {
             // {{1,2,3},{4,5},{6,7,8,9}} => minLen 2
             byte[][] array = { { 1, 2, 3 }, { 4, 5 }, { 6, 7, 8, 9 } };
             assertEquals(2, Arrays.minRowLength(array));
-        }
-
-        @Test
-        void minRowLength_emptyOuter_returnsZero_int() {
-            assertEquals(0, Arrays.minRowLength(new int[0][]));
-            assertEquals(0, Arrays.minRowLength((int[][]) null));
         }
 
         @ParameterizedTest(name = "int[][] {0} gives {1}")
@@ -653,6 +638,57 @@ class ArraysStructureTest {
             // Test uniform length
             Object[][] uniform = { { 1, 2 }, { 3, 4 }, { 5, 6 } };
             assertEquals(2, ff.maxRowLength(uniform));
+        }
+    }
+
+    @Nested
+    class RowLengthContractTests {
+
+        @Test
+        void rectangularRowsHaveEqualMinimumAndMaximumLengths() {
+            // {{1,2,3,4},{5,6,7,8},{9,10,11,12}} => minLen=4, maxLen=4
+            int[][] array2D = { { 1, 2, 3, 4 }, { 5, 6, 7, 8 }, { 9, 10, 11, 12 } };
+            assertEquals(4, Arrays.minRowLength(array2D));
+            assertEquals(4, Arrays.maxRowLength(array2D));
+        }
+
+        @Test
+        void missingLongRowsAffectOnlyTheMinimum() {
+            long[][] a = { { 1L, 2L, 3L }, { 4L, 5L }, null, { 6L } };
+            assertEquals(0, Arrays.minRowLength(a));
+            assertEquals(3, Arrays.maxRowLength(a));
+        }
+
+        @Test
+        void missingFloatRowsAffectOnlyTheMinimum() {
+            float[][] grid = { { 1.0f, 2.0f }, { 3.0f }, null };
+            assertEquals(0, Arrays.minRowLength(grid));
+            float[][] grid2 = { { 1.0f }, { 2.0f, 3.0f, 4.0f }, null };
+            assertEquals(3, Arrays.maxRowLength(grid2));
+        }
+
+        @Test
+        void doubleTotalElementCountAndMinMax() {
+            double[][] grid = { { 1, 2 }, { 3, 4, 5 }, null, {} };
+            assertEquals(5L, Arrays.totalElementCount(grid));
+            double[][][] cube = { { { 1 }, { 2, 3 } }, null, { { 4 } } };
+            assertEquals(4L, Arrays.totalElementCount(cube));
+            assertEquals(0, Arrays.minRowLength(grid));
+            assertEquals(3, Arrays.maxRowLength(grid));
+        }
+
+        @Test
+        void rowLengthBoundsCountRowsWhenViewingCubesAsGrids() {
+            final String[][] a = { { "a", "b" }, { "c", "d", "d" } };
+            final String[][][] b = { { { "a", "b" } }, { { "1", "2" }, { "3", "4" } } };
+            final int[][][] c = Arrays.reshape(Array.rangeClosed(1, 9), 2, 3);
+
+            assertEquals(2, ff.minRowLength(a));
+            assertEquals(3, ff.maxRowLength(a));
+            assertEquals(1, ff.minRowLength(b));
+            assertEquals(2, ff.maxRowLength(b));
+            assertEquals(1, ff.minRowLength(c));
+            assertEquals(2, ff.maxRowLength(c));
         }
     }
 }

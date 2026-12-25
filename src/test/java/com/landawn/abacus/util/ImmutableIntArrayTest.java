@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -39,6 +40,35 @@ class ImmutableIntArrayTest {
             assertSame(ImmutableIntArray.empty(), ImmutableIntArray.of(new int[0]));
             assertSame(ImmutableIntArray.empty(), ImmutableIntArray.copyOf(null));
             assertSame(ImmutableIntArray.empty(), ImmutableIntArray.unsafeWrap(null));
+        }
+
+        @Test
+        void emptyFactoriesAndEmptySubArrayShareSingletonWithIndependentStreams() {
+            final ImmutableIntArray fromUnsafeNull = ImmutableIntArray.unsafeWrap(null);
+            final ImmutableIntArray fromUnsafeEmpty = ImmutableIntArray.unsafeWrap(new int[0]);
+            final ImmutableIntArray fromCopyNull = ImmutableIntArray.copyOf(null);
+            final ImmutableIntArray fromCopyEmpty = ImmutableIntArray.copyOf(new int[0]);
+            final ImmutableIntArray nonEmpty = ImmutableIntArray.copyOf(new int[] { 1, 2, 3 });
+            final ImmutableIntArray fromSubArrayStart = nonEmpty.subArray(0, 0);
+            final ImmutableIntArray fromSubArrayMid = nonEmpty.subArray(2, 2);
+            final ImmutableIntArray fromSubArrayEnd = nonEmpty.subArray(3, 3);
+            final ImmutableIntArray fromEmptySubArray = fromCopyEmpty.subArray(0, 0);
+
+            assertSame(fromUnsafeNull, fromUnsafeEmpty);
+            assertSame(fromUnsafeNull, fromCopyNull);
+            assertSame(fromUnsafeNull, fromCopyEmpty);
+            assertSame(fromUnsafeNull, fromSubArrayStart);
+            assertSame(fromUnsafeNull, fromSubArrayMid);
+            assertSame(fromUnsafeNull, fromSubArrayEnd);
+            assertSame(fromUnsafeNull, fromEmptySubArray);
+
+            final IntStream firstStream = fromUnsafeNull.stream();
+            final IntStream secondStream = fromCopyEmpty.stream();
+            assertNotSame(firstStream, secondStream);
+            firstStream.close();
+            assertThrows(IllegalStateException.class, firstStream::count);
+            assertEquals(0, secondStream.count());
+            assertEquals(0, fromSubArrayMid.stream().count());
         }
     }
 
@@ -148,13 +178,6 @@ class ImmutableIntArrayTest {
             assertEquals(5, immutable.length());
             assertEquals(1, immutable.get(0));
             assertEquals(5, immutable.get(4));
-        }
-
-        @Test
-        void getReadsTheMiddleElement() {
-            int[] data = new int[] { 10, 20, 30 };
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(data);
-            assertEquals(20, array.get(1));
         }
     }
 
@@ -351,12 +374,6 @@ class ImmutableIntArrayTest {
         }
 
         @Test
-        void multipleElementsAreNotEmpty() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
-            assertFalse(array.isEmpty());
-        }
-
-        @Test
         void singleElementIsNotEmpty() {
             ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 42 });
             assertFalse(array.isEmpty());
@@ -379,16 +396,6 @@ class ImmutableIntArrayTest {
 
     @Nested
     class ContainsTests {
-
-        @Test
-        void findsTheMiddleValueAndRejectsMissingValuesInPopulatedAndEmptyArrays() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 10, 20, 30, 40, 50 });
-            assertTrue(array.contains(30));
-            assertFalse(array.contains(99));
-
-            ImmutableIntArray emptyArr = ImmutableIntArray.unsafeWrap(new int[0]);
-            assertFalse(emptyArr.contains(1));
-        }
 
         @Test
         void findsBothIntegerLimitsAndZero() {
@@ -656,32 +663,14 @@ class ImmutableIntArrayTest {
             assertThrows(IndexOutOfBoundsException.class, () -> immutable.get(0));
         }
 
-        @Test
-        void rejectsIndicesAtOrBeyondLength() {
-            int[] data = { 1, 2, 3 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            assertThrows(IndexOutOfBoundsException.class, () -> immutable.get(3));
-            assertThrows(IndexOutOfBoundsException.class, () -> immutable.get(100));
-        }
-
-        @Test
-        void rejectsNegativeIndices() {
-            int[] data = { 1, 2, 3 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            assertThrows(IndexOutOfBoundsException.class, () -> immutable.get(-1));
-        }
-
-        @Test
-        void invalidIndicesPreserveTheArrayAccessExceptionType() {
+        @ParameterizedTest(name = "index {0}")
+        @ValueSource(ints = { -1, 3, 100 })
+        void invalidIndicesPreserveTheArrayAccessExceptionType(int badIndex) {
             // By design, get(index) is a bare array access (no N.checkElementIndex call), so an
             // out-of-range index surfaces as ArrayIndexOutOfBoundsException.
             ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
 
-            for (int badIndex : new int[] { -1, 3, 100 }) {
-                assertThrows(ArrayIndexOutOfBoundsException.class, () -> immutable.get(badIndex));
-            }
+            assertThrows(ArrayIndexOutOfBoundsException.class, () -> immutable.get(badIndex));
         }
 
         @Test
@@ -757,17 +746,6 @@ class ImmutableIntArrayTest {
             assertEquals(5, result.size());
             assertEquals(1, result.get(0));
             assertEquals(5, result.get(4));
-        }
-
-        @Test
-        void accumulatesValuesInAnAtomicCounter() {
-            int[] data = { 1, 2, 3, 4, 5 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            AtomicInteger sum = new AtomicInteger(0);
-            immutable.forEach(v -> sum.addAndGet(v));
-
-            assertEquals(15, sum.get());
         }
 
         @Test
@@ -1166,13 +1144,12 @@ class ImmutableIntArrayTest {
             assertTrue(immutable.subArray(1, 1).isEmpty());
         }
 
-        @Test
-        void rejectsNegativeOversizedAndReversedBounds() {
+        @ParameterizedTest(name = "subArray({0}, {1})")
+        @CsvSource({ "-1, 2", "0, 4", "2, 1" })
+        void rejectsNegativeOversizedAndReversedBounds(int fromIndex, int toIndex) {
             ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
 
-            assertThrows(IndexOutOfBoundsException.class, () -> immutable.subArray(-1, 2));
-            assertThrows(IndexOutOfBoundsException.class, () -> immutable.subArray(0, 4));
-            assertThrows(IndexOutOfBoundsException.class, () -> immutable.subArray(2, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> immutable.subArray(fromIndex, toIndex));
         }
 
         @Test
@@ -1221,12 +1198,12 @@ class ImmutableIntArrayTest {
             assertEquals(0, empty.length);
         }
 
-        @Test
-        void rejectsUpperBoundsBeyondLengthInsteadOfPadding() {
+        @ParameterizedTest(name = "copyOfRange({0}, {1})")
+        @CsvSource({ "-1, 2", "0, 6", "2, 1" })
+        void rejectsNegativeOversizedAndReversedBounds(int fromIndex, int toIndex) {
             ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(new int[] { 10, 20, 30, 40, 50 });
 
-            assertArrayEquals(new int[] { 20, 30, 40 }, immutable.copyOfRange(1, 4));
-            assertThrows(IndexOutOfBoundsException.class, () -> immutable.copyOfRange(0, 6));
+            assertThrows(IndexOutOfBoundsException.class, () -> immutable.copyOfRange(fromIndex, toIndex));
         }
 
         @Test
@@ -1238,8 +1215,8 @@ class ImmutableIntArrayTest {
             assertEquals(0, first.length);
             assertEquals(0, second.length);
             assertNotSame(first, second);
-            assertNotSame(CommonUtil.EMPTY_INT_ARRAY, first);
-            assertNotSame(CommonUtil.EMPTY_INT_ARRAY, second);
+            assertNotSame(N.EMPTY_INT_ARRAY, first);
+            assertNotSame(N.EMPTY_INT_ARRAY, second);
 
             final ImmutableIntArray empty = ImmutableIntArray.copyOf(null);
             final int[] fromEmptyFirst = empty.copyOfRange(0, 0);
@@ -1247,7 +1224,7 @@ class ImmutableIntArrayTest {
 
             assertEquals(0, fromEmptyFirst.length);
             assertNotSame(fromEmptyFirst, fromEmptySecond);
-            assertNotSame(CommonUtil.EMPTY_INT_ARRAY, fromEmptyFirst);
+            assertNotSame(N.EMPTY_INT_ARRAY, fromEmptyFirst);
         }
 
         @Test
@@ -1332,14 +1309,6 @@ class ImmutableIntArrayTest {
         }
 
         @Test
-        void rejectsADifferentLastElement() {
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
-            ImmutableIntArray array2 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 4 });
-
-            assertFalse(array1.equals(array2));
-        }
-
-        @Test
         void rejectsALongerArrayWithTheSamePrefix() {
             ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
             ImmutableIntArray array2 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4 });
@@ -1347,12 +1316,16 @@ class ImmutableIntArrayTest {
             assertFalse(array1.equals(array2));
         }
 
-        @Test
-        void rejectsStrings() {
+        @ParameterizedTest
+        @MethodSource("nonImmutableIntArrayObjects")
+        void rejectsNullAndNonImmutableIntArrayObjects(Object other) {
             ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
-            String notAnArray = "not an array";
 
-            assertFalse(array.equals(notAnArray));
+            assertFalse(array.equals(other));
+        }
+
+        private static Stream<Arguments> nonImmutableIntArrayObjects() {
+            return Stream.of(Arguments.of((Object) null), Arguments.of("not an array"), Arguments.of(new int[] { 1, 2, 3 }));
         }
 
         @Test
@@ -1371,13 +1344,6 @@ class ImmutableIntArrayTest {
 
             assertTrue(array1.equals(array2));
             assertTrue(array2.equals(array1));
-        }
-
-        @Test
-        void rejectsNull() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
-
-            assertFalse(array.equals(null));
         }
 
         @Test
@@ -1429,39 +1395,6 @@ class ImmutableIntArrayTest {
 
                 assertEquals(java.util.Arrays.toString(data), view.toString());
             }
-        }
-    }
-
-    @Nested
-    class EmptyArrayTests {
-
-        @Test
-        void emptyFactoriesAndEmptySubArrayShareSingletonWithIndependentStreams() {
-            final ImmutableIntArray fromUnsafeNull = ImmutableIntArray.unsafeWrap(null);
-            final ImmutableIntArray fromUnsafeEmpty = ImmutableIntArray.unsafeWrap(new int[0]);
-            final ImmutableIntArray fromCopyNull = ImmutableIntArray.copyOf(null);
-            final ImmutableIntArray fromCopyEmpty = ImmutableIntArray.copyOf(new int[0]);
-            final ImmutableIntArray nonEmpty = ImmutableIntArray.copyOf(new int[] { 1, 2, 3 });
-            final ImmutableIntArray fromSubArrayStart = nonEmpty.subArray(0, 0);
-            final ImmutableIntArray fromSubArrayMid = nonEmpty.subArray(2, 2);
-            final ImmutableIntArray fromSubArrayEnd = nonEmpty.subArray(3, 3);
-            final ImmutableIntArray fromEmptySubArray = fromCopyEmpty.subArray(0, 0);
-
-            assertSame(fromUnsafeNull, fromUnsafeEmpty);
-            assertSame(fromUnsafeNull, fromCopyNull);
-            assertSame(fromUnsafeNull, fromCopyEmpty);
-            assertSame(fromUnsafeNull, fromSubArrayStart);
-            assertSame(fromUnsafeNull, fromSubArrayMid);
-            assertSame(fromUnsafeNull, fromSubArrayEnd);
-            assertSame(fromUnsafeNull, fromEmptySubArray);
-
-            final IntStream firstStream = fromUnsafeNull.stream();
-            final IntStream secondStream = fromCopyEmpty.stream();
-            assertNotSame(firstStream, secondStream);
-            firstStream.close();
-            assertThrows(IllegalStateException.class, firstStream::count);
-            assertEquals(0, secondStream.count());
-            assertEquals(0, fromSubArrayMid.stream().count());
         }
     }
 

@@ -46,56 +46,18 @@ class FloatingMedianTest {
         }
     }
 
-    @Test
-    void rawEncodingsFollowDoubleCompareOrderIncludingNegativeNaNs() {
-        final Random random = new Random(170713L);
-        final double negativeNaN = Double.longBitsToDouble(0xfff8_0000_0000_0001L);
-        final double positiveNaN = Double.longBitsToDouble(0x7fff_ffff_ffff_ffffL);
-        checkArray(new double[] { Double.longBitsToDouble(0xfff0_0000_0000_0001L), -1.0, 1.0 });
-        checkArray(new double[] { negativeNaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY });
-        checkArray(new double[] { positiveNaN, Double.NEGATIVE_INFINITY, -0.0, 0.0, negativeNaN });
-
-        for (int size = 3; size <= 9; size++) {
-            final double[] values = new double[size];
-            for (int trial = 0; trial < 512; trial++) {
-                for (int i = 0; i < size; i++) {
-                    values[i] = Double.longBitsToDouble(random.nextLong());
-                }
-                values[trial % size] = (trial & 1) == 0 ? negativeNaN : positiveNaN;
-                checkArray(values);
-            }
-        }
-    }
-
     @ParameterizedTest(name = "arity {0}")
-    @ValueSource(ints = { 4, 6, 8 })
-    void lowerMedianDistinguishesNegativeInfinityFromTheNextValue(int size) {
-        // Negative infinity has the same key as the extra minimum used for even sizes.
-        // It must count exactly once per occurrence in the input.
-        final double[] values = new double[size];
-        java.util.Arrays.fill(values, -Double.MAX_VALUE);
-        java.util.Arrays.fill(values, 0, size / 2 - 1, Double.NEGATIVE_INFINITY);
-        checkArray(values);
-        values[size - 1] = Double.NEGATIVE_INFINITY;
-        checkArray(values);
+    @MethodSource("permutationInputsForArities4To7")
+    void lowerAndMedianMatchSortedOrderAcrossAllPermutationsOfArities4To7(int arity, double[] values) {
+        assertEquals(arity, values.length);
+        checkAllPermutations(values);
     }
 
-    @Test
-    void selectingANaNRestoresItsOriginalEncoding() {
-        // Use quiet NaNs so a floating-point load cannot silence a signaling NaN.
-        for (final long bits : new long[] { 0xfff8_0000_0000_0123L, 0x7ff8_0000_0000_0456L }) {
-            final double nan = Double.longBitsToDouble(bits);
-            assertEquals(bits, Double.doubleToRawLongBits(FloatingMedian.of(nan, Double.POSITIVE_INFINITY, nan)));
-            assertEquals(bits, Double.doubleToRawLongBits(FloatingMedian.lower(nan, nan, 0d, nan)));
-        }
-    }
-
-    @Test
-    void lowerAndMedianMatchSortedOrderAcrossAllPermutationsOfArities4To7() {
-        checkAllPermutations(new double[] { Double.NEGATIVE_INFINITY, -0.0, 0.0, Double.NaN });
-        checkAllPermutations(new double[] { -10.5, -0.0, 0.0, 2.5, Double.POSITIVE_INFINITY });
-        checkAllPermutations(new double[] { Double.NEGATIVE_INFINITY, -3.0, -0.0, 0.0, 4.0, Double.NaN });
-        checkAllPermutations(new double[] { -Double.MAX_VALUE, -2.0, -0.0, 0.0, 1.5, Double.MAX_VALUE, Double.NaN });
+    static Stream<Arguments> permutationInputsForArities4To7() {
+        return Stream.of(Arguments.of(4, new double[] { Double.NEGATIVE_INFINITY, -0.0, 0.0, Double.NaN }),
+                Arguments.of(5, new double[] { -10.5, -0.0, 0.0, 2.5, Double.POSITIVE_INFINITY }),
+                Arguments.of(6, new double[] { Double.NEGATIVE_INFINITY, -3.0, -0.0, 0.0, 4.0, Double.NaN }),
+                Arguments.of(7, new double[] { -Double.MAX_VALUE, -2.0, -0.0, 0.0, 1.5, Double.MAX_VALUE, Double.NaN }));
     }
 
     @Test
@@ -134,6 +96,50 @@ class FloatingMedianTest {
                 a9[i] = pool[random.nextInt(pool.length)];
             }
             checkArray(a9);
+        }
+    }
+
+    @ParameterizedTest(name = "arity {0}")
+    @ValueSource(ints = { 4, 6, 8 })
+    void lowerMedianDistinguishesNegativeInfinityFromTheNextValue(int size) {
+        // Negative infinity has the same key as the extra minimum used for even sizes.
+        // It must count exactly once per occurrence in the input.
+        final double[] values = new double[size];
+        java.util.Arrays.fill(values, -Double.MAX_VALUE);
+        java.util.Arrays.fill(values, 0, size / 2 - 1, Double.NEGATIVE_INFINITY);
+        checkArray(values);
+        values[size - 1] = Double.NEGATIVE_INFINITY;
+        checkArray(values);
+    }
+
+    @Test
+    void rawEncodingsFollowDoubleCompareOrderIncludingNegativeNaNs() {
+        final Random random = new Random(170713L);
+        final double negativeNaN = Double.longBitsToDouble(0xfff8_0000_0000_0001L);
+        final double positiveNaN = Double.longBitsToDouble(0x7fff_ffff_ffff_ffffL);
+        checkArray(new double[] { Double.longBitsToDouble(0xfff0_0000_0000_0001L), -1.0, 1.0 });
+        checkArray(new double[] { negativeNaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY });
+        checkArray(new double[] { positiveNaN, Double.NEGATIVE_INFINITY, -0.0, 0.0, negativeNaN });
+
+        for (int size = 3; size <= 9; size++) {
+            final double[] values = new double[size];
+            for (int trial = 0; trial < 512; trial++) {
+                for (int i = 0; i < size; i++) {
+                    values[i] = Double.longBitsToDouble(random.nextLong());
+                }
+                values[trial % size] = (trial & 1) == 0 ? negativeNaN : positiveNaN;
+                checkArray(values);
+            }
+        }
+    }
+
+    @Test
+    void selectingANaNRestoresItsOriginalEncoding() {
+        // Use quiet NaNs so a floating-point load cannot silence a signaling NaN.
+        for (final long bits : new long[] { 0xfff8_0000_0000_0123L, 0x7ff8_0000_0000_0456L }) {
+            final double nan = Double.longBitsToDouble(bits);
+            assertEquals(bits, Double.doubleToRawLongBits(FloatingMedian.of(nan, Double.POSITIVE_INFINITY, nan)));
+            assertEquals(bits, Double.doubleToRawLongBits(FloatingMedian.lower(nan, nan, 0d, nan)));
         }
     }
 

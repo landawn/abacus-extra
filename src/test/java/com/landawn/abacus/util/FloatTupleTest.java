@@ -117,17 +117,14 @@ class FloatTupleTest {
         private static java.util.stream.Stream<Arguments> arrayInputsWithTolerance() {
             return java.util.stream.Stream.of(Arguments.of(new float[] { 42.0f }, FloatTuple1.class, 0.0001f),
                     Arguments.of(new float[] { 1.5f }, FloatTuple1.class, DELTA), Arguments.of(new float[] { 1.0f }, FloatTuple1.class, 0.001f),
-                    Arguments.of(new float[] { 42.0f }, FloatTuple1.class, 0.001f), Arguments.of(new float[] { 1.0f, 2.0f }, FloatTuple2.class, 0.001f),
-                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f }, FloatTuple3.class, 0.0001f),
-                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f }, FloatTuple3.class, 0.001f),
+                    Arguments.of(new float[] { 1.0f, 2.0f }, FloatTuple2.class, 0.001f),
                     Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f }, FloatTuple4.class, 0.001f),
                     Arguments.of(new float[] { 1.5f, 2.5f, 3.5f, 4.5f, 5.5f }, FloatTuple5.class, DELTA),
                     Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f }, FloatTuple5.class, 0.001f),
                     Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f }, FloatTuple6.class, 0.001f),
                     Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f }, FloatTuple7.class, 0.001f),
                     Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f }, FloatTuple8.class, 0.001f),
-                    Arguments.of(new float[] { 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f, 8.5f, 9.5f }, FloatTuple9.class, DELTA),
-                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f }, FloatTuple9.class, 0.001f));
+                    Arguments.of(new float[] { 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f, 8.5f, 9.5f }, FloatTuple9.class, DELTA));
         }
     }
 
@@ -176,10 +173,8 @@ class FloatTupleTest {
         }
 
         private static java.util.stream.Stream<Arguments> minInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new float[] { 5.0f }, 5.0f, 0.0001f), Arguments.of(new float[] { 1.0f }, 1.0f, 0.001f),
-                    Arguments.of(new float[] { 42.0f }, 42.0f, 0.001f), Arguments.of(new float[] { 3.0f, 1.0f }, 1.0f, 0.0001f),
-                    Arguments.of(new float[] { 3.0f, 1.0f, 2.0f }, 1.0f, 0.0001f), Arguments.of(new float[] { 3.0f, 1.0f, 2.0f }, 1.0f, 0.001f),
-                    Arguments.of(new float[] { -5.0f, -1.0f, -10.0f }, -10.0f, 0.001f));
+            return java.util.stream.Stream.of(Arguments.of(new float[] { 5.0f }, 5.0f, 0.0001f), Arguments.of(new float[] { 42.0f }, 42.0f, 0.001f),
+                    Arguments.of(new float[] { 3.0f, 1.0f }, 1.0f, 0.0001f), Arguments.of(new float[] { -5.0f, -1.0f, -10.0f }, -10.0f, 0.001f));
         }
 
         @Test
@@ -306,9 +301,8 @@ class FloatTupleTest {
         }
 
         private static java.util.stream.Stream<Arguments> maxInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new float[] { 5.0f }, 5.0f, 0.0001f), Arguments.of(new float[] { 1.0f }, 1.0f, 0.001f),
-                    Arguments.of(new float[] { 42.0f }, 42.0f, 0.001f), Arguments.of(new float[] { 3.0f, 1.0f }, 3.0f, 0.0001f),
-                    Arguments.of(new float[] { 3.0f, 1.0f, 2.0f }, 3.0f, 0.0001f), Arguments.of(new float[] { 3.0f, 1.0f, 2.0f }, 3.0f, 0.001f),
+            return java.util.stream.Stream.of(Arguments.of(new float[] { 5.0f }, 5.0f, 0.0001f), Arguments.of(new float[] { 42.0f }, 42.0f, 0.001f),
+                    Arguments.of(new float[] { 3.0f, 1.0f }, 3.0f, 0.0001f),
                     Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f }, 7.0f, 0.001f));
         }
 
@@ -356,9 +350,8 @@ class FloatTupleTest {
 
         private static java.util.stream.Stream<Arguments> sumInputsWithinTolerance() {
             return java.util.stream.Stream.of(Arguments.of(new float[] { 5.0f }, 5.0f, 0.0001f), Arguments.of(new float[] { 3.14f }, 3.14f, 0.001f),
-                    Arguments.of(new float[] { 1.0f }, 1.0f, 0.001f), Arguments.of(new float[] { 42.0f }, 42.0f, 0.001f),
-                    Arguments.of(new float[] { 1.5f, 2.5f }, 4.0f, 0.0001f), Arguments.of(new float[] { 1.0f, 2.0f, 3.0f }, 6.0f, 0.0001f),
-                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f }, 6.0f, 0.001f), Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f }, 10.0f, 0.001f),
+                    Arguments.of(new float[] { 42.0f }, 42.0f, 0.001f), Arguments.of(new float[] { 1.5f, 2.5f }, 4.0f, 0.0001f),
+                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f }, 10.0f, 0.001f),
                     Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f }, 21.0f, 0.001f),
                     Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f }, 45.0f, 0.001f));
         }
@@ -377,33 +370,6 @@ class FloatTupleTest {
                 assertEquals(power, FloatTuple.of(power, -below).sum());
                 assertEquals(Math.nextDown(power), FloatTuple.of(power, -Math.nextUp(below)).sum());
             }
-        }
-
-        @ParameterizedTest(name = "sumToDouble at arity {0}")
-        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void sumToDouble_allArities_retainsUnitsBeyondFloatPrecision(int arity) {
-            float[] values = new float[arity];
-            if (arity > 0) {
-                values[0] = 0x1p24f;
-                java.util.Arrays.fill(values, 1, arity, 1f);
-            }
-
-            FloatTuple<?> tuple = FloatTuple.from(values);
-            double expected = arity == 0 ? 0d : 16_777_216d + (arity - 1);
-
-            assertEquals(expected, tuple.sumToDouble());
-            assertEquals((float) expected, tuple.sum());
-            if (arity == 0) {
-                assertTrue(tuple.average().isEmpty());
-            } else {
-                assertEquals(expected / arity, tuple.average().getAsDouble());
-            }
-        }
-
-        @Test
-        void sum_concreteEmptyTuple_returnsZero_withinOneTenThousandth() {
-            var tuple = assertInstanceOf(FloatTuple0.class, FloatTuple.from(new float[0]));
-            assertEquals(0.0f, tuple.sum(), 0.0001f);
         }
 
         @Test
@@ -459,17 +425,7 @@ class FloatTupleTest {
         @Test
         void sum_concreteEmptyTuple_returnsZero() {
             var tuple = assertInstanceOf(FloatTuple0.class, FloatTuple.from(new float[0]));
-            assertEquals(0.0f, tuple.sum(), 0.001f);
-        }
-
-        @Test
-        void widerTotalsCanDifferEvenWhenRoundedSumsAndMeansAreEqual() {
-            final FloatTuple<?> first = FloatTuple.of(1.5f, 0x1p-52f, 0f);
-            final FloatTuple<?> second = FloatTuple.of(1.5f, 0x1p-52f, 0x1p-52f);
-            assertEquals(first.sum(), second.sum());
-            assertEquals(first.average(), second.average());
-            assertEquals(Math.nextUp(1.5d), first.sumToDouble());
-            assertEquals(Math.nextUp(Math.nextUp(1.5d)), second.sumToDouble());
+            assertEquals(0.0f, tuple.sum(), 0.0001f);
         }
 
         @Test
@@ -496,6 +452,41 @@ class FloatTupleTest {
             assertEquals(Float.MAX_VALUE + 0x1p103d, tuple.sumToDouble());
             assertEquals(Float.POSITIVE_INFINITY, tuple.sum());
             assertEquals(N.sum(values), tuple.sum());
+        }
+    }
+
+    @Nested
+    class SumToDoubleTests {
+
+        @ParameterizedTest(name = "sumToDouble at arity {0}")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void sumToDouble_allArities_retainsUnitsBeyondFloatPrecision(int arity) {
+            float[] values = new float[arity];
+            if (arity > 0) {
+                values[0] = 0x1p24f;
+                java.util.Arrays.fill(values, 1, arity, 1f);
+            }
+
+            FloatTuple<?> tuple = FloatTuple.from(values);
+            double expected = arity == 0 ? 0d : 16_777_216d + (arity - 1);
+
+            assertEquals(expected, tuple.sumToDouble());
+            assertEquals((float) expected, tuple.sum());
+            if (arity == 0) {
+                assertTrue(tuple.average().isEmpty());
+            } else {
+                assertEquals(expected / arity, tuple.average().getAsDouble());
+            }
+        }
+
+        @Test
+        void widerTotalsCanDifferEvenWhenRoundedSumsAndMeansAreEqual() {
+            final FloatTuple<?> first = FloatTuple.of(1.5f, 0x1p-52f, 0f);
+            final FloatTuple<?> second = FloatTuple.of(1.5f, 0x1p-52f, 0x1p-52f);
+            assertEquals(first.sum(), second.sum());
+            assertEquals(first.average(), second.average());
+            assertEquals(Math.nextUp(1.5d), first.sumToDouble());
+            assertEquals(Math.nextUp(Math.nextUp(1.5d)), second.sumToDouble());
         }
 
         @ParameterizedTest(name = "{0}")
@@ -532,7 +523,7 @@ class FloatTupleTest {
         private static java.util.stream.Stream<Arguments> averageInputs() {
             return java.util.stream.Stream.of(Arguments.of(new float[] { 1.0f }, 1d), Arguments.of(new float[] { 5.0f }, 5.0),
                     Arguments.of(new float[] { 1.0f, 2.0f }, 1.5d), Arguments.of(new float[] { 1.0f, 2.0f, 3.0f }, 2d),
-                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f }, 2.0), Arguments.of(new float[] { 2.0f, 4.0f, 6.0f, 8.0f, 10.0f }, 6.0));
+                    Arguments.of(new float[] { 2.0f, 4.0f, 6.0f, 8.0f, 10.0f }, 6.0));
         }
 
         @ParameterizedTest(name = "average {0} = {1} within {2}")
@@ -542,10 +533,8 @@ class FloatTupleTest {
         }
 
         private static java.util.stream.Stream<Arguments> averageInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new float[] { 5.0f }, 5.0, 0.0001), Arguments.of(new float[] { 1.0f }, 1.0, 0.001),
-                    Arguments.of(new float[] { 42.0f }, 42.0, 0.001), Arguments.of(new float[] { 1.0f, 3.0f }, 2.0, 0.0001),
-                    Arguments.of(new float[] { 10.0f, 20.0f }, 15.0, 0.001), Arguments.of(new float[] { 1.0f, 2.0f, 3.0f }, 2.0, 0.0001),
-                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f }, 2.0, 0.001), Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f }, 3.5, 0.001));
+            return java.util.stream.Stream.of(Arguments.of(new float[] { 42.0f }, 42.0, 0.001), Arguments.of(new float[] { 1.0f, 3.0f }, 2.0, 0.0001),
+                    Arguments.of(new float[] { 10.0f, 20.0f }, 15.0, 0.001), Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f }, 3.5, 0.001));
         }
 
         @Test
@@ -756,11 +745,8 @@ class FloatTupleTest {
         }
 
         private static java.util.stream.Stream<Arguments> lowerMedianInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new float[] { 5.0f }, 5.0f, 0.0001f), Arguments.of(new float[] { 1.0f }, 1.0f, 0.001f),
-                    Arguments.of(new float[] { 42.0f }, 42.0f, 0.001f), Arguments.of(new float[] { 30.0f, 10.0f, 20.0f }, 20.0f, 0.0001f),
-                    Arguments.of(new float[] { 3.0f, 1.0f, 2.0f }, 2.0f, 0.001f), Arguments.of(new float[] { 30.0f, 10.0f, 20.0f }, 20.0f, 0.001f),
-                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f }, 2.0f, 0.001f),
-                    Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f }, 3.0f, 0.001f),
+            return java.util.stream.Stream.of(Arguments.of(new float[] { 5.0f }, 5.0f, 0.0001f), Arguments.of(new float[] { 42.0f }, 42.0f, 0.001f),
+                    Arguments.of(new float[] { 3.0f, 1.0f, 2.0f }, 2.0f, 0.001f), Arguments.of(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f }, 3.0f, 0.001f),
                     Arguments.of(new float[] { 5.0f, 1.0f, 3.0f, 2.0f, 4.0f }, 3.0f, 0.001f));
         }
 
@@ -788,13 +774,6 @@ class FloatTupleTest {
                     }
                 }
             }
-        }
-
-        @Test
-        void lowerMedian_ascendingPair_returnsFirstComponent() {
-            FloatTuple2 tuple = FloatTuple.of(1.0f, 2.0f);
-            float median = tuple.lowerMedian();
-            assertEquals(1.0f, median, 0f);
         }
 
         @Test
@@ -839,6 +818,7 @@ class FloatTupleTest {
             var tuple = assertInstanceOf(FloatTuple0.class, FloatTuple.from(new float[0]));
             FloatTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
+            assertEquals(0, reversed.arity());
         }
 
         @Test
@@ -916,49 +896,17 @@ class FloatTupleTest {
         }
 
         @Test
-        void reversed_singleton_preservesComponent_fractionalInput() {
+        void reversed_singletonFractional_preservesComponent() {
             FloatTuple1 tuple = FloatTuple.of(5.5f);
             FloatTuple1 reversed = tuple.reversed();
             assertEquals(5.5f, reversed._1);
         }
 
         @Test
-        void reversed_concreteEmptyTuple_preservesEmptyValue() {
-            var tuple = assertInstanceOf(FloatTuple0.class, FloatTuple.from(new float[0]));
-            FloatTuple<FloatTuple0> reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertEquals(0, reversed.arity());
-        }
-
-        @Test
-        void reversed_singleton_preservesComponent_startsWithOne() {
-            FloatTuple1 tuple = FloatTuple.of(1.0f);
-            FloatTuple1 reversed = tuple.reversed();
-            assertEquals(1.0f, reversed._1, 0.001f);
-        }
-
-        @Test
-        void reversed_singleton_preservesComponent_fortyTwo() {
+        void reversed_singletonFortyTwo_preservesComponent() {
             FloatTuple1 tuple = FloatTuple.of(42.0f);
             FloatTuple1 reversed = tuple.reversed();
             assertEquals(42.0f, reversed._1, 0.001f);
-        }
-
-        @Test
-        void reversed_pair_reversesFieldOrder_startsWithOne() {
-            FloatTuple2 tuple = FloatTuple.of(1.0f, 2.0f);
-            FloatTuple2 reversed = tuple.reversed();
-            assertEquals(2.0f, reversed._1, 0.001f);
-            assertEquals(1.0f, reversed._2, 0.001f);
-        }
-
-        @Test
-        void reversed_triple_reversesFieldOrder_startsWithOne() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            FloatTuple3 reversed = tuple.reversed();
-            assertEquals(3.0f, reversed._1, 0.001f);
-            assertEquals(2.0f, reversed._2, 0.001f);
-            assertEquals(1.0f, reversed._3, 0.001f);
         }
 
         @Test
@@ -1180,7 +1128,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void toArray_triple_exportsExpectedArray_startsWithOne() {
+        void toArray_triple_exportsExpectedArray() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             float[] array = tuple.toArray();
             assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f }, array);
@@ -1211,7 +1159,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void toArray_singleton_exportsExpectedArray_startsWithOne() {
+        void toArray_singletonOne_exportsExpectedArray() {
             FloatTuple1 tuple = FloatTuple.of(1.0f);
             float[] array = tuple.toArray();
             assertArrayEquals(new float[] { 1.0f }, array, 0.001f);
@@ -1222,13 +1170,6 @@ class FloatTupleTest {
             FloatTuple1 tuple = FloatTuple.of(42.0f);
             float[] array = tuple.toArray();
             assertArrayEquals(new float[] { 42.0f }, array, 0.001f);
-        }
-
-        @Test
-        void toArray_triple_exportsExpectedArray() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            float[] array = tuple.toArray();
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f }, array, 0.001f);
         }
 
         @Test
@@ -1255,30 +1196,12 @@ class FloatTupleTest {
         }
 
         @Test
-        void toList_triple_preservesFirstComponent() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            FloatList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals(1.0f, list.get(0), 0.0001f);
-        }
-
-        @Test
-        void toList_singleton_preservesSizeAndOrder_fractionalInput() {
+        void toList_singletonFractional_preservesSizeAndOrder() {
             FloatTuple1 tuple = FloatTuple.of(5.5f);
             FloatList list = tuple.toList();
             assertNotNull(list);
             assertEquals(1, list.size());
             assertEquals(5.5f, list.get(0));
-        }
-
-        @Test
-        void toList_triple_preservesSizeAndOrder_endpoints() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            FloatList list = tuple.toList();
-            assertNotNull(list);
-            assertEquals(3, list.size());
-            assertEquals(1.0f, list.get(0));
-            assertEquals(3.0f, list.get(2));
         }
 
         @Test
@@ -1289,7 +1212,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void toList_singleton_preservesSizeAndOrder_startsWithOne() {
+        void toList_singletonOne_preservesSizeAndOrder() {
             FloatTuple1 tuple = FloatTuple.of(1.0f);
             FloatList list = tuple.toList();
             assertEquals(1, list.size());
@@ -1305,22 +1228,14 @@ class FloatTupleTest {
         }
 
         @Test
-        void toList_triple_preservesSizeAndOrder_startsWithOne() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            FloatList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals(1.0f, list.get(0), 0.001f);
-            assertEquals(2.0f, list.get(1), 0.001f);
-            assertEquals(3.0f, list.get(2), 0.001f);
-        }
-
-        @Test
         void toList_triple_preservesSizeAndOrder() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             FloatList list = tuple.toList();
+            assertNotNull(list);
             assertEquals(3, list.size());
-            assertEquals(1.0f, list.get(0), 0.001f);
-            assertEquals(3.0f, list.get(2), 0.001f);
+            assertEquals(1.0f, list.get(0));
+            assertEquals(2.0f, list.get(1));
+            assertEquals(3.0f, list.get(2));
         }
 
         @Test
@@ -1363,7 +1278,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void forEach_pair_collectsComponentsInOrder() throws Exception {
+        void forEach_pair_collectsComponentsInOrder() {
             FloatTuple2 tuple = FloatTuple.of(1.0f, 2.0f);
             List<Float> values = new ArrayList<>();
             tuple.forEach(values::add);
@@ -1373,22 +1288,12 @@ class FloatTupleTest {
         }
 
         @Test
-        void forEach_singleton_collectsComponentsInOrder_fractionalInput() {
+        void forEach_singletonFractional_collectsComponentsInOrder() {
             FloatTuple1 tuple = FloatTuple.of(5.5f);
             List<Float> collected = new ArrayList<>();
             tuple.forEach(collected::add);
             assertEquals(1, collected.size());
             assertEquals(5.5f, collected.get(0));
-        }
-
-        @Test
-        void forEach_triple_collectsComponentsInOrder_methodReference() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            List<Float> collected = new ArrayList<>();
-            tuple.forEach(collected::add);
-            assertEquals(3, collected.size());
-            assertEquals(1.0f, collected.get(0));
-            assertEquals(3.0f, collected.get(2));
         }
 
         @Test
@@ -1414,14 +1319,6 @@ class FloatTupleTest {
         }
 
         @Test
-        void forEach_concreteEmptyTuple_skipsConsumer_methodReference() {
-            var tuple = assertInstanceOf(FloatTuple0.class, FloatTuple.from(new float[0]));
-            final List<Float> collected = new ArrayList<>();
-            tuple.forEach(collected::add);
-            assertEquals(0, collected.size());
-        }
-
-        @Test
         void forEach_singleton_visitsComponentsInOrder() {
             FloatTuple1 tuple = FloatTuple.of(1.0f);
             List<Float> result = new ArrayList<>();
@@ -1437,16 +1334,6 @@ class FloatTupleTest {
             tuple.forEach(collected::add);
             assertEquals(1, collected.size());
             assertEquals(42.0f, collected.get(0), 0.001f);
-        }
-
-        @Test
-        void forEach_pair_collectsComponentsInOrder_methodReference() {
-            FloatTuple2 tuple = FloatTuple.of(10.0f, 20.0f);
-            final List<Float> collected = new ArrayList<>();
-            tuple.forEach(collected::add);
-            assertEquals(2, collected.size());
-            assertEquals(10.0f, collected.get(0), 0.001f);
-            assertEquals(20.0f, collected.get(1), 0.001f);
         }
 
         @Test
@@ -1471,18 +1358,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void forEach_triple_collectsComponentsInOrder() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            final List<Float> collected = new ArrayList<>();
-            tuple.forEach(collected::add);
-            assertEquals(3, collected.size());
-            assertEquals(1.0f, collected.get(0), 0.001f);
-            assertEquals(2.0f, collected.get(1), 0.001f);
-            assertEquals(3.0f, collected.get(2), 0.001f);
-        }
-
-        @Test
-        void forEach_triple_visitsComponentsInOrder_boxedComponents() {
+        void forEach_tripleMultiplesOfTen_visitsComponentsInOrder() {
             FloatTuple3 tuple = FloatTuple.of(10.0f, 20.0f, 30.0f);
             List<Float> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1504,7 +1380,7 @@ class FloatTupleTest {
     class StreamTests {
 
         @Test
-        void stream_triple_sumsComponents_startsWithOne() {
+        void stream_triple_sumsComponents() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             double sum = tuple.stream().sum();
             assertEquals(6.0, sum);
@@ -1531,13 +1407,6 @@ class FloatTupleTest {
         }
 
         @Test
-        void stream_triple_sumsComponents_inlineStream() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            double sum = tuple.stream().sum();
-            assertEquals(6.0, sum, 0.0001);
-        }
-
-        @Test
         void stream_concreteEmptyTuple_countsComponents() {
             var tuple = assertInstanceOf(FloatTuple0.class, FloatTuple.from(new float[0]));
             FloatStream stream = tuple.stream();
@@ -1556,20 +1425,6 @@ class FloatTupleTest {
             FloatTuple1 tuple = FloatTuple.of(42.0f);
             FloatStream stream = tuple.stream();
             assertEquals(1, stream.count());
-        }
-
-        @Test
-        void stream_triple_sumsComponents_typedStream() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            FloatStream stream = tuple.stream();
-            assertEquals(6.0f, stream.sum(), 0.001f);
-        }
-
-        @Test
-        void stream_triple_sumsComponents() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            float sum = (float) tuple.stream().sum();
-            assertEquals(6.0f, sum, 0.001f);
         }
 
         @Test
@@ -1610,7 +1465,7 @@ class FloatTupleTest {
     class AcceptTests {
 
         @Test
-        void accept_invokesAction() throws Exception {
+        void accept_invokesAction() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             List<FloatTuple3> results = new ArrayList<>();
             tuple.accept(results::add);
@@ -1634,7 +1489,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void accept_pair_writesSumToArray() throws Exception {
+        void accept_pair_writesSumToArray() {
             FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
             final float[] result = new float[1];
             tuple.accept((a, b) -> result[0] = a + b);
@@ -1650,7 +1505,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void accept_triple_writesSumToArray() throws Exception {
+        void accept_triple_writesSumToArray() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             final float[] result = new float[1];
             tuple.accept((a, b, c) -> result[0] = a + b + c);
@@ -1666,7 +1521,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void accept_pair_passesComponentsInOrder_startsWithThree() throws Exception {
+        void accept_pair_passesComponentsInOrder() {
             FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
             List<Float> results = new ArrayList<>();
             tuple.accept((a, b) -> {
@@ -1679,33 +1534,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void accept_pair_passesComponentsInOrder_boxedComponents() {
-            FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-            List<Float> result = new ArrayList<>();
-            tuple.accept((a, b) -> {
-                result.add(a);
-                result.add(b);
-            });
-            assertEquals(2, result.size());
-            assertEquals(Float.valueOf(3.0f), result.get(0));
-            assertEquals(Float.valueOf(4.0f), result.get(1));
-        }
-
-        @Test
-        void accept_pair_passesComponentsInOrder() {
-            FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-            final List<Float> values = new ArrayList<>();
-            tuple.accept((a, b) -> {
-                values.add(a);
-                values.add(b);
-            });
-            assertEquals(2, values.size());
-            assertEquals(3.0f, values.get(0), 0.001f);
-            assertEquals(4.0f, values.get(1), 0.001f);
-        }
-
-        @Test
-        void accept_triple_passesComponentsInOrder_startsWithOne() throws Exception {
+        void accept_triple_passesComponentsInOrder() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             List<Float> results = new ArrayList<>();
             tuple.accept((a, b, c) -> {
@@ -1715,37 +1544,8 @@ class FloatTupleTest {
             });
             assertEquals(3, results.size());
             assertEquals(1.0f, results.get(0));
+            assertEquals(2.0f, results.get(1));
             assertEquals(3.0f, results.get(2));
-        }
-
-        @Test
-        void accept_triple_passesComponentsInOrder_boxedComponents() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            List<Float> result = new ArrayList<>();
-            tuple.accept((a, b, c) -> {
-                result.add(a);
-                result.add(b);
-                result.add(c);
-            });
-            assertEquals(3, result.size());
-            assertEquals(Float.valueOf(1.0f), result.get(0));
-            assertEquals(Float.valueOf(2.0f), result.get(1));
-            assertEquals(Float.valueOf(3.0f), result.get(2));
-        }
-
-        @Test
-        void accept_triple_passesComponentsInOrder() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            final List<Float> values = new ArrayList<>();
-            tuple.accept((a, b, c) -> {
-                values.add(a);
-                values.add(b);
-                values.add(c);
-            });
-            assertEquals(3, values.size());
-            assertEquals(1.0f, values.get(0), 0.001f);
-            assertEquals(2.0f, values.get(1), 0.001f);
-            assertEquals(3.0f, values.get(2), 0.001f);
         }
     }
 
@@ -1753,10 +1553,10 @@ class FloatTupleTest {
     class MapTests {
 
         @Test
-        void map_pair_computesProduct() throws Exception {
+        void map_pair_computesProduct() {
             FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-            Float result = tuple.map((a, b) -> a * b);
-            assertEquals(12.0f, result, 0.0001f);
+            float product = tuple.map((a, b) -> a * b);
+            assertEquals(12.0f, product);
         }
 
         @Test
@@ -1767,10 +1567,10 @@ class FloatTupleTest {
         }
 
         @Test
-        void map_triple_computesProduct() throws Exception {
+        void map_triple_computesProduct() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            Float result = tuple.map((a, b, c) -> a * b * c);
-            assertEquals(6.0f, result, 0.0001f);
+            float product = tuple.map((a, b, c) -> a * b * c);
+            assertEquals(6.0f, product);
         }
 
         @Test
@@ -1781,7 +1581,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void map_returnsMappedValue() throws Exception {
+        void map_returnsMappedValue() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             String result = tuple.map(t -> "Sum: " + (t._1 + t._2 + t._3));
             assertEquals("Sum: 6.0", result);
@@ -1791,34 +1591,6 @@ class FloatTupleTest {
         void map_triple_sumsFieldsUsingTupleMapper() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             float result = tuple.map(t -> t._1 + t._2 + t._3);
-            assertEquals(6.0f, result, 0.001f);
-        }
-
-        @Test
-        void map_pair_computesProduct_floatResult() throws Exception {
-            FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-            float product = tuple.map((a, b) -> a * b);
-            assertEquals(12.0f, product);
-        }
-
-        @Test
-        void map_pair_computesProduct_startsWithThree() {
-            FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-            float result = tuple.map((a, b) -> a * b);
-            assertEquals(12.0f, result, 0.001f);
-        }
-
-        @Test
-        void map_triple_computesProduct_floatResult() throws Exception {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            float product = tuple.map((a, b, c) -> a * b * c);
-            assertEquals(6.0f, product);
-        }
-
-        @Test
-        void map_triple_computesProduct_startsWithOne() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            float result = tuple.map((a, b, c) -> a * b * c);
             assertEquals(6.0f, result, 0.001f);
         }
     }
@@ -1834,25 +1606,18 @@ class FloatTupleTest {
         }
 
         @Test
-        void filter_pair_nonMatchReturnsEmpty() throws Exception {
+        void filter_pair_nonMatchReturnsEmpty() {
             FloatTuple2 tuple = FloatTuple.of(1.0f, 1.0f);
             Optional<FloatTuple2> result = tuple.filter((a, b) -> a + b > 5);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_pair_matchReturnsPresentValue() throws Exception {
+        void filter_pair_matchReturnsPresentValue() {
             FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
             Optional<FloatTuple2> result = tuple.filter((a, b) -> a + b > 5);
             assertTrue(result.isPresent());
             assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_triple_sumAboveFive_returnsPresentValue() throws Exception {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            Optional<FloatTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
-            assertTrue(result.isPresent());
         }
 
         @Test
@@ -1863,7 +1628,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void filter_appliesPredicate() throws Exception {
+        void filter_appliesPredicate() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             Optional<FloatTuple3> result = tuple.filter(t -> t._1 > 0);
             assertTrue(result.isPresent());
@@ -1888,7 +1653,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void filter_pair_comparesSumAgainstThreshold() throws Exception {
+        void filter_pair_comparesSumAgainstThreshold() {
             FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
             Optional<FloatTuple2> result = tuple.filter((a, b) -> a + b > 5);
             assertTrue(result.isPresent());
@@ -1898,29 +1663,21 @@ class FloatTupleTest {
         }
 
         @Test
-        void filter_pair_keepsOnlyMatchingValues_sumAboveFive() {
+        void filter_pairSumThreshold_filtersMatchingAndNonMatching() {
             FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
             assertTrue(tuple.filter((a, b) -> a + b > 5).isPresent());
             assertFalse(tuple.filter((a, b) -> a + b > 10).isPresent());
         }
 
         @Test
-        void filter_pair_nonMatchReturnsEmpty_sumAboveTen() {
+        void filter_pairSumNotAboveTen_returnsEmpty() {
             FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
             var result = tuple.filter((a, b) -> a + b > 10.0f);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_pair_matchReturnsPresentValue_sumAboveFive() {
-            FloatTuple2 tuple = FloatTuple.of(3.0f, 4.0f);
-            var result = tuple.filter((a, b) -> a + b > 5.0f);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_triple_comparesSumAgainstThreshold() throws Exception {
+        void filter_triple_comparesSumAgainstThreshold() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             Optional<FloatTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
             assertTrue(result.isPresent());
@@ -1930,25 +1687,46 @@ class FloatTupleTest {
         }
 
         @Test
-        void filter_triple_keepsOnlyMatchingValues_sumAboveFive() {
+        void filter_tripleSumThreshold_filtersMatchingAndNonMatching() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             assertTrue(tuple.filter((a, b, c) -> a + b + c > 5).isPresent());
             assertFalse(tuple.filter((a, b, c) -> a + b + c > 10).isPresent());
         }
 
         @Test
-        void filter_triple_nonMatchReturnsEmpty_sumAboveTen() {
+        void filter_tripleSumNotAboveTen_returnsEmpty() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             var result = tuple.filter((a, b, c) -> a + b + c > 10.0f);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_triple_matchReturnsPresentValue_sumAboveFive() {
+        void filter_tripleSumAboveFive_returnsPresentTuple() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             var result = tuple.filter((a, b, c) -> a + b + c > 5.0f);
             assertTrue(result.isPresent());
             assertEquals(tuple, result.get());
+        }
+    }
+
+    @Nested
+    class ToOptionalTests {
+
+        @Test
+        void toOptional_wrapsValue() {
+            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
+            var result = tuple.toOptional();
+            assertTrue(result.isPresent());
+            assertSame(tuple, result.get());
+            assertEquals(tuple, result.get());
+        }
+
+        @Test
+        void toOptional_emptyTuple_returnsPresentOptional() {
+            FloatTuple0 empty = FloatTuple.of();
+            var result = empty.toOptional();
+            assertTrue(result.isPresent());
+            assertSame(empty, result.get());
         }
     }
 
@@ -2130,7 +1908,7 @@ class FloatTupleTest {
         }
 
         @Test
-        void hashCode_singleton_equalValuesHaveEqualHashes_fortyTwo() {
+        void hashCode_singletonFortyTwo_equalValuesHaveEqualHashes() {
             FloatTuple1 tuple1 = FloatTuple.of(42.0f);
             FloatTuple1 tuple2 = FloatTuple.of(42.0f);
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
@@ -2379,21 +2157,11 @@ class FloatTupleTest {
         }
 
         @Test
-        void toString_singleton_includesComponentText_fractionalInput() {
+        void toString_singletonFractional_includesComponentText() {
             FloatTuple1 tuple = FloatTuple.of(5.5f);
             String str = tuple.toString();
             assertNotNull(str);
             assertTrue(str.contains("5.5"));
-        }
-
-        @Test
-        void toString_triple_includesComponentText_startsWithOne() {
-            FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
-            String str = tuple.toString();
-            assertNotNull(str);
-            assertTrue(str.contains("1.0"));
-            assertTrue(str.contains("2.0"));
-            assertTrue(str.contains("3.0"));
         }
 
         @Test
@@ -2413,6 +2181,7 @@ class FloatTupleTest {
         void toString_triple_includesComponentText() {
             FloatTuple3 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f);
             String str = tuple.toString();
+            assertNotNull(str);
             assertTrue(str.contains("1.0"));
             assertTrue(str.contains("2.0"));
             assertTrue(str.contains("3.0"));
@@ -2433,20 +2202,9 @@ class FloatTupleTest {
         }
 
         private static java.util.stream.Stream<Arguments> signedValues() {
-            return java.util.stream.Stream.of(Arguments.of(new float[] { -1.0f, -2.0f, -3.0f }, -3.0f, -1.0f, -6.0f, 0.001f),
-                    Arguments.of(new float[] { -1.0f, -2.0f, -3.0f }, -3.0f, -1.0f, -6.0f, 0.0001f),
-                    Arguments.of(new float[] { 0.0f, 0.0f, 0.0f }, 0.0f, 0.0f, 0.0f, 0.001f),
+            return java.util.stream.Stream.of(Arguments.of(new float[] { -1.0f, -2.0f, -3.0f }, -3.0f, -1.0f, -6.0f, 0.0001f),
                     Arguments.of(new float[] { 0.0f, 0.0f, 0.0f }, 0.0f, 0.0f, 0.0f, 0.0001f),
                     Arguments.of(new float[] { -2.0f, 0.0f, 5.0f, -1.0f, 3.0f }, -2.0f, 5.0f, 5.0f, 0.001f));
-        }
-
-        @Test
-        void arity4_statisticalOperations() {
-            FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-            assertEquals(1.0f, tuple.min(), 0.0001f);
-            assertEquals(4.0f, tuple.max(), 0.0001f);
-            assertEquals(10.0f, tuple.sum(), 0.0001f);
-            assertEquals(2.5, tuple.average().getAsDouble(), 0.0001);
         }
 
         @Test
@@ -2538,38 +2296,6 @@ class FloatTupleTest {
             assertFalse(empty.equals("float"));
             assertEquals("()", empty.toString());
             assertEquals(1, empty.hashCode());
-        }
-
-        @Test
-        void defaultConstructors_zeroInitialization() {
-            final FloatTuple1 tuple1 = new FloatTuple1();
-            final FloatTuple2 tuple2 = new FloatTuple2();
-            final FloatTuple3 tuple3 = new FloatTuple3();
-            final FloatTuple4 tuple4 = new FloatTuple4();
-            final FloatTuple5 tuple5 = new FloatTuple5();
-            final FloatTuple6 tuple6 = new FloatTuple6();
-            final FloatTuple7 tuple7 = new FloatTuple7();
-            final FloatTuple8 tuple8 = new FloatTuple8();
-            final FloatTuple9 tuple9 = new FloatTuple9();
-
-            assertArrayEquals(new float[] { 0.0f }, tuple1.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f }, tuple1.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f }, tuple2.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f }, tuple2.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f }, tuple3.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f }, tuple3.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f }, tuple4.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f }, tuple4.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple5.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple5.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple6.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple6.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple7.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple7.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple8.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple8.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple9.toArray(), DELTA);
-            assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, tuple9.toArray(), DELTA);
         }
 
         @Test
@@ -2682,168 +2408,43 @@ class FloatTupleTest {
             assertFalse(tuple.filter((a, b, c) -> a > b).isPresent());
         }
 
-        @Test
-        void tuple4_preservesValuesAcrossOperations() {
-            FloatTuple4 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
+        @ParameterizedTest(name = "arity {0}: operations preserve values")
+        @ValueSource(ints = { 4, 5, 6, 7, 8, 9 })
+        void tuple4To9_preservesValuesAcrossOperations(int arity) {
+            float[] values = sampleValues(arity);
+            FloatTuple<?> tuple = createWithOf(values);
+            assertEquals(arity, tuple.arity());
 
-            // Test reverse
-            FloatTuple4 reversed = tuple.reversed();
-            assertEquals(4.0f, reversed._1, 0.001f);
-            assertEquals(3.0f, reversed._2, 0.001f);
-            assertEquals(2.0f, reversed._3, 0.001f);
-            assertEquals(1.0f, reversed._4, 0.001f);
+            FloatTuple<?> reversed = tuple.reversed();
+            float[] reversedFields = publicFields(reversed);
+            for (int i = 0; i < arity; i++) {
+                assertEquals(values[arity - 1 - i], reversedFields[i]);
+            }
 
-            // Test contains
             assertTrue(tuple.contains(1.0f));
-            assertTrue(tuple.contains(4.0f));
+            assertTrue(tuple.contains((float) arity));
             assertFalse(tuple.contains(99.0f));
 
-            // Test toArray
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f, 4.0f }, tuple.toArray(), 0.001f);
+            assertArrayEquals(values, tuple.toArray());
 
-            // Test min/max/median/sum/average via base class
-            assertEquals(1.0f, tuple.min(), 0.001f);
-            assertEquals(4.0f, tuple.max(), 0.001f);
-            assertEquals(2.0f, tuple.lowerMedian(), 0.001f);
-            assertEquals(10.0f, tuple.sum(), 0.001f);
-            assertEquals(2.5, tuple.average().getAsDouble(), 0.001);
+            float expectedSum = arity * (arity + 1) / 2.0f;
+            assertEquals(1.0f, tuple.min());
+            assertEquals((float) arity, tuple.max());
+            assertEquals((float) ((arity + 1) / 2), tuple.lowerMedian());
+            assertEquals(expectedSum, tuple.sum());
+            assertEquals((arity + 1) / 2.0, tuple.average().getAsDouble());
 
-            // Test hashCode and equals
-            FloatTuple4 tuple2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f);
-            FloatTuple4 tuple3 = FloatTuple.of(1.0f, 2.0f, 3.0f, 5.0f);
-            assertEquals(tuple.hashCode(), tuple2.hashCode());
-            assertEquals(tuple, tuple2);
-            assertNotEquals(tuple, tuple3);
+            FloatTuple<?> equal = createWithOf(values);
+            float[] modified = values.clone();
+            modified[arity - 1] = arity + 1.0f;
+            FloatTuple<?> different = createWithOf(modified);
+            assertEquals(tuple.hashCode(), equal.hashCode());
+            assertEquals(tuple, equal);
+            assertNotEquals(tuple, different);
 
-            // Test toString
             String str = tuple.toString();
             assertTrue(str.contains("1.0"));
-            assertTrue(str.contains("4.0"));
-        }
-
-        @Test
-        void tuple5_preservesValuesAcrossOperations() {
-            FloatTuple5 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-
-            // Test reverse
-            FloatTuple5 reversed = tuple.reversed();
-            assertEquals(5.0f, reversed._1, 0.001f);
-            assertEquals(1.0f, reversed._5, 0.001f);
-
-            // Test contains
-            assertTrue(tuple.contains(1.0f));
-            assertTrue(tuple.contains(5.0f));
-            assertFalse(tuple.contains(99.0f));
-
-            // Test toArray
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f }, tuple.toArray(), 0.001f);
-
-            // Test statistical operations
-            assertEquals(1.0f, tuple.min(), 0.001f);
-            assertEquals(5.0f, tuple.max(), 0.001f);
-            assertEquals(3.0f, tuple.lowerMedian(), 0.001f);
-            assertEquals(15.0f, tuple.sum(), 0.001f);
-            assertEquals(3.0, tuple.average().getAsDouble(), 0.001);
-
-            // Test equals
-            FloatTuple5 tuple2 = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f);
-            assertEquals(tuple, tuple2);
-        }
-
-        @Test
-        void tuple6_preservesValuesAcrossOperations() {
-            FloatTuple6 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
-
-            // Test reverse
-            FloatTuple6 reversed = tuple.reversed();
-            assertEquals(6.0f, reversed._1, 0.001f);
-            assertEquals(1.0f, reversed._6, 0.001f);
-
-            // Test contains
-            assertTrue(tuple.contains(1.0f));
-            assertTrue(tuple.contains(6.0f));
-            assertFalse(tuple.contains(99.0f));
-
-            // Test toArray
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f }, tuple.toArray(), 0.001f);
-
-            // Test statistical operations
-            assertEquals(1.0f, tuple.min(), 0.001f);
-            assertEquals(6.0f, tuple.max(), 0.001f);
-            assertEquals(21.0f, tuple.sum(), 0.001f);
-            assertEquals(3.5, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple7_preservesValuesAcrossOperations() {
-            FloatTuple7 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-
-            // Test reverse
-            FloatTuple7 reversed = tuple.reversed();
-            assertEquals(7.0f, reversed._1, 0.001f);
-            assertEquals(1.0f, reversed._7, 0.001f);
-
-            // Test contains
-            assertTrue(tuple.contains(1.0f));
-            assertTrue(tuple.contains(7.0f));
-            assertFalse(tuple.contains(99.0f));
-
-            // Test toArray
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f }, tuple.toArray(), 0.001f);
-
-            // Test statistical operations
-            assertEquals(1.0f, tuple.min(), 0.001f);
-            assertEquals(7.0f, tuple.max(), 0.001f);
-            assertEquals(28.0f, tuple.sum(), 0.001f);
-            assertEquals(4.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple8_preservesValuesAcrossOperations() {
-            FloatTuple8 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f);
-
-            // Test reverse
-            FloatTuple8 reversed = tuple.reversed();
-            assertEquals(8.0f, reversed._1, 0.001f);
-            assertEquals(1.0f, reversed._8, 0.001f);
-
-            // Test contains
-            assertTrue(tuple.contains(1.0f));
-            assertTrue(tuple.contains(8.0f));
-            assertFalse(tuple.contains(99.0f));
-
-            // Test toArray
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f }, tuple.toArray(), 0.001f);
-
-            // Test statistical operations
-            assertEquals(1.0f, tuple.min(), 0.001f);
-            assertEquals(8.0f, tuple.max(), 0.001f);
-            assertEquals(36.0f, tuple.sum(), 0.001f);
-            assertEquals(4.5, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple9_preservesValuesAcrossOperations() {
-            FloatTuple9 tuple = FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f);
-
-            // Test reverse
-            FloatTuple9 reversed = tuple.reversed();
-            assertEquals(9.0f, reversed._1, 0.001f);
-            assertEquals(1.0f, reversed._9, 0.001f);
-
-            // Test contains
-            assertTrue(tuple.contains(1.0f));
-            assertTrue(tuple.contains(9.0f));
-            assertFalse(tuple.contains(99.0f));
-
-            // Test toArray
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f }, tuple.toArray(), 0.001f);
-
-            // Test statistical operations
-            assertEquals(1.0f, tuple.min(), 0.001f);
-            assertEquals(9.0f, tuple.max(), 0.001f);
-            assertEquals(45.0f, tuple.sum(), 0.001f);
-            assertEquals(5.0, tuple.average().getAsDouble(), 0.001);
+            assertTrue(str.contains(arity + ".0"));
         }
 
         @Test

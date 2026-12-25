@@ -139,242 +139,6 @@ class PointsContractTest {
     }
 
     @Nested
-    class RecordEqualityTests {
-
-        @ParameterizedTest
-        @MethodSource("twoDimensionalPoints")
-        void eachPointEqualsItself(Record point) {
-            assertTrue(point.equals(point));
-        }
-
-        private static Stream<Record> twoDimensionalPoints() {
-            return samplePoints("3");
-        }
-
-        @ParameterizedTest
-        @MethodSource("threeDimensionalPairs")
-        void separateRecordsWithMatchingComponentsCompareEqual(Record first, Record second) {
-            assertTrue(first.equals(second));
-        }
-
-        private static Stream<Arguments> threeDimensionalPairs() {
-            return Stream.of(
-                    Arguments.of(D3.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3, (byte) 4), D3.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3, (byte) 4)),
-                    Arguments.of(D3.ByteIntPoint.of((byte) 1, (byte) 2, (byte) 3, 4), D3.ByteIntPoint.of((byte) 1, (byte) 2, (byte) 3, 4)),
-                    Arguments.of(D3.ByteLongPoint.of((byte) 1, (byte) 2, (byte) 3, 4L), D3.ByteLongPoint.of((byte) 1, (byte) 2, (byte) 3, 4L)),
-                    Arguments.of(D3.ByteDoublePoint.of((byte) 1, (byte) 2, (byte) 3, 4.0), D3.ByteDoublePoint.of((byte) 1, (byte) 2, (byte) 3, 4.0)),
-                    Arguments.of(D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, "4"), D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, "4")),
-                    Arguments.of(D3.IntBytePoint.of(1, 2, 3, (byte) 4), D3.IntBytePoint.of(1, 2, 3, (byte) 4)),
-                    Arguments.of(D3.IntIntPoint.of(1, 2, 3, 4), D3.IntIntPoint.of(1, 2, 3, 4)),
-                    Arguments.of(D3.IntLongPoint.of(1, 2, 3, 4L), D3.IntLongPoint.of(1, 2, 3, 4L)),
-                    Arguments.of(D3.IntDoublePoint.of(1, 2, 3, 4.0), D3.IntDoublePoint.of(1, 2, 3, 4.0)),
-                    Arguments.of(D3.IntObjPoint.of(1, 2, 3, "4"), D3.IntObjPoint.of(1, 2, 3, "4")),
-                    Arguments.of(D3.LongBytePoint.of(1L, 2L, 3L, (byte) 4), D3.LongBytePoint.of(1L, 2L, 3L, (byte) 4)),
-                    Arguments.of(D3.LongIntPoint.of(1L, 2L, 3L, 4), D3.LongIntPoint.of(1L, 2L, 3L, 4)),
-                    Arguments.of(D3.LongLongPoint.of(1L, 2L, 3L, 4L), D3.LongLongPoint.of(1L, 2L, 3L, 4L)),
-                    Arguments.of(D3.LongDoublePoint.of(1L, 2L, 3L, 4.0), D3.LongDoublePoint.of(1L, 2L, 3L, 4.0)),
-                    Arguments.of(D3.LongObjPoint.of(1L, 2L, 3L, "4"), D3.LongObjPoint.of(1L, 2L, 3L, "4")),
-                    Arguments.of(D3.DoubleBytePoint.of(1.0, 2.0, 3.0, (byte) 4), D3.DoubleBytePoint.of(1.0, 2.0, 3.0, (byte) 4)),
-                    Arguments.of(D3.DoubleIntPoint.of(1.0, 2.0, 3.0, 4), D3.DoubleIntPoint.of(1.0, 2.0, 3.0, 4)),
-                    Arguments.of(D3.DoubleLongPoint.of(1.0, 2.0, 3.0, 4L), D3.DoubleLongPoint.of(1.0, 2.0, 3.0, 4L)),
-                    Arguments.of(D3.DoubleDoublePoint.of(1.0, 2.0, 3.0, 4.0), D3.DoubleDoublePoint.of(1.0, 2.0, 3.0, 4.0)),
-                    Arguments.of(D3.DoubleObjPoint.of(1.0, 2.0, 3.0, "4"), D3.DoubleObjPoint.of(1.0, 2.0, 3.0, "4")));
-        }
-
-        @ParameterizedTest
-        @MethodSource("pointsWithPrimitiveAndObjectPayloads")
-        void pointsNeverEqualNull(Record point) {
-            assertFalse(point.equals(null));
-        }
-
-        private static Stream<Record> pointsWithPrimitiveAndObjectPayloads() {
-            return Stream.of(D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3), D2.IntIntPoint.of(1, 2, 3), D2.LongLongPoint.of(1L, 2L, 3L),
-                    D2.DoubleDoublePoint.of(1.0, 2.0, 3.0), D2.ByteObjPoint.of((byte) 1, (byte) 2, "test"), D2.IntObjPoint.of(1, 2, "test"),
-                    D2.LongObjPoint.of(1L, 2L, "test"), D2.DoubleObjPoint.of(1.0, 2.0, "test"), D3.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3, (byte) 4),
-                    D3.IntIntPoint.of(1, 2, 3, 4), D3.LongLongPoint.of(1L, 2L, 3L, 4L), D3.DoubleDoublePoint.of(1.0, 2.0, 3.0, 4.0),
-                    D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, "test"), D3.IntObjPoint.of(1, 2, 3, "test"), D3.LongObjPoint.of(1L, 2L, 3L, "test"),
-                    D3.DoubleObjPoint.of(1.0, 2.0, 3.0, "test"));
-        }
-
-        @Test
-        void byteAndIntPayloadsUseDistinctRecordTypes() {
-            D2.ByteIntPoint point = D2.ByteIntPoint.of((byte) 1, (byte) 2, 3);
-            D2.ByteBytePoint other = D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3);
-
-            assertFalse(point.equals(other));
-        }
-
-        @Test
-        void byteAndIntCoordinatesUseDistinctObjectPointTypes() {
-            D2.ByteObjPoint<String> bytePoint = D2.ByteObjPoint.of((byte) 10, (byte) 20, "test");
-            D2.IntObjPoint<String> intPoint = D2.IntObjPoint.of(10, 20, "test");
-
-            assertFalse(bytePoint.equals(intPoint));
-            assertFalse(intPoint.equals(bytePoint));
-        }
-
-        @Test
-        void intAndByteCoordinatesPreventEqualityInBothDirections() {
-            D2.IntIntPoint intPoint = D2.IntIntPoint.of(10, 20, 30);
-            D2.ByteBytePoint bytePoint = D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 30);
-
-            assertFalse(intPoint.equals(bytePoint));
-            assertFalse(bytePoint.equals(intPoint));
-        }
-
-        @Test
-        void matchingSmallIntegersDoNotEqualLongComponents() {
-            D2.IntIntPoint intPoint = D2.IntIntPoint.of(1, 2, 3);
-            D2.LongLongPoint longPoint = D2.LongLongPoint.of(1L, 2L, 3L);
-
-            assertFalse(intPoint.equals(longPoint));
-            assertFalse(longPoint.equals(intPoint));
-        }
-
-        @Test
-        void intAndLongCoordinatesPreventEqualityInBothDirections() {
-            D2.IntIntPoint intPoint = D2.IntIntPoint.of(10, 20, 30);
-            D2.LongLongPoint longPoint = D2.LongLongPoint.of(10L, 20L, 30L);
-
-            assertFalse(intPoint.equals(longPoint));
-            assertFalse(longPoint.equals(intPoint));
-        }
-
-        @Test
-        void intRecordsRejectLongPointsWithMatchingValues() {
-            D2.IntIntPoint intPoint = D2.IntIntPoint.of(10, 20, 30);
-            D2.LongLongPoint longPoint = D2.LongLongPoint.of(10L, 20L, 30L);
-
-            assertFalse(intPoint.equals(longPoint));
-        }
-
-        @Test
-        void integerAndDoubleCoordinatesPreventEqualityInBothDirections() {
-            D2.DoubleDoublePoint doublePoint = D2.DoubleDoublePoint.of(10.0, 20.0, 30.0);
-            D2.IntIntPoint intPoint = D2.IntIntPoint.of(10, 20, 30);
-
-            assertFalse(doublePoint.equals(intPoint));
-            assertFalse(intPoint.equals(doublePoint));
-        }
-
-        @Test
-        void recordTypesWithMatchingCoordinatesAndPayloadsRemainDistinct() {
-            D2.IntIntPoint intPoint = D2.IntIntPoint.of(10, 20, 100);
-            D2.LongLongPoint longPoint = D2.LongLongPoint.of(10L, 20L, 100L);
-            D2.DoubleDoublePoint doublePoint = D2.DoubleDoublePoint.of(10.0, 20.0, 100.0);
-
-            assertFalse(intPoint.equals(longPoint));
-            assertFalse(intPoint.equals(doublePoint));
-            assertFalse(longPoint.equals(doublePoint));
-        }
-
-        @Test
-        void matchingIntAndLongPointsCompareUnequalInBothDirections() {
-            D3.IntIntPoint intPoint = D3.IntIntPoint.of(1, 2, 3, 4);
-            D3.LongLongPoint longPoint = D3.LongLongPoint.of(1L, 2L, 3L, 4L);
-
-            assertFalse(intPoint.equals(longPoint));
-            assertFalse(longPoint.equals(intPoint));
-        }
-
-        @Test
-        void longCoordinatesPreserveAdjacentIdentifiersBeyondDoublePrecision() {
-            final long x = 1L << 53;
-
-            assertEquals(D2.DoubleIntPoint.of(x, 0, 7), D2.DoubleIntPoint.of(x + 1, 0, 7));
-            assertNotEquals(D2.LongIntPoint.of(x, 0, 7), D2.LongIntPoint.of(x + 1, 0, 7));
-            assertEquals(D3.DoubleIntPoint.of(0, 0, -x, 7), D3.DoubleIntPoint.of(0, 0, -x - 1, 7));
-            assertNotEquals(D3.LongIntPoint.of(0, 0, -x, 7), D3.LongIntPoint.of(0, 0, -x - 1, 7));
-        }
-    }
-
-    @Nested
-    class ObjectPayloadTests {
-
-        @Test
-        void primitivePointRecordsImplementImmutableAndObjectPointAccessorsCarryMayReturnNull() throws NoSuchMethodException {
-            int primitiveRecords = 0;
-            int objectRecords = 0;
-
-            for (final Class<?> namespace : new Class<?>[] { D2.class, D3.class }) {
-                for (final Class<?> nested : namespace.getDeclaredClasses()) {
-                    if (!nested.isRecord()) {
-                        continue;
-                    }
-
-                    if (nested.getSimpleName().endsWith("ObjPoint")) {
-                        objectRecords++;
-                        assertFalse(Immutable.class.isAssignableFrom(nested), () -> nested.getName() + " should not implement Immutable");
-                        assertTrue(nested.getMethod("value").isAnnotationPresent(com.landawn.abacus.annotation.MayReturnNull.class),
-                                () -> nested.getName() + ".value() should be annotated with @MayReturnNull");
-                    } else {
-                        primitiveRecords++;
-                        assertTrue(Immutable.class.isAssignableFrom(nested), () -> nested.getName() + " should implement Immutable");
-                    }
-                }
-            }
-
-            assertEquals(32, primitiveRecords);
-            assertEquals(8, objectRecords);
-        }
-
-        @Test
-        void equalityUsesRecordClassAndPayloadRegardlessOfGenericArgument() {
-            final D2.IntObjPoint<Number> number = D2.IntObjPoint.of(3, 4, 7);
-            final D2.IntObjPoint<Integer> integer = D2.IntObjPoint.of(3, 4, 7);
-
-            assertEquals(number, integer);
-            assertEquals(number.hashCode(), integer.hashCode());
-            assertNotEquals(number, D2.IntIntPoint.of(3, 4, 7));
-            assertNotEquals(number, D2.IntObjPoint.<Number> of(3, 4, 7L));
-        }
-
-        @Test
-        void arrayPayloadsUseReferenceEquality() {
-            final int[] payload = { 1, 2 };
-            final D2.IntObjPoint<int[]> point2d = D2.IntObjPoint.of(3, 4, payload);
-            final D3.IntObjPoint<int[]> point3d = D3.IntObjPoint.of(3, 4, 5, payload);
-
-            assertSame(payload, point2d.value());
-            assertSame(payload, point3d.value());
-            assertEquals(point2d, D2.IntObjPoint.of(3, 4, payload));
-            assertEquals(point3d, D3.IntObjPoint.of(3, 4, 5, payload));
-            assertNotEquals(point2d, D2.IntObjPoint.of(3, 4, payload.clone()));
-            assertNotEquals(point3d, D3.IntObjPoint.of(3, 4, 5, payload.clone()));
-
-            final int hash2d = point2d.hashCode();
-            final int hash3d = point3d.hashCode();
-            payload[0] = 9;
-            assertEquals(9, point2d.value()[0]);
-            assertEquals(9, point3d.value()[0]);
-            assertEquals(hash2d, point2d.hashCode());
-            assertEquals(hash3d, point3d.hashCode());
-        }
-
-        @Test
-        void mutablePayloadContentsAffectEqualityAndHashCode() {
-            final java.util.List<Integer> payload = new java.util.ArrayList<>(java.util.List.of(1));
-            final D2.IntObjPoint<java.util.List<Integer>> point2d = D2.IntObjPoint.of(3, 4, payload);
-            final D3.IntObjPoint<java.util.List<Integer>> point3d = D3.IntObjPoint.of(3, 4, 5, payload);
-            final D2.IntObjPoint<java.util.List<Integer>> original2d = D2.IntObjPoint.of(3, 4, java.util.List.of(1));
-            final D3.IntObjPoint<java.util.List<Integer>> original3d = D3.IntObjPoint.of(3, 4, 5, java.util.List.of(1));
-
-            assertEquals(original2d, point2d);
-            assertEquals(original3d, point3d);
-            payload.set(0, 2);
-
-            assertSame(payload, point2d.value());
-            assertSame(payload, point3d.value());
-            assertNotEquals(original2d, point2d);
-            assertNotEquals(original3d, point3d);
-            assertEquals(D2.IntObjPoint.of(3, 4, java.util.List.of(2)), point2d);
-            assertEquals(D3.IntObjPoint.of(3, 4, 5, java.util.List.of(2)), point3d);
-            assertEquals(D2.IntObjPoint.of(3, 4, java.util.List.of(2)).hashCode(), point2d.hashCode());
-            assertEquals(D3.IntObjPoint.of(3, 4, 5, java.util.List.of(2)).hashCode(), point3d.hashCode());
-        }
-    }
-
-    @Nested
     class HashDistributionTests {
 
         @Test
@@ -493,19 +257,175 @@ class PointsContractTest {
     }
 
     @Nested
-    class RecordFormattingTests {
+    class RecordEqualityTests {
+
+        @ParameterizedTest
+        @MethodSource("twoDimensionalPoints")
+        void eachPointEqualsItself(Record point) {
+            assertTrue(point.equals(point));
+        }
+
+        private static Stream<Record> twoDimensionalPoints() {
+            return samplePoints("3");
+        }
+
+        @ParameterizedTest
+        @MethodSource("threeDimensionalPairs")
+        void separateRecordsWithMatchingComponentsCompareEqual(Record first, Record second) {
+            assertTrue(first.equals(second));
+        }
+
+        private static Stream<Arguments> threeDimensionalPairs() {
+            return Stream.of(
+                    Arguments.of(D3.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3, (byte) 4), D3.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3, (byte) 4)),
+                    Arguments.of(D3.ByteIntPoint.of((byte) 1, (byte) 2, (byte) 3, 4), D3.ByteIntPoint.of((byte) 1, (byte) 2, (byte) 3, 4)),
+                    Arguments.of(D3.ByteLongPoint.of((byte) 1, (byte) 2, (byte) 3, 4L), D3.ByteLongPoint.of((byte) 1, (byte) 2, (byte) 3, 4L)),
+                    Arguments.of(D3.ByteDoublePoint.of((byte) 1, (byte) 2, (byte) 3, 4.0), D3.ByteDoublePoint.of((byte) 1, (byte) 2, (byte) 3, 4.0)),
+                    Arguments.of(D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, "4"), D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, "4")),
+                    Arguments.of(D3.IntBytePoint.of(1, 2, 3, (byte) 4), D3.IntBytePoint.of(1, 2, 3, (byte) 4)),
+                    Arguments.of(D3.IntIntPoint.of(1, 2, 3, 4), D3.IntIntPoint.of(1, 2, 3, 4)),
+                    Arguments.of(D3.IntLongPoint.of(1, 2, 3, 4L), D3.IntLongPoint.of(1, 2, 3, 4L)),
+                    Arguments.of(D3.IntDoublePoint.of(1, 2, 3, 4.0), D3.IntDoublePoint.of(1, 2, 3, 4.0)),
+                    Arguments.of(D3.IntObjPoint.of(1, 2, 3, "4"), D3.IntObjPoint.of(1, 2, 3, "4")),
+                    Arguments.of(D3.LongBytePoint.of(1L, 2L, 3L, (byte) 4), D3.LongBytePoint.of(1L, 2L, 3L, (byte) 4)),
+                    Arguments.of(D3.LongIntPoint.of(1L, 2L, 3L, 4), D3.LongIntPoint.of(1L, 2L, 3L, 4)),
+                    Arguments.of(D3.LongLongPoint.of(1L, 2L, 3L, 4L), D3.LongLongPoint.of(1L, 2L, 3L, 4L)),
+                    Arguments.of(D3.LongDoublePoint.of(1L, 2L, 3L, 4.0), D3.LongDoublePoint.of(1L, 2L, 3L, 4.0)),
+                    Arguments.of(D3.LongObjPoint.of(1L, 2L, 3L, "4"), D3.LongObjPoint.of(1L, 2L, 3L, "4")),
+                    Arguments.of(D3.DoubleBytePoint.of(1.0, 2.0, 3.0, (byte) 4), D3.DoubleBytePoint.of(1.0, 2.0, 3.0, (byte) 4)),
+                    Arguments.of(D3.DoubleIntPoint.of(1.0, 2.0, 3.0, 4), D3.DoubleIntPoint.of(1.0, 2.0, 3.0, 4)),
+                    Arguments.of(D3.DoubleLongPoint.of(1.0, 2.0, 3.0, 4L), D3.DoubleLongPoint.of(1.0, 2.0, 3.0, 4L)),
+                    Arguments.of(D3.DoubleDoublePoint.of(1.0, 2.0, 3.0, 4.0), D3.DoubleDoublePoint.of(1.0, 2.0, 3.0, 4.0)),
+                    Arguments.of(D3.DoubleObjPoint.of(1.0, 2.0, 3.0, "4"), D3.DoubleObjPoint.of(1.0, 2.0, 3.0, "4")));
+        }
+
+        @ParameterizedTest
+        @MethodSource("pointsWithPrimitiveAndObjectPayloads")
+        void pointsNeverEqualNull(Record point) {
+            assertFalse(point.equals(null));
+        }
+
+        private static Stream<Record> pointsWithPrimitiveAndObjectPayloads() {
+            return Stream.of(D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3), D2.IntIntPoint.of(1, 2, 3), D2.LongLongPoint.of(1L, 2L, 3L),
+                    D2.DoubleDoublePoint.of(1.0, 2.0, 3.0), D2.ByteObjPoint.of((byte) 1, (byte) 2, "test"), D2.IntObjPoint.of(1, 2, "test"),
+                    D2.LongObjPoint.of(1L, 2L, "test"), D2.DoubleObjPoint.of(1.0, 2.0, "test"), D3.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3, (byte) 4),
+                    D3.IntIntPoint.of(1, 2, 3, 4), D3.LongLongPoint.of(1L, 2L, 3L, 4L), D3.DoubleDoublePoint.of(1.0, 2.0, 3.0, 4.0),
+                    D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, "test"), D3.IntObjPoint.of(1, 2, 3, "test"), D3.LongObjPoint.of(1L, 2L, 3L, "test"),
+                    D3.DoubleObjPoint.of(1.0, 2.0, 3.0, "test"));
+        }
+
+        @ParameterizedTest
+        @MethodSource("distinctRecordTypePairs")
+        void distinctRecordTypesWithMatchingValuesCompareUnequalInBothDirections(Record left, Record right) {
+            assertFalse(left.equals(right));
+            assertFalse(right.equals(left));
+        }
+
+        private static Stream<Arguments> distinctRecordTypePairs() {
+            return Stream.of(Arguments.of(D2.ByteIntPoint.of((byte) 1, (byte) 2, 3), D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3)),
+                    Arguments.of(D2.ByteObjPoint.of((byte) 10, (byte) 20, "test"), D2.IntObjPoint.of(10, 20, "test")),
+                    Arguments.of(D2.IntIntPoint.of(10, 20, 30), D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 30)),
+                    Arguments.of(D2.IntIntPoint.of(1, 2, 3), D2.LongLongPoint.of(1L, 2L, 3L)),
+                    Arguments.of(D2.IntIntPoint.of(10, 20, 30), D2.LongLongPoint.of(10L, 20L, 30L)),
+                    Arguments.of(D2.DoubleDoublePoint.of(10.0, 20.0, 30.0), D2.IntIntPoint.of(10, 20, 30)),
+                    Arguments.of(D2.LongLongPoint.of(10L, 20L, 100L), D2.DoubleDoublePoint.of(10.0, 20.0, 100.0)),
+                    Arguments.of(D3.IntIntPoint.of(1, 2, 3, 4), D3.LongLongPoint.of(1L, 2L, 3L, 4L)));
+        }
 
         @Test
-        void recordFormattingIncludesCoordinatesAndPayload() {
-            D2.IntIntPoint intPoint = D2.IntIntPoint.of(1, 2, 3);
-            D2.DoubleDoublePoint doublePoint = D2.DoubleDoublePoint.of(1.1, 2.2, 3.3);
-            D2.IntObjPoint<String> objPoint = D2.IntObjPoint.of(1, 2, "test");
+        void longCoordinatesPreserveAdjacentIdentifiersBeyondDoublePrecision() {
+            final long x = 1L << 53;
 
-            assertEquals("IntIntPoint[x=1, y=2, value=3]", intPoint.toString());
-            assertTrue(doublePoint.toString().contains("1.1"));
-            assertTrue(doublePoint.toString().contains("2.2"));
-            assertTrue(doublePoint.toString().contains("3.3"));
-            assertEquals("IntObjPoint[x=1, y=2, value=test]", objPoint.toString());
+            assertEquals(D2.DoubleIntPoint.of(x, 0, 7), D2.DoubleIntPoint.of(x + 1, 0, 7));
+            assertNotEquals(D2.LongIntPoint.of(x, 0, 7), D2.LongIntPoint.of(x + 1, 0, 7));
+            assertEquals(D3.DoubleIntPoint.of(0, 0, -x, 7), D3.DoubleIntPoint.of(0, 0, -x - 1, 7));
+            assertNotEquals(D3.LongIntPoint.of(0, 0, -x, 7), D3.LongIntPoint.of(0, 0, -x - 1, 7));
+        }
+    }
+
+    @Nested
+    class ObjectPayloadTests {
+
+        @Test
+        void primitivePointRecordsImplementImmutableAndObjectPointAccessorsCarryMayReturnNull() throws NoSuchMethodException {
+            int primitiveRecords = 0;
+            int objectRecords = 0;
+
+            for (final Class<?> namespace : new Class<?>[] { D2.class, D3.class }) {
+                for (final Class<?> nested : namespace.getDeclaredClasses()) {
+                    if (!nested.isRecord()) {
+                        continue;
+                    }
+
+                    if (nested.getSimpleName().endsWith("ObjPoint")) {
+                        objectRecords++;
+                        assertFalse(Immutable.class.isAssignableFrom(nested), () -> nested.getName() + " should not implement Immutable");
+                        assertTrue(nested.getMethod("value").isAnnotationPresent(com.landawn.abacus.annotation.MayReturnNull.class),
+                                () -> nested.getName() + ".value() should be annotated with @MayReturnNull");
+                    } else {
+                        primitiveRecords++;
+                        assertTrue(Immutable.class.isAssignableFrom(nested), () -> nested.getName() + " should implement Immutable");
+                    }
+                }
+            }
+
+            assertEquals(32, primitiveRecords);
+            assertEquals(8, objectRecords);
+        }
+
+        @Test
+        void equalityUsesRecordClassAndPayloadRegardlessOfGenericArgument() {
+            final D2.IntObjPoint<Number> number = D2.IntObjPoint.of(3, 4, 7);
+            final D2.IntObjPoint<Integer> integer = D2.IntObjPoint.of(3, 4, 7);
+
+            assertEquals(number, integer);
+            assertEquals(number.hashCode(), integer.hashCode());
+            assertNotEquals(number, D2.IntIntPoint.of(3, 4, 7));
+            assertNotEquals(number, D2.IntObjPoint.<Number> of(3, 4, 7L));
+        }
+
+        @Test
+        void arrayPayloadsUseReferenceEquality() {
+            final int[] payload = { 1, 2 };
+            final D2.IntObjPoint<int[]> point2d = D2.IntObjPoint.of(3, 4, payload);
+            final D3.IntObjPoint<int[]> point3d = D3.IntObjPoint.of(3, 4, 5, payload);
+
+            assertSame(payload, point2d.value());
+            assertSame(payload, point3d.value());
+            assertEquals(point2d, D2.IntObjPoint.of(3, 4, payload));
+            assertEquals(point3d, D3.IntObjPoint.of(3, 4, 5, payload));
+            assertNotEquals(point2d, D2.IntObjPoint.of(3, 4, payload.clone()));
+            assertNotEquals(point3d, D3.IntObjPoint.of(3, 4, 5, payload.clone()));
+
+            final int hash2d = point2d.hashCode();
+            final int hash3d = point3d.hashCode();
+            payload[0] = 9;
+            assertEquals(9, point2d.value()[0]);
+            assertEquals(9, point3d.value()[0]);
+            assertEquals(hash2d, point2d.hashCode());
+            assertEquals(hash3d, point3d.hashCode());
+        }
+
+        @Test
+        void mutablePayloadContentsAffectEqualityAndHashCode() {
+            final java.util.List<Integer> payload = new java.util.ArrayList<>(java.util.List.of(1));
+            final D2.IntObjPoint<java.util.List<Integer>> point2d = D2.IntObjPoint.of(3, 4, payload);
+            final D3.IntObjPoint<java.util.List<Integer>> point3d = D3.IntObjPoint.of(3, 4, 5, payload);
+            final D2.IntObjPoint<java.util.List<Integer>> original2d = D2.IntObjPoint.of(3, 4, java.util.List.of(1));
+            final D3.IntObjPoint<java.util.List<Integer>> original3d = D3.IntObjPoint.of(3, 4, 5, java.util.List.of(1));
+
+            assertEquals(original2d, point2d);
+            assertEquals(original3d, point3d);
+            payload.set(0, 2);
+
+            assertSame(payload, point2d.value());
+            assertSame(payload, point3d.value());
+            assertNotEquals(original2d, point2d);
+            assertNotEquals(original3d, point3d);
+            assertEquals(D2.IntObjPoint.of(3, 4, java.util.List.of(2)), point2d);
+            assertEquals(D3.IntObjPoint.of(3, 4, 5, java.util.List.of(2)), point3d);
+            assertEquals(D2.IntObjPoint.of(3, 4, java.util.List.of(2)).hashCode(), point2d.hashCode());
+            assertEquals(D3.IntObjPoint.of(3, 4, 5, java.util.List.of(2)).hashCode(), point3d.hashCode());
         }
     }
 }

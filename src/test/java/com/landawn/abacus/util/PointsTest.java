@@ -3,8 +3,8 @@ package com.landawn.abacus.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
@@ -103,44 +103,22 @@ class PointsTest {
                     Arguments.of(D2.ByteBytePoint.of((byte) -128, (byte) 127, (byte) 0), "ByteBytePoint[x=-128, y=127, value=0]"));
         }
 
-        @Test
-        void equalityIsReflexiveAndIncludesThePayload() {
-            D2.ByteBytePoint point1 = D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3);
-            D2.ByteBytePoint point2 = D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3);
-            D2.ByteBytePoint point3 = D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 4);
-
-            assertTrue(point1.equals(point2));
-            assertFalse(point1.equals(point3));
-            assertTrue(point1.equals(point1));
+        @ParameterizedTest
+        @MethodSource("singleComponentChanges")
+        void changingAnySingleComponentBreaksEquality(D2.ByteBytePoint base, D2.ByteBytePoint mutated) {
+            assertFalse(base.equals(mutated));
         }
 
-        @Test
-        void differentPayloadsCompareUnequal() {
-            D2.ByteBytePoint p1 = D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 30);
-            D2.ByteBytePoint p2 = D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 31);
-            assertFalse(p1.equals(p2));
+        private static Stream<Arguments> singleComponentChanges() {
+            return Stream.of(Arguments.of(D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3), D2.ByteBytePoint.of((byte) 10, (byte) 2, (byte) 3)),
+                    Arguments.of(D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3), D2.ByteBytePoint.of((byte) 1, (byte) 20, (byte) 3)),
+                    Arguments.of(D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 30), D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 31)));
         }
 
         @Test
         void rejectsNonPointObjects() {
             D2.ByteBytePoint p = D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 30);
             assertFalse(p.equals("not a point"));
-        }
-
-        @Test
-        void differentXCoordinatesCompareUnequal() {
-            D2.ByteBytePoint point1 = D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3);
-            D2.ByteBytePoint point2 = D2.ByteBytePoint.of((byte) 10, (byte) 2, (byte) 3);
-
-            assertFalse(point1.equals(point2));
-        }
-
-        @Test
-        void differentYCoordinatesCompareUnequal() {
-            D2.ByteBytePoint point1 = D2.ByteBytePoint.of((byte) 1, (byte) 2, (byte) 3);
-            D2.ByteBytePoint point2 = D2.ByteBytePoint.of((byte) 1, (byte) 20, (byte) 3);
-
-            assertFalse(point1.equals(point2));
         }
 
         @Test
@@ -343,13 +321,6 @@ class PointsTest {
         }
 
         @Test
-        void matchingComponentsCompareEqual() {
-            D2.ByteLongPoint p1 = D2.ByteLongPoint.of((byte) 10, (byte) 20, 1000L);
-            D2.ByteLongPoint p2 = D2.ByteLongPoint.of((byte) 10, (byte) 20, 1000L);
-            assertEquals(p1, p2);
-        }
-
-        @Test
         void componentsDetermineEqualityHashAndText() {
             D2.ByteLongPoint point = D2.ByteLongPoint.of((byte) 10, (byte) 20, 1000L);
 
@@ -501,14 +472,6 @@ class PointsTest {
             assertEquals(first.hashCode(), second.hashCode());
         }
 
-        @Test
-        void nullPayloadsHaveMatchingHashes() {
-            D2.ByteObjPoint<String> point1 = D2.ByteObjPoint.of((byte) 1, (byte) 2, null);
-            D2.ByteObjPoint<String> point2 = D2.ByteObjPoint.of((byte) 1, (byte) 2, null);
-
-            assertEquals(point1.hashCode(), point2.hashCode());
-        }
-
         @ParameterizedTest
         @MethodSource("formattedPoints")
         void toStringShowsEveryComponentInOrder(D2.ByteObjPoint<?> point, String expected) {
@@ -551,14 +514,6 @@ class PointsTest {
             D2.ByteObjPoint<String> p1 = D2.ByteObjPoint.of((byte) 5, (byte) 10, "test");
             D2.ByteObjPoint<String> p2 = D2.ByteObjPoint.of((byte) 5, (byte) 10, "test");
             assertEquals(p1, p2);
-        }
-
-        @Test
-        void nullPayloadsCompareEqual() {
-            D2.ByteObjPoint<String> point1 = D2.ByteObjPoint.of((byte) 1, (byte) 2, null);
-            D2.ByteObjPoint<String> point2 = D2.ByteObjPoint.of((byte) 1, (byte) 2, null);
-
-            assertTrue(point1.equals(point2));
         }
 
         @Test
@@ -646,13 +601,6 @@ class PointsTest {
         }
 
         @Test
-        void matchingComponentsCompareEqual() {
-            D2.IntBytePoint p1 = D2.IntBytePoint.of(100, 200, (byte) 50);
-            D2.IntBytePoint p2 = D2.IntBytePoint.of(100, 200, (byte) 50);
-            assertEquals(p1, p2);
-        }
-
-        @Test
         void componentsDetermineEqualityHashAndText() {
             D2.IntBytePoint point = D2.IntBytePoint.of(100, 200, (byte) 50);
 
@@ -719,8 +667,6 @@ class PointsTest {
 
         @Test
         void d2ExposesTheFactoryAndCoordinateAccessor() {
-            assertNotNull(D2.class);
-
             D2.IntIntPoint point = D2.IntIntPoint.of(1, 2, 3);
             assertEquals(1, point.x());
         }
@@ -816,13 +762,6 @@ class PointsTest {
         }
 
         @Test
-        void equalsItself() {
-            D2.IntIntPoint point = D2.IntIntPoint.of(10, 20, 30);
-
-            assertTrue(point.equals(point));
-        }
-
-        @Test
         void rejectsNonPointObjects() {
             D2.IntIntPoint point = D2.IntIntPoint.of(1, 2, 3);
 
@@ -857,15 +796,6 @@ class PointsTest {
 
             assertEquals(point1.hashCode(), point2.hashCode());
             assertDistinctKeys(point1, point3, point4);
-        }
-
-        @Test
-        void matchingComponentsProduceEqualPointsAndHashes() {
-            D2.IntIntPoint point1 = D2.IntIntPoint.of(10, 20, 30);
-            D2.IntIntPoint point2 = D2.IntIntPoint.of(10, 20, 30);
-
-            assertTrue(point1.equals(point2));
-            assertEquals(point1.hashCode(), point2.hashCode());
         }
 
         @Test
@@ -1059,7 +989,7 @@ class PointsTest {
 
             assertEquals(5, point.x());
             assertEquals(10, point.y());
-            assertEquals(array, point.value());
+            assertSame(array, point.value());
         }
 
         @Test
@@ -1135,13 +1065,6 @@ class PointsTest {
             assertEquals(2, map.size());
             assertEquals(10, map.get(D2.IntObjPoint.of(1, 2, "Aa")));
             assertEquals(20, map.get(D2.IntObjPoint.of(1, 2, "BB")));
-        }
-
-        @Test
-        void matchingComponentsCompareEqual() {
-            D2.IntObjPoint<String> p1 = D2.IntObjPoint.of(10, 20, "test");
-            D2.IntObjPoint<String> p2 = D2.IntObjPoint.of(10, 20, "test");
-            assertEquals(p1, p2);
         }
 
         @Test
@@ -1421,28 +1344,16 @@ class PointsTest {
             assertFalse(point.equals(D2.LongLongPoint.of(x, y, otherValue)));
         }
 
-        @Test
-        void changingThePayloadAloneBreaksEquality() {
-            D2.LongLongPoint point1 = D2.LongLongPoint.of(100L, 200L, 300L);
-            D2.LongLongPoint point2 = D2.LongLongPoint.of(100L, 200L, 999L);
+        @ParameterizedTest
+        @MethodSource("singleComponentChanges")
+        void changingAnySingleComponentBreaksEquality(D2.LongLongPoint mutated) {
+            D2.LongLongPoint base = D2.LongLongPoint.of(100L, 200L, 300L);
 
-            assertFalse(point1.equals(point2));
+            assertFalse(base.equals(mutated));
         }
 
-        @Test
-        void changingXAloneBreaksEquality() {
-            D2.LongLongPoint point1 = D2.LongLongPoint.of(100L, 200L, 300L);
-            D2.LongLongPoint point2 = D2.LongLongPoint.of(999L, 200L, 300L);
-
-            assertFalse(point1.equals(point2));
-        }
-
-        @Test
-        void changingYAloneBreaksEquality() {
-            D2.LongLongPoint point1 = D2.LongLongPoint.of(100L, 200L, 300L);
-            D2.LongLongPoint point2 = D2.LongLongPoint.of(100L, 999L, 300L);
-
-            assertFalse(point1.equals(point2));
+        private static Stream<D2.LongLongPoint> singleComponentChanges() {
+            return Stream.of(D2.LongLongPoint.of(999L, 200L, 300L), D2.LongLongPoint.of(100L, 999L, 300L), D2.LongLongPoint.of(100L, 200L, 999L));
         }
 
         @Test
@@ -1614,14 +1525,6 @@ class PointsTest {
         }
 
         @Test
-        void nullPayloadsCompareEqual() {
-            D2.LongObjPoint<String> point1 = D2.LongObjPoint.of(1L, 2L, null);
-            D2.LongObjPoint<String> point2 = D2.LongObjPoint.of(1L, 2L, null);
-
-            assertTrue(point1.equals(point2));
-        }
-
-        @Test
         void matchingComponentsCompareEqual() {
             D2.LongObjPoint<String> p1 = D2.LongObjPoint.of(1000L, 2000L, "test");
             D2.LongObjPoint<String> p2 = D2.LongObjPoint.of(1000L, 2000L, "test");
@@ -1736,9 +1639,7 @@ class PointsTest {
             assertFalse(point.equals(point3));
             assertEquals(point.hashCode(), point2.hashCode());
 
-            assertTrue(point.toString().contains("10.5"));
-            assertTrue(point.toString().contains("20.7"));
-            assertTrue(point.toString().contains("30"));
+            assertEquals("DoubleBytePoint[x=10.5, y=20.7, value=30]", point.toString());
         }
     }
 
@@ -1821,9 +1722,7 @@ class PointsTest {
             assertFalse(point.equals(point3));
             assertEquals(point.hashCode(), point2.hashCode());
 
-            assertTrue(point.toString().contains("1.1"));
-            assertTrue(point.toString().contains("2.2"));
-            assertTrue(point.toString().contains("300"));
+            assertEquals("DoubleIntPoint[x=1.1, y=2.2, value=300]", point.toString());
         }
     }
 
@@ -1900,9 +1799,7 @@ class PointsTest {
             assertFalse(point.equals(point3));
             assertEquals(point.hashCode(), point2.hashCode());
 
-            assertTrue(point.toString().contains("5.5"));
-            assertTrue(point.toString().contains("10.75"));
-            assertTrue(point.toString().contains("1000000"));
+            assertEquals("DoubleLongPoint[x=5.5, y=10.75, value=1000000]", point.toString());
         }
     }
 
@@ -1950,15 +1847,6 @@ class PointsTest {
             assertEquals(Double.POSITIVE_INFINITY, infPoint.value(), 0.0);
 
             assertFalse(nanPoint.equals(infPoint));
-        }
-
-        @Test
-        void ofAcceptsFiniteLimitsAndNonFiniteComponents() {
-            D2.DoubleDoublePoint point1 = D2.DoubleDoublePoint.of(Double.MAX_VALUE, Double.MIN_VALUE, 0.0);
-            D2.DoubleDoublePoint point2 = D2.DoubleDoublePoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN);
-
-            assertNotNull(point1);
-            assertNotNull(point2);
         }
 
         @ParameterizedTest
@@ -2073,28 +1961,16 @@ class PointsTest {
             assertDistinctKeys(point1, point3);
         }
 
-        @Test
-        void changingThePayloadAloneBreaksEquality() {
-            D2.DoubleDoublePoint point1 = D2.DoubleDoublePoint.of(1.5, 2.5, 3.5);
-            D2.DoubleDoublePoint point2 = D2.DoubleDoublePoint.of(1.5, 2.5, 9.9);
+        @ParameterizedTest
+        @MethodSource("singleComponentChanges")
+        void changingAnySingleComponentBreaksEquality(D2.DoubleDoublePoint mutated) {
+            D2.DoubleDoublePoint base = D2.DoubleDoublePoint.of(1.5, 2.5, 3.5);
 
-            assertFalse(point1.equals(point2));
+            assertFalse(base.equals(mutated));
         }
 
-        @Test
-        void changingXAloneBreaksEquality() {
-            D2.DoubleDoublePoint point1 = D2.DoubleDoublePoint.of(1.5, 2.5, 3.5);
-            D2.DoubleDoublePoint point2 = D2.DoubleDoublePoint.of(9.9, 2.5, 3.5);
-
-            assertFalse(point1.equals(point2));
-        }
-
-        @Test
-        void changingYAloneBreaksEquality() {
-            D2.DoubleDoublePoint point1 = D2.DoubleDoublePoint.of(1.5, 2.5, 3.5);
-            D2.DoubleDoublePoint point2 = D2.DoubleDoublePoint.of(1.5, 9.9, 3.5);
-
-            assertFalse(point1.equals(point2));
+        private static Stream<D2.DoubleDoublePoint> singleComponentChanges() {
+            return Stream.of(D2.DoubleDoublePoint.of(9.9, 2.5, 3.5), D2.DoubleDoublePoint.of(1.5, 9.9, 3.5), D2.DoubleDoublePoint.of(1.5, 2.5, 9.9));
         }
 
         @Test
@@ -2533,8 +2409,6 @@ class PointsTest {
 
         @Test
         void d3ExposesTheFactoryAndComponentAccessors() {
-            assertNotNull(D3.class);
-
             D3.IntIntPoint point = D3.IntIntPoint.of(1, 2, 3, 4);
             assertEquals(1, point.x());
             assertEquals(2, point.y());

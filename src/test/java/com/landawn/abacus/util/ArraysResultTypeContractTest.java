@@ -27,9 +27,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-import com.landawn.abacus.util.Arrays.ff;
-import com.landawn.abacus.util.Arrays.fff;
-
 /** Runtime component types and array stores for explicit and inferred mapping and zip results. */
 class ArraysResultTypeContractTest {
 

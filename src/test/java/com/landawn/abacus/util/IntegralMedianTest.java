@@ -2,11 +2,18 @@ package com.landawn.abacus.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
+import java.util.Random;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class IntegralMedianTest {
 
     private static final int[] INT_POOL = { Integer.MIN_VALUE, -100, -1, 0, 1, 100, Integer.MAX_VALUE };
+
+    private static final long[] LONG_POOL = { Long.MIN_VALUE, Integer.MIN_VALUE - 1L, -10L, -1L, 0L, 1L, 10L, Integer.MAX_VALUE + 1L, Long.MAX_VALUE };
 
     @Test
     void intAndLongTriplesSelectTheMiddleValueIncludingTies() {
@@ -14,7 +21,7 @@ class IntegralMedianTest {
             for (final int b : INT_POOL) {
                 for (final int c : INT_POOL) {
                     final int[] sorted = { a, b, c };
-                    java.util.Arrays.sort(sorted);
+                    Arrays.sort(sorted);
                     assertEquals(sorted[1], IntegralMedian.of(a, b, c));
                     assertEquals(sorted[1], IntegralMedian.of((long) a, b, c));
                 }
@@ -23,22 +30,87 @@ class IntegralMedianTest {
     }
 
     @Test
+    void longTriplesSelectTheMiddleValueAcrossSignedLongLimits() {
+        for (final long a : LONG_POOL) {
+            for (final long b : LONG_POOL) {
+                for (final long c : LONG_POOL) {
+                    final long[] sorted = { a, b, c };
+                    Arrays.sort(sorted);
+                    assertEquals(sorted[1], IntegralMedian.of(a, b, c));
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "arity {0}")
+    @ValueSource(ints = { 4, 6, 8 })
+    void middlePassesTheUnorderedMiddlePairForEvenArities(int size) {
+        final Random random = new Random(20261213L + size);
+        final long[] values = new long[size];
+        for (int trial = 0; trial < 256; trial++) {
+            for (int i = 0; i < size; i++) {
+                values[i] = LONG_POOL[random.nextInt(LONG_POOL.length)];
+            }
+
+            final long[] sorted = values.clone();
+            Arrays.sort(sorted);
+            final long expectedLower = sorted[size / 2 - 1];
+            final long expectedUpper = sorted[size / 2];
+            final double sentinel = trial + 0.25d;
+            final long[] captured = new long[2];
+            final IntegralMedian.Midpoint recorder = (first, second) -> {
+                captured[0] = first;
+                captured[1] = second;
+                return sentinel;
+            };
+
+            final double result = switch (size) {
+                case 4 -> IntegralMedian.middle(values[0], values[1], values[2], values[3], recorder);
+                case 6 -> IntegralMedian.middle(values[0], values[1], values[2], values[3], values[4], values[5], recorder);
+                case 8 -> IntegralMedian.middle(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], recorder);
+                default -> throw new AssertionError("Unexpected arity: " + size);
+            };
+
+            assertEquals(sentinel, result);
+            assertEquals(expectedLower, Math.min(captured[0], captured[1]));
+            assertEquals(expectedUpper, Math.max(captured[0], captured[1]));
+        }
+    }
+
+    @ParameterizedTest(name = "arity {0}")
+    @ValueSource(ints = { 4, 6, 8 })
+    void lowerDistinguishesMinimumSentinelMultiplicityForEvenArities(int size) {
+        final int[] ints = new int[size];
+        Arrays.fill(ints, Integer.MIN_VALUE + 1);
+        Arrays.fill(ints, 0, size / 2 - 1, Integer.MIN_VALUE);
+        assertLowerMatchesSorted(ints);
+        ints[size - 1] = Integer.MIN_VALUE;
+        assertLowerMatchesSorted(ints);
+
+        final long[] longs = new long[size];
+        Arrays.fill(longs, Long.MIN_VALUE + 1L);
+        Arrays.fill(longs, 0, size / 2 - 1, Long.MIN_VALUE);
+        assertLowerMatchesSorted(longs);
+        longs[size - 1] = Long.MIN_VALUE;
+        assertLowerMatchesSorted(longs);
+    }
+
+    @Test
     void largerIntAndLongOverloadsMatchSortedOrderAcrossAritiesFourToNine() {
-        final java.util.Random random = new java.util.Random(20261212L);
-        final long[] longPool = { Long.MIN_VALUE, Integer.MIN_VALUE - 1L, -10L, -1L, 0L, 1L, 10L, Integer.MAX_VALUE + 1L, Long.MAX_VALUE };
+        final Random random = new Random(20261212L);
         for (int trial = 0; trial < 2000; trial++) {
             final int[] ints = new int[9];
             final long[] longs = new long[9];
             for (int i = 0; i < 9; i++) {
                 ints[i] = INT_POOL[random.nextInt(INT_POOL.length)];
-                longs[i] = longPool[random.nextInt(longPool.length)];
+                longs[i] = LONG_POOL[random.nextInt(LONG_POOL.length)];
             }
 
             for (int len = 4; len <= 9; len++) {
-                final int[] sortedInts = java.util.Arrays.copyOf(ints, len);
-                java.util.Arrays.sort(sortedInts);
-                final long[] sortedLongs = java.util.Arrays.copyOf(longs, len);
-                java.util.Arrays.sort(sortedLongs);
+                final int[] sortedInts = Arrays.copyOf(ints, len);
+                Arrays.sort(sortedInts);
+                final long[] sortedLongs = Arrays.copyOf(longs, len);
+                Arrays.sort(sortedLongs);
 
                 switch (len) {
                     case 4 -> {
@@ -79,5 +151,29 @@ class IntegralMedianTest {
                 }
             }
         }
+    }
+
+    private static void assertLowerMatchesSorted(final int[] values) {
+        final int[] sorted = values.clone();
+        Arrays.sort(sorted);
+        final int actual = switch (values.length) {
+            case 4 -> IntegralMedian.lower(values[0], values[1], values[2], values[3]);
+            case 6 -> IntegralMedian.lower(values[0], values[1], values[2], values[3], values[4], values[5]);
+            case 8 -> IntegralMedian.lower(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
+            default -> throw new AssertionError("Unexpected arity: " + values.length);
+        };
+        assertEquals(sorted[values.length / 2 - 1], actual);
+    }
+
+    private static void assertLowerMatchesSorted(final long[] values) {
+        final long[] sorted = values.clone();
+        Arrays.sort(sorted);
+        final long actual = switch (values.length) {
+            case 4 -> IntegralMedian.lower(values[0], values[1], values[2], values[3]);
+            case 6 -> IntegralMedian.lower(values[0], values[1], values[2], values[3], values[4], values[5]);
+            case 8 -> IntegralMedian.lower(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
+            default -> throw new AssertionError("Unexpected arity: " + values.length);
+        };
+        assertEquals(sorted[values.length / 2 - 1], actual);
     }
 }

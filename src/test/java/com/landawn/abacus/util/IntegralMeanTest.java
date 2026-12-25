@@ -126,7 +126,26 @@ class IntegralMeanTest {
         }
 
         @Test
-        void ofTupleHandlesExactAndInexactOverflowTotalsAcrossAllTailRemainders() {
+        void singleAndPairCountsHandleBoundaryAndOverflowTotals() {
+            for (final long value : new long[] { Long.MIN_VALUE, -(1L << 53) - 1, -1L, 0L, 1L, (1L << 53) + 1, Long.MAX_VALUE }) {
+                assertEquals(BigDecimal.valueOf(value).doubleValue(), IntegralMean.ofTuple(value, value >> 4, 1), () -> value + " / 1");
+            }
+
+            final long base = 1L << 62;
+            final long[][] pairs = { { Long.MIN_VALUE + 1, Long.MAX_VALUE }, { (1L << 53) + 1, 0L }, { Long.MAX_VALUE, Long.MAX_VALUE }, { Long.MAX_VALUE, 1L },
+                    { Long.MAX_VALUE, 16L }, { Long.MIN_VALUE, Long.MIN_VALUE }, { Long.MIN_VALUE, -1L }, { Long.MIN_VALUE, -16L }, { base + 1024, base },
+                    { base + 1024, base + 1 }, { -base - 1024, -base }, { -base - 1024, -base - 1 } };
+            for (final long[] pair : pairs) {
+                final long first = pair[0];
+                final long second = pair[1];
+                final BigDecimal total = BigDecimal.valueOf(first).add(BigDecimal.valueOf(second));
+                final double expected = total.divide(BigDecimal.TWO, 64, RoundingMode.HALF_EVEN).doubleValue();
+                assertEquals(expected, IntegralMean.ofTuple(first + second, (first >> 4) + (second >> 4), 2), () -> total + " / 2");
+            }
+        }
+
+        @Test
+        void overflowTotalsHandleExactAndInexactTailRemainders() {
             // Exercises both tail == 0 (exact divisible and non-divisible) and tail != 0 branches when total overflows long.
             for (int count = 3; count <= 9; count++) {
                 final int divisor = count;

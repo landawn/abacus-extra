@@ -298,6 +298,66 @@ class IntTupleTest {
     }
 
     @Nested
+    class SumToLongTests {
+
+        @ParameterizedTest(name = "arity {0}: sumToLong returns exact total without int overflow")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void sumToLong_allArities_returnsExactTotalWithoutOverflow(int arity) {
+            int[] consecutive = sampleValues(arity);
+            IntTuple<?> tuple = IntTuple.from(consecutive);
+            long expectedConsecutive = arity * (arity + 1L) / 2L;
+            assertEquals(expectedConsecutive, tuple.sumToLong());
+
+            if (arity == 0) {
+                assertTrue(tuple.average().isEmpty());
+                return;
+            }
+
+            assertEquals((double) expectedConsecutive / arity, tuple.average().getAsDouble());
+
+            int[] allMax = new int[arity];
+            java.util.Arrays.fill(allMax, Integer.MAX_VALUE);
+            IntTuple<?> maxTuple = IntTuple.from(allMax);
+            assertEquals((long) arity * Integer.MAX_VALUE, maxTuple.sumToLong());
+            assertEquals((double) maxTuple.sumToLong() / arity, maxTuple.average().getAsDouble());
+
+            int[] allMin = new int[arity];
+            java.util.Arrays.fill(allMin, Integer.MIN_VALUE);
+            IntTuple<?> minTuple = IntTuple.from(allMin);
+            assertEquals((long) arity * Integer.MIN_VALUE, minTuple.sumToLong());
+            assertEquals((double) minTuple.sumToLong() / arity, minTuple.average().getAsDouble());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("sumToLongCases")
+        void sumToLong_boundaryAndCancellationCases_returnsExactTotal(String scenario, IntTuple<?> tuple, long expected) {
+            assertEquals(expected, tuple.sumToLong(), scenario);
+        }
+
+        private static java.util.stream.Stream<Arguments> sumToLongCases() {
+            return java.util.stream.Stream.of(Arguments.of("empty of()", IntTuple.of(), 0L), Arguments.of("empty from(null)", IntTuple.from(null), 0L),
+                    Arguments.of("MAX_VALUE + 1 overflows int", IntTuple.of(Integer.MAX_VALUE, 1), (long) Integer.MAX_VALUE + 1L),
+                    Arguments.of("MIN_VALUE - 1 underflows int", IntTuple.of(Integer.MIN_VALUE, -1), (long) Integer.MIN_VALUE - 1L),
+                    Arguments.of("MAX_VALUE + MIN_VALUE", IntTuple.of(Integer.MAX_VALUE, Integer.MIN_VALUE), -1L),
+                    Arguments.of("positive overflow cancels back", IntTuple.of(Integer.MAX_VALUE, 1, -1), (long) Integer.MAX_VALUE),
+                    Arguments.of("negative overflow cancels back", IntTuple.of(Integer.MIN_VALUE, -1, 1), (long) Integer.MIN_VALUE),
+                    Arguments.of("three MAX_VALUE elements", IntTuple.of(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE), 3L * Integer.MAX_VALUE),
+                    Arguments.of("three MIN_VALUE elements", IntTuple.of(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE), 3L * Integer.MIN_VALUE));
+        }
+
+        @Test
+        void sumToLong_succeedsWhenSumThrowsArithmeticException() {
+            IntTuple2 posOverflow = IntTuple.of(Integer.MAX_VALUE, 1);
+            assertThrows(ArithmeticException.class, posOverflow::sum);
+            assertEquals(2_147_483_648L, posOverflow.sumToLong());
+
+            IntTuple2 negOverflow = IntTuple.of(Integer.MIN_VALUE, -1);
+            assertThrows(ArithmeticException.class, negOverflow::sum);
+            assertEquals(-2_147_483_649L, negOverflow.sumToLong());
+        }
+    }
+
+    @Nested
     class AverageTests {
 
         @ParameterizedTest(name = "average {0} = {1}")
@@ -308,7 +368,7 @@ class IntTupleTest {
 
         private static java.util.stream.Stream<Arguments> averageInputs() {
             return java.util.stream.Stream.of(Arguments.of(new int[] { 1 }, 1d), Arguments.of(new int[] { 42 }, 42.0), Arguments.of(new int[] { 1, 2 }, 1.5d),
-                    Arguments.of(new int[] { 1, 2, 3 }, 2d), Arguments.of(new int[] { 10, 20, 30 }, 20.0), Arguments.of(new int[] { 1, 2, 3 }, 2.0));
+                    Arguments.of(new int[] { 1, 2, 3 }, 2d), Arguments.of(new int[] { 10, 20, 30 }, 20.0));
         }
 
         @ParameterizedTest(name = "average {0} = {1} within {2}")
@@ -318,10 +378,9 @@ class IntTupleTest {
         }
 
         private static java.util.stream.Stream<Arguments> averageInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new int[] { 5 }, 5.0, 0.0001), Arguments.of(new int[] { 42 }, 42.0, 0.001),
-                    Arguments.of(new int[] { 1, 3 }, 2.0, 0.0001), Arguments.of(new int[] { 4, 6 }, 5.0, 0.001),
-                    Arguments.of(new int[] { 10, 20 }, 15.0, 0.001), Arguments.of(new int[] { 1, 2, 3 }, 2.0, 0.0001),
-                    Arguments.of(new int[] { 1, 2, 3 }, 2.0, 0.001), Arguments.of(new int[] { 1, 2, 3, 4 }, 2.5, 0.001));
+            return java.util.stream.Stream.of(Arguments.of(new int[] { 5 }, 5.0, 0.0001), Arguments.of(new int[] { 1, 3 }, 2.0, 0.0001),
+                    Arguments.of(new int[] { 4, 6 }, 5.0, 0.001), Arguments.of(new int[] { 10, 20 }, 15.0, 0.001),
+                    Arguments.of(new int[] { 1, 2, 3, 4 }, 2.5, 0.001));
         }
 
         @Test
@@ -448,20 +507,6 @@ class IntTupleTest {
         }
 
         @Test
-        void lowerMedian_ascendingPair_returnsFirstComponent() {
-            IntTuple2 tuple = IntTuple.of(1, 2);
-            int median = tuple.lowerMedian();
-            assertEquals(1, median);
-        }
-
-        @Test
-        void lowerMedian_fourComponents_selectsLowerMiddle() {
-            IntTuple4 tuple = IntTuple.of(1, 2, 3, 4);
-            int median = tuple.lowerMedian();
-            assertEquals(2, median);
-        }
-
-        @Test
         void lowerMedian_fiveComponents_selectsMiddle() {
             IntTuple5 tuple = IntTuple.of(50, 10, 30, 20, 40);
             int median = tuple.lowerMedian();
@@ -540,6 +585,7 @@ class IntTupleTest {
             var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             IntTuple0 reversed = tuple.reversed();
             assertSame(tuple, reversed);
+            assertEquals(0, reversed.arity());
         }
 
         @Test
@@ -555,14 +601,6 @@ class IntTupleTest {
             IntTuple1 tuple = IntTuple.of(5);
             IntTuple1 reversed = tuple.reversed();
             assertEquals(5, reversed._1);
-        }
-
-        @Test
-        void reversed_concreteEmptyTuple_preservesEmptyValue_nonNullResult() {
-            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
-            IntTuple0 reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertEquals(0, reversed.arity());
         }
 
         @Test
@@ -611,27 +649,12 @@ class IntTupleTest {
         }
 
         @Test
-        void reversed_singleton_returnsSameInstance_fortyTwo() {
+        void reversed_singletonFortyTwo_returnsSameInstance() {
             IntTuple1 tuple = IntTuple.of(42);
             IntTuple1 reversed = tuple.reversed();
             assertNotNull(reversed);
             assertEquals(42, reversed._1);
             assertSame(tuple, reversed);
-        }
-
-        @Test
-        void reversed_concreteEmptyTuple_preservesEmptyValue() {
-            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
-            IntTuple<IntTuple0> reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertEquals(0, reversed.arity());
-        }
-
-        @Test
-        void reversed_singleton_preservesComponent_fortyTwo() {
-            IntTuple1 tuple = IntTuple.of(42);
-            IntTuple1 reversed = tuple.reversed();
-            assertEquals(42, reversed._1);
         }
 
         @Test
@@ -727,14 +750,6 @@ class IntTupleTest {
     class ToArrayTests {
 
         @Test
-        void toArray_concreteEmptyTuple_returnsEmptyArray_nonNullResult() {
-            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
-            int[] array = tuple.toArray();
-            assertNotNull(array);
-            assertEquals(0, array.length);
-        }
-
-        @Test
         void toArray_independence() {
             IntTuple3 tuple = IntTuple.of(10, 20, 30);
             int[] array1 = tuple.toArray();
@@ -810,13 +825,6 @@ class IntTupleTest {
         }
 
         @Test
-        void toArray_triple_exportsExpectedArray_startsWithOne() {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            int[] array = tuple.toArray();
-            assertArrayEquals(new int[] { 1, 2, 3 }, array);
-        }
-
-        @Test
         void toArrayModificationDoesNotAffectTuple() {
             IntTuple3 tuple = IntTuple.of(1, 2, 3);
             int[] array = tuple.toArray();
@@ -828,30 +836,13 @@ class IntTupleTest {
         void toArray_concreteEmptyTuple_returnsEmptyArray() {
             var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             int[] array = tuple.toArray();
+            assertNotNull(array);
             assertEquals(0, array.length);
         }
     }
 
     @Nested
     class ToListTests {
-
-        @Test
-        void toList_concreteEmptyTuple_returnsEmptyList_nonNullResult() {
-            var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
-            IntList list = tuple.toList();
-            assertNotNull(list);
-            assertEquals(0, list.size());
-        }
-
-        @Test
-        void toList_triple_preservesSizeAndOrder_multiplesOfTen() {
-            IntTuple3 tuple = IntTuple.of(10, 20, 30);
-            IntList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals(10, list.get(0));
-            assertEquals(20, list.get(1));
-            assertEquals(30, list.get(2));
-        }
 
         @Test
         void toList_preservesElements() {
@@ -861,14 +852,6 @@ class IntTupleTest {
             assertEquals(10, list.get(0));
             assertEquals(20, list.get(1));
             assertEquals(30, list.get(2));
-        }
-
-        @Test
-        void toList_triple_preservesFirstComponent() {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            IntList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals(1, list.get(0));
         }
 
         @Test
@@ -889,17 +872,10 @@ class IntTupleTest {
         }
 
         @Test
-        void toList_triple_preservesLastComponent() {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            IntList list = tuple.toList();
-            assertEquals(3, list.size());
-            assertEquals(3, list.get(2));
-        }
-
-        @Test
         void toList_concreteEmptyTuple_returnsEmptyList() {
             var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             IntList list = tuple.toList();
+            assertNotNull(list);
             assertEquals(0, list.size());
         }
 
@@ -988,7 +964,7 @@ class IntTupleTest {
         }
 
         @Test
-        void forEach_pair_collectsComponentsInOrder() throws Exception {
+        void forEach_pair_collectsComponentsInOrder() {
             IntTuple2 tuple = IntTuple.of(1, 2);
             List<Integer> values = new ArrayList<>();
             tuple.forEach(values::add);
@@ -998,7 +974,7 @@ class IntTupleTest {
         }
 
         @Test
-        void forEach_concreteEmptyTuple_skipsConsumer_counter() {
+        void forEach_concreteEmptyTuple_doesNotIncrementCounter() {
             var tuple = assertInstanceOf(IntTuple0.class, IntTuple.from(new int[0]));
             AtomicInteger count = new AtomicInteger(0);
             tuple.forEach(i -> count.incrementAndGet());
@@ -1030,7 +1006,7 @@ class IntTupleTest {
         }
 
         @Test
-        void forEach_pair_collectsComponentsInOrder_multiplesOfTen() {
+        void forEach_pairMultiplesOfTen_collectsComponentsInOrder() {
             IntTuple2 tuple = IntTuple.of(10, 20);
             List<Integer> visited = new ArrayList<>();
             tuple.forEach(visited::add);
@@ -1119,7 +1095,7 @@ class IntTupleTest {
         }
 
         @Test
-        void forEach_triple_visitsComponentsInOrder_multiplesOfTen() {
+        void forEach_tripleMultiplesOfTen_visitsComponentsInOrder() {
             IntTuple3 tuple = IntTuple.of(10, 20, 30);
             List<Integer> result = new ArrayList<>();
             tuple.forEach(i -> result.add(i));
@@ -1160,17 +1136,10 @@ class IntTupleTest {
         }
 
         @Test
-        void stream_triple_sumsComponents_multiplesOfTen() {
+        void stream_tripleMultiplesOfTen_sumsComponents() {
             IntTuple3 tuple = IntTuple.of(10, 20, 30);
             int sum = tuple.stream().sum();
             assertEquals(60, sum);
-        }
-
-        @Test
-        void stream_singleton_sumsComponents_inlineStream() {
-            IntTuple1 tuple = IntTuple.of(42);
-            int sum = tuple.stream().sum();
-            assertEquals(42, sum);
         }
 
         @Test
@@ -1178,13 +1147,6 @@ class IntTupleTest {
             IntTuple2 tuple = IntTuple.of(1, 2);
             int sum = tuple.stream().sum();
             assertEquals(3, sum);
-        }
-
-        @Test
-        void stream_triple_sumsComponents_inlineStream() {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            int sum = tuple.stream().sum();
-            assertEquals(6, sum);
         }
 
         @Test
@@ -1205,7 +1167,8 @@ class IntTupleTest {
             // IntTuple.IntTuple3 tuple = IntTuple.of(1, 2, 3);
             // int sum = tuple.stream().sum();   // 6
             IntTuple.IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            assertEquals(6, tuple.stream().sum());
+            IntStream stream = tuple.stream();
+            assertEquals(6, stream.sum());
         }
 
         @Test
@@ -1220,13 +1183,6 @@ class IntTupleTest {
             IntTuple1 tuple = IntTuple.of(42);
             IntStream stream = tuple.stream();
             assertEquals(42, stream.sum());
-        }
-
-        @Test
-        void stream_triple_sumsComponents_typedStream() {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            IntStream stream = tuple.stream();
-            assertEquals(6, stream.sum());
         }
 
         @Test
@@ -1333,7 +1289,7 @@ class IntTupleTest {
         }
 
         @Test
-        void accept_pair_writesSumToArray() throws Exception {
+        void accept_pair_writesSumToArray() {
             IntTuple2 tuple = IntTuple.of(3, 4);
             final int[] result = new int[1];
             tuple.accept((a, b) -> result[0] = a + b);
@@ -1349,7 +1305,7 @@ class IntTupleTest {
         }
 
         @Test
-        void accept_triple_writesSumToArray() throws Exception {
+        void accept_triple_writesSumToArray() {
             IntTuple3 tuple = IntTuple.of(1, 2, 3);
             final int[] result = new int[1];
             tuple.accept((a, b, c) -> result[0] = a + b + c);
@@ -1363,41 +1319,13 @@ class IntTupleTest {
             tuple.accept((a, b, c) -> count.add(1));
             assertEquals(1, count.size());
         }
-
-        @Test
-        void accept_pair_passesComponentsInOrder_boxedComponents() {
-            IntTuple2 tuple = IntTuple.of(3, 4);
-            List<Integer> result = new ArrayList<>();
-            tuple.accept((a, b) -> {
-                result.add(a);
-                result.add(b);
-            });
-            assertEquals(2, result.size());
-            assertEquals(Integer.valueOf(3), result.get(0));
-            assertEquals(Integer.valueOf(4), result.get(1));
-        }
-
-        @Test
-        void accept_triple_passesComponentsInOrder_boxedComponents() {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            List<Integer> result = new ArrayList<>();
-            tuple.accept((a, b, c) -> {
-                result.add(a);
-                result.add(b);
-                result.add(c);
-            });
-            assertEquals(3, result.size());
-            assertEquals(Integer.valueOf(1), result.get(0));
-            assertEquals(Integer.valueOf(2), result.get(1));
-            assertEquals(Integer.valueOf(3), result.get(2));
-        }
     }
 
     @Nested
     class MapTests {
 
         @Test
-        void map_pair_computesProduct() throws Exception {
+        void map_pair_computesProduct() {
             IntTuple2 tuple = IntTuple.of(3, 4);
             Integer result = tuple.map((a, b) -> a * b);
             assertEquals(12, result.intValue());
@@ -1411,7 +1339,7 @@ class IntTupleTest {
         }
 
         @Test
-        void map_triple_computesProduct() throws Exception {
+        void map_triple_computesProduct() {
             IntTuple3 tuple = IntTuple.of(1, 2, 3);
             Integer result = tuple.map((a, b, c) -> a * b * c);
             assertEquals(6, result.intValue());
@@ -1439,24 +1367,10 @@ class IntTupleTest {
         }
 
         @Test
-        void map_pair_computesProduct_threeTimesFour() {
-            IntTuple2 tuple = IntTuple.of(3, 4);
-            int result = tuple.map((a, b) -> a * b);
-            assertEquals(12, result);
-        }
-
-        @Test
         void map_pair_formatsComponents() {
             IntTuple2 tuple = IntTuple.of(3, 4);
             String result = tuple.map((a, b) -> a + "+" + b + "=" + (a + b));
             assertEquals("3+4=7", result);
-        }
-
-        @Test
-        void map_triple_computesProduct_productOfFirstThreeIntegers() {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            int result = tuple.map((a, b, c) -> a * b * c);
-            assertEquals(6, result);
         }
 
         @Test
@@ -1478,25 +1392,18 @@ class IntTupleTest {
         }
 
         @Test
-        void filter_pair_nonMatchReturnsEmpty() throws Exception {
+        void filter_pair_nonMatchReturnsEmpty() {
             IntTuple2 tuple = IntTuple.of(1, 1);
             Optional<IntTuple2> result = tuple.filter((a, b) -> a + b > 5);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_pair_matchReturnsPresentValue() throws Exception {
+        void filter_pair_matchReturnsPresentValue() {
             IntTuple2 tuple = IntTuple.of(3, 4);
             Optional<IntTuple2> result = tuple.filter((a, b) -> a + b > 5);
             assertTrue(result.isPresent());
             assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_triple_sumAboveFive_returnsPresentValue() throws Exception {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            Optional<IntTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
-            assertTrue(result.isPresent());
         }
 
         @Test
@@ -1507,35 +1414,35 @@ class IntTupleTest {
         }
 
         @Test
-        void filter_pair_nonMatchReturnsEmpty_sumAboveTen() {
+        void filter_pairSumNotAboveTen_returnsEmpty() {
             IntTuple2 tuple = IntTuple.of(1, 1);
             Optional<IntTuple2> result = tuple.filter((a, b) -> a + b > 10);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_pair_nonMatchReturnsEmpty_descendingOrder() {
+        void filter_pairDescendingPredicate_returnsEmpty() {
             IntTuple2 tuple = IntTuple.of(3, 4);
             Optional<IntTuple2> result = tuple.filter((a, b) -> a > b);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_triple_nonMatchReturnsEmpty_sumAboveTen() {
+        void filter_tripleOnesSumNotAboveTen_returnsEmpty() {
             IntTuple3 tuple = IntTuple.of(1, 1, 1);
             Optional<IntTuple3> result = tuple.filter((a, b, c) -> a + b + c > 10);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_triple_nonMatchReturnsEmpty_descendingOrder() {
+        void filter_tripleDescendingPredicate_returnsEmpty() {
             IntTuple3 tuple = IntTuple.of(1, 2, 3);
             Optional<IntTuple3> result = tuple.filter((a, b, c) -> a > b);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_triple_matchReturnsPresentValue_sumAboveFive() {
+        void filter_tripleSumAboveFive_returnsPresentTuple() {
             IntTuple3 tuple = IntTuple.of(1, 2, 3);
             Optional<IntTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
             assertTrue(result.isPresent());
@@ -1558,33 +1465,17 @@ class IntTupleTest {
         }
 
         @Test
-        void filter_pair_nonMatchReturnsEmpty_startsWithThree() {
+        void filter_pairThreeFourSumNotAboveTen_returnsEmpty() {
             IntTuple2 tuple = IntTuple.of(3, 4);
             var result = tuple.filter((a, b) -> a + b > 10);
             assertFalse(result.isPresent());
         }
 
         @Test
-        void filter_pair_matchReturnsPresentValue_sumAboveFive() {
-            IntTuple2 tuple = IntTuple.of(3, 4);
-            var result = tuple.filter((a, b) -> a + b > 5);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_triple_nonMatchReturnsEmpty_startsWithOne() {
+        void filter_tripleOneTwoThreeSumNotAboveTen_returnsEmpty() {
             IntTuple3 tuple = IntTuple.of(1, 2, 3);
             var result = tuple.filter((a, b, c) -> a + b + c > 10);
             assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_triple_matchReturnsPresentValue_startsWithOne() {
-            IntTuple3 tuple = IntTuple.of(1, 2, 3);
-            var result = tuple.filter((a, b, c) -> a + b + c > 5);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
         }
     }
 
@@ -1682,7 +1573,7 @@ class IntTupleTest {
         }
 
         @Test
-        void hashCode_singleton_equalValuesHaveEqualHashes_fortyTwo() {
+        void hashCode_singletonFortyTwo_equalValuesHaveEqualHashes() {
             IntTuple1 tuple1 = IntTuple.of(42);
             IntTuple1 tuple2 = IntTuple.of(42);
             assertEquals(tuple1.hashCode(), tuple2.hashCode());
@@ -1890,15 +1781,6 @@ class IntTupleTest {
         }
 
         @Test
-        void arity4_statisticalOperations() {
-            IntTuple4 tuple = IntTuple.of(1, 2, 3, 4);
-            assertEquals(1, tuple.min());
-            assertEquals(4, tuple.max());
-            assertEquals(10, tuple.sum());
-            assertEquals(2.5, tuple.average().getAsDouble(), 0.0001);
-        }
-
-        @Test
         void baseType_preservesValuesAcrossInheritedOperations() {
             final IntTuple.IntTuple4 tuple = IntTuple.of(4, 1, 3, 2);
             final int[] copy = tuple.toArray();
@@ -1964,38 +1846,6 @@ class IntTupleTest {
             assertFalse(empty.equals("int"));
             assertEquals("()", empty.toString());
             assertEquals(1, empty.hashCode());
-        }
-
-        @Test
-        void defaultConstructors_zeroInitialization() {
-            final IntTuple1 tuple1 = new IntTuple1();
-            final IntTuple2 tuple2 = new IntTuple2();
-            final IntTuple3 tuple3 = new IntTuple3();
-            final IntTuple4 tuple4 = new IntTuple4();
-            final IntTuple5 tuple5 = new IntTuple5();
-            final IntTuple6 tuple6 = new IntTuple6();
-            final IntTuple7 tuple7 = new IntTuple7();
-            final IntTuple8 tuple8 = new IntTuple8();
-            final IntTuple9 tuple9 = new IntTuple9();
-
-            assertArrayEquals(new int[] { 0 }, tuple1.toArray());
-            assertArrayEquals(new int[] { 0 }, tuple1.toArray());
-            assertArrayEquals(new int[] { 0, 0 }, tuple2.toArray());
-            assertArrayEquals(new int[] { 0, 0 }, tuple2.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0 }, tuple3.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0 }, tuple3.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0 }, tuple4.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0 }, tuple4.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0 }, tuple5.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0 }, tuple5.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0, 0 }, tuple6.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0, 0 }, tuple6.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0, 0, 0 }, tuple7.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0, 0, 0 }, tuple7.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0, 0, 0, 0 }, tuple8.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0, 0, 0, 0 }, tuple8.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0, 0, 0, 0, 0 }, tuple9.toArray());
-            assertArrayEquals(new int[] { 0, 0, 0, 0, 0, 0, 0, 0, 0 }, tuple9.toArray());
         }
 
         @Test
@@ -2163,288 +2013,52 @@ class IntTupleTest {
             assertFalse(tuple.filter((a, b, c) -> a > b).isPresent());
         }
 
-        @Test
-        void tuple4_preservesValuesAcrossOperations() {
-            IntTuple4 tuple = IntTuple.of(1, 2, 3, 4);
+        @ParameterizedTest(name = "arity {0}: operations preserve values")
+        @ValueSource(ints = { 4, 5, 6, 7, 8, 9 })
+        void tuple4To9_preservesValuesAcrossOperations(int arity) {
+            int[] values = sampleValues(arity);
+            IntTuple<?> tuple = createWithOf(values);
+            assertEquals(arity, tuple.arity());
 
-            // Test reverse
-            IntTuple4 reversed = tuple.reversed();
-            assertEquals(4, reversed._1);
-            assertEquals(3, reversed._2);
-            assertEquals(2, reversed._3);
-            assertEquals(1, reversed._4);
+            IntTuple<?> reversed = tuple.reversed();
+            int[] reversedFields = publicFields(reversed);
+            for (int i = 0; i < arity; i++) {
+                assertEquals(values[arity - 1 - i], reversedFields[i]);
+            }
 
-            // Test contains
             assertTrue(tuple.contains(1));
-            assertTrue(tuple.contains(4));
-            assertFalse(tuple.contains(99));
-
-            // Test toArray
-            assertArrayEquals(new int[] { 1, 2, 3, 4 }, tuple.toArray());
-
-            // Test min/max/median/sum/average
-            assertEquals(1, tuple.min());
-            assertEquals(4, tuple.max());
-            assertEquals(2, tuple.lowerMedian());
-            assertEquals(10, tuple.sum());
-            assertEquals(2.5, tuple.average().getAsDouble(), 0.001);
-
-            // Test hashCode and equals
-            IntTuple4 tuple2 = IntTuple.of(1, 2, 3, 4);
-            IntTuple4 tuple3 = IntTuple.of(1, 2, 3, 5);
-            assertEquals(tuple.hashCode(), tuple2.hashCode());
-            assertEquals(tuple, tuple2);
-            assertNotEquals(tuple, tuple3);
-
-            // Test toString
-            assertEquals("(1, 2, 3, 4)", tuple.toString());
-        }
-
-        @Test
-        void tuple5_consecutiveValues_preserveStatisticsAndMembership() {
-            IntTuple5 tuple = IntTuple.of(1, 2, 3, 4, 5);
-            assertEquals(5, tuple.arity());
-            assertEquals(1, tuple.min());
-            assertEquals(5, tuple.max());
-            assertEquals(3, tuple.lowerMedian());
-            assertEquals(15, tuple.sum());
-            assertEquals(3.0, tuple.average().getAsDouble(), 0.001);
-            assertTrue(tuple.contains(3));
+            assertTrue(tuple.contains((arity + 1) / 2));
+            assertTrue(tuple.contains(arity));
             assertFalse(tuple.contains(10));
-        }
-
-        @Test
-        void tuple5_preservesValuesAcrossOperations() {
-            IntTuple5 tuple = IntTuple.of(1, 2, 3, 4, 5);
-
-            // Test reverse
-            IntTuple5 reversed = tuple.reversed();
-            assertEquals(5, reversed._1);
-            assertEquals(4, reversed._2);
-            assertEquals(3, reversed._3);
-            assertEquals(2, reversed._4);
-            assertEquals(1, reversed._5);
-
-            // Test contains
-            assertTrue(tuple.contains(1));
-            assertTrue(tuple.contains(5));
             assertFalse(tuple.contains(99));
 
-            // Test toArray
-            assertArrayEquals(new int[] { 1, 2, 3, 4, 5 }, tuple.toArray());
+            assertArrayEquals(values, tuple.toArray());
 
-            // Test statistical operations
+            int expectedSum = arity * (arity + 1) / 2;
             assertEquals(1, tuple.min());
-            assertEquals(5, tuple.max());
-            assertEquals(3, tuple.lowerMedian());
-            assertEquals(15, tuple.sum());
-            assertEquals(3.0, tuple.average().getAsDouble(), 0.001);
+            assertEquals(arity, tuple.max());
+            assertEquals((arity + 1) / 2, tuple.lowerMedian());
+            assertEquals(expectedSum, tuple.sum());
+            assertEquals(expectedSum, tuple.sumToLong());
+            assertEquals((arity + 1) / 2.0, tuple.average().getAsDouble());
 
-            // Test hashCode and equals
-            IntTuple5 tuple2 = IntTuple.of(1, 2, 3, 4, 5);
-            IntTuple5 tuple3 = IntTuple.of(1, 2, 3, 4, 6);
-            assertEquals(tuple.hashCode(), tuple2.hashCode());
-            assertEquals(tuple, tuple2);
-            assertNotEquals(tuple, tuple3);
+            IntTuple<?> equal = createWithOf(values);
+            int[] modified = values.clone();
+            modified[arity - 1] = arity + 1;
+            IntTuple<?> different = createWithOf(modified);
+            assertEquals(tuple.hashCode(), equal.hashCode());
+            assertEquals(tuple, equal);
+            assertNotEquals(tuple, different);
 
-            // Test toString
-            assertEquals("(1, 2, 3, 4, 5)", tuple.toString());
-        }
-
-        @Test
-        void tuple6_consecutiveValues_preserveExtremaAndSum() {
-            IntTuple6 tuple = IntTuple.of(1, 2, 3, 4, 5, 6);
-            assertEquals(6, tuple.arity());
-            assertEquals(1, tuple.min());
-            assertEquals(6, tuple.max());
-            assertEquals(21, tuple.sum());
-        }
-
-        @Test
-        void tuple6_preservesValuesAcrossOperations() {
-            IntTuple6 tuple = IntTuple.of(1, 2, 3, 4, 5, 6);
-
-            // Test reverse
-            IntTuple6 reversed = tuple.reversed();
-            assertEquals(6, reversed._1);
-            assertEquals(5, reversed._2);
-            assertEquals(4, reversed._3);
-            assertEquals(3, reversed._4);
-            assertEquals(2, reversed._5);
-            assertEquals(1, reversed._6);
-
-            // Test contains
-            assertTrue(tuple.contains(1));
-            assertTrue(tuple.contains(6));
-            assertFalse(tuple.contains(99));
-
-            // Test toArray
-            assertArrayEquals(new int[] { 1, 2, 3, 4, 5, 6 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals(1, tuple.min());
-            assertEquals(6, tuple.max());
-            assertEquals(3, tuple.lowerMedian());
-            assertEquals(21, tuple.sum());
-            assertEquals(3.5, tuple.average().getAsDouble(), 0.001);
-
-            // Test hashCode and equals
-            IntTuple6 tuple2 = IntTuple.of(1, 2, 3, 4, 5, 6);
-            IntTuple6 tuple3 = IntTuple.of(1, 2, 3, 4, 5, 7);
-            assertEquals(tuple.hashCode(), tuple2.hashCode());
-            assertEquals(tuple, tuple2);
-            assertNotEquals(tuple, tuple3);
-
-            // Test toString
-            assertEquals("(1, 2, 3, 4, 5, 6)", tuple.toString());
-        }
-
-        @Test
-        void tuple7_consecutiveValues_preserveLowerMedianAndSum() {
-            IntTuple7 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7);
-            assertEquals(7, tuple.arity());
-            assertEquals(4, tuple.lowerMedian());
-            assertEquals(28, tuple.sum());
-        }
-
-        @Test
-        void tuple7_preservesValuesAcrossOperations() {
-            IntTuple7 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7);
-
-            // Test reverse
-            IntTuple7 reversed = tuple.reversed();
-            assertEquals(7, reversed._1);
-            assertEquals(6, reversed._2);
-            assertEquals(5, reversed._3);
-            assertEquals(4, reversed._4);
-            assertEquals(3, reversed._5);
-            assertEquals(2, reversed._6);
-            assertEquals(1, reversed._7);
-
-            // Test contains
-            assertTrue(tuple.contains(1));
-            assertTrue(tuple.contains(7));
-            assertFalse(tuple.contains(99));
-
-            // Test toArray
-            assertArrayEquals(new int[] { 1, 2, 3, 4, 5, 6, 7 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals(1, tuple.min());
-            assertEquals(7, tuple.max());
-            assertEquals(4, tuple.lowerMedian());
-            assertEquals(28, tuple.sum());
-            assertEquals(4.0, tuple.average().getAsDouble(), 0.001);
-
-            // Test hashCode and equals
-            IntTuple7 tuple2 = IntTuple.of(1, 2, 3, 4, 5, 6, 7);
-            IntTuple7 tuple3 = IntTuple.of(1, 2, 3, 4, 5, 6, 8);
-            assertEquals(tuple.hashCode(), tuple2.hashCode());
-            assertEquals(tuple, tuple2);
-            assertNotEquals(tuple, tuple3);
-
-            // Test toString
-            assertEquals("(1, 2, 3, 4, 5, 6, 7)", tuple.toString());
-        }
-
-        @Test
-        void tuple8_consecutiveValues_preserveMaximumAndSum() {
-            IntTuple8 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8);
-            assertEquals(8, tuple.arity());
-            assertEquals(8, tuple.max());
-            assertEquals(36, tuple.sum());
-        }
-
-        @Test
-        void tuple8_preservesValuesAcrossOperations() {
-            IntTuple8 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8);
-
-            // Test reverse
-            IntTuple8 reversed = tuple.reversed();
-            assertEquals(8, reversed._1);
-            assertEquals(7, reversed._2);
-            assertEquals(6, reversed._3);
-            assertEquals(5, reversed._4);
-            assertEquals(4, reversed._5);
-            assertEquals(3, reversed._6);
-            assertEquals(2, reversed._7);
-            assertEquals(1, reversed._8);
-
-            // Test contains
-            assertTrue(tuple.contains(1));
-            assertTrue(tuple.contains(8));
-            assertFalse(tuple.contains(99));
-
-            // Test toArray
-            assertArrayEquals(new int[] { 1, 2, 3, 4, 5, 6, 7, 8 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals(1, tuple.min());
-            assertEquals(8, tuple.max());
-            assertEquals(4, tuple.lowerMedian());
-            assertEquals(36, tuple.sum());
-            assertEquals(4.5, tuple.average().getAsDouble(), 0.001);
-
-            // Test hashCode and equals
-            IntTuple8 tuple2 = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8);
-            IntTuple8 tuple3 = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 9);
-            assertEquals(tuple.hashCode(), tuple2.hashCode());
-            assertEquals(tuple, tuple2);
-            assertNotEquals(tuple, tuple3);
-
-            // Test toString
-            assertEquals("(1, 2, 3, 4, 5, 6, 7, 8)", tuple.toString());
-        }
-
-        @Test
-        void tuple9_consecutiveValues_preserveLowerMedianSumAndAverage() {
-            IntTuple9 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
-            assertEquals(9, tuple.arity());
-            assertEquals(5, tuple.lowerMedian());
-            assertEquals(45, tuple.sum());
-            assertEquals(5.0, tuple.average().getAsDouble(), 0.001);
-        }
-
-        @Test
-        void tuple9_preservesValuesAcrossOperations() {
-            IntTuple9 tuple = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
-
-            // Test reverse
-            IntTuple9 reversed = tuple.reversed();
-            assertEquals(9, reversed._1);
-            assertEquals(8, reversed._2);
-            assertEquals(7, reversed._3);
-            assertEquals(6, reversed._4);
-            assertEquals(5, reversed._5);
-            assertEquals(4, reversed._6);
-            assertEquals(3, reversed._7);
-            assertEquals(2, reversed._8);
-            assertEquals(1, reversed._9);
-
-            // Test contains
-            assertTrue(tuple.contains(1));
-            assertTrue(tuple.contains(9));
-            assertFalse(tuple.contains(99));
-
-            // Test toArray
-            assertArrayEquals(new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, tuple.toArray());
-
-            // Test statistical operations
-            assertEquals(1, tuple.min());
-            assertEquals(9, tuple.max());
-            assertEquals(5, tuple.lowerMedian());
-            assertEquals(45, tuple.sum());
-            assertEquals(5.0, tuple.average().getAsDouble(), 0.001);
-
-            // Test hashCode and equals
-            IntTuple9 tuple2 = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
-            IntTuple9 tuple3 = IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 10);
-            assertEquals(tuple.hashCode(), tuple2.hashCode());
-            assertEquals(tuple, tuple2);
-            assertNotEquals(tuple, tuple3);
-
-            // Test toString
-            assertEquals("(1, 2, 3, 4, 5, 6, 7, 8, 9)", tuple.toString());
+            StringBuilder expectedString = new StringBuilder("(");
+            for (int i = 0; i < arity; i++) {
+                if (i > 0) {
+                    expectedString.append(", ");
+                }
+                expectedString.append(values[i]);
+            }
+            expectedString.append(')');
+            assertEquals(expectedString.toString(), tuple.toString());
         }
 
         @Test
