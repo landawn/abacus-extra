@@ -262,7 +262,9 @@ class ArraysShapeTest {
             assertArrayEquals(values, single[0]);
             assertArrayEquals(new Object[][] { { "a" }, { null }, { 3 }, { 'd' }, { 5L } }, Arrays.ff.reshape(values, 1));
             assertArrayEquals(new Object[][] { { "a", null }, { 3, 'd' }, { 5L } }, Arrays.ff.reshape(values, 2));
+            assertArrayEquals(new Object[][] { { "a", null }, { 3, 'd' } }, Arrays.ff.reshape(new Object[] { "a", null, 3, 'd' }, 2));
             assertArrayEquals(new Object[][] { { "a", null, 3 }, { 'd', 5L } }, Arrays.ff.reshape(values, 3));
+            assertSame(Arrays.fff.reshape(new Object[0], 1, 1), Arrays.ff.reshape(new Object[0][], 1));
 
             final Object[][][] cube = Arrays.fff.reshape(values, 2, 1);
             assertSame(Object[][][].class, cube.getClass());
@@ -893,6 +895,74 @@ class ArraysShapeTest {
             final Integer[] expected = new Integer[cube.length];
             java.util.Arrays.setAll(expected, i -> i % distinct);
             assertArrayEquals(expected, fff.flatten(cube));
+        }
+
+        @ParameterizedTest(name = "{0}: single-row 2D and two-plane / large-empty 3D flatten fast paths")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void primitiveFlattenCoversSingleRowTwoPlaneAndEmptyLargePlanePaths(final Class<?> type) throws Throwable {
+            final Method flatten2D = arrayMethod("flatten", type, 2, 1);
+            final Method flatten3D = arrayMethod("flatten", type, 3, 1);
+            final Object empty1D = primitiveArray(type);
+            final Object singleRow = primitiveArray(type, 1);
+            final Object emptyPlane = nestedArray(type, 2);
+            final Object populatedPlane = nestedArray(type, 2, singleRow);
+
+            // 2D single-row empty/null fast path
+            assertEquals(0, java.lang.reflect.Array.getLength(invokeArrayMethod(flatten2D, nestedArray(type, 2, (Object) null))));
+            assertEquals(0, java.lang.reflect.Array.getLength(invokeArrayMethod(flatten2D, nestedArray(type, 2, empty1D))));
+
+            // 3D two-plane fast path: all-empty, first-empty, second-empty, and aliased planes
+            assertEquals(0, java.lang.reflect.Array.getLength(invokeArrayMethod(flatten3D, nestedArray(type, 3, null, emptyPlane))));
+            assertEquals(0, java.lang.reflect.Array.getLength(invokeArrayMethod(flatten3D, nestedArray(type, 3, emptyPlane, emptyPlane))));
+            assertTrue(java.util.Objects.deepEquals(singleRow, invokeArrayMethod(flatten3D, nestedArray(type, 3, null, populatedPlane))));
+            assertTrue(java.util.Objects.deepEquals(singleRow, invokeArrayMethod(flatten3D, nestedArray(type, 3, populatedPlane, null))));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 1),
+                    invokeArrayMethod(flatten3D, nestedArray(type, 3, populatedPlane, populatedPlane))));
+
+            // 3D flattenPlanesFrom empty-result factory branch (large sparse plane with zero total elements)
+            final Class<?> rowType = empty1D.getClass();
+            final Object largeEmptyPlane = java.lang.reflect.Array.newInstance(rowType, 64);
+            final Object largeEmptyCube = nestedArray(type, 3, largeEmptyPlane, null, largeEmptyPlane);
+            assertEquals(0, java.lang.reflect.Array.getLength(invokeArrayMethod(flatten3D, largeEmptyCube)));
+        }
+
+        @Test
+        void objectAndTypedFlattenCoverSingleRowTwoPlaneAndRepeatedObjectPlanePaths() {
+            // Exact Object[][] fast paths in ff.flatten
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, ff.flatten(new Object[0][]));
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, ff.flatten(new Object[][] { null }));
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, ff.flatten(new Object[][] { {} }));
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, ff.flatten(new Object[][] { null, {} }));
+            assertArrayEquals(new Object[] { "a", "b" }, ff.flatten(new Object[][] { { "a", "b" } }));
+            assertArrayEquals(new String[0], ff.flatten(new String[][] { null }));
+
+            // Exact Object[][][] and typed String[][][] fast paths in fff.flatten
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, fff.flatten(new Object[0][][]));
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, fff.flatten(new Object[][][] { null }));
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, fff.flatten(new Object[][][] { { {} } }));
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, fff.flatten(new Object[][][] { null, {} }));
+            assertArrayEquals(new String[0], fff.flatten(new String[][][] { null }));
+            assertArrayEquals(new String[0], fff.flatten(new String[][][] { { {} } }));
+            assertArrayEquals(new Object[] { "a", "b" }, fff.flatten(new Object[][][] { { { "a" } }, { { "b" } } }));
+
+            // flattenPlanesFrom with exact Object[][][] for both empty and populated large planes
+            final Object[][] largeEmpty = new Object[64][];
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, fff.flatten(new Object[][][] { largeEmpty, null, largeEmpty }));
+            final Object[][] largePopulated = new Object[64][];
+            largePopulated[0] = new Object[] { "x" };
+            assertArrayEquals(new Object[] { "x", "x", "x" }, fff.flatten(new Object[][][] { largePopulated, largePopulated, largePopulated }));
+
+            // Consecutive repeats + zero-element planes in small-plane Object[][][] flatten loop
+            assertSame(CommonUtil.EMPTY_OBJECT_ARRAY, fff.flatten(new Object[][][] { null, {}, new Object[][] { {} } }));
+            final Object[][] zeroElementPlane = { {} };
+            final Object[][] smallPlane = { { "v" } };
+            final Object[][] otherPlane = { { "w" } };
+            assertArrayEquals(new Object[] { "v", "v", "w", "w" }, fff.flatten(new Object[][][] { smallPlane, smallPlane, otherPlane, otherPlane }));
+            assertArrayEquals(new Object[] { "v", "v", "w" },
+                    fff.flatten(new Object[][][] { zeroElementPlane, zeroElementPlane, smallPlane, smallPlane, otherPlane }));
+            assertArrayEquals(new Object[] { "v", "v", "v", "w" }, fff.flatten(new Object[][][] { smallPlane, smallPlane, smallPlane, otherPlane }));
+            assertArrayEquals(new Object[] { "v", "v", "v", "v" },
+                    fff.flatten(new Object[][][] { zeroElementPlane, smallPlane, smallPlane, smallPlane, smallPlane }));
         }
     }
 

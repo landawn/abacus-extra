@@ -1090,6 +1090,76 @@ class ArraysPlaneReuseContractTest {
             java.util.Arrays.fill(largePlane, intRow);
             assertEquals(6_000_000_000L, Arrays.totalElementCount(new int[][][] { largePlane, largePlane }));
         }
+
+        @ParameterizedTest(name = "{0}: contiguous sparse-row compaction")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void contiguousSparseRowsCopyCompactlyAcrossAllPrimitiveTypes(final Class<?> type) throws Throwable {
+            final Class<?> rowType = primitiveArray(type).getClass();
+            final Class<?> planeType = java.lang.reflect.Array.newInstance(rowType, 0).getClass();
+            final Class<?> cubeType = java.lang.reflect.Array.newInstance(planeType, 0).getClass();
+
+            final Object rowA = primitiveArray(type, 1);
+            final Object rowB = primitiveArray(type, 0);
+            final Object plane = java.lang.reflect.Array.newInstance(rowType, 4096);
+            // Adjacent populated rows satisfy last - first + 1 == count in compactRows.
+            java.lang.reflect.Array.set(plane, 100, rowA);
+            java.lang.reflect.Array.set(plane, 101, rowB);
+
+            final Object separator = java.lang.reflect.Array.newInstance(rowType, 1);
+            // Separate visits so primitive complete-overwrite skip does not bypass compaction on visit 2.
+            final Object cube = java.lang.reflect.Array.newInstance(planeType, 5);
+            java.lang.reflect.Array.set(cube, 0, plane);
+            java.lang.reflect.Array.set(cube, 1, separator);
+            java.lang.reflect.Array.set(cube, 2, plane);
+            java.lang.reflect.Array.set(cube, 3, separator);
+            java.lang.reflect.Array.set(cube, 4, plane);
+
+            final Object expectedA = primitiveValue(type, type == boolean.class ? 0 : 9);
+            final Object expectedB = primitiveValue(type, type == boolean.class ? 1 : 8);
+            final java.lang.reflect.Method mutate = Arrays.class.getMethod("mutateViaFlatArray", cubeType,
+                    arrayMethod("mutateViaFlatArray", type, 3, 2).getParameterTypes()[1]);
+            final Object action = callback(mutate.getParameterTypes()[1], args -> {
+                java.lang.reflect.Array.set(args[0], 4, expectedA);
+                java.lang.reflect.Array.set(args[0], 5, expectedB);
+                return null;
+            });
+
+            invokeArrayMethod(mutate, cube, action);
+            assertEquals(expectedA, java.lang.reflect.Array.get(rowA, 0));
+            assertEquals(expectedB, java.lang.reflect.Array.get(rowB, 0));
+        }
+
+        @Test
+        void distinctLargeNonEmptyPlanesBypassRangeCopyAndTwoPlaneObjectAliasSkipsSparseInvalidation() {
+            // Three distinct non-empty 4096-row planes: PlaneIndex starts (ranges != null), yet anyHit, anyEviction, and anyEmpty stay false.
+            final int[][][] cube = new int[3][4096][];
+            cube[0][0] = new int[] { 1 };
+            cube[1][0] = new int[] { 2 };
+            cube[2][0] = new int[] { 3 };
+            assertArrayEquals(new int[] { 1, 2, 3 }, Arrays.flatten(cube));
+
+            // No hits or evictions, but one distinct large plane is empty (anyEmpty == true alone).
+            final int[][][] cubeWithEmpty = { new int[4096][], cube[0], cube[1] };
+            assertArrayEquals(new int[] { 1, 2 }, Arrays.flatten(cubeWithEmpty));
+
+            // 73 distinct non-empty 4096-row planes: no hits or empty planes, exceeding 72 slots (anyEviction == true alone).
+            final int[][][] evictedCube = new int[73][4096][];
+            final int[] expectedEvicted = new int[73];
+            for (int i = 0; i < evictedCube.length; i++) {
+                evictedCube[i][0] = new int[] { i };
+                expectedEvicted[i] = i;
+            }
+            assertArrayEquals(expectedEvicted, Arrays.flatten(evictedCube));
+
+            // 64-row Object[][][] plane where a row is itself an Object[][] exercises copyBackRows with sparseRows != null vs null.
+            final Object[][] nested = { { "before" } };
+            final Object[][] holder = new Object[64][];
+            holder[0] = nested;
+            final Object[][][] twoPlane = { holder, { { "tail" } } };
+            final Object[] replacement = { "after" };
+            Arrays.fff.mutateViaFlatArray(twoPlane, flat -> flat[0] = replacement);
+            assertSame(replacement, nested[0]);
+        }
     }
 
     static final class RepeatedPlaneCopy {

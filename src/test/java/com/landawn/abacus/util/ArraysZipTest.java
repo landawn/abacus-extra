@@ -1168,6 +1168,102 @@ class ArraysZipTest {
             assertArrayEquals(new Integer[][][] { {}, {} },
                     fff.zip(new Number[][][] { null, {} }, new Number[][][] { {}, null }, new Number[][][] { null, {} }, 0, 0, 0, covTri, Integer.class));
         }
+
+        @Test
+        void exactObjectArrayAndObjectTargetFastPathsCoverAllTwoAndThreeWayZipOverloads() {
+            final Object[][] obj2A = { { "a" }, null, {}, { "b", "c" } };
+            final Object[][] obj2B = { { 1 }, {}, null };
+            final Object[][] obj2C = { { true, false }, null };
+
+            // ff.zip 2-way inferred (a.getClass() == Object[][].class) and explicit String/Object targets with empty inputs
+            assertEquals(Object[][].class, ff.zip(obj2A, obj2B, (x, y) -> x + ":" + y).getClass());
+            assertArrayEquals(new Object[][] { { "a:1" }, {}, {} }, ff.zip(obj2A, obj2B, (x, y) -> x + ":" + y));
+            assertArrayEquals(new String[0][], ff.zip((String[][]) null, new String[][] { { "x" } }, (x, y) -> x + y, String.class));
+            assertArrayEquals(new String[0][], ff.zip(new String[][] { { "x" } }, (String[][]) null, (x, y) -> x + y, String.class));
+            assertArrayEquals(new String[][] { {}, { "ab" } }, ff.zip(new String[][] { null, { "a" } }, new String[][] { { "x" }, { "b" } }, (x, y) -> x + y));
+
+            // ff.zip 2-way defaulted: Object[][] fast path, null a with Object default, empty b with typed default, explicit empty
+            assertArrayEquals(new Object[][] { { "a:1" }, {}, {}, { "b:0", "c:0" } }, ff.zip(obj2A, obj2B, "D", 0, (x, y) -> x + ":" + y));
+            assertArrayEquals(new Object[][] { { "D:1" }, {}, {} }, ff.zip((Object[][]) null, obj2B, new Object(), 0, (x, y) -> "D:" + y));
+            assertArrayEquals(new String[0][], ff.zip((String[][]) null, (String[][]) null, "D", "E", (x, y) -> x + y));
+            assertArrayEquals(new String[0][], ff.zip((String[][]) null, (String[][]) null, "D", "E", (x, y) -> x + y, String.class));
+
+            // ff.zip 3-way inferred (Object[][]) and explicit empty inputs + lazy emptyRow allocation
+            assertEquals(Object[][].class, ff.zip(obj2A, obj2B, obj2C, (x, y, z) -> x + ":" + y + ":" + z).getClass());
+            assertArrayEquals(new Object[][] { { "a:1:true" }, {} }, ff.zip(obj2A, obj2B, obj2C, (x, y, z) -> x + ":" + y + ":" + z));
+            assertArrayEquals(new String[0][], ff.zip((String[][]) null, new String[][] { { "b" } }, new String[][] { { "c" } }, (x, y, z) -> x, String.class));
+            assertArrayEquals(new String[0][], ff.zip(new String[][] { { "a" } }, (String[][]) null, new String[][] { { "c" } }, (x, y, z) -> x, String.class));
+            assertArrayEquals(new String[0][], ff.zip(new String[][] { { "a" } }, new String[][] { { "b" } }, (String[][]) null, (x, y, z) -> x, String.class));
+            assertArrayEquals(new String[][] { {}, { "abc" } },
+                    ff.zip(new String[][] { null, { "a" } }, new String[][] { { "x" }, { "b" } }, new String[][] { { "y" }, { "c" } }, (x, y, z) -> x + y + z));
+
+            // ff.zip 3-way defaulted: Object[][], null a with Object default, empty b & c with typed default, explicit all-empty, and zipTailDirect (lenB < lenC < lenA)
+            assertArrayEquals(new Object[][] { { "a:1:true", "D:0:false" }, {}, {}, { "b:0:false", "c:0:false" } },
+                    ff.zip(obj2A, obj2B, obj2C, "D", 0, false, (x, y, z) -> x + ":" + y + ":" + z));
+            assertArrayEquals(new Object[][] { { "D:1:true", "D:0:false" }, {}, {} },
+                    ff.zip((Object[][]) null, obj2B, obj2C, new Object(), 0, false, (x, y, z) -> "D:" + y + ":" + z));
+            assertArrayEquals(new String[0][], ff.zip((String[][]) null, (String[][]) null, (String[][]) null, "D", "E", "F", (x, y, z) -> x + y + z));
+            assertArrayEquals(new String[][] { { "DEF" } },
+                    ff.zip((String[][]) null, (String[][]) null, new String[][] { { "F" } }, "D", "E", "z", (x, y, z) -> x + y + z));
+            assertArrayEquals(new String[0][],
+                    ff.zip((String[][]) null, (String[][]) null, (String[][]) null, "D", "E", "F", (x, y, z) -> x + y + z, String.class));
+            assertArrayEquals(new String[][] { { "DEF" } },
+                    ff.zip((String[][]) null, new String[][] { { "E" } }, (String[][]) null, "D", "e", "F", (x, y, z) -> x + y + z, String.class));
+            assertArrayEquals(new String[][] { { "DEF" } },
+                    ff.zip((String[][]) null, (String[][]) null, new String[][] { { "F" } }, "D", "E", "f", (x, y, z) -> x + y + z, String.class));
+            assertArrayEquals(new String[][] { { "a1/b1/c1", "a2/B/c2", "a3/B/C", "a4/B/C" } }, ff.zip(new String[][] { { "a1", "a2", "a3", "a4" } },
+                    new String[][] { { "b1" } }, new String[][] { { "c1", "c2" } }, "A", "B", "C", (x, y, z) -> x + "/" + y + "/" + z, String.class));
+
+            // fff.zip 2-way & 3-way Object[][][] fast paths, trailing empty/non-empty planes, and empty-input shortcuts
+            final Object[][][] obj3A = { { { "a" } }, null, {}, { { "tail" } } };
+            final Object[][][] obj3B = { { { 1 } }, {} };
+            final Object[][][] obj3C = { { { true } } };
+
+            assertEquals(Object[][][].class, fff.zip(obj3A, obj3B, (x, y) -> x + ":" + y).getClass());
+            assertArrayEquals(new Object[][][] { { { "a:1" } }, {} }, fff.zip(obj3A, obj3B, (x, y) -> x + ":" + y));
+            assertArrayEquals(new Object[][][] { {} }, fff.zip(new Object[][][] { { { "a" } } }, new Object[][][] { null }, (x, y) -> x));
+            assertArrayEquals(new String[0][][], fff.zip((String[][][]) null, new String[][][] { { { "b" } } }, (x, y) -> x, String.class));
+            assertArrayEquals(new String[0][][], fff.zip(new String[][][] { { { "a" } } }, (String[][][]) null, (x, y) -> x, String.class));
+
+            assertArrayEquals(new Object[][][] { { { "a:1" } }, {}, {}, { { "tail:0" } } }, fff.zip(obj3A, obj3B, "D", 0, (x, y) -> x + ":" + y));
+            assertArrayEquals(new Object[][][] { { { "D:1" } } },
+                    fff.zip(new Object[][][] { null }, new Object[][][] { { { 1 } } }, "D", 0, (x, y) -> x + ":" + y));
+            assertArrayEquals(new Object[][][] { { { "D:1" } }, {} }, fff.zip((Object[][][]) null, obj3B, new Object(), 0, (x, y) -> "D:" + y));
+            assertArrayEquals(new String[0][][], fff.zip((String[][][]) null, (String[][][]) null, "D", "E", (x, y) -> x + y));
+            assertArrayEquals(new String[0][][], fff.zip((String[][][]) null, (String[][][]) null, "D", "E", (x, y) -> x + y, String.class));
+            assertArrayEquals(new String[][][] { { { "DE" } } },
+                    fff.zip((String[][][]) null, new String[][][] { { { "E" } } }, "D", "e", (x, y) -> x + y, String.class));
+            // Trigger lazy emptyPlane allocation and reuse in fff.zipUnchecked when lenA < maxLen and lenB < maxLen
+            assertArrayEquals(new String[][][] { { { "a1" } }, {}, { { "D2" } } },
+                    fff.zip(new String[][][] { { { "a" } } }, new String[][][] { { { "1" } }, null, { { "2" } } }, "D", "E", (x, y) -> x + y));
+            assertArrayEquals(new String[][][] { { { "a1" } }, {}, {}, { { "bE" } } },
+                    fff.zip(new String[][][] { { { "a" } }, null, {}, { { "b" } } }, new String[][][] { { { "1" } } }, "D", "E", (x, y) -> x + y));
+
+            assertEquals(Object[][][].class, fff.zip(obj3A, obj3B, obj3C, (x, y, z) -> x + ":" + y + ":" + z).getClass());
+            assertArrayEquals(new Object[][][] { { { "a:1:true" } } }, fff.zip(obj3A, obj3B, obj3C, (x, y, z) -> x + ":" + y + ":" + z));
+            assertArrayEquals(new Object[][][] { {}, {}, {} }, fff.zip(new Object[][][] { null, { { "a" } }, { { "a" } } },
+                    new Object[][][] { { { "b" } }, null, { { "b" } } }, new Object[][][] { { { "c" } }, { { "c" } }, null }, (x, y, z) -> x));
+            assertArrayEquals(new String[0][][],
+                    fff.zip((String[][][]) null, new String[][][] { { { "b" } } }, new String[][][] { { { "c" } } }, (x, y, z) -> x, String.class));
+            assertArrayEquals(new String[0][][],
+                    fff.zip(new String[][][] { { { "a" } } }, (String[][][]) null, new String[][][] { { { "c" } } }, (x, y, z) -> x, String.class));
+            assertArrayEquals(new String[0][][],
+                    fff.zip(new String[][][] { { { "a" } } }, new String[][][] { { { "b" } } }, (String[][][]) null, (x, y, z) -> x, String.class));
+
+            assertArrayEquals(new Object[][][] { { { "a:1:true" } }, {}, {}, { { "tail:0:false" } } },
+                    fff.zip(obj3A, obj3B, obj3C, "D", 0, false, (x, y, z) -> x + ":" + y + ":" + z));
+            assertArrayEquals(new Object[][][] { { { "D:1:true" } }, {} },
+                    fff.zip((Object[][][]) null, obj3B, obj3C, new Object(), 0, false, (x, y, z) -> "D:" + y + ":" + z));
+            assertArrayEquals(new String[0][][], fff.zip((String[][][]) null, (String[][][]) null, (String[][][]) null, "D", "E", "F", (x, y, z) -> x + y + z));
+            assertArrayEquals(new String[][][] { { { "DEF" } } },
+                    fff.zip((String[][][]) null, (String[][][]) null, new String[][][] { { { "F" } } }, "D", "E", "f", (x, y, z) -> x + y + z));
+            assertArrayEquals(new String[0][][],
+                    fff.zip((String[][][]) null, (String[][][]) null, (String[][][]) null, "D", "E", "F", (x, y, z) -> x + y + z, String.class));
+            assertArrayEquals(new String[][][] { { { "DEF" } } },
+                    fff.zip((String[][][]) null, new String[][][] { { { "E" } } }, (String[][][]) null, "D", "e", "F", (x, y, z) -> x + y + z, String.class));
+            assertArrayEquals(new String[][][] { { { "DEF" } } },
+                    fff.zip((String[][][]) null, (String[][][]) null, new String[][][] { { { "F" } } }, "D", "E", "f", (x, y, z) -> x + y + z, String.class));
+        }
     }
 
     private static Stream<Arguments> raggedZipCases() {

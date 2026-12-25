@@ -1245,5 +1245,105 @@ class ArraysMutationTest {
             assertArrayEquals(new String[] { "updated" }, cube[0][0]);
             assertArrayEquals(new String[2], cube[0][1]);
         }
+
+        @ParameterizedTest(name = "{0}: 3-element copyBackRows, grown length-2 row, and 1/2-plane 3D fast paths")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void primitiveFlatMutationCoversMultiElementRowsGrownRowsAndSmallCubePaths(final Class<?> type) throws Throwable {
+            final java.lang.reflect.Method mutate2D = arrayMethod("mutateViaFlatArray", type, 2, 2);
+            final java.lang.reflect.Method mutate3D = arrayMethod("mutateViaFlatArray", type, 3, 2);
+            final Object nop2D = callback(mutate2D.getParameterTypes()[1], args -> null);
+            final Object nop3D = callback(mutate3D.getParameterTypes()[1], args -> null);
+
+            // 3-element row hits the System.arraycopy branch in copyBackRows
+            final Object threeElementRow = primitiveArray(type, 1, 2, 3);
+            final Object gridWithThree = nestedArray(type, 2, threeElementRow);
+            final Object updateThree = callback(mutate2D.getParameterTypes()[1], args -> {
+                java.lang.reflect.Array.set(args[0], 0, primitiveValue(type, 4));
+                java.lang.reflect.Array.set(args[0], 2, primitiveValue(type, 5));
+                return null;
+            });
+            invokeArrayMethod(mutate2D, gridWithThree, updateThree);
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 4, 2, 5), threeElementRow));
+
+            // Growing a 1-element row to length 2 during action hits rowLen == 2 && source.length - offset < 2
+            final Object grownGrid = nestedArray(type, 2, primitiveArray(type, 1));
+            final Object replacement = primitiveArray(type, 7, 8);
+            final Object growAction = callback(mutate2D.getParameterTypes()[1], args -> {
+                java.lang.reflect.Array.set(grownGrid, 0, replacement);
+                return null;
+            });
+            assertThrows(IndexOutOfBoundsException.class, () -> invokeArrayMethod(mutate2D, grownGrid, growAction));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 7, 8), replacement));
+
+            // 3D len == 1 fast path: null plane, empty plane, populated plane
+            invokeArrayMethod(mutate3D, nestedArray(type, 3, (Object) null), nop3D);
+            invokeArrayMethod(mutate3D, nestedArray(type, 3, nestedArray(type, 2)), nop3D);
+            final Object singlePlaneRow = primitiveArray(type, 1, 2, 3);
+            final Object singlePlaneCube = nestedArray(type, 3, nestedArray(type, 2, singlePlaneRow));
+            final Object updateSinglePlane = callback(mutate3D.getParameterTypes()[1], args -> {
+                java.lang.reflect.Array.set(args[0], 1, primitiveValue(type, 6));
+                return null;
+            });
+            invokeArrayMethod(mutate3D, singlePlaneCube, updateSinglePlane);
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 6, 3), singlePlaneRow));
+
+            // 3D len == 2 fast path: null and empty planes in either slot
+            final Object emptyPlane = nestedArray(type, 2);
+            final Object populatedPlane = nestedArray(type, 2, primitiveArray(type, 1));
+            invokeArrayMethod(mutate3D, nestedArray(type, 3, null, populatedPlane), nop3D);
+            invokeArrayMethod(mutate3D, nestedArray(type, 3, emptyPlane, populatedPlane), nop3D);
+            invokeArrayMethod(mutate3D, nestedArray(type, 3, populatedPlane, null), nop3D);
+            invokeArrayMethod(mutate3D, nestedArray(type, 3, populatedPlane, emptyPlane), nop3D);
+        }
+
+        @Test
+        void objectFlatMutationCoversTwoElementRowsGrownRowsAndSmallCubePaths() {
+            // Length-2 row + empty row in Object copyBackRows
+            final String[][] grid = { {}, { "a", "b" } };
+            Arrays.ff.mutateViaFlatArray(grid, flat -> {
+                flat[0] = "x";
+                flat[1] = "y";
+            });
+            assertArrayEquals(new String[][] { {}, { "x", "y" } }, grid);
+
+            // 3D len == 1, len == 2, and len >= 3 with null and empty planes
+            Arrays.fff.mutateViaFlatArray(new String[][][] { null }, flat -> assertEquals(0, flat.length));
+            Arrays.fff.mutateViaFlatArray(new String[][][] { new String[0][] }, flat -> assertEquals(0, flat.length));
+            final String[][][] singlePlane = { { { "p", "q" } } };
+            Arrays.fff.mutateViaFlatArray(singlePlane, flat -> flat[1] = "r");
+            assertArrayEquals(new String[][][] { { { "p", "r" } } }, singlePlane);
+
+            Arrays.fff.mutateViaFlatArray(new String[][][] { null, { { "a" } } }, flat -> flat[0] = "b");
+            Arrays.fff.mutateViaFlatArray(new String[][][] { new String[0][], { { "a" } } }, flat -> flat[0] = "b");
+            Arrays.fff.mutateViaFlatArray(new String[][][] { { { "a" } }, null }, flat -> flat[0] = "b");
+            Arrays.fff.mutateViaFlatArray(new String[][][] { { { "a" } }, new String[0][] }, flat -> flat[0] = "b");
+            final String[][][] threePlanes = { null, new String[0][], { { "a", "b" } } };
+            Arrays.fff.mutateViaFlatArray(threePlanes, flat -> flat[0] = "z");
+            assertArrayEquals(new String[] { "z", "b" }, threePlanes[2][0]);
+
+            // Large 4096-row repeated Object[][][] plane activates SparseRows and mayAliasPlanes,
+            // exercising copyBackRows(Object[][], Object[], int, SparseRows): empty row, length-2 row, and grown length-2 row.
+            final Object[][] largePlane = new Object[4096][];
+            largePlane[0] = new Object[0];
+            largePlane[1] = new Object[] { "a", "b" };
+            final Object[][][] largeCube = { largePlane, { { "c" } }, largePlane };
+            Arrays.fff.mutateViaFlatArray(largeCube, flat -> {
+                flat[3] = "x";
+                flat[4] = "y";
+            });
+            assertArrayEquals(new Object[] { "x", "y" }, largePlane[1]);
+
+            final Object[][] growPlane = new Object[4096][];
+            growPlane[0] = new Object[] { "only" };
+            final Object[] grownRow = { "k1", "k2" };
+            final Object[][][] growCube = { growPlane, null, growPlane };
+            assertThrows(IndexOutOfBoundsException.class, () -> Arrays.fff.mutateViaFlatArray(growCube, flat -> {
+                flat[0] = "v0";
+                flat[1] = "v1";
+                growPlane[0] = grownRow;
+            }));
+            // Visit 1 wrote {"v0", "v1"} into grownRow; visit 2 fails atomically because remaining length is 0 < 2.
+            assertArrayEquals(new Object[] { "v0", "v1" }, grownRow);
+        }
     }
 }

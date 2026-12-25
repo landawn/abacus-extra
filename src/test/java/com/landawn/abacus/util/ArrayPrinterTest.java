@@ -340,6 +340,27 @@ class ArrayPrinterTest {
             assertEquals("null", ArrayPrinter.format3D(null));
             assertEquals("[]", ArrayPrinter.format3D(new String[0][][]));
         }
+
+        @Test
+        void formatLargeByteRowsAndNestedLongFloatingRowsPreserveAllDigitWidths() {
+            final byte[] largeBytes = new byte[Objectory.BUFFER_SIZE];
+            for (int i = 0; i < largeBytes.length; i++) {
+                largeBytes[i] = (byte) ((i % 256) - 128);
+            }
+            assertEquals(java.util.Arrays.toString(largeBytes), ArrayPrinter.formatPrimitive(largeBytes));
+
+            final float[] longFloats = new float[20];
+            final double[] longDoubles = new double[20];
+            for (int i = 0; i < 20; i++) {
+                longFloats[i] = i * 0.5f;
+                longDoubles[i] = i * 0.25;
+            }
+            assertEquals("[" + java.util.Arrays.toString(longFloats) + ", " + java.util.Arrays.toString(longDoubles) + "]",
+                    ArrayPrinter.format1D(new Object[] { longFloats, longDoubles }));
+
+            assertEquals("[[]]", ArrayPrinter.format3D(new Object[][][] { {} }));
+            assertEquals("[null]", ArrayPrinter.format3D(new Object[][][] { null }));
+        }
     }
 
     @Nested
