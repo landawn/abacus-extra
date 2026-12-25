@@ -112,7 +112,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * assert single == BooleanTuple.of(true);
      * }</pre>
      *
-     * @param _1 the first {@code boolean} value
+     * @param _1 the only {@code boolean} value
      * @return a cached tuple containing the specified value
      */
     public static BooleanTuple1 of(final boolean _1) {
@@ -690,7 +690,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         /**
          * Constructs a tuple with the specified value.
          *
-         * @param _1 the first {@code boolean} value
+         * @param _1 the only {@code boolean} value
          */
         BooleanTuple1(final boolean _1) {
             this._1 = _1;
@@ -728,7 +728,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Tests whether any element equals {@code value}.
+         * Tests whether the only element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -738,7 +738,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * }</pre>
          *
          * @param value the value to search for
-         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
+         * @return {@code true} if {@code _1} equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final boolean value) {
@@ -746,7 +746,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Returns a hash code based on the elements in tuple order.
+         * Returns a hash code based on the single element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -763,13 +763,13 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * Tests whether {@code obj} is a {@code BooleanTuple1} with equal elements in the same order.
+         * Tests whether {@code obj} is a {@code BooleanTuple1} with an equal element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(true);
-         * var copy = BooleanTuple.of(true);
-         * single.equals(copy);                // returns true
+         * var same = BooleanTuple.of(true);
+         * single.equals(same);                // returns true
          * single.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
@@ -812,7 +812,23 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * {@inheritDoc}
+         * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * BooleanTuple.BooleanTuple1 single = BooleanTuple.of(true);
+         * BooleanList seen = new BooleanList();
+         * single.forEach(seen::add);      // visits the only element
+         * seen.equals(single.toList());   // returns true
+         * }</pre>
+         *
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for the element
+         * @throws IllegalArgumentException if {@code action} is {@code null}
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -852,6 +868,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      */
     public static final class BooleanTuple2 extends BooleanTuple<BooleanTuple2> {
 
+        // Indexed by (_1 ? 2 : 0) | (_2 ? 1 : 0); the first component is the high bit.
         private static final BooleanTuple2[] CACHE = { new BooleanTuple2(false, false), new BooleanTuple2(false, true), new BooleanTuple2(true, false),
                 new BooleanTuple2(true, true) };
 
@@ -945,6 +962,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.BooleanBiConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -1063,8 +1081,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * BooleanTuple.BooleanTuple2 pair = BooleanTuple.of(true, false);
-         * var copy = BooleanTuple.of(true, false);
-         * pair.equals(copy);                // returns true
+         * var same = BooleanTuple.of(true, false);
+         * pair.equals(same);                // returns true
          * pair.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
@@ -1137,6 +1155,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      */
     public static final class BooleanTuple3 extends BooleanTuple<BooleanTuple3> {
 
+        // Indexed by (_1 ? 4 : 0) | (_2 ? 2 : 0) | (_3 ? 1 : 0); the first component is the high bit.
         private static final BooleanTuple3[] CACHE = { new BooleanTuple3(false, false, false), new BooleanTuple3(false, false, true),
                 new BooleanTuple3(false, true, false), new BooleanTuple3(false, true, true), new BooleanTuple3(true, false, false),
                 new BooleanTuple3(true, false, true), new BooleanTuple3(true, true, false), new BooleanTuple3(true, true, true) };
@@ -1189,7 +1208,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
+         * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, true, false);
          * assert triple.reversed()._1 == triple._3;
          * assert triple.reversed()._3 == triple._1;
          * }</pre>
@@ -1238,6 +1257,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.BooleanTriConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
@@ -1358,8 +1378,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * BooleanTuple.BooleanTuple3 triple = BooleanTuple.of(true, false, true);
-         * var copy = BooleanTuple.of(true, false, true);
-         * triple.equals(copy);                // returns true
+         * var same = BooleanTuple.of(true, false, true);
+         * triple.equals(same);                // returns true
          * triple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
@@ -1577,8 +1597,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
          * BooleanTuple.BooleanTuple4 tuple = BooleanTuple.of(true, false, true, false);
-         * var copy = BooleanTuple.of(true, false, true, false);
-         * tuple.equals(copy);                // returns true
+         * var same = BooleanTuple.of(true, false, true, false);
+         * tuple.equals(same);                // returns true
          * tuple.equals(BooleanTuple.of());   // returns false
          * }</pre>
          *
@@ -1639,7 +1659,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
+     * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, true, false);
      * assert tuple._1 == true;
      * assert tuple.reversed()._1 == tuple._5;
      * }</pre>
@@ -1701,7 +1721,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, false, true);
+         * BooleanTuple.BooleanTuple5 tuple = BooleanTuple.of(true, false, true, true, false);
          * assert tuple.reversed()._1 == tuple._5;
          * assert tuple.reversed()._5 == tuple._1;
          * }</pre>
@@ -2066,7 +2086,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
+     * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, true, false);
      * assert tuple._1 == true;
      * assert tuple.reversed()._1 == tuple._7;
      * }</pre>
@@ -2136,7 +2156,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, false, true);
+         * BooleanTuple.BooleanTuple7 tuple = BooleanTuple.of(true, false, true, false, true, true, false);
          * assert tuple.reversed()._1 == tuple._7;
          * assert tuple.reversed()._7 == tuple._1;
          * }</pre>
@@ -2522,7 +2542,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * {@link #filter(Throwables.Predicate) filter} operate on the whole tuple.</p>
      *
      * <pre>{@code
-     * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
+     * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, true, false);
      * assert tuple._1 == true;
      * assert tuple.reversed()._1 == tuple._9;
      * }</pre>
@@ -2603,7 +2623,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
+         * BooleanTuple.BooleanTuple9 tuple = BooleanTuple.of(true, false, true, false, true, false, true, true, false);
          * assert tuple.reversed()._1 == tuple._9;
          * assert tuple.reversed()._9 == tuple._1;
          * }</pre>

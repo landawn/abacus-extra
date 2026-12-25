@@ -27,7 +27,8 @@ import com.landawn.abacus.util.function.ObjIntFunction;
  * reshaping, flattening, zipping, element counting, primitive conversion, and formatted printing.
  * Methods that mutate input arrays or return newly allocated storage document that behavior where relevant.</p>
  *
- * <p>For object arrays, use {@link Arrays.f} for one dimension, {@link Arrays.ff} for two, and
+ * <p>For object arrays, {@code println} overloads are declared directly on {@code Arrays}; use
+ * {@link Arrays.f} for other one-dimensional operations, {@link Arrays.ff} for two dimensions, and
  * {@link Arrays.fff} for three. In a three-dimensional array, {@code a[i]} is a plane,
  * {@code a[i][j]} is a row, and {@code a[i][j][k]} is an element.</p>
  *
@@ -195,9 +196,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code Object} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p>Array-valued elements inside a row expand inline. Non-array elements use their own
@@ -595,7 +596,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * // Single-element: unsigned byte value
      * byte[] single = {(byte) 255};
-     * Integer[] singleResult = Arrays.mapToObj(single, b -> (int) (b & 0xFF), Integer.class);
+     * Integer[] singleResult = Arrays.mapToObj(single, b -> b & 0xFF, Integer.class);
      * // returns [255]
      *
      * // Null input - returns empty array
@@ -640,7 +641,7 @@ public sealed class Arrays permits Arrays.f {
      * <pre>{@code
      * // Basic case: 2×2 byte grid to hex strings
      * byte[][] grid = {{1, 2}, {3, 4}};
-     * String[][] result = Arrays.mapToObj(grid, b -> "0x" + Integer.toHexString(b), String.class);
+     * String[][] result = Arrays.mapToObj(grid, b -> "0x" + Integer.toHexString(b & 0xFF), String.class);
      * // returns {{"0x1", "0x2"}, {"0x3", "0x4"}}
      *
      * // Single-row grid formatted as two-digit hex
@@ -982,7 +983,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic case: 2×3 int grid labelled as items
+     * // Basic case: 2×3 int grid labeled as items
      * int[][] grid = {{1, 2, 3}, {4, 5, 6}};
      * String[][] result = Arrays.mapToObj(grid, i -> "Item " + i, String.class);
      * // returns {{"Item 1", "Item 2", "Item 3"}, {"Item 4", "Item 5", "Item 6"}}
@@ -1616,6 +1617,7 @@ public sealed class Arrays permits Arrays.f {
         return result;
     }
 
+    // R is a primitive 1D row array (e.g., int[]), so R[] is a 2D plane and R[][] is a 3D cube.
     @FunctionalInterface
     private interface NonEmptyPlaneMapper<R, M, T, E extends Exception> {
         T[][] apply(R[] plane, M mapper, Class<T> targetElementType, Class<T[]> rowArrayType, T[] emptyRow) throws E;
@@ -3108,7 +3110,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Reshapes a one-dimensional boolean array into a three-dimensional boolean array with the specified number of rows and columns.
      * The array is divided into blocks of size rowCount × columnCount.
-     * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.
+     * The last slice may be incomplete if the array length is not evenly divisible by {@code rowCount} × {@code columnCount}.
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
      *
@@ -4547,9 +4549,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code boolean} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -4965,7 +4967,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Reshapes a one-dimensional character array into a three-dimensional character array with specified dimensions.
-     * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.
+     * The last slice may be incomplete if the array length is not evenly divisible by {@code rowCount} × {@code columnCount}.
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
      *
@@ -5429,7 +5431,7 @@ public sealed class Arrays permits Arrays.f {
      * char[] result = Arrays.zip(a, b, c, '?', '!', '0', (x, y, z) -> (char)(x + y + z - 'A' - '0'));
      * // result: {'Y', '\\', '&', '$'}
      *
-     * // Basic: all null arrays - result is empty
+     * // Edge: all null arrays - result is empty
      * char[] nullResult = Arrays.zip((char[]) null, (char[]) null, (char[]) null, '?', '!', '0',
      *         (x, y, z) -> (char)(x + y + z - 'A' - '0'));
      * // nullResult: {} (length 0)
@@ -5645,8 +5647,8 @@ public sealed class Arrays permits Arrays.f {
      *         (x, y, z) -> (char)((x + y + z) / 3));
      * // nullResult: {} (length 0)
      *
-     * // Edge: one null array - treated as empty outer; defaults fill all missing rows
-     * char[][] oneNull = Arrays.zip((char[][]) null, new char[][]{{'X'}}, (char[][]) null, '?', '!', '~',
+     * // Edge: two null arrays - treated as empty outer; defaults fill all missing rows
+     * char[][] twoNull = Arrays.zip((char[][]) null, new char[][]{{'X'}}, (char[][]) null, '?', '!', '~',
      *         (x, y, z) -> (char)((x + y + z) / 3));
      * // outer max(0,1,0)=1; row0: zip(null,{'X'},null,'?','!','~',...) -> (?+X+~)/3=(63+88+126)/3=92='\\' => {{'\\'}}
      * }</pre>
@@ -5910,8 +5912,8 @@ public sealed class Arrays permits Arrays.f {
      *         (x, y, z) -> (char)((x + y + z) / 3));
      * // nullResult: {} (length 0)
      *
-     * // Edge: one null array - treated as empty; defaults fill all missing positions
-     * char[][][] oneNull = Arrays.zip((char[][][]) null, new char[][][]{{{'X'}}}, (char[][][]) null, '?', '!', '~',
+     * // Edge: two null arrays - treated as empty; defaults fill all missing positions
+     * char[][][] twoNull = Arrays.zip((char[][][]) null, new char[][][]{{{'X'}}}, (char[][][]) null, '?', '!', '~',
      *         (x, y, z) -> (char)((x + y + z) / 3));
      * // outer max(0,1,0)=1; block0 row0: (?+X+~)/3=(63+88+126)/3=92='\\' => {{{'\\'}}}
      * }</pre>
@@ -6410,9 +6412,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code char} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p>Characters are printed as supplied, without quotes or escaping.</p>
@@ -6837,8 +6839,8 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Reshapes a one-dimensional byte array into a three-dimensional byte array with the specified number of rows and columns.
-     * The array is divided into blocks of size rowCount × columnCount.
-     * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.
+     * The array is divided into blocks of size {@code rowCount} × {@code columnCount}.
+     * The last slice may be incomplete if the array length is not evenly divisible by {@code rowCount} × {@code columnCount}.
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
      *
@@ -6921,7 +6923,7 @@ public sealed class Arrays permits Arrays.f {
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: null and empty sub-arrays are skipped
-     * byte[][] arr = {{1, 2}, null, {3}, {4, 5}};
+     * byte[][] arr = {{1, 2}, null, {}, {3}, {4, 5}};
      * byte[] flattened = Arrays.flatten(arr);
      * // flattened: [1, 2, 3, 4, 5]
      *
@@ -8201,9 +8203,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code byte} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -8553,7 +8555,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Reshapes a one-dimensional short array into a two-dimensional array with the specified number of columns.
-     * The last row may have fewer elements if the array length is not evenly divisible by columnCount.
+     * The last row may have fewer elements if the array length is not evenly divisible by {@code columnCount}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -8614,8 +8616,8 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Reshapes a one-dimensional short array into a three-dimensional array with the specified dimensions.
-     * The array is divided into blocks of size rowCount×columnCount.
-     * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.
+     * The array is divided into blocks of size {@code rowCount} × {@code columnCount}.
+     * The last slice may be incomplete if the array length is not evenly divisible by {@code rowCount} × {@code columnCount}.
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
      *
@@ -9991,9 +9993,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code short} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -10269,7 +10271,7 @@ public sealed class Arrays permits Arrays.f {
      * int[][] empty = new int[0][];
      * Arrays.replaceIf(empty, x -> x > 0, 0);  // no-op (input unchanged)
      *
-     * // Edge: row with null - null row is skipped silently
+     * // Edge: array with null row - null row is skipped silently
      * int[][] withNull = {null, {3, 4}};
      * Arrays.replaceIf(withNull, x -> x > 2, 10);  // withNull[0] is null (unchanged), withNull[1] is now [10, 10]
      * }</pre>
@@ -10444,7 +10446,7 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p>This method creates a new three-dimensional array by dividing the input array into
      * two-dimensional slices of the specified row and column counts. The last slice may be incomplete if the array length
-     * is not evenly divisible by rowCount × columnCount. If the input array is {@code null} or empty, returns an empty three-dimensional array.</p>
+     * is not evenly divisible by {@code rowCount} × {@code columnCount}. If the input array is {@code null} or empty, returns an empty three-dimensional array.</p>
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
      *
@@ -11012,7 +11014,7 @@ public sealed class Arrays permits Arrays.f {
      * int[][] result = Arrays.zip(a, b, 0, 10, (x, y) -> x + y);
      * // result: {{6, 8, 7}, {11, 13, 15}, {10}}
      *
-     * // Basic: null a treated as empty; result length = b.length
+     * // Edge: null a treated as empty; result length = b.length
      * int[][] result2 = Arrays.zip((int[][]) null, new int[][]{{1, 2}}, 0, 10, (x, y) -> x + y);
      * // result2: {{1, 2}}  (0+1, 0+2)
      *
@@ -11213,7 +11215,7 @@ public sealed class Arrays permits Arrays.f {
      * int[][][] result = Arrays.zip(a, b, 0, 10, (x, y) -> x + y);
      * // result: {{{11, 22}, {33, 44}}, {{55, 66}, {70, 80}}, {{90}}}
      *
-     * // Basic: null a treated as empty; result = b's content with defaultA applied
+     * // Edge: null a treated as empty; result = b's content with defaultA applied
      * int[][][] result2 = Arrays.zip((int[][][]) null, new int[][][]{{{1}}}, 0, 10, (x, y) -> x + y);
      * // result2: {{{1}}}  (0+1)
      *
@@ -11845,9 +11847,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code int} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -12193,7 +12195,7 @@ public sealed class Arrays permits Arrays.f {
      * long[][] r2 = Arrays.reshape(b, 2);
      * // r2 is [[1, 2], [3, 4]]  (perfect fit)
      *
-     * // null input => empty 2-d array
+     * // null input => empty 2D array
      * long[][] r3 = Arrays.reshape((long[]) null, 3);
      * // r3.length == 0
      *
@@ -12240,7 +12242,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Reshapes a one-dimensional long array into a three-dimensional long array with the specified number of rows and columns.
-     * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.
+     * The last slice may be incomplete if the array length is not evenly divisible by {@code rowCount} × {@code columnCount}.
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
      *
@@ -12255,7 +12257,7 @@ public sealed class Arrays permits Arrays.f {
      * long[][][] r2 = Arrays.reshape(b, 2, 2);
      * // r2 is [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]  (perfect fit)
      *
-     * // null input => empty 3-d array
+     * // null input => empty 3D array
      * long[][][] r3 = Arrays.reshape((long[]) null, 2, 2);
      * // r3.length == 0
      *
@@ -13551,9 +13553,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code long} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -13561,7 +13563,7 @@ public sealed class Arrays permits Arrays.f {
      * long[][][] a = {{{1L, 2L}, {3L}}, {{4L, 5L}}};
      * String r1 = Arrays.println(a);
      * // prints and returns "[[[1, 2],\n  [3]],\n [[4, 5]]]"
-     * // (2-d blocks separated by ",\n "; inner rows by ",\n  ")
+     * // (2D blocks separated by ",\n "; inner rows by ",\n  ")
      *
      * long[][][] b = {{{42L}}};
      * String r2 = Arrays.println(b);
@@ -13970,7 +13972,7 @@ public sealed class Arrays permits Arrays.f {
 
     /**
      * Reshapes a one-dimensional float array into a three-dimensional float array with the specified number of rows and columns.
-     * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.
+     * The last slice may be incomplete if the array length is not evenly divisible by {@code rowCount} × {@code columnCount}.
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
      *
@@ -15367,9 +15369,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code float} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -15790,7 +15792,7 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Reshapes a one-dimensional array into a three-dimensional array with the specified number of rows and columns.
      * The number of two-dimensional slices is the total element count divided by {@code rowCount * columnCount}, rounded up.
-     * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.
+     * The last slice may be incomplete if the array length is not evenly divisible by {@code rowCount} × {@code columnCount}.
      *
      * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
      *
@@ -16139,7 +16141,7 @@ public sealed class Arrays permits Arrays.f {
      * double[] result = Arrays.zip(a, b, 0, 10, (x, y) -> x + y);
      * // result: {6.0, 8.0, 13.0, 14.0}
      *
-     * // Basic: b is longer; missing a positions use defaultValueA=0.0
+     * // Edge: null a; missing a positions use defaultValueA=0.0
      * double[] result2 = Arrays.zip((double[]) null, new double[]{3.0}, 0.0, 10.0, (x, y) -> x + y);
      * // result2: {3.0}   (defaultValueA=0.0 paired with 3.0)
      *
@@ -16225,7 +16227,7 @@ public sealed class Arrays permits Arrays.f {
      * double[] result = Arrays.zip(a, b, c, 0, 10, 20, (x, y, z) -> x + y + z);
      * // result: {14.0, 17.0, 23.0, 34.0}
      *
-     * // Basic: all arrays null -> empty result
+     * // Edge: all arrays null -> empty result
      * double[] empty = Arrays.zip((double[]) null, (double[]) null, (double[]) null, 0, 10, 20, (x, y, z) -> x + y + z);
      * // empty.length == 0
      *
@@ -16507,10 +16509,10 @@ public sealed class Arrays permits Arrays.f {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * // Basic: b has 3 blocks; missing a rows use defaultValueA=0.0
-     * // block 0: zip({1,2},{3,4}) with ({10,20},{30,40}) -> {{11,22},{33,44}}
-     * // block 1: zip({5,6},null) with ({50,60},{70,80}) -> {{55,66},{70,80}}
-     * // block 2: zip(null,{90})                          -> {{90}}
+     * // Basic: b has 3 blocks; missing a planes/rows use defaultValueA=0.0
+     * // block 0: zip({{1,2},{3,4}}, {{10,20},{30,40}}) -> {{11,22},{33,44}}
+     * // block 1: zip({{5,6}}, {{50,60},{70,80}})       -> {{55,66},{70,80}}
+     * // block 2: zip(null, {{90}})                     -> {{90}}
      * double[][][] a = {{{1, 2}, {3, 4}}, {{5, 6}}};
      * double[][][] b = {{{10, 20}, {30, 40}}, {{50, 60}, {70, 80}}, {{90}}};
      * double[][][] result = Arrays.zip(a, b, 0.0, 10.0, (x, y) -> x + y);
@@ -17143,9 +17145,9 @@ public sealed class Arrays permits Arrays.f {
     /**
      * Prints a three-dimensional {@code double} array to standard output and returns the formatted text.
      *
-     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "}, and
+     * <p>Planes are separated by {@code ",\n "}, rows within a plane by {@code ",\n  "} (two spaces), and
      * elements within each row by {@code ", "}. These separators are platform-independent.
-     * Each level uses square brackets. A null array, plane or row prints as {@code null}
+     * Each level uses square brackets. A null array, plane, or row prints as {@code null}
      * and an empty one as {@code []}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -19580,7 +19582,7 @@ public sealed class Arrays permits Arrays.f {
      * float[] result = Arrays.toFloat(source);
      * // result is {1.0f, 2.0f, 3.0f}
      *
-     * // Basic: negative bytes are sign-extended and widened correctly
+     * // Basic: negative bytes preserve their sign when widened
      * byte[] neg = {-1, -128};
      * float[] negResult = Arrays.toFloat(neg);
      * // negResult is {-1.0f, -128.0f}
@@ -19627,7 +19629,7 @@ public sealed class Arrays permits Arrays.f {
      * float[][] result = Arrays.toFloat(source);
      * // result is {{1.0f, 2.0f}, {3.0f, 4.0f}}
      *
-     * // Basic: negative bytes are sign-extended and widened correctly
+     * // Basic: negative bytes preserve their sign when widened
      * byte[][] neg = {{-1, -128}, {0}};
      * float[][] negResult = Arrays.toFloat(neg);
      * // negResult is {{-1.0f, -128.0f}, {0.0f}}
@@ -21773,6 +21775,8 @@ public sealed class Arrays permits Arrays.f {
         }
     }
 
+    // For reference arrays where rows can alias planes (mayAliasPlanes), the invalidation path invokes
+    // copyBackRows directly once sparseRows is active, so copier must be semantically equivalent to Arrays::copyBackRows.
     static <R> void copyBackPlanes(final R[][] planes, final R flat, final PlaneCopier<R> copier) {
         // A reference row can alias a plane (Object[][]) only when the 3D array's element type is compatible
         // with Object[] (e.g., Object, Cloneable, Serializable, or a reference array type). Ordinary domain
@@ -22054,7 +22058,7 @@ public sealed class Arrays permits Arrays.f {
          * @param a the input array to map (can be {@code null}).
          * @param mapper the mapping function to apply to each element (must not be {@code null}).
          * @param targetElementType the class of the target element type (must not be {@code null}).
-         * @return the mapped elements in encounter order, or an empty array for null or empty input
+         * @return the mapped elements in encounter order, or an empty array for null or empty input.
          * @throws IllegalArgumentException if {@code mapper} or {@code targetElementType} is {@code null}, or if
          *         {@code targetElementType} is primitive, or if the result would exceed 255 array dimensions.
          * @throws E if the mapping function throws an exception.
@@ -22220,9 +22224,9 @@ public sealed class Arrays permits Arrays.f {
          * byte[] bytes = Arrays.f.mapToByte(numbers, Byte::parseByte);
          * // returns [10, 20, 30]
          *
-         * // basic: map to byte boundary value
-         * String[] max = {"127", "-128"};
-         * byte[] bounds = Arrays.f.mapToByte(max, Byte::parseByte);
+         * // basic: map to byte boundary values
+         * String[] boundaryInputs = {"127", "-128"};
+         * byte[] bounds = Arrays.f.mapToByte(boundaryInputs, Byte::parseByte);
          * // returns [127, -128]
          *
          * // edge: null input -> empty byte[]
@@ -22283,10 +22287,10 @@ public sealed class Arrays permits Arrays.f {
          * short[] shorts = Arrays.f.mapToShort(numbers, Short::parseShort);
          * // returns [100, 200, 300]
          *
-         * // basic: map to short boundary value
-         * String[] max = {"32767"};
-         * short[] bounds = Arrays.f.mapToShort(max, Short::parseShort);
-         * // returns [32767]
+         * // basic: map to short boundary values
+         * String[] boundaryInputs = {"32767", "-32768"};
+         * short[] bounds = Arrays.f.mapToShort(boundaryInputs, Short::parseShort);
+         * // returns [32767, -32768]
          *
          * // edge: null input -> empty short[]
          * short[] r1 = Arrays.f.mapToShort((String[]) null, Short::parseShort);
@@ -22982,12 +22986,33 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Maps the elements of a two-dimensional array using a {@link Throwables.UnaryOperator}, returning a new
-         * array with the same runtime type as {@code a}.
+         * Maps the elements of a two-dimensional array using a {@link Throwables.UnaryOperator}, returning an
+         * array with the same runtime type as {@code a}. Nonempty results and rows have independent storage.
+         * Empty arrays may be shared.
          *
          * <p>This overload delegates directly to {@link #map(Object[][], Throwables.Function)} and is retained for
          * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}. The compiler also
          * selects it for lambdas, such as {@code x -> x + 1}, and for method references.</p>
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * // Basic: double every integer (original array is unchanged)
+         * Integer[][] array = {{1, 2}, {3, 4}};
+         * Integer[][] doubled = Arrays.ff.map(array, x -> x * 2);
+         * // doubled is {{2, 4}, {6, 8}}; array is still {{1, 2}, {3, 4}}
+         *
+         * // Typical: transform strings with a method reference
+         * String[][] words = {{"hello", "world"}, null};
+         * String[][] upper = Arrays.ff.map(words, String::toUpperCase);
+         * // upper is {{"HELLO", "WORLD"}, {}}
+         *
+         * // Edge: empty input returns an empty 2D array (may be shared)
+         * Integer[][] empty = Arrays.ff.map(new Integer[0][], x -> x + 1);
+         * // empty.length == 0
+         *
+         * // Edge: null input throws IllegalArgumentException (cannot infer element type)
+         * Arrays.ff.map((Integer[][]) null, x -> x * 2);   // throws IllegalArgumentException
+         * }</pre>
          *
          * @param <T> the type of elements in both source and result arrays.
          * @param <E> the type of exception that may be thrown by the operator.
@@ -23009,6 +23034,7 @@ public sealed class Arrays permits Arrays.f {
 
         /**
          * Maps each element of a two-dimensional array to a new type using the provided function.
+         * Nonempty results and rows have independent storage; empty arrays may be shared.
          * This method allows transformation between different element types.
          *
          * <p>The result stores the references returned by {@code mapper} without cloning them. The mapper receives
@@ -24608,7 +24634,7 @@ public sealed class Arrays permits Arrays.f {
          * where each two-dimensional slice has the specified number of rows and columns.
          *
          * <p>The reshaping process fills the three-dimensional array in order, creating new two-dimensional slices as needed.
-         * The last slice may be incomplete if the array length is not evenly divisible by rowCount × columnCount.</p>
+         * The last slice may be incomplete if the array length is not evenly divisible by {@code rowCount} × {@code columnCount}.</p>
          *
          * <p>The per-block capacity ({@code rowCount * columnCount}) is computed with {@code long} arithmetic, so a product larger than {@code Integer.MAX_VALUE} does not overflow.</p>
          *
@@ -24854,12 +24880,33 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Maps the elements of a three-dimensional array using a {@link Throwables.UnaryOperator}, returning a new
-         * array with the same runtime type as {@code a}.
+         * Maps the elements of a three-dimensional array using a {@link Throwables.UnaryOperator}, returning an
+         * array with the same runtime type as {@code a}. Nonempty results, planes, and rows have independent storage.
+         * Empty arrays may be shared.
          *
          * <p>This overload delegates directly to {@link #map(Object[][][], Throwables.Function)} and is retained for
          * binary compatibility with callers compiled against {@code Throwables.UnaryOperator}. The compiler also
          * selects it for lambdas, such as {@code x -> x + 1}, and for method references.</p>
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * // basic: double all integers (original array is unchanged)
+         * Integer[][][] numbers = {{{1, 2}}, {{3, 4}}};
+         * Integer[][][] doubled = Arrays.fff.map(numbers, n -> n * 2);
+         * // doubled is {{{2, 4}}, {{6, 8}}}
+         *
+         * // basic: uppercase all strings with a method reference
+         * String[][][] words = {{{"hello"}}, null};
+         * String[][][] upper = Arrays.fff.map(words, String::toUpperCase);
+         * // upper is {{{"HELLO"}}, {}}
+         *
+         * // edge: empty input returns an empty 3D array (may be shared)
+         * Integer[][][] empty = Arrays.fff.map(new Integer[0][][], n -> n + 1);
+         * // empty.length == 0
+         *
+         * // edge: null array throws IllegalArgumentException
+         * Arrays.fff.map((Integer[][][]) null, n -> n * 2);   // throws IllegalArgumentException
+         * }</pre>
          *
          * @param <T> the type of elements in both source and result arrays.
          * @param <E> the type of exception that may be thrown by the operator.
@@ -24880,8 +24927,9 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Maps each element in a three-dimensional array of type T to a new three-dimensional
-         * array of type R by applying a transformation function. This method allows for type
+         * Maps each element in a three-dimensional array of type {@code T} to a three-dimensional
+         * array of type {@code R} by applying a transformation function. Nonempty results, planes, and rows
+         * have independent storage; empty arrays may be shared. This method allows for type
          * conversion while preserving the array structure.
          *
          * <p>The result stores the references returned by {@code mapper} without cloning them. The mapper receives
@@ -25671,7 +25719,7 @@ public sealed class Arrays permits Arrays.f {
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
-         * // basic: a shorter than b outer dim - missing a rows use defaultValueA=0
+         * // basic: a shorter than b outer dim - missing a planes/elements use defaultValueA=0
          * Integer[][][] nums = {{{1}}};
          * String[][][] strs = {{{"a", "b"}}, {{"c"}}};
          * String[][][] result = Arrays.fff.zip(nums, strs, 0, "x",
@@ -25774,7 +25822,7 @@ public sealed class Arrays permits Arrays.f {
          * Integer[][][] sum = Arrays.fff.zip(a, b, c, (x, y, z) -> x + y + z);
          * // sum is {{{111, 222}}}
          *
-         * // basic: weighted sum across slices
+         * // basic: element-wise sum across slices
          * Integer[][][] w1 = {{{1}}, {{2}}};
          * Integer[][][] w2 = {{{3}}, {{4}}};
          * Integer[][][] w3 = {{{5}}, {{6}}};

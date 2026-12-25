@@ -134,7 +134,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * assert single._1 == 1.0;
      * }</pre>
      *
-     * @param _1 the first {@code double} value
+     * @param _1 the only {@code double} value
      * @return a new tuple containing the specified value
      */
     public static DoubleTuple1 of(final double _1) {
@@ -477,8 +477,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * <p>The midpoint of two finite values is computed without overflow, including for
      * {@link Double#MAX_VALUE}. A pair of negative zeros has a negative-zero midpoint.
-     * The result is
-     * {@code NaN} if a middle value is {@code NaN} or the two middle values are opposite
+     * The result is {@code NaN} if a middle value is {@code NaN} or the two middle values are opposite
      * infinities. Both {@link #min()} and {@link #max()} propagate any {@code NaN}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -493,6 +492,9 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
      * @see #average()
+     * @see #min()
+     * @see #max()
+     * @see N#median(double...)
      */
     public abstract double median() throws NoSuchElementException;
 
@@ -738,9 +740,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             }
         }
 
-        // Nine 53-bit significands fit in a signed long even after alignment by six bits.
-        // Only huge totals or operands reach this method, so with such a narrow exponent
-        // range the final power-of-two scaling cannot underflow and round a second time.
+        // A tuple has at most nine elements. Shifting each 53-bit significand left by up to six bits
+        // keeps the sum's magnitude below 9 * 2^59 < 2^63, so the sum fits in a signed long.
+        // Reaching the 2^960 threshold in <= 9 terms implies maxExponent >= 956, so highExponent >= 950 and
+        // scale >= 898, and the final scaling cannot underflow. Because maxExponent <= 1023, scale is also
+        // at most 971, so factor (2^-scale) is a normal number and multiplying by it is exact.
         final int highExponent = maxExponent - 6;
 
         if (minExponent >= highExponent) {
@@ -789,7 +793,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         final long head = magnitude.shiftRight(shift).longValue();
 
         // One step represents one ulp of the result, or one Double.MIN_VALUE for subnormals.
-        // Even after division by nine, any discarded tail can only break a rounding tie.
+        // When shift > 0, head has 63 bits (>= 2^62), so head / divisor >= 2^62 / 9 > 2^58,
+        // forcing dropped >= 6 and making step even; thus a < 1 discarded tail can only break an exact tie.
         final int dropped = Math.max(0, Long.SIZE - Long.numberOfLeadingZeros(head / divisor) - Double.PRECISION);
         final long step = (long) divisor << dropped;
         final long whole = head / step;
@@ -818,8 +823,9 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         return Double.doubleToRawLongBits(a) == Double.doubleToRawLongBits(b) || (Double.isNaN(a) && Double.isNaN(b));
     }
 
-    // Recover the part lost when rounding sum + value to next. Subtracting next from
-    // the larger-magnitude operand first keeps the subtraction exact for finite sums.
+    // Recover the part lost when rounding sum + value to next (package-private for reuse by FloatTuple).
+    // Subtracting next from the larger-magnitude operand first keeps the subtraction exact for finite sums;
+    // callers must ensure next is finite or discard the correction when non-finite.
     static double roundoff(final double sum, final double value, final double next) {
         return Math.abs(sum) >= Math.abs(value) ? (sum - next) + value : (value - next) + sum;
     }
@@ -1181,7 +1187,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         /**
          * Constructs a tuple with the specified value.
          *
-         * @param _1 the first {@code double} value
+         * @param _1 the only {@code double} value
          */
         DoubleTuple1(final double _1) {
             this._1 = _1;
@@ -1242,7 +1248,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * DoubleTuple.of(1.0).sum();   // returns 1.0
          * }</pre>
          *
-         * @return the sum of the elements
+         * @return {@code _1}
          * @see #average()
          * @see DoubleTuple#sum()
          */
@@ -1317,7 +1323,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Tests whether any element equals {@code value}.
+         * Tests whether the only element equals {@code value}.
          * Matching follows {@link Double#compare(double, double)}. All NaNs match each other,
          * and negative zero is distinct from positive zero.
          *
@@ -1329,7 +1335,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * }</pre>
          *
          * @param value the value to search for
-         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
+         * @return {@code true} if {@code _1} equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final double value) {
@@ -1337,7 +1343,23 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * {@inheritDoc}
+         * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * DoubleTuple.DoubleTuple1 single = DoubleTuple.of(1.0);
+         * DoubleList seen = new DoubleList();
+         * single.forEach(seen::add);      // visits the only element
+         * seen.equals(single.toList());   // returns true
+         * }</pre>
+         *
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for the element
+         * @throws IllegalArgumentException if {@code action} is {@code null}
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -1347,7 +1369,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns a hash code based on the elements in tuple order.
+         * Returns a hash code based on the single element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1364,7 +1386,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Tests whether {@code obj} is a {@code DoubleTuple1} with equal elements in the same order.
+         * Tests whether {@code obj} is a {@code DoubleTuple1} with an equal element.
          * As in {@link Double#compare(double, double)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
@@ -1551,9 +1573,9 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
-         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
-         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
+         * Returns the arithmetic mean of the two elements as a {@code double}.
+         * The mean of two finite values cannot overflow. A pair of negative zeros has a negative-zero midpoint.
+         * Any {@code NaN} or opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1570,8 +1592,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         }
 
         /**
-         * Returns the lower of the two middle elements in sorted order.
-         * Ordering follows {@link Double#compare(double, double)}. NaNs sort last, and negative zero precedes positive zero.
+         * Returns the smaller of the two elements under {@link Double#compare(double, double)}.
+         * NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1624,6 +1646,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
                 return Double.isNaN(_1) || Double.isNaN(_2);
             }
 
+            // For non-NaN values, raw bit equality matches Double.compare == 0 (distinguishing -0.0 from +0.0).
             final long bits = Double.doubleToRawLongBits(value);
             return Double.doubleToRawLongBits(_1) == bits || Double.doubleToRawLongBits(_2) == bits;
         }
@@ -1647,6 +1670,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.DoubleBiConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
@@ -2026,6 +2050,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
                 return Double.isNaN(_1) || Double.isNaN(_2) || Double.isNaN(_3);
             }
 
+            // For non-NaN values, raw bit equality matches Double.compare == 0 (distinguishing -0.0 from +0.0).
             final long bits = Double.doubleToRawLongBits(value);
             return Double.doubleToRawLongBits(_1) == bits || Double.doubleToRawLongBits(_2) == bits || Double.doubleToRawLongBits(_3) == bits;
         }
@@ -2049,6 +2074,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.DoubleTriConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {

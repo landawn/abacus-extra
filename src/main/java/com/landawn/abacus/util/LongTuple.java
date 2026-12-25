@@ -122,7 +122,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * assert single._1 == 1L;
      * }</pre>
      *
-     * @param _1 the first {@code long} value
+     * @param _1 the only {@code long} value
      * @return a new tuple containing the specified value
      */
     public static LongTuple1 of(final long _1) {
@@ -433,7 +433,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * <p>The exact median is rounded once to the nearest {@code double}, with ties rounded to even.
      * The midpoint cannot overflow. Values above {@code 2^53} in magnitude may lose integer
-     * precision, and half-integer midpoints above {@code 2^52} may lose their fractional part.</p>
+     * precision, and half-integer midpoints above {@code 2^52} in magnitude lose their fractional part.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -447,6 +447,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
      * @see #average()
+     * @see #min()
+     * @see #max()
+     * @see N#median(long...)
      */
     public abstract double median() throws NoSuchElementException;
 
@@ -915,7 +918,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         /**
          * Constructs a tuple with the specified value.
          *
-         * @param _1 the first {@code long} value
+         * @param _1 the only {@code long} value
          */
         LongTuple1(final long _1) {
             this._1 = _1;
@@ -976,7 +979,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * LongTuple.of(1L).sum();   // returns 1L
          * }</pre>
          *
-         * @return the sum of the elements
+         * @return {@code _1}
          * @see #average()
          */
         @Override
@@ -1049,7 +1052,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Tests whether any element equals {@code value}.
+         * Tests whether the only element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1059,7 +1062,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * }</pre>
          *
          * @param value the value to search for
-         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
+         * @return {@code true} if {@code _1} equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final long value) {
@@ -1067,7 +1070,23 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * {@inheritDoc}
+         * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * LongTuple.LongTuple1 single = LongTuple.of(1L);
+         * LongList seen = new LongList();
+         * single.forEach(seen::add);      // visits the only element
+         * seen.equals(single.toList());   // returns true
+         * }</pre>
+         *
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for the element
+         * @throws IllegalArgumentException if {@code action} is {@code null}
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -1077,7 +1096,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a hash code based on the elements in tuple order.
+         * Returns a hash code based on the single element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1094,7 +1113,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Tests whether {@code obj} is a {@code LongTuple1} with equal elements in the same order.
+         * Tests whether {@code obj} is a {@code LongTuple1} with an equal element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1254,7 +1273,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
-         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
+         * The exact mean is rounded once to the nearest {@code double}, with ties rounded to even.
+         * This holds even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1271,7 +1291,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Returns the arithmetic mean of the two elements as a {@code double}.
          * The exact result is rounded once to the nearest {@code double}, with ties rounded to even.
          *
          * <p><b>Usage Examples:</b></p>
@@ -1289,7 +1309,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower of the two middle elements in sorted order.
+         * Returns the smaller of the two elements.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1358,6 +1378,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.LongBiConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -1634,7 +1655,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
-         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
+         * The exact mean is rounded once to the nearest {@code double}, with ties rounded to even.
+         * This holds even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1738,6 +1760,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.LongTriConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
@@ -2017,7 +2040,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
-         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
+         * The exact mean is rounded once to the nearest {@code double}, with ties rounded to even.
+         * This holds even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -2318,7 +2342,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
-         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
+         * The exact mean is rounded once to the nearest {@code double}, with ties rounded to even.
+         * This holds even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -2625,7 +2650,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
-         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
+         * The exact mean is rounded once to the nearest {@code double}, with ties rounded to even.
+         * This holds even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -2938,7 +2964,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
-         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
+         * The exact mean is rounded once to the nearest {@code double}, with ties rounded to even.
+         * This holds even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -3259,7 +3286,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
-         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
+         * The exact mean is rounded once to the nearest {@code double}, with ties rounded to even.
+         * This holds even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -3587,7 +3615,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
         /**
          * Returns the arithmetic mean of the elements as an {@link OptionalDouble}.
-         * The exact mean is rounded once to the nearest {@code double}, even when {@link #sum()} wraps.
+         * The exact mean is rounded once to the nearest {@code double}, with ties rounded to even.
+         * This holds even when {@link #sum()} wraps.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code

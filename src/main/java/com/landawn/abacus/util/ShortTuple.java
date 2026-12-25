@@ -120,7 +120,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * assert single._1 == 1;
      * }</pre>
      *
-     * @param _1 the first {@code short} value
+     * @param _1 the only {@code short} value
      * @return a new tuple containing the specified value
      */
     public static ShortTuple1 of(final short _1) {
@@ -433,6 +433,9 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
      * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
      * @see #average()
+     * @see #min()
+     * @see #max()
+     * @see N#median(short...)
      */
     public abstract double median() throws NoSuchElementException;
 
@@ -900,7 +903,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         /**
          * Constructs a tuple with the specified value.
          *
-         * @param _1 the first {@code short} value
+         * @param _1 the only {@code short} value
          */
         ShortTuple1(final short _1) {
             this._1 = _1;
@@ -961,7 +964,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * ShortTuple.of((short) 1).sum();   // returns 1
          * }</pre>
          *
-         * @return the sum of the elements
+         * @return {@code (int) _1}
          * @see #average()
          */
         @Override
@@ -1034,7 +1037,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Tests whether any element equals {@code value}.
+         * Tests whether the only element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1044,7 +1047,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * }</pre>
          *
          * @param value the value to search for
-         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
+         * @return {@code true} if {@code _1} equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final short value) {
@@ -1052,7 +1055,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code based on the elements in tuple order.
+         * Returns a hash code based on the single element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1069,7 +1072,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Tests whether {@code obj} is a {@code ShortTuple1} with equal elements in the same order.
+         * Tests whether {@code obj} is a {@code ShortTuple1} with an equal element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1118,7 +1121,23 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * ShortTuple.ShortTuple1 single = ShortTuple.of((short) 1);
+         * ShortList seen = new ShortList();
+         * single.forEach(seen::add);      // visits the only element
+         * seen.equals(single.toList());   // returns true
+         * }</pre>
+         *
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for the element
+         * @throws IllegalArgumentException if {@code action} is {@code null}
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -1253,7 +1272,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Returns the arithmetic mean of the two elements as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1269,7 +1288,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower of the two middle elements in sorted order.
+         * Returns the smaller of the two elements.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1338,6 +1357,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.ShortBiConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {
@@ -1714,6 +1734,7 @@ public abstract sealed class ShortTuple<TP extends ShortTuple<TP>> extends Primi
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.ShortTriConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.ShortConsumer<E> action) throws IllegalArgumentException, E {

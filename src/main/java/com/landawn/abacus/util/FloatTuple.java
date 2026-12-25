@@ -135,7 +135,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * assert single._1 == 1.0f;
      * }</pre>
      *
-     * @param _1 the first {@code float} value
+     * @param _1 the only {@code float} value
      * @return a new tuple containing the specified value
      */
     public static FloatTuple1 of(final float _1) {
@@ -438,13 +438,13 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
 
     /**
      * Returns the compensated {@code double} total used by {@link #average()} before division.
-     * Narrowing this total to {@code float} gives {@link #sum()}. A tuple of finite floats always
-     * has a finite double total, even when its float sum overflows.
+     * Narrowing this total to {@code float} gives {@link #sum()}. A tuple of finite {@code float} values always
+     * has a finite {@code double} total, even when its {@code float} sum overflows.
      *
      * <p>An empty tuple returns positive zero. A single value is widened directly, preserving
      * negative zero. For two or more values, summation starts at positive zero and follows
      * {@link N#sumToDouble(float...)}. Compensation reduces rounding error but the result can
-     * depend on encounter order. A NaN or infinities of both signs yield NaN. Otherwise an
+     * depend on encounter order. A {@code NaN} or infinities of both signs yield {@code NaN}. Otherwise an
      * infinite value determines the sign of the infinite total.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -500,8 +500,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * <p>Both middle values are widened to {@code double} before addition, so the midpoint of
      * two finite floats cannot overflow. A pair of negative zeros has a negative-zero midpoint.
-     * The result is
-     * {@code NaN} if a middle value is {@code NaN} or the two middle values are opposite
+     * The result is {@code NaN} if a middle value is {@code NaN} or the two middle values are opposite
      * infinities. Both {@link #min()} and {@link #max()} propagate any {@code NaN}.</p>
      *
      * <p><b>Usage Examples:</b></p>
@@ -516,6 +515,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
      * @see #average()
+     * @see #min()
+     * @see #max()
+     * @see N#median(float...)
      */
     public abstract double median() throws NoSuchElementException;
 
@@ -735,6 +737,12 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         return Float.floatToRawIntBits(a) == Float.floatToRawIntBits(b) || (Float.isNaN(a) && Float.isNaN(b));
     }
 
+    // Carry the Neumaier correction through successively shorter overloads so compensated summation matches
+    // N.sumToDouble(float...) without allocating a varargs array or mutable accumulator. Callers start at
+    // (0d + _1, 0d) to normalize all-negative-zero sums to +0.0. The omitted first roundoff is zero
+    // for finite _1 and NaN otherwise. Any non-finite input keeps the running total non-finite, so
+    // the two-value base case returns it without using the correction. Left-associative subtraction
+    // in the base case preserves the exact loop order of N.compensatedSum.
     private static double compensatedSum(final double sum, final double correction, final float first, final float last) {
         final double next = sum + first;
         final double total = next + last;
@@ -881,7 +889,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * }</pre>
          *
          * @return {@code 0.0f}
+         * @see #sumToDouble()
          * @see #average()
+         * @see FloatTuple#sum()
          */
         @Override
         public float sum() {
@@ -889,7 +899,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns {@code 0.0} because this tuple has no elements.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of().sumToDouble();   // returns 0.0
+         * }</pre>
+         *
+         * @return {@code 0.0}
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -906,6 +926,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return {@link OptionalDouble#empty()}
          * @see #sum()
+         * @see #sumToDouble()
+         * @see FloatTuple#average()
          */
         @Override
         public OptionalDouble average() {
@@ -1050,7 +1072,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      * {@link #reversed()} returns this instance.</p>
      *
      * <p>{@link #min()}, {@link #max()}, {@link #sum()}, and {@link #lowerMedian()} return the value of {@code _1}.
-     * Both {@link #median()} and {@link #average()} use its {@code double} value. All preserve negative zero.</p>
+     * {@link #sumToDouble()}, {@link #median()}, and {@link #average()} use its {@code double} value. All preserve negative zero.</p>
      *
      * <pre>{@code
      * FloatTuple.FloatTuple1 single = FloatTuple.of(1.0f);
@@ -1075,7 +1097,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         /**
          * Constructs a tuple with the specified value.
          *
-         * @param _1 the first {@code float} value
+         * @param _1 the only {@code float} value
          */
         FloatTuple1(final float _1) {
             this._1 = _1;
@@ -1136,7 +1158,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * FloatTuple.of(1.0f).sum();   // returns 1.0f
          * }</pre>
          *
-         * @return the sum of the elements
+         * @return {@code _1}
          * @see #sumToDouble()
          * @see #average()
          * @see FloatTuple#sum()
@@ -1147,7 +1169,17 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the only element widened to a {@code double}, preserving negative zero.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f).sumToDouble();   // returns 1.0
+         * }</pre>
+         *
+         * @return {@code (double) _1}
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -1164,6 +1196,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override
@@ -1220,7 +1253,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Tests whether any element equals {@code value}.
+         * Tests whether the only element equals {@code value}.
          * Matching follows {@link Float#compare(float, float)}. All NaNs match each other,
          * and negative zero is distinct from positive zero.
          *
@@ -1232,7 +1265,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * }</pre>
          *
          * @param value the value to search for
-         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
+         * @return {@code true} if {@code _1} equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final float value) {
@@ -1240,7 +1273,23 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.FloatTuple1 single = FloatTuple.of(1.0f);
+         * FloatList seen = new FloatList();
+         * single.forEach(seen::add);      // visits the only element
+         * seen.equals(single.toList());   // returns true
+         * }</pre>
+         *
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for the element
+         * @throws IllegalArgumentException if {@code action} is {@code null}
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -1250,7 +1299,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns a hash code based on the elements in tuple order.
+         * Returns a hash code based on the single element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1267,7 +1316,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Tests whether {@code obj} is a {@code FloatTuple1} with equal elements in the same order.
+         * Tests whether {@code obj} is a {@code FloatTuple1} with an equal element.
          * As in {@link Float#compare(float, float)}, all NaNs compare equal and negative zero differs from positive zero.
          *
          * <p><b>Usage Examples:</b></p>
@@ -1434,7 +1483,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the {@code double}-precision total used by {@link #average()} before division.
+         * Finite {@code float} values always yield a finite {@code double} total, even when {@link #sum()} overflows.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(16_777_216f, 1f).sumToDouble();   // returns 16777217.0
+         * }</pre>
+         *
+         * @return the {@code double}-precision total
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -1455,6 +1515,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override
@@ -1463,9 +1524,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
-         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
-         * The mean of two finite values cannot overflow. Opposite infinities yield {@code NaN}.
+         * Returns the arithmetic mean of the two elements as a {@code double}.
+         * The mean of two finite values cannot overflow. A pair of negative zeros has a negative-zero midpoint.
+         * Any {@code NaN} or opposite infinities yield {@code NaN}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1482,8 +1543,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * Returns the lower of the two middle elements in sorted order.
-         * Ordering follows {@link Float#compare(float, float)}. NaNs sort last, and negative zero precedes positive zero.
+         * Returns the smaller of the two elements under {@link Float#compare(float, float)}.
+         * NaNs sort last, and negative zero precedes positive zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1536,6 +1597,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
                 return Float.isNaN(_1) || Float.isNaN(_2);
             }
 
+            // For non-NaN values, raw bit equality matches Float.compare == 0 (distinguishing -0.0f from +0.0f).
             final int bits = Float.floatToRawIntBits(value);
             return Float.floatToRawIntBits(_1) == bits || Float.floatToRawIntBits(_2) == bits;
         }
@@ -1559,6 +1621,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.FloatBiConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -1841,7 +1904,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the compensated {@code double}-precision total used by {@link #average()} before division.
+         * Finite {@code float} values always yield a finite {@code double} total, even when {@link #sum()} overflows.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f).sumToDouble();   // returns 6.0
+         * }</pre>
+         *
+         * @return the {@code double}-precision total
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -1859,6 +1933,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override
@@ -1939,6 +2014,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
                 return Float.isNaN(_1) || Float.isNaN(_2) || Float.isNaN(_3);
             }
 
+            // For non-NaN values, raw bit equality matches Float.compare == 0 (distinguishing -0.0f from +0.0f).
             final int bits = Float.floatToRawIntBits(value);
             return Float.floatToRawIntBits(_1) == bits || Float.floatToRawIntBits(_2) == bits || Float.floatToRawIntBits(_3) == bits;
         }
@@ -1962,6 +2038,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.FloatTriConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
@@ -2246,7 +2323,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the compensated {@code double}-precision total used by {@link #average()} before division.
+         * Finite {@code float} values always yield a finite {@code double} total, even when {@link #sum()} overflows.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f).sumToDouble();   // returns 10.0
+         * }</pre>
+         *
+         * @return the {@code double}-precision total
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -2264,6 +2352,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override
@@ -2581,7 +2670,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the compensated {@code double}-precision total used by {@link #average()} before division.
+         * Finite {@code float} values always yield a finite {@code double} total, even when {@link #sum()} overflows.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f).sumToDouble();   // returns 15.0
+         * }</pre>
+         *
+         * @return the {@code double}-precision total
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -2599,6 +2699,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override
@@ -2923,7 +3024,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the compensated {@code double}-precision total used by {@link #average()} before division.
+         * Finite {@code float} values always yield a finite {@code double} total, even when {@link #sum()} overflows.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f).sumToDouble();   // returns 21.0
+         * }</pre>
+         *
+         * @return the {@code double}-precision total
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -2941,6 +3053,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override
@@ -3274,7 +3387,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the compensated {@code double}-precision total used by {@link #average()} before division.
+         * Finite {@code float} values always yield a finite {@code double} total, even when {@link #sum()} overflows.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f).sumToDouble();   // returns 28.0
+         * }</pre>
+         *
+         * @return the {@code double}-precision total
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -3292,6 +3416,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override
@@ -3637,7 +3762,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the compensated {@code double}-precision total used by {@link #average()} before division.
+         * Finite {@code float} values always yield a finite {@code double} total, even when {@link #sum()} overflows.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f).sumToDouble();   // returns 36.0
+         * }</pre>
+         *
+         * @return the {@code double}-precision total
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -3655,6 +3791,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override
@@ -4011,7 +4148,18 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the compensated {@code double}-precision total used by {@link #average()} before division.
+         * Finite {@code float} values always yield a finite {@code double} total, even when {@link #sum()} overflows.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * FloatTuple.of(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f).sumToDouble();   // returns 45.0
+         * }</pre>
+         *
+         * @return the {@code double}-precision total
+         * @see #sum()
+         * @see #average()
+         * @see FloatTuple#sumToDouble()
          */
         @Override
         public double sumToDouble() {
@@ -4030,6 +4178,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToDouble()
          * @see FloatTuple#average()
          */
         @Override

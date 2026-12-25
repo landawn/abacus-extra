@@ -122,7 +122,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * assert single._1 == 1;
      * }</pre>
      *
-     * @param _1 the first {@code int} value
+     * @param _1 the only {@code int} value
      * @return a new tuple containing the specified value
      */
     public static IntTuple1 of(final int _1) {
@@ -414,7 +414,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * IntTuple.of().sumToLong();                       // returns 0L
      * }</pre>
      *
-     * @return the exact total, or zero for an empty tuple
+     * @return the exact total, or {@code 0L} if this tuple is empty
      * @see #sum()
      * @see #average()
      * @see ImmutableIntArray#sumToLong()
@@ -458,6 +458,9 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
      * @see #average()
+     * @see #min()
+     * @see #max()
+     * @see N#median(int...)
      */
     public abstract double median() throws NoSuchElementException;
 
@@ -741,6 +744,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * }</pre>
          *
          * @return {@code 0}
+         * @see #sumToLong()
          * @see #average()
          */
         @Override
@@ -749,7 +753,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns {@code 0L} because this tuple has no elements.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of().sumToLong();   // returns 0L
+         * }</pre>
+         *
+         * @return {@code 0L}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -766,6 +779,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return {@link OptionalDouble#empty()}
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -909,7 +923,8 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      * {@link #reversed()} returns this instance.</p>
      *
      * <p>{@link #min()}, {@link #max()}, {@link #sum()}, and {@link #lowerMedian()} return the value of {@code _1}.
-     * Both {@link #median()} and {@link #average()} use its {@code double} value.</p>
+     * {@link #sumToLong()} widens {@code _1} to {@code long}, and both {@link #median()} and {@link #average()}
+     * use its {@code double} value.</p>
      *
      * <pre>{@code
      * IntTuple.IntTuple1 single = IntTuple.of(1);
@@ -934,7 +949,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         /**
          * Constructs a tuple with the specified value.
          *
-         * @param _1 the first {@code int} value
+         * @param _1 the only {@code int} value
          */
         IntTuple1(final int _1) {
             this._1 = _1;
@@ -995,7 +1010,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * IntTuple.of(1).sum();   // returns 1
          * }</pre>
          *
-         * @return the sum of the elements
+         * @return {@code _1}
          * @see #sumToLong()
          * @see #average()
          */
@@ -1005,7 +1020,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the only element widened to a {@code long}.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1).sumToLong();   // returns 1L
+         * }</pre>
+         *
+         * @return {@code (long) _1}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -1022,6 +1046,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -1077,7 +1102,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * Tests whether any element equals {@code value}.
+         * Tests whether the only element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1087,7 +1112,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * }</pre>
          *
          * @param value the value to search for
-         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
+         * @return {@code true} if {@code _1} equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final int value) {
@@ -1095,7 +1120,23 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.IntTuple1 single = IntTuple.of(1);
+         * IntList seen = new IntList();
+         * single.forEach(seen::add);      // visits the only element
+         * seen.equals(single.toList());   // returns true
+         * }</pre>
+         *
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for the element
+         * @throws IllegalArgumentException if {@code action} is {@code null}
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
@@ -1105,7 +1146,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * Returns a hash code based on the elements in tuple order.
+         * Returns a hash code based on the single element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1122,7 +1163,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * Tests whether {@code obj} is an {@code IntTuple1} with equal elements in the same order.
+         * Tests whether {@code obj} is an {@code IntTuple1} with an equal element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1263,8 +1304,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * Returns the sum of the elements as an {@code int}.
-         * Only the final total must fit in an {@code int}.
+         * Returns the sum of the two elements as an {@code int}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1273,7 +1313,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * }</pre>
          *
          * @return the sum of the elements
-         * @throws ArithmeticException if the final sum does not fit in an {@code int}
+         * @throws ArithmeticException if the sum does not fit in an {@code int}
          * @see #sumToLong()
          * @see #average()
          */
@@ -1283,7 +1323,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the exact sum of the elements as a {@code long}, even when {@link #sum()} would overflow.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(Integer.MAX_VALUE, 1).sumToLong();   // returns 2147483648L
+         * }</pre>
+         *
+         * @return the exact sum of the elements as a {@code long}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -1301,6 +1350,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -1308,7 +1358,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
+         * Returns the arithmetic mean of the two elements as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1324,7 +1374,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * Returns the lower of the two middle elements in sorted order.
+         * Returns the smaller of the two elements.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1393,6 +1443,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.IntBiConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
@@ -1671,7 +1722,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the exact sum of the elements as a {@code long}, even when {@link #sum()} would overflow.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3).sumToLong();   // returns 6L
+         * }</pre>
+         *
+         * @return the exact sum of the elements as a {@code long}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -1689,6 +1749,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -1781,6 +1842,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.IntTriConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
@@ -2061,7 +2123,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the exact sum of the elements as a {@code long}, even when {@link #sum()} would overflow.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4).sumToLong();   // returns 10L
+         * }</pre>
+         *
+         * @return the exact sum of the elements as a {@code long}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -2079,6 +2150,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -2370,7 +2442,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the exact sum of the elements as a {@code long}, even when {@link #sum()} would overflow.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5).sumToLong();   // returns 15L
+         * }</pre>
+         *
+         * @return the exact sum of the elements as a {@code long}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -2388,6 +2469,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -2685,7 +2767,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the exact sum of the elements as a {@code long}, even when {@link #sum()} would overflow.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6).sumToLong();   // returns 21L
+         * }</pre>
+         *
+         * @return the exact sum of the elements as a {@code long}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -2703,6 +2794,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -3006,7 +3098,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the exact sum of the elements as a {@code long}, even when {@link #sum()} would overflow.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7).sumToLong();   // returns 28L
+         * }</pre>
+         *
+         * @return the exact sum of the elements as a {@code long}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -3024,6 +3125,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -3335,7 +3437,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the exact sum of the elements as a {@code long}, even when {@link #sum()} would overflow.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8).sumToLong();   // returns 36L
+         * }</pre>
+         *
+         * @return the exact sum of the elements as a {@code long}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -3353,6 +3464,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {
@@ -3671,7 +3783,16 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the exact sum of the elements as a {@code long}, even when {@link #sum()} would overflow.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9).sumToLong();   // returns 45L
+         * }</pre>
+         *
+         * @return the exact sum of the elements as a {@code long}
+         * @see #sum()
+         * @see #average()
          */
         @Override
         public long sumToLong() {
@@ -3689,6 +3810,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
+         * @see #sumToLong()
          */
         @Override
         public OptionalDouble average() {

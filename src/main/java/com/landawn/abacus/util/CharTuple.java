@@ -120,7 +120,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * assert single._1 == 'A';
      * }</pre>
      *
-     * @param _1 the first {@code char} value
+     * @param _1 the only {@code char} value
      * @return a new tuple containing the specified value
      */
     public static CharTuple1 of(final char _1) {
@@ -393,9 +393,9 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * CharTuple.of('A', 'B', 'C').sum();   // returns 198
-     * CharTuple.of().sum();                // returns 0
-     * CharTuple.of('A', 'B').sum();        // returns 131
+     * CharTuple.of('A', 'B', 'C').sum();                             // returns 198
+     * CharTuple.of().sum();                                          // returns 0
+     * CharTuple.of(Character.MAX_VALUE, Character.MAX_VALUE).sum();  // returns 131070
      * }</pre>
      *
      * @return the sum, or {@code 0} if this tuple is empty
@@ -438,6 +438,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      * @throws NoSuchElementException if this tuple is empty
      * @see #lowerMedian()
      * @see #average()
+     * @see #min()
+     * @see #max()
      */
     public abstract double median() throws NoSuchElementException;
 
@@ -911,7 +913,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         /**
          * Constructs a tuple with the specified value.
          *
-         * @param _1 the first {@code char} value
+         * @param _1 the only {@code char} value
          */
         CharTuple1(final char _1) {
             this._1 = _1;
@@ -972,7 +974,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * CharTuple.of('A').sum();   // returns 65
          * }</pre>
          *
-         * @return the sum of the elements
+         * @return {@code (int) _1}
          * @see #average()
          */
         @Override
@@ -1045,7 +1047,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * Tests whether any element equals {@code value}.
+         * Tests whether the only element equals {@code value}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1055,7 +1057,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * }</pre>
          *
          * @param value the value to search for
-         * @return {@code true} if an element equals {@code value}, otherwise {@code false}
+         * @return {@code true} if {@code _1} equals {@code value}, otherwise {@code false}
          */
         @Override
         public boolean contains(final char value) {
@@ -1063,7 +1065,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns a hash code based on the elements in tuple order.
+         * Returns a hash code based on the single element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1080,7 +1082,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * Tests whether {@code obj} is a {@code CharTuple1} with equal elements in the same order.
+         * Tests whether {@code obj} is a {@code CharTuple1} with an equal element.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1129,7 +1131,23 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * {@inheritDoc}
+         * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
+         * If the action throws, the exception propagates immediately.
+         *
+         * <p><b>Usage Examples:</b></p>
+         * <pre>{@code
+         * CharTuple.CharTuple1 single = CharTuple.of('A');
+         * CharList seen = new CharList();
+         * single.forEach(seen::add);      // visits the only element
+         * seen.equals(single.toList());   // returns true
+         * }</pre>
+         *
+         * @param <E> the type of exception the action may throw
+         * @param action the non-null action to invoke for the element
+         * @throws IllegalArgumentException if {@code action} is {@code null}
+         * @throws E if the action throws an exception
+         * @see #stream()
+         * @see #accept(Throwables.Consumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
@@ -1267,8 +1285,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the arithmetic mean of the two middle elements in sorted order as a {@code double}.
-         * Elements are ordered by unsigned UTF-16 code unit value.
+         * Returns the arithmetic mean of the two elements as a {@code double}.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -1284,7 +1301,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * Returns the lower of the two middle elements in sorted order.
+         * Returns the smaller of the two elements.
          * Elements are ordered by unsigned UTF-16 code unit value.
          *
          * <p><b>Usage Examples:</b></p>
@@ -1354,6 +1371,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.CharBiConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
@@ -1735,6 +1753,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @throws E if the action throws an exception
          * @see #stream()
          * @see #accept(Throwables.Consumer)
+         * @see #accept(Throwables.CharTriConsumer)
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {

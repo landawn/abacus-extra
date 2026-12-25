@@ -21,6 +21,7 @@ import static com.landawn.abacus.util.ArrayTestSupport.primitiveArray;
 import static com.landawn.abacus.util.ArrayTestSupport.primitiveValue;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -638,7 +639,9 @@ class ArraysPlaneReuseContractTest {
         });
         assertSame(sentinelRow, selfPlane[50]);
 
-        // Array-valued element type (String[][][][], where elementType is String[]) hits Object[].class.isAssignableFrom(elementType).
+        // Array-valued element type: a String[][][][] cube has elementType String[], so mayAliasPlanes is true. A String[][] row
+        // can never be a String[][][] plane, so this checks compaction only. For real aliasing with an array-valued element
+        // type, see arrayValuedElementPlanesInvalidateCompactedRowsWhenAPlaneIsAlsoARow.
         final String[][][] arrayElementPlane = new String[4096][][];
         arrayElementPlane[100] = new String[][] { { "old1" } };
         arrayElementPlane[3900] = new String[][] { { "old2" } };
@@ -652,6 +655,83 @@ class ArraysPlaneReuseContractTest {
         });
         assertSame(updatedFirst, arrayElementPlane[100][0]);
         assertSame(updatedSecond, arrayElementPlane[3900][0]);
+    }
+
+    @Test
+    void cloneableAndCovariantPrimitiveCubePlanesInvalidateAndCompactSafely() {
+        // Cloneable[][][] has elementType = Cloneable.class (a supertype of Object[]), so mayAliasPlanes must be true.
+        // Compact planeA on visit 2, overwrite planeA through planeB (where planeB[0] == planeA), and verify visit 3
+        // observes the newly installed row instead of stale compacted rows.
+        final Cloneable[][] planeA = new Cloneable[4096][];
+        final Cloneable[] initialRow = { new int[] { 1 } };
+        final Cloneable[] installedRow = { new int[] { 2 } };
+        planeA[10] = initialRow;
+
+        final Cloneable[][] planeB = { planeA }; // Cloneable[][] is assignable to Cloneable[]
+        final Cloneable[][][] cube = { planeA, planeA, planeB, planeA };
+        final int[] finalPayload = { 99 };
+
+        Arrays.fff.mutateViaFlatArray(cube, flat -> {
+            // Visit 1 (1) + Visit 2 (1) + planeB (4096) + Visit 3 (1) = 4099
+            assertEquals(4099, flat.length);
+            // In planeB's range [2 .. 4097], clear slot 10 and install installedRow at slot 2048 of planeA.
+            flat[2 + 10] = null;
+            flat[2 + 2048] = installedRow;
+            // Visit 3 of planeA reads the single remaining element at flat[4098] and must write into installedRow[0].
+            flat[4098] = finalPayload;
+        });
+
+        assertSame(installedRow, planeA[2048]);
+        assertSame(finalPayload, installedRow[0]);
+
+        // An int[][][] is assignable to Object[][] (each row is int[][], an Object[]).
+        // Repeating it 3 times exercises SparseRows compaction and lastEmptyRow's default reference-plane branch.
+        final int[][][] primitiveCubePlane = new int[4096][][];
+        primitiveCubePlane[100] = new int[][] { { 1, 2 } };
+        primitiveCubePlane[3900] = new int[][] { { 3, 4 } };
+        final Object[][][] covariantCube = { primitiveCubePlane, primitiveCubePlane, primitiveCubePlane };
+        final int[] replacementA = { 10, 20 };
+        final int[] replacementB = { 30, 40 };
+
+        Arrays.fff.mutateViaFlatArray(covariantCube, flat -> {
+            assertEquals(6, flat.length);
+            flat[4] = replacementA;
+            flat[5] = replacementB;
+        });
+
+        assertSame(replacementA, primitiveCubePlane[100][0]);
+        assertSame(replacementB, primitiveCubePlane[3900][0]);
+    }
+
+    @Test
+    void arrayValuedElementPlanesInvalidateCompactedRowsWhenAPlaneIsAlsoARow() {
+        // An Object[][][][][] cube has elementType Object[][], which is a subtype of Object[] but not a supertype. Only the
+        // Object[].class.isAssignableFrom(elementType) half of mayAliasPlanes detects that a plane can also be a row here.
+        final Object[][][][] planeA = new Object[4096][][][];
+        final Object[][][] initialRow = { { { 1 } } };
+        final Object[][][] installedRow = { { { 2 } } };
+        planeA[10] = initialRow;
+
+        final Object[][][][] planeB = { planeA }; // Object[][][][] is assignable to Object[][][]
+        final Object[][][][][] cube = { planeA, planeA, planeB, planeA };
+        final Object[][] firstPayload = { { 97 } };
+        final Object[][] finalPayload = { { 99 } };
+
+        Arrays.fff.mutateViaFlatArray(cube, flat -> {
+            // Visit 1 (1) + Visit 2 (1) + planeB (4096) + Visit 3 (1) = 4099
+            assertEquals(4099, flat.length);
+            flat[1] = firstPayload;
+            // Visit 2 compacts planeA to { initialRow }. Writing through planeB then replaces that row with installedRow.
+            flat[2 + 10] = null;
+            flat[2 + 2048] = installedRow;
+            // Visit 3 must read planeA again. With stale compacted rows this value would land in initialRow.
+            flat[4098] = finalPayload;
+        });
+
+        assertNull(planeA[10]);
+        assertSame(installedRow, planeA[2048]);
+        assertSame(finalPayload, installedRow[0]);
+        assertSame(firstPayload, initialRow[0]);
     }
 
     /** Flattens the array and reports each plane scanned by the sizing pass to {@code countPlane}. */

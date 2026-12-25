@@ -184,7 +184,7 @@ public final class ImmutableIntArray implements Immutable {
     /**
      * Takes a snapshot of the range {@code [fromIndex, toIndex)}. Only the selected elements
      * are copied, so a small snapshot does not retain the rest of the source array.
-     * Equal endpoints yield an empty snapshot. The range is never padded.
+     * Equal endpoints return the shared empty instance. The range is never padded.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -198,7 +198,7 @@ public final class ImmutableIntArray implements Immutable {
      * @param array the source array, with {@code null} treated as an array of length zero
      * @param fromIndex the starting index, inclusive
      * @param toIndex the ending index, exclusive
-     * @return an independent snapshot of the selected range
+     * @return an independent snapshot of the selected range, or the shared empty instance if {@code fromIndex == toIndex}
      * @throws IndexOutOfBoundsException if the range is reversed or either endpoint falls outside
      *         {@code [0, length]}, where {@code length} is the source length
      * @see #copyOf(int[])
@@ -249,6 +249,7 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
+     * Returns {@code true} if this array contains the specified {@code value}.
      * Searches from the start of this array, stopping at the first matching element.
      *
      * <p><b>Usage Examples:</b></p>
@@ -328,19 +329,19 @@ public final class ImmutableIntArray implements Immutable {
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: minimum of a multi-element array
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {3, 1, 4, 1, 5});
+     * ImmutableIntArray array = ImmutableIntArray.of(3, 1, 4, 1, 5);
      * array.min();   // returns 1
      *
      * // Basic: single-element array - the only element is the minimum
-     * ImmutableIntArray single = ImmutableIntArray.unsafeWrap(new int[] {42});
+     * ImmutableIntArray single = ImmutableIntArray.of(42);
      * single.min();   // returns 42
      *
      * // Edge: all-negative values
-     * ImmutableIntArray neg = ImmutableIntArray.unsafeWrap(new int[] {-3, -1, -4});
+     * ImmutableIntArray neg = ImmutableIntArray.of(-3, -1, -4);
      * neg.min();   // returns -4
      *
      * // Edge: empty array throws NoSuchElementException
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(new int[0]);
+     * ImmutableIntArray empty = ImmutableIntArray.empty();
      * empty.min();   // throws NoSuchElementException
      * }</pre>
      *
@@ -382,19 +383,19 @@ public final class ImmutableIntArray implements Immutable {
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: maximum of a multi-element array
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {3, 1, 4, 1, 5});
+     * ImmutableIntArray array = ImmutableIntArray.of(3, 1, 4, 1, 5);
      * array.max();   // returns 5
      *
      * // Basic: single-element array - the only element is the maximum
-     * ImmutableIntArray single = ImmutableIntArray.unsafeWrap(new int[] {-7});
+     * ImmutableIntArray single = ImmutableIntArray.of(-7);
      * single.max();   // returns -7
      *
      * // Edge: all-negative values
-     * ImmutableIntArray neg = ImmutableIntArray.unsafeWrap(new int[] {-3, -1, -4});
+     * ImmutableIntArray neg = ImmutableIntArray.of(-3, -1, -4);
      * neg.max();   // returns -1
      *
      * // Edge: empty array throws NoSuchElementException
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(new int[0]);
+     * ImmutableIntArray empty = ImmutableIntArray.empty();
      * empty.max();   // throws NoSuchElementException
      * }</pre>
      *
@@ -442,23 +443,23 @@ public final class ImmutableIntArray implements Immutable {
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: sum of positive elements
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {1, 2, 3, 4});
+     * ImmutableIntArray array = ImmutableIntArray.of(1, 2, 3, 4);
      * array.sum();   // returns 10
      *
      * // Basic: single-element sum equals that element
-     * ImmutableIntArray single = ImmutableIntArray.unsafeWrap(new int[] {100});
+     * ImmutableIntArray single = ImmutableIntArray.of(100);
      * single.sum();   // returns 100
      *
      * // Edge: empty array returns 0 (no exception)
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(null);
+     * ImmutableIntArray empty = ImmutableIntArray.empty();
      * empty.sum();   // returns 0
      *
      * // Edge: negative elements are summed correctly
-     * ImmutableIntArray neg = ImmutableIntArray.unsafeWrap(new int[] {-1, -2, -3});
+     * ImmutableIntArray neg = ImmutableIntArray.of(-1, -2, -3);
      * neg.sum();   // returns -6
      *
      * // Edge: sum overflow throws ArithmeticException
-     * ImmutableIntArray overflow = ImmutableIntArray.unsafeWrap(new int[] {Integer.MAX_VALUE, 1});
+     * ImmutableIntArray overflow = ImmutableIntArray.of(Integer.MAX_VALUE, 1);
      * overflow.sum();   // throws ArithmeticException
      * }</pre>
      *
@@ -499,7 +500,7 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Returns the arithmetic mean of all elements in this array as an {@code OptionalDouble}.
+     * Returns the arithmetic mean of all elements in this array as an Abacus {@link OptionalDouble}.
      *
      * <p>The mean is represented as a {@code double}, including any fractional part. The optional
      * distinguishes an empty array from a non-empty array whose mean is zero.</p>
@@ -510,28 +511,28 @@ public final class ImmutableIntArray implements Immutable {
      * Ties round to the value with an even significand.</p>
      *
      * <p>Unlike {@link #min()} and {@link #max()}, this method does not throw on an empty array;
-     * it returns an empty {@code OptionalDouble} instead.</p>
+     * it returns an empty {@link OptionalDouble} instead.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: fractional average
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {1, 2, 3, 4});
+     * ImmutableIntArray array = ImmutableIntArray.of(1, 2, 3, 4);
      * array.average();   // returns OptionalDouble.of(2.5)
      *
      * // Basic: whole-number average
-     * ImmutableIntArray even = ImmutableIntArray.unsafeWrap(new int[] {2, 4, 6});
+     * ImmutableIntArray even = ImmutableIntArray.of(2, 4, 6);
      * even.average();   // returns OptionalDouble.of(4.0)
      *
      * // Edge: empty array returns an empty OptionalDouble (no exception)
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(null);
+     * ImmutableIntArray empty = ImmutableIntArray.empty();
      * empty.average();   // returns OptionalDouble.empty()
      *
      * // Edge: single-element average equals that element as double
-     * ImmutableIntArray single = ImmutableIntArray.unsafeWrap(new int[] {10});
+     * ImmutableIntArray single = ImmutableIntArray.of(10);
      * single.average();   // returns OptionalDouble.of(10.0)
      * }</pre>
      *
-     * @return the average of all elements in this array as an {@code OptionalDouble}, or an empty {@code OptionalDouble} if empty
+     * @return the average of all elements in this array as an {@link OptionalDouble}, or an empty {@link OptionalDouble} if empty
      * @see #sum()
      * @see #sumToLong()
      * @see #min()
@@ -556,7 +557,7 @@ public final class ImmutableIntArray implements Immutable {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {5, 10, 15, 20});
+     * ImmutableIntArray array = ImmutableIntArray.of(5, 10, 15, 20);
      *
      * // Basic: access by various valid indices
      * array.get(0);                    // returns 5
@@ -564,7 +565,7 @@ public final class ImmutableIntArray implements Immutable {
      * array.get(array.length() - 1);   // returns 20
      *
      * // Basic: access last element of single-element array
-     * ImmutableIntArray single = ImmutableIntArray.unsafeWrap(new int[] {42});
+     * ImmutableIntArray single = ImmutableIntArray.of(42);
      * single.get(0);   // returns 42
      *
      * // Edge: negative index throws ArrayIndexOutOfBoundsException
@@ -599,7 +600,7 @@ public final class ImmutableIntArray implements Immutable {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {1, 2, 3, 4, 5});
+     * ImmutableIntArray array = ImmutableIntArray.of(1, 2, 3, 4, 5);
      *
      * // Basic: accumulate a sum across all elements
      * int[] sum = {0};
@@ -613,7 +614,7 @@ public final class ImmutableIntArray implements Immutable {
      * list.get(0);                               // returns 1
      *
      * // Edge: empty array - action is never invoked
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(new int[0]);
+     * ImmutableIntArray empty = ImmutableIntArray.empty();
      * int[] count = {0};
      * empty.forEach(v -> count[0]++);   // action not invoked (empty)
      * assert count[0] == 0;
@@ -652,7 +653,7 @@ public final class ImmutableIntArray implements Immutable {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {10, 20, 30});
+     * ImmutableIntArray array = ImmutableIntArray.of(10, 20, 30);
      *
      * // Basic: capture (index, value) pairs into parallel arrays
      * int[] indices = new int[3];
@@ -670,7 +671,7 @@ public final class ImmutableIntArray implements Immutable {
      * map.get(1);                                                      // returns 20
      *
      * // Edge: empty array - action is never invoked
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(new int[0]);
+     * ImmutableIntArray empty = ImmutableIntArray.empty();
      * int[] count = {0};
      * empty.forEachIndexed((i, v) -> count[0]++);   // action not invoked (empty)
      * assert count[0] == 0;
@@ -706,7 +707,7 @@ public final class ImmutableIntArray implements Immutable {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {1, 2, 3, 4, 5});
+     * ImmutableIntArray array = ImmutableIntArray.of(1, 2, 3, 4, 5);
      *
      * // Basic: sum all elements via stream terminal operation
      * array.stream().sum();   // returns 15
@@ -718,7 +719,7 @@ public final class ImmutableIntArray implements Immutable {
      * array.stream().filter(x -> x % 2 == 0).toArray();   // returns {2, 4}
      *
      * // Edge: empty array produces an empty stream
-     * ImmutableIntArray empty = ImmutableIntArray.unsafeWrap(new int[0]);
+     * ImmutableIntArray empty = ImmutableIntArray.empty();
      * empty.stream().sum();   // returns 0
      * }</pre>
      *
@@ -776,13 +777,13 @@ public final class ImmutableIntArray implements Immutable {
      * Returns an ImmutableIntArray containing the elements in the specified range.
      *
      * <p>The half-open range {@code [fromIndex, toIndex)} is copied even when it spans
-     * the entire backing array. Equal endpoints yield an empty snapshot, including when
+     * the entire backing array. Equal endpoints return the shared empty instance, including when
      * both equal {@link #length()}. The result is never padded.
      * To obtain the same range as a plain {@code int[]}, use {@link #copyOfRange(int, int)} instead.</p>
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {10, 20, 30, 40, 50});
+     * ImmutableIntArray array = ImmutableIntArray.of(10, 20, 30, 40, 50);
      * ImmutableIntArray middle = array.subArray(1, 4);
      * middle.toString();      // returns "[20, 30, 40]"
      * array.subArray(2, 2);   // returns an empty ImmutableIntArray
@@ -790,7 +791,7 @@ public final class ImmutableIntArray implements Immutable {
      *
      * @param fromIndex the starting index (inclusive), must be {@code >= 0}
      * @param toIndex the ending index (exclusive), must be {@code <= length()}
-     * @return an ImmutableIntArray containing the elements in {@code [fromIndex, toIndex)}
+     * @return an ImmutableIntArray containing the elements in {@code [fromIndex, toIndex)}, or the shared empty instance if {@code fromIndex == toIndex}
      * @throws IndexOutOfBoundsException if {@code fromIndex < 0}, {@code toIndex > length()},
      *                                   or {@code fromIndex > toIndex}
      * @see #copyOf(int[], int, int)
@@ -810,10 +811,10 @@ public final class ImmutableIntArray implements Immutable {
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
-     * ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] {10, 20, 30, 40, 50});
-     * array.copyOfRange(1, 4);   // returns {20, 30, 40}
-     * array.copyOfRange(2, 2);   // returns {}
-     * array.copyOfRange(0, 10);  // throws IndexOutOfBoundsException
+     * ImmutableIntArray array = ImmutableIntArray.of(10, 20, 30, 40, 50);
+     * array.copyOfRange(1, 4);    // returns {20, 30, 40}
+     * array.copyOfRange(2, 2);    // returns {}
+     * array.copyOfRange(0, 10);   // throws IndexOutOfBoundsException
      * }</pre>
      *
      * @param fromIndex the starting index (inclusive), must be {@code >= 0}
@@ -857,7 +858,7 @@ public final class ImmutableIntArray implements Immutable {
      * ImmutableIntArray left = ImmutableIntArray.of(0, 31);
      * ImmutableIntArray right = ImmutableIntArray.of(1, 0);
      * assert left.hashCode() == right.hashCode();
-     * assert !left.equals(right);
+     * left.equals(right);   // returns false
      * }</pre>
      *
      * @return a hash code value for this ImmutableIntArray based on its contents
