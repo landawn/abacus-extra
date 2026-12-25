@@ -20,27 +20,21 @@ import static com.landawn.abacus.util.ArrayTestSupport.nestedArray;
 import static com.landawn.abacus.util.ArrayTestSupport.primitiveArray;
 import static com.landawn.abacus.util.ArrayTestSupport.primitiveValue;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.Arrays.ff;
 import com.landawn.abacus.util.Arrays.fff;
@@ -52,14 +46,14 @@ class ArraysMutationTest {
 
         @ParameterizedTest(name = "{0}, dimension {1}: updateAll skips empty input")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveArrayCases")
-        void updateAll_nullOrEmptyOuterArray_doesNotInvokeCallback(Class<?> elementType, int dimensions) throws Throwable {
-            java.lang.reflect.Method method = arrayMethod("updateAll", elementType, dimensions, 2);
-            int[] calls = { 0 };
-            Object action = callback(method.getParameterTypes()[1], values -> {
+        void nullOrEmptyOuterArrayDoesNotInvokeCallback(final Class<?> elementType, final int dimensions) throws Throwable {
+            final java.lang.reflect.Method method = arrayMethod("updateAll", elementType, dimensions, 2);
+            final int[] calls = { 0 };
+            final Object action = callback(method.getParameterTypes()[1], values -> {
                 calls[0]++;
                 return primitiveValue(elementType, 1);
             });
-            for (Object input : new Object[] { null, java.lang.reflect.Array.newInstance(elementType, new int[dimensions]) }) {
+            for (final Object input : new Object[] { null, java.lang.reflect.Array.newInstance(elementType, new int[dimensions]) }) {
                 invokeArrayMethod(method, input, action);
             }
             assertEquals(0, calls[0]);
@@ -67,13 +61,13 @@ class ArraysMutationTest {
 
         @ParameterizedTest(name = "{0}, dimension {1}: updateAll skips null and empty sub-arrays")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#nestedPrimitiveArrayCases")
-        void updateAll_raggedInput_skipsNullAndEmptySubArrays(Class<?> elementType, int dimensions) throws Throwable {
-            Object row = primitiveArray(elementType, 1, 2);
-            Object rows = nestedArray(elementType, 2, null, primitiveArray(elementType), row);
-            Object input = dimensions == 2 ? rows : nestedArray(elementType, 3, null, nestedArray(elementType, 2), rows);
-            java.lang.reflect.Method method = arrayMethod("updateAll", elementType, dimensions, 2);
-            int[] calls = { 0 };
-            Object operator = callback(method.getParameterTypes()[1], values -> {
+        void raggedInputSkipsNullAndEmptySubArrays(final Class<?> elementType, final int dimensions) throws Throwable {
+            final Object row = primitiveArray(elementType, 1, 2);
+            final Object rows = nestedArray(elementType, 2, null, primitiveArray(elementType), row);
+            final Object input = dimensions == 2 ? rows : nestedArray(elementType, 3, null, nestedArray(elementType, 2), rows);
+            final java.lang.reflect.Method method = arrayMethod("updateAll", elementType, dimensions, 2);
+            final int[] calls = { 0 };
+            final Object operator = callback(method.getParameterTypes()[1], values -> {
                 calls[0]++;
                 return primitiveValue(elementType, calls[0] + 2);
             });
@@ -87,252 +81,54 @@ class ArraysMutationTest {
             assertEquals(0, java.lang.reflect.Array.getLength(java.lang.reflect.Array.get(rows, 1)));
         }
 
+        @ParameterizedTest(name = "{0}, dimension {1}: updateAll transforms every element in place")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveArrayCases")
+        void transformsEveryPrimitiveElementInPlaceAcrossDimensions(final Class<?> elementType, final int dimensions) throws Throwable {
+            final Object row1 = primitiveArray(elementType, 1, 2);
+            final Object row2 = primitiveArray(elementType, 3);
+            final Object input = switch (dimensions) {
+                case 1 -> primitiveArray(elementType, 1, 2, 3);
+                case 2 -> nestedArray(elementType, 2, row1, row2);
+                default -> nestedArray(elementType, 3, nestedArray(elementType, 2, row1), nestedArray(elementType, 2, row2));
+            };
+            final java.lang.reflect.Method method = arrayMethod("updateAll", elementType, dimensions, 2);
+            final int[] index = { 0 };
+            final Object operator = callback(method.getParameterTypes()[1], values -> {
+                final int i = index[0]++;
+                assertEquals(primitiveValue(elementType, i + 1), values[0]);
+                return elementType == boolean.class ? !(Boolean) values[0] : primitiveValue(elementType, i + 10);
+            });
+
+            invokeArrayMethod(method, input, operator);
+
+            assertEquals(3, index[0]);
+            final Object expected0 = elementType == boolean.class ? Boolean.FALSE : primitiveValue(elementType, 10);
+            final Object expected1 = elementType == boolean.class ? Boolean.TRUE : primitiveValue(elementType, 11);
+            final Object expected2 = elementType == boolean.class ? Boolean.FALSE : primitiveValue(elementType, 12);
+            if (dimensions == 1) {
+                assertEquals(expected0, java.lang.reflect.Array.get(input, 0));
+                assertEquals(expected1, java.lang.reflect.Array.get(input, 1));
+                assertEquals(expected2, java.lang.reflect.Array.get(input, 2));
+            } else {
+                assertEquals(expected0, java.lang.reflect.Array.get(row1, 0));
+                assertEquals(expected1, java.lang.reflect.Array.get(row1, 1));
+                assertEquals(expected2, java.lang.reflect.Array.get(row2, 0));
+            }
+        }
+
         @Test
         void constantOperatorsReplaceAllBooleanEntries() {
-            boolean[] allTrue = { true, true, true };
+            final boolean[] allTrue = { true, true, true };
             Arrays.updateAll(allTrue, b -> false);
             assertArrayEquals(new boolean[] { false, false, false }, allTrue);
 
-            boolean[] allFalse = { false, false, false };
+            final boolean[] allFalse = { false, false, false };
             Arrays.updateAll(allFalse, b -> true);
             assertArrayEquals(new boolean[] { true, true, true }, allFalse);
         }
 
-        @ParameterizedTest(name = "invert {0} in place")
-        @MethodSource("booleanVectors")
-        void updateAllInvertsEachBoolean(boolean[] input, boolean[] expected) {
-            Arrays.updateAll(input, b -> !b);
-            assertArrayEquals(expected, input);
-        }
-
-        private static Stream<Arguments> booleanVectors() {
-            return Stream.of(//
-                    Arguments.of(new boolean[0], new boolean[0]), Arguments.of(new boolean[] { true, false, true }, new boolean[] { false, true, false }),
-                    Arguments.of(new boolean[] { true, false, true, false }, new boolean[] { false, true, false, true }));
-        }
-
-        @ParameterizedTest(name = "invert rows of {0}")
-        @MethodSource("booleanGrids")
-        void updateAllInvertsBooleanRowsInPlaceAndRetainsNulls(boolean[][] input, boolean[][] expected) {
-            Arrays.updateAll(input, b -> !b);
-            assertArrayEquals(expected, input);
-        }
-
-        private static Stream<Arguments> booleanGrids() {
-            return Stream.of(Arguments.of(new boolean[0][], new boolean[0][]),
-                    Arguments.of(new boolean[][] { { true, false }, null }, new boolean[][] { { false, true }, null }),
-                    Arguments.of(new boolean[][] { { true, false }, { false, true } }, new boolean[][] { { false, true }, { true, false } }),
-                    Arguments.of(new boolean[][] { { true, false }, { true, false } }, new boolean[][] { { false, true }, { false, true } }),
-                    Arguments.of(new boolean[][] { { true }, { false, true, false } }, new boolean[][] { { false }, { true, false, true } }));
-        }
-
         @Test
-        void updateAll_3D_boolean_setsEveryValueToTrue() {
-            boolean[][][] arr = { { { true, false } } };
-            Arrays.updateAll(arr, b -> true);
-            assertTrue(arr[0][0][0]);
-            assertTrue(arr[0][0][1]);
-        }
-
-        @ParameterizedTest(name = "invert planes of {0}")
-        @MethodSource("booleanCubes")
-        void updateAllInvertsEachBooleanPlaneInPlace(boolean[][][] input, boolean[][][] expected) {
-            Arrays.updateAll(input, b -> !b);
-            assertArrayEquals(expected, input);
-        }
-
-        private static Stream<Arguments> booleanCubes() {
-            return Stream.of(Arguments.of(new boolean[0][][], new boolean[0][][]),
-                    Arguments.of(new boolean[][][] { { { true }, { false } } }, new boolean[][][] { { { false }, { true } } }),
-                    Arguments.of(new boolean[][][] { { { true, false } } }, new boolean[][][] { { { false, true } } }),
-                    Arguments.of(new boolean[][][] { { { true, false } }, { { false, true }, { true, true } } },
-                            new boolean[][][] { { { false, true } }, { { true, false }, { false, false } } }));
-        }
-
-        @Test
-        void updateAllAdvancesEachCharacter() {
-            final char[] a = { 'a', 'b' };
-            Arrays.updateAll(a, c -> (char) (c + 1));
-            assertArrayEquals(new char[] { 'b', 'c' }, a);
-        }
-
-        @Test
-        void updateAllUppercasesCharactersInPlace() {
-            char[] arr = { 'a', 'b', 'c' };
-            Arrays.updateAll(arr, c -> Character.toUpperCase(c));
-
-            assertArrayEquals(new char[] { 'A', 'B', 'C' }, arr);
-        }
-
-        @Test
-        void updateAll_2D_char_advancesEachCharacter() {
-            char[][] arr = { { 'a', 'b' }, { 'c', 'd' } };
-            Arrays.updateAll(arr, c -> (char) (c + 1));
-            assertEquals('b', arr[0][0]);
-            assertEquals('e', arr[1][1]);
-        }
-
-        @Test
-        void updateAll_char_2D_uppercasesLetters() {
-            char[][] arr = { { 'a', 'b' }, { 'c', 'd' } };
-            Arrays.updateAll(arr, c -> Character.toUpperCase(c));
-            assertArrayEquals(new char[] { 'A', 'B' }, arr[0]);
-            assertArrayEquals(new char[] { 'C', 'D' }, arr[1]);
-        }
-
-        @Test
-        void updateAll_3D_char_fillsWithLowercaseZ() {
-            char[][][] arr = { { { 'x', 'y' } } };
-            Arrays.updateAll(arr, c -> 'z');
-            assertEquals('z', arr[0][0][0]);
-            assertEquals('z', arr[0][0][1]);
-        }
-
-        @Test
-        void updateAll_char3D_uppercasesLetters() {
-            char[][][] a = { { { 'x', 'y' } } };
-            Arrays.updateAll(a, c -> Character.toUpperCase(c));
-
-            assertEquals('X', a[0][0][0]);
-            assertEquals('Y', a[0][0][1]);
-        }
-
-        @Test
-        void updateAllDoublesBothBytes() {
-            final byte[] a = { 1, 2 };
-            Arrays.updateAll(a, b -> (byte) (b * 2));
-            assertArrayEquals(new byte[] { 2, 4 }, a);
-        }
-
-        @Test
-        void updateAll_byteArray_doublesValues() {
-            byte[] a = { 1, 2, 3, 4 };
-            Arrays.updateAll(a, b -> (byte) (b * 2));
-
-            assertArrayEquals(new byte[] { 2, 4, 6, 8 }, a);
-        }
-
-        @Test
-        void updateAll_byte2D_addsTen() {
-            byte[][] a = { { 1, 2 }, { 3, 4 } };
-            Arrays.updateAll(a, b -> (byte) (b + 10));
-
-            assertEquals(11, a[0][0]);
-            assertEquals(12, a[0][1]);
-            assertEquals(13, a[1][0]);
-            assertEquals(14, a[1][1]);
-        }
-
-        @Test
-        void updateAll_3D_byte_dividesByFive() {
-            byte[][][] arr = { { { 5, 10 } } };
-            Arrays.updateAll(arr, b -> (byte) (b / 5));
-            assertEquals(1, arr[0][0][0]);
-            assertEquals(2, arr[0][0][1]);
-        }
-
-        @Test
-        void updateAll_byte3D_triplesValues() {
-            byte[][][] a = { { { 1, 2 } } };
-            Arrays.updateAll(a, b -> (byte) (b * 3));
-
-            assertEquals(3, a[0][0][0]);
-            assertEquals(6, a[0][0][1]);
-        }
-
-        @Test
-        void updateAll_1D_short_doublesEachShort() {
-            short[] arr = { 10, 20, 30 };
-            Arrays.updateAll(arr, s -> (short) (s * 2));
-            assertEquals(20, arr[0]);
-            assertEquals(40, arr[1]);
-            assertEquals(60, arr[2]);
-        }
-
-        @Test
-        void updateAllIncrementsEachShort() {
-            final short[] a = { 10, 20 };
-            Arrays.updateAll(a, s -> (short) (s + 1));
-            assertArrayEquals(new short[] { 11, 21 }, a);
-        }
-
-        @Test
-        void updateAll_shortArray_halvesValues() {
-            short[] a = { 10, 20, 30 };
-            Arrays.updateAll(a, s -> (short) (s / 2));
-
-            assertArrayEquals(new short[] { 5, 10, 15 }, a);
-        }
-
-        @Test
-        void updateAll_2D_short_dividesByTen() {
-            short[][] arr = { { 100, 200 }, { 300, 400 } };
-            Arrays.updateAll(arr, s -> (short) (s / 10));
-            assertEquals(10, arr[0][0]);
-            assertEquals(40, arr[1][1]);
-        }
-
-        @Test
-        void updateAll_short2D_dividesByTen() {
-            short[][] a = { { 10, 20 }, { 30, 40 } };
-            Arrays.updateAll(a, s -> (short) (s / 10));
-
-            assertEquals(1, a[0][0]);
-            assertEquals(2, a[0][1]);
-            assertEquals(3, a[1][0]);
-            assertEquals(4, a[1][1]);
-        }
-
-        @Test
-        void updateAll_3D_short_addsFive() {
-            short[][][] arr = { { { 50, 75 } } };
-            Arrays.updateAll(arr, s -> (short) (s + 5));
-            assertEquals(55, arr[0][0][0]);
-            assertEquals(80, arr[0][0][1]);
-        }
-
-        @Test
-        void updateAll_short3D_addsFive() {
-            short[][][] a = { { { 10, 20 } } };
-            Arrays.updateAll(a, s -> (short) (s + 5));
-
-            assertEquals(15, a[0][0][0]);
-            assertEquals(25, a[0][0][1]);
-        }
-
-        @Test
-        void updateAllSquaresEachIntegerInPlace() {
-            // updateAll({1,2,3,4,5}, x -> x * x) => {1,4,9,16,25}
-            int[] numbers = { 1, 2, 3, 4, 5 };
-            Arrays.updateAll(numbers, x -> x * x);
-            assertArrayEquals(new int[] { 1, 4, 9, 16, 25 }, numbers);
-        }
-
-        @Test
-        void updateAllSquaresIntegersInPlace() {
-            // updateAll({1,2,3}, x -> x*x) => {1,4,9}
-            int[] arr = { 1, 2, 3 };
-            Arrays.updateAll(arr, x -> x * x);
-            assertArrayEquals(new int[] { 1, 4, 9 }, arr);
-        }
-
-        @Test
-        void updateAll_1D_int_multipliesByTen() {
-            int[] arr = { 1, 2, 3, 4, 5 };
-            Arrays.updateAll(arr, i -> i * 10);
-            assertEquals(10, arr[0]);
-            assertEquals(50, arr[4]);
-        }
-
-        @Test
-        void updateAllMultipliesEveryIntByTen() {
-            final int[] a = { 1, 2, 3 };
-            Arrays.updateAll(a, i -> i * 10);
-            assertArrayEquals(new int[] { 10, 20, 30 }, a);
-        }
-
-        @Test
-        void updateAll_int_closureMutatesOtherElement_seesNewValues() {
+        void closureMutatingLaterElementIsObservedInSubsequentIteration() {
             // updateAll reads a[i], applies op, writes back. If op (via closure)
             // mutates a different index, subsequent iterations see the new value.
             final int[] a = { 1, 2, 3 };
@@ -342,16 +138,11 @@ class ArraysMutationTest {
                 }
                 return i + 100;
             });
-            // a[0] processed first: 1 → 101
-            // a[1] processed: 2 → 102, and side-effect sets a[2] = 999
-            // a[2] processed: reads 999 (already mutated), 999 → 1099
-            assertEquals(101, a[0]);
-            assertEquals(102, a[1]);
-            assertEquals(1099, a[2]);
+            assertArrayEquals(new int[] { 101, 102, 1099 }, a);
         }
 
         @Test
-        void updateAll_int_operatorThrows_partialMutationVisible() {
+        void operatorFailureLeavesEarlierMutationsVisible() {
             final int[] a = { 1, 2, 3, 4 };
             assertThrows(RuntimeException.class, () -> Arrays.updateAll(a, i -> {
                 if (i == 3) {
@@ -359,165 +150,12 @@ class ArraysMutationTest {
                 }
                 return i * 10;
             }));
-            // First two elements mutated; index 2 threw before write; index 3 untouched
-            assertEquals(10, a[0]);
-            assertEquals(20, a[1]);
-            assertEquals(3, a[2]);
-            assertEquals(4, a[3]);
+            // First two elements mutated; index 2 threw before write; index 3 untouched.
+            assertArrayEquals(new int[] { 10, 20, 3, 4 }, a);
         }
 
         @Test
-        void updateAll_intArray_doublesValues() {
-            int[] a = { 1, 2, 3, 4, 5 };
-            Arrays.updateAll(a, i -> i * 2);
-
-            assertArrayEquals(new int[] { 2, 4, 6, 8, 10 }, a);
-        }
-
-        @Test
-        void updateAllAddsTenAcrossIntegerRows() {
-            // updateAll({{1,2},{3,4}}, x -> x+10) => {{11,12},{13,14}}
-            int[][] arr = { { 1, 2 }, { 3, 4 } };
-            Arrays.updateAll(arr, x -> x + 10);
-            assertArrayEquals(new int[] { 11, 12 }, arr[0]);
-            assertArrayEquals(new int[] { 13, 14 }, arr[1]);
-        }
-
-        @Test
-        void updateAll_2D_int_addsOneHundred() {
-            int[][] arr = { { 1, 2 }, { 3, 4 } };
-            Arrays.updateAll(arr, i -> i + 100);
-            assertEquals(101, arr[0][0]);
-            assertEquals(104, arr[1][1]);
-        }
-
-        @Test
-        void updateAll_int_2D_withNullSubArrays_skipped() {
-            // Primitive 2D updateAll skips null sub-arrays in-place without throwing NullPointerException.
-            final int[][] a = { { 1, 2 }, null, { 3 } };
-            Arrays.updateAll(a, i -> i * 10);
-            assertArrayEquals(new int[] { 10, 20 }, a[0]);
-            assertNull(a[1]);
-            assertArrayEquals(new int[] { 30 }, a[2]);
-        }
-
-        @Test
-        void updateAll_int2D_multipliesByTen() {
-            int[][] a = { { 1, 2 }, { 3, 4 } };
-            Arrays.updateAll(a, i -> i * 10);
-
-            assertEquals(10, a[0][0]);
-            assertEquals(20, a[0][1]);
-            assertEquals(30, a[1][0]);
-            assertEquals(40, a[1][1]);
-        }
-
-        @Test
-        void updateAll_3D_int_dividesByTen() {
-            int[][][] arr = { { { 10, 20 }, { 30 } } };
-            Arrays.updateAll(arr, i -> i / 10);
-            assertEquals(1, arr[0][0][0]);
-            assertEquals(3, arr[0][1][0]);
-        }
-
-        @Test
-        void updateAll_int_3D_withNullSubArrays_skipped() {
-            final int[][][] a = { { { 1 }, null }, null, { { 2 } } };
-            Arrays.updateAll(a, i -> i + 100);
-            assertArrayEquals(new int[] { 101 }, a[0][0]);
-            assertNull(a[0][1]);
-            assertNull(a[1]);
-            assertArrayEquals(new int[] { 102 }, a[2][0]);
-        }
-
-        @Test
-        void updateAll_int3D_addsTen() {
-            int[][][] a = { { { 1, 2 } } };
-            Arrays.updateAll(a, i -> i + 10);
-
-            assertEquals(11, a[0][0][0]);
-            assertEquals(12, a[0][0][1]);
-        }
-
-        @Test
-        void updateAll_1D_long_doublesEachLong() {
-            long[] arr = { 100L, 200L, 300L };
-            Arrays.updateAll(arr, l -> l * 2);
-            assertEquals(200L, arr[0]);
-            assertEquals(600L, arr[2]);
-        }
-
-        @Test
-        void updateAll_longArray_halvesValues() {
-            long[] a = { 10L, 20L, 30L };
-            Arrays.updateAll(a, l -> l / 2);
-
-            assertArrayEquals(new long[] { 5L, 10L, 15L }, a);
-        }
-
-        @Test
-        void updateAll_2D_long_dividesByAThousand() {
-            long[][] arr = { { 1000L, 2000L }, { 3000L, 4000L } };
-            Arrays.updateAll(arr, l -> l / 1000);
-            assertEquals(1L, arr[0][0]);
-            assertEquals(4L, arr[1][1]);
-        }
-
-        @Test
-        void updateAllAddsOneHundredToEachLongInJaggedRows() {
-            final long[][] a = { { 1L, 2L }, { 3L } };
-            Arrays.updateAll(a, l -> l + 100L);
-            assertArrayEquals(new long[] { 101L, 102L }, a[0]);
-            assertArrayEquals(new long[] { 103L }, a[1]);
-        }
-
-        @Test
-        void updateAll_long2D_dividesByOneHundred() {
-            long[][] a = { { 100L, 200L }, { 300L, 400L } };
-            Arrays.updateAll(a, l -> l / 100);
-
-            assertEquals(1L, a[0][0]);
-            assertEquals(2L, a[0][1]);
-            assertEquals(3L, a[1][0]);
-            assertEquals(4L, a[1][1]);
-        }
-
-        @Test
-        void updateAll_3D_long_addsFive() {
-            long[][][] arr = { { { 50L, 100L } } };
-            Arrays.updateAll(arr, l -> l + 5L);
-            assertEquals(55L, arr[0][0][0]);
-            assertEquals(105L, arr[0][0][1]);
-        }
-
-        @Test
-        void updateAll_long3D_addsFifty() {
-            long[][][] a = { { { 100L, 200L } } };
-            Arrays.updateAll(a, l -> l + 50L);
-
-            assertEquals(150L, a[0][0][0]);
-            assertEquals(250L, a[0][0][1]);
-        }
-
-        @Test
-        void floatUpdateAll_all_dims() throws Exception {
-            float[] a1 = { 1.0f, -2.0f, 3.0f };
-            Arrays.updateAll(a1, x -> Math.abs(x));
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 3.0f }, a1, 0.0f);
-
-            float[][] a2 = { { 1.0f, -2.0f }, { -3.0f, 4.0f } };
-            Arrays.updateAll(a2, x -> x * x);
-            assertArrayEquals(new float[] { 1.0f, 4.0f }, a2[0], 0.0f);
-            assertArrayEquals(new float[] { 9.0f, 16.0f }, a2[1], 0.0f);
-
-            float[][][] a3 = { { { -1.0f } }, { { 2.0f } } };
-            Arrays.updateAll(a3, x -> -x);
-            assertArrayEquals(new float[] { 1.0f }, a3[0][0], 0.0f);
-            assertArrayEquals(new float[] { -2.0f }, a3[1][0], 0.0f);
-        }
-
-        @Test
-        void floatUpdateAllNaNExamples() {
+        void floatUpdateAllHandlesNaNAndInfinity() {
             final float[] row = { 1.0f, Float.NaN, 3.0f };
             final float[][] grid = { { Float.NaN, 2.0f } };
             final float[][][] cube = { { { Float.NaN, 1.0f } } };
@@ -535,201 +173,83 @@ class ArraysMutationTest {
         }
 
         @Test
-        void updateAll_1D_float_multipliesByTwoAndAHalf() {
-            float[] arr = { 1.0f, 2.0f, 3.0f };
-            Arrays.updateAll(arr, f -> f * 2.5f);
-            assertEquals(2.5f, arr[0], 0.001f);
-            assertEquals(7.5f, arr[2], 0.001f);
-        }
-
-        @Test
-        void updateAllDoublesFractionalFloats() {
-            final float[] a = { 1.5f, 2.5f };
-            Arrays.updateAll(a, f -> f * 2.0f);
-            assertArrayEquals(new float[] { 3.0f, 5.0f }, a, 0.0f);
-        }
-
-        @Test
-        void updateAll_floatArray_doublesValues() {
-            float[] a = { 1.0f, 2.0f, 3.0f };
-            Arrays.updateAll(a, f -> f * 2.0f);
-
-            assertArrayEquals(new float[] { 2.0f, 4.0f, 6.0f }, a, 0.0001f);
-        }
-
-        @Test
-        void updateAll_2D_float_addsOneHalf() {
-            float[][] arr = { { 1.5f, 2.5f }, { 3.5f, 4.5f } };
-            Arrays.updateAll(arr, f -> f + 0.5f);
-            assertEquals(2.0f, arr[0][0], 0.001f);
-            assertEquals(5.0f, arr[1][1], 0.001f);
-        }
-
-        @Test
-        void updateAll_float2D_multipliesByTen() {
-            float[][] a = { { 1.0f, 2.0f }, { 3.0f, 4.0f } };
-            Arrays.updateAll(a, f -> f * 10.0f);
-
-            assertEquals(10.0f, a[0][0], 0.0001f);
-            assertEquals(20.0f, a[0][1], 0.0001f);
-            assertEquals(30.0f, a[1][0], 0.0001f);
-            assertEquals(40.0f, a[1][1], 0.0001f);
-        }
-
-        @Test
-        void updateAll_3D_float_dividesByTen() {
-            float[][][] arr = { { { 10.0f, 20.0f } } };
-            Arrays.updateAll(arr, f -> f / 10.0f);
-            assertEquals(1.0f, arr[0][0][0], 0.001f);
-            assertEquals(2.0f, arr[0][0][1], 0.001f);
-        }
-
-        @Test
-        void updateAll_float3D_scalesByTwoAndAHalf() {
-            float[][][] a = { { { 1.0f, 2.0f } } };
-            Arrays.updateAll(a, f -> f * 2.5f);
-
-            assertEquals(2.5f, a[0][0][0], 0.0001f);
-            assertEquals(5.0f, a[0][0][1], 0.0001f);
-        }
-
-        @Test
-        void doubleUpdateAll_naN_behavior() throws Exception {
-            double[] a = { 1.0, Double.NaN, -2.0 };
-            Arrays.updateAll(a, x -> Math.abs(x));
+        void doubleUpdateAllHandlesNaNAndNegativeZero() {
+            final double[] a = { 1.0, Double.NaN, -2.0, -0.0 };
+            Arrays.updateAll(a, Math::abs);
             assertEquals(1.0, a[0], 0.0);
-            assertTrue(Double.isNaN(a[1])); // abs(NaN) = NaN
+            assertTrue(Double.isNaN(a[1]));
             assertEquals(2.0, a[2], 0.0);
+            assertEquals(Double.doubleToRawLongBits(0.0), Double.doubleToRawLongBits(a[3]));
         }
 
         @Test
-        void updateAll_1D_double_doublesValues() {
-            double[] arr = { 1.5, 2.5, 3.5 };
-            Arrays.updateAll(arr, d -> d * 2.0);
-            assertEquals(3.0, arr[0], 0.001);
-            assertEquals(7.0, arr[2], 0.001);
-        }
+        void objectGridUpdateAllTransformsInPlaceAndSkipsEmptyBranches() {
+            final int[] calls = { 0 };
+            ff.updateAll((String[][]) null, s -> {
+                calls[0]++;
+                return s;
+            });
+            ff.updateAll(new String[0][], s -> {
+                calls[0]++;
+                return s;
+            });
+            assertEquals(0, calls[0]);
 
-        @Test
-        void updateAll_doubleArray_scalesByOneAndAHalf() {
-            double[] a = { 1.0, 2.0, 3.0 };
-            Arrays.updateAll(a, d -> d * 1.5);
-
-            assertArrayEquals(new double[] { 1.5, 3.0, 4.5 }, a, 0.0001);
-        }
-
-        @Test
-        void updateAll_2D_double_subtractsOneHalf() {
-            double[][] arr = { { 10.5, 20.5 }, { 30.5, 40.5 } };
-            Arrays.updateAll(arr, d -> d - 0.5);
-            assertEquals(10.0, arr[0][0], 0.001);
-            assertEquals(40.0, arr[1][1], 0.001);
-        }
-
-        @Test
-        void updateAll_double2D_multipliesByFive() {
-            double[][] a = { { 1.0, 2.0 }, { 3.0, 4.0 } };
-            Arrays.updateAll(a, d -> d * 5.0);
-
-            assertEquals(5.0, a[0][0], 0.0001);
-            assertEquals(10.0, a[0][1], 0.0001);
-            assertEquals(15.0, a[1][0], 0.0001);
-            assertEquals(20.0, a[1][1], 0.0001);
-        }
-
-        @Test
-        void updateAll_3D_double_dividesByOneHundred() {
-            double[][][] arr = { { { 100.0, 200.0 } } };
-            Arrays.updateAll(arr, d -> d / 100.0);
-            assertEquals(1.0, arr[0][0][0], 0.001);
-            assertEquals(2.0, arr[0][0][1], 0.001);
-        }
-
-        @Test
-        void updateAllDoublesValuesAcrossPlanes() {
-            final double[][][] a = { { { 1.0 } }, { { 2.0 } } };
-            Arrays.updateAll(a, d -> d * 2.0);
-            assertEquals(2.0, a[0][0][0], 0.0);
-            assertEquals(4.0, a[1][0][0], 0.0);
-        }
-
-        @Test
-        void updateAll_double3D_triplesValues() {
-            double[][][] a = { { { 1.0, 2.0 } } };
-            Arrays.updateAll(a, d -> d * 3.0);
-
-            assertEquals(3.0, a[0][0][0], 0.0001);
-            assertEquals(6.0, a[0][0][1], 0.0001);
-        }
-
-        @Test
-        void ff_updateAll_skipsNullSubArrays() throws Exception {
-            String[][] arr = { { "a", "b" }, null, { "c" } };
-            ff.updateAll(arr, String::toUpperCase);
-            assertArrayEquals(new String[] { "A", "B" }, arr[0]);
-            assertNull(arr[1]);
-            assertArrayEquals(new String[] { "C" }, arr[2]);
-        }
-
-        @Test
-        void updateAllChangesObjectRowsInPlaceAndAcceptsMissingRows() throws Exception {
-            // Test with normal array
-            String[][] array = { { "hello", "world" }, { "foo", "bar" } };
-            ff.updateAll(array, str -> str.toUpperCase());
-            assertArrayEquals(new String[] { "HELLO", "WORLD" }, array[0]);
-            assertArrayEquals(new String[] { "FOO", "BAR" }, array[1]);
-
-            // Test with null array
-            String[][] nullArray = null;
-            ff.updateAll(nullArray, str -> str.toUpperCase()); // Should not throw
-
-            // Test with empty array
-            String[][] emptyArray = {};
-            ff.updateAll(emptyArray, str -> str.toUpperCase()); // Should not throw
-
-            // Test with array containing null sub-arrays
-            String[][] arrayWithNulls = { { "a", "b" }, null, { "c", "d" } };
-            ff.updateAll(arrayWithNulls, str -> str.toUpperCase());
-            assertArrayEquals(new String[] { "A", "B" }, arrayWithNulls[0]);
-            assertNull(arrayWithNulls[1]);
-            assertArrayEquals(new String[] { "C", "D" }, arrayWithNulls[2]);
-
-            // Test with array containing empty sub-arrays
-            String[][] arrayWithEmpty = { { "a", "b" }, {}, { "c", "d" } };
-            ff.updateAll(arrayWithEmpty, str -> str.toUpperCase());
-            assertArrayEquals(new String[] { "A", "B" }, arrayWithEmpty[0]);
-            assertArrayEquals(new String[] {}, arrayWithEmpty[1]);
-            assertArrayEquals(new String[] { "C", "D" }, arrayWithEmpty[2]);
-
-            // Test with Integer array
-            Integer[][] intArray = { { 1, 2 }, { 3, 4 } };
-            ff.updateAll(intArray, i -> i * 2);
-            assertArrayEquals(new Integer[] { 2, 4 }, intArray[0]);
-            assertArrayEquals(new Integer[] { 6, 8 }, intArray[1]);
-        }
-
-        @Test
-        void ffAndFffUpdateAll_skipEmptyPlanesAndRows() {
-            String[][] grid = { null, {}, { "a", "b" } };
+            final String[][] grid = { null, {}, { "hello", "world" }, { "foo" } };
             ff.updateAll(grid, String::toUpperCase);
             assertNull(grid[0]);
             assertEquals(0, grid[1].length);
-            assertArrayEquals(new String[] { "A", "B" }, grid[2]);
+            assertArrayEquals(new String[] { "HELLO", "WORLD" }, grid[2]);
+            assertArrayEquals(new String[] { "FOO" }, grid[3]);
 
-            String[][][] cube = { null, {}, { null, {}, { "x", "y" } } };
+            final Integer[][] intGrid = { { 1, 2 }, { 3, 4 } };
+            ff.updateAll(intGrid, i -> i * 2);
+            assertArrayEquals(new Integer[] { 2, 4 }, intGrid[0]);
+            assertArrayEquals(new Integer[] { 6, 8 }, intGrid[1]);
+        }
+
+        @Test
+        void objectCubeUpdateAllTransformsInPlaceAndSkipsEmptyBranches() {
+            final int[] calls = { 0 };
+            fff.updateAll((String[][][]) null, s -> {
+                calls[0]++;
+                return s;
+            });
+            fff.updateAll(new String[0][][], s -> {
+                calls[0]++;
+                return s;
+            });
+            assertEquals(0, calls[0]);
+
+            final String[][][] cube = { null, {}, { null, {}, { "hello", "world" } }, { { "foo", "bar" } } };
             fff.updateAll(cube, String::toUpperCase);
             assertNull(cube[0]);
             assertEquals(0, cube[1].length);
             assertNull(cube[2][0]);
             assertEquals(0, cube[2][1].length);
-            assertArrayEquals(new String[] { "X", "Y" }, cube[2][2]);
+            assertArrayEquals(new String[] { "HELLO", "WORLD" }, cube[2][2]);
+            assertArrayEquals(new String[] { "FOO", "BAR" }, cube[3][0]);
+
+            final Integer[][][] intCube = { { { 1, 2, 3 } }, { { 4, 5, 6 } } };
+            fff.updateAll(intCube, n -> n * 2);
+            assertArrayEquals(new Integer[] { 2, 4, 6 }, intCube[0][0]);
+            assertArrayEquals(new Integer[] { 8, 10, 12 }, intCube[1][0]);
         }
 
         @Test
-        void fff_updateAll_nullInputIsIgnored() {
-            String[][][] arr = null;
-            Arrays.fff.updateAll(arr, String::toUpperCase);
-            assertNull(arr);
+        void objectUpdateAllPassesNullElementsToCallback() {
+            final String[][] updated2 = { { null, "a" }, null };
+            ff.updateAll(updated2, s -> s + "!");
+            assertArrayEquals(new String[][] { { "null!", "a!" }, null }, updated2);
+
+            final String[][][] updated3 = { { { null, "a" }, null }, null };
+            fff.updateAll(updated3, s -> s + "!");
+            assertArrayEquals(new String[][][] { { { "null!", "a!" }, null }, null }, updated3);
+
+            final Integer[][][] numbers = { { { 1, null, 2 } }, { { null, 3 } } };
+            fff.updateAll(numbers, n -> n == null ? 0 : n * 2);
+            assertArrayEquals(new Integer[] { 2, 0, 4 }, numbers[0][0]);
+            assertArrayEquals(new Integer[] { 0, 6 }, numbers[1][0]);
         }
 
         @Test
@@ -749,39 +269,6 @@ class ArraysMutationTest {
             assertArrayEquals(new Number[] { 10 }, cube[0][0]);
             assertArrayEquals(new Number[] { 20, 3 }, cube[0][1]);
             assertArrayEquals(new Number[] { 4 }, cube[0][2]);
-        }
-
-        @Test
-        void updateAllUppercasesStringsAcrossPlanes() throws Exception {
-            // Test with non-empty array
-            String[][][] arr = { { { "hello", "world" } }, { { "foo", "bar" } } };
-            fff.updateAll(arr, str -> str.toUpperCase());
-            assertEquals("HELLO", arr[0][0][0]);
-            assertEquals("WORLD", arr[0][0][1]);
-            assertEquals("FOO", arr[1][0][0]);
-            assertEquals("BAR", arr[1][0][1]);
-
-            // Test with empty array
-            String[][][] emptyArr = new String[0][][];
-            fff.updateAll(emptyArr, str -> str.toUpperCase());
-            assertEquals(0, emptyArr.length);
-
-            // Test with null elements
-            String[][][] nullArr = { null, { null, { "test" } } };
-            fff.updateAll(nullArr, str -> str.toUpperCase());
-            assertNull(nullArr[0]);
-            assertNull(nullArr[1][0]);
-            assertEquals("TEST", nullArr[1][1][0]);
-
-            // Test with Integer array
-            Integer[][][] intArr = { { { 1, 2, 3 } }, { { 4, 5, 6 } } };
-            fff.updateAll(intArr, n -> n * 2);
-            assertEquals(2, intArr[0][0][0]);
-            assertEquals(4, intArr[0][0][1]);
-            assertEquals(6, intArr[0][0][2]);
-            assertEquals(8, intArr[1][0][0]);
-            assertEquals(10, intArr[1][0][1]);
-            assertEquals(12, intArr[1][0][2]);
         }
 
         @Test
@@ -819,14 +306,14 @@ class ArraysMutationTest {
 
         @ParameterizedTest(name = "{0}, dimension {1}: replaceIf skips empty input")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveArrayCases")
-        void replaceIf_nullOrEmptyOuterArray_doesNotInvokeCallback(Class<?> elementType, int dimensions) throws Throwable {
-            java.lang.reflect.Method method = arrayMethod("replaceIf", elementType, dimensions, 3);
-            int[] calls = { 0 };
-            Object action = callback(method.getParameterTypes()[1], values -> {
+        void nullOrEmptyOuterArrayDoesNotInvokeCallback(final Class<?> elementType, final int dimensions) throws Throwable {
+            final java.lang.reflect.Method method = arrayMethod("replaceIf", elementType, dimensions, 3);
+            final int[] calls = { 0 };
+            final Object action = callback(method.getParameterTypes()[1], values -> {
                 calls[0]++;
                 return true;
             });
-            for (Object input : new Object[] { null, java.lang.reflect.Array.newInstance(elementType, new int[dimensions]) }) {
+            for (final Object input : new Object[] { null, java.lang.reflect.Array.newInstance(elementType, new int[dimensions]) }) {
                 invokeArrayMethod(method, input, action, primitiveValue(elementType, 1));
             }
             assertEquals(0, calls[0]);
@@ -834,15 +321,15 @@ class ArraysMutationTest {
 
         @ParameterizedTest(name = "{0}, dimension {1}: replaceIf skips null and empty sub-arrays")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#nestedPrimitiveArrayCases")
-        void replaceIf_raggedInput_skipsNullAndEmptySubArrays(Class<?> elementType, int dimensions) throws Throwable {
-            Object row = primitiveArray(elementType, 1, 2);
-            Object rows = nestedArray(elementType, 2, null, primitiveArray(elementType), row);
-            Object input = dimensions == 2 ? rows : nestedArray(elementType, 3, null, nestedArray(elementType, 2), rows);
-            java.lang.reflect.Method method = arrayMethod("replaceIf", elementType, dimensions, 3);
-            Object targetMatch = primitiveValue(elementType, 1);
-            Object replacement = primitiveValue(elementType, 5);
-            int[] calls = { 0 };
-            Object predicate = callback(method.getParameterTypes()[1], values -> {
+        void raggedInputSkipsNullAndEmptySubArrays(final Class<?> elementType, final int dimensions) throws Throwable {
+            final Object row = primitiveArray(elementType, 1, 2);
+            final Object rows = nestedArray(elementType, 2, null, primitiveArray(elementType), row);
+            final Object input = dimensions == 2 ? rows : nestedArray(elementType, 3, null, nestedArray(elementType, 2), rows);
+            final java.lang.reflect.Method method = arrayMethod("replaceIf", elementType, dimensions, 3);
+            final Object targetMatch = primitiveValue(elementType, 1);
+            final Object replacement = primitiveValue(elementType, 5);
+            final int[] calls = { 0 };
+            final Object predicate = callback(method.getParameterTypes()[1], values -> {
                 calls[0]++;
                 return targetMatch.equals(values[0]);
             });
@@ -856,385 +343,63 @@ class ArraysMutationTest {
             assertEquals(0, java.lang.reflect.Array.getLength(java.lang.reflect.Array.get(rows, 1)));
         }
 
-        @Test
-        void replaceIfSetsFalseEntriesToTrue() {
-            boolean[] input = { true, false, true, false };
-            Arrays.replaceIf(input, b -> !b, true);
-            assertArrayEquals(new boolean[] { true, true, true, true }, input);
-        }
+        @ParameterizedTest(name = "{0}, dimension {1}: replaceIf handles partial, all, and no matches")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveArrayCases")
+        void replacesMatchingPrimitiveElementsInPlaceAcrossDimensions(final Class<?> elementType, final int dimensions) throws Throwable {
+            final java.lang.reflect.Method method = arrayMethod("replaceIf", elementType, dimensions, 3);
+            final Object target = primitiveValue(elementType, 1);
+            final Object untouched = primitiveValue(elementType, 2);
+            final Object replacement = primitiveValue(elementType, 0);
 
-        @ParameterizedTest(name = "clear true entries in {0}")
-        @MethodSource("booleanVectors")
-        void replaceIfClearsOnlyTrueEntries(boolean[] input, boolean[] expected) {
-            Arrays.replaceIf(input, b -> b, false);
-            assertArrayEquals(expected, input);
-        }
+            // Partial match
+            final Object partialRow1 = primitiveArray(elementType, 1, 2);
+            final Object partialRow2 = primitiveArray(elementType, 1);
+            final Object partialInput = switch (dimensions) {
+                case 1 -> primitiveArray(elementType, 1, 2, 1);
+                case 2 -> nestedArray(elementType, 2, partialRow1, partialRow2);
+                default -> nestedArray(elementType, 3, nestedArray(elementType, 2, partialRow1), nestedArray(elementType, 2, partialRow2));
+            };
+            invokeArrayMethod(method, partialInput, callback(method.getParameterTypes()[1], values -> target.equals(values[0])), replacement);
+            if (dimensions == 1) {
+                assertEquals(replacement, java.lang.reflect.Array.get(partialInput, 0));
+                assertEquals(untouched, java.lang.reflect.Array.get(partialInput, 1));
+                assertEquals(replacement, java.lang.reflect.Array.get(partialInput, 2));
+            } else {
+                assertEquals(replacement, java.lang.reflect.Array.get(partialRow1, 0));
+                assertEquals(untouched, java.lang.reflect.Array.get(partialRow1, 1));
+                assertEquals(replacement, java.lang.reflect.Array.get(partialRow2, 0));
+            }
 
-        private static Stream<Arguments> booleanVectors() {
-            return Stream.of(//
-                    Arguments.of(new boolean[0], new boolean[0]), Arguments.of(new boolean[] { false, false, false }, new boolean[] { false, false, false }),
-                    Arguments.of(new boolean[] { true, false, true, false }, new boolean[] { false, false, false, false }),
-                    Arguments.of(new boolean[] { true, false, true, false, true }, new boolean[] { false, false, false, false, false }));
-        }
+            // All match
+            final Object allRow = primitiveArray(elementType, 1, 2);
+            final Object allInput = dimensions == 1 ? allRow
+                    : dimensions == 2 ? nestedArray(elementType, 2, allRow) : nestedArray(elementType, 3, nestedArray(elementType, 2, allRow));
+            invokeArrayMethod(method, allInput, callback(method.getParameterTypes()[1], values -> true), replacement);
+            assertEquals(replacement, java.lang.reflect.Array.get(allRow, 0));
+            assertEquals(replacement, java.lang.reflect.Array.get(allRow, 1));
 
-        @Test
-        void replaceIf_2D_boolean_setsFalseValuesToTrue() {
-            boolean[][] arr = { { true, false }, { false, true } };
-            Arrays.replaceIf(arr, b -> !b, true);
-            assertTrue(arr[0][0]);
-            assertTrue(arr[0][1]);
-            assertTrue(arr[1][0]);
-            assertTrue(arr[1][1]);
-        }
-
-        @Test
-        void replaceIf_boolean_2D_setsFalseValuesToTrue() {
-            boolean[][] arr = { { true, false }, { true, true } };
-            Arrays.replaceIf(arr, b -> !b, true);
-            assertArrayEquals(new boolean[] { true, true }, arr[0]);
-            assertArrayEquals(new boolean[] { true, true }, arr[1]);
-        }
-
-        @Test
-        void replaceIf_boolean_2D_withNullSub() {
-            final boolean[][] a = { { true, false, true }, null };
-            Arrays.replaceIf(a, b -> b, false);
-            assertArrayEquals(new boolean[] { false, false, false }, a[0]);
-            assertNull(a[1]);
+            // No match
+            final Object noneRow = primitiveArray(elementType, 1, 2);
+            final Object noneInput = dimensions == 1 ? noneRow
+                    : dimensions == 2 ? nestedArray(elementType, 2, noneRow) : nestedArray(elementType, 3, nestedArray(elementType, 2, noneRow));
+            invokeArrayMethod(method, noneInput, callback(method.getParameterTypes()[1], values -> false), replacement);
+            assertEquals(target, java.lang.reflect.Array.get(noneRow, 0));
+            assertEquals(untouched, java.lang.reflect.Array.get(noneRow, 1));
         }
 
         @Test
-        void replaceIf_boolean2D_replacesMatchingBooleans() {
-            boolean[][] a = { { true, false }, { true, false } };
-            Arrays.replaceIf(a, b -> b, false);
+        void booleanReplaceIfSupportsBothFalseToTrueAndTrueToFalse() {
+            final boolean[] toTrue = { true, false, true, false };
+            Arrays.replaceIf(toTrue, b -> !b, true);
+            assertArrayEquals(new boolean[] { true, true, true, true }, toTrue);
 
-            assertFalse(a[0][0]);
-            assertFalse(a[0][1]);
-            assertFalse(a[1][0]);
-            assertFalse(a[1][1]);
+            final boolean[] toFalse = { true, false, true, false };
+            Arrays.replaceIf(toFalse, b -> b, false);
+            assertArrayEquals(new boolean[] { false, false, false, false }, toFalse);
         }
 
         @Test
-        void replaceIfClearsTrueValuesInPopulatedAndEmptyGrids() {
-            // Test with normal two-dimensional array
-            boolean[][] arr = { { true, false }, { true, true } };
-            Arrays.replaceIf(arr, b -> b, false);
-            assertArrayEquals(new boolean[] { false, false }, arr[0]);
-            assertArrayEquals(new boolean[] { false, false }, arr[1]);
-
-            // Test with empty two-dimensional array
-            boolean[][] emptyArr = {};
-            Arrays.replaceIf(emptyArr, b -> b, false);
-            assertEquals(0, emptyArr.length);
-        }
-
-        @Test
-        void replaceIf_3D_boolean_clearsTrueValues() {
-            boolean[][][] arr = { { { true, false } } };
-            Arrays.replaceIf(arr, b -> b, false);
-            assertFalse(arr[0][0][0]);
-            assertFalse(arr[0][0][1]);
-        }
-
-        @Test
-        void replaceIf_boolean3D_replacesMatchingBooleans() {
-            boolean[][][] a = { { { true, false, true } } };
-            Arrays.replaceIf(a, b -> b, false);
-
-            assertFalse(a[0][0][0]);
-            assertFalse(a[0][0][1]);
-            assertFalse(a[0][0][2]);
-        }
-
-        @Test
-        void replaceIfSetsFalseEntriesAcrossPlanesAndAcceptsAnEmptyCube() {
-            // Test with normal three-dimensional array
-            boolean[][][] arr = { { { true, false } }, { { false, true } } };
-            Arrays.replaceIf(arr, b -> !b, true);
-            assertArrayEquals(new boolean[] { true, true }, arr[0][0]);
-            assertArrayEquals(new boolean[] { true, true }, arr[1][0]);
-
-            // Test with empty three-dimensional array
-            boolean[][][] emptyArr = {};
-            Arrays.replaceIf(emptyArr, b -> b, false);
-            assertEquals(0, emptyArr.length);
-        }
-
-        @Test
-        void replaceIf_1D_char_replacesLettersBeforeC() {
-            char[] arr = { 'a', 'b', 'c', 'd' };
-            Arrays.replaceIf(arr, c -> c < 'c', 'x');
-            assertEquals('x', arr[0]);
-            assertEquals('x', arr[1]);
-            assertEquals('c', arr[2]);
-            assertEquals('d', arr[3]);
-        }
-
-        @Test
-        void replaceIf_char_1D_replacesLowercaseAWithUppercaseX() {
-            char[] arr = { 'a', 'b', 'a', 'c' };
-            Arrays.replaceIf(arr, c -> c == 'a', 'X');
-            assertArrayEquals(new char[] { 'X', 'b', 'X', 'c' }, arr);
-        }
-
-        @Test
-        void replaceIfChangesOnlyTheMatchingCharacter() {
-            final char[] a = { 'a', 'b', 'c' };
-            Arrays.replaceIf(a, c -> c == 'b', 'X');
-            assertArrayEquals(new char[] { 'a', 'X', 'c' }, a);
-        }
-
-        @Test
-        void replaceIf_charArray_replacesBAndDWithX() {
-            char[] a = { 'a', 'b', 'c', 'd' };
-            Arrays.replaceIf(a, c -> c == 'b' || c == 'd', 'x');
-
-            assertArrayEquals(new char[] { 'a', 'x', 'c', 'x' }, a);
-        }
-
-        @Test
-        void replaceIfChangesEachLowercaseAToX() {
-            char[] arr = { 'a', 'b', 'c', 'a' };
-            Arrays.replaceIf(arr, c -> c == 'a', 'x');
-
-            assertArrayEquals(new char[] { 'x', 'b', 'c', 'x' }, arr);
-        }
-
-        @Test
-        void replaceIf_2D_char_replacesBAndDWithZ() {
-            char[][] arr = { { 'a', 'b' }, { 'c', 'd' } };
-            Arrays.replaceIf(arr, c -> c == 'b' || c == 'd', 'z');
-            assertEquals('a', arr[0][0]);
-            assertEquals('z', arr[0][1]);
-            assertEquals('c', arr[1][0]);
-            assertEquals('z', arr[1][1]);
-        }
-
-        @Test
-        void replaceIf_char_2D_replacesLowercaseAWithUppercaseZ() {
-            char[][] arr = { { 'a', 'b' }, { 'a', 'a' } };
-            Arrays.replaceIf(arr, c -> c == 'a', 'Z');
-            assertArrayEquals(new char[] { 'Z', 'b' }, arr[0]);
-            assertArrayEquals(new char[] { 'Z', 'Z' }, arr[1]);
-        }
-
-        @Test
-        void replaceIf_char2D_replacesBAndDWithX() {
-            char[][] a = { { 'a', 'b' }, { 'c', 'd' } };
-            Arrays.replaceIf(a, c -> c == 'b' || c == 'd', 'x');
-
-            assertEquals('a', a[0][0]);
-            assertEquals('x', a[0][1]);
-            assertEquals('c', a[1][0]);
-            assertEquals('x', a[1][1]);
-        }
-
-        @Test
-        void replaceIf_3D_char_replacesPWithR() {
-            char[][][] arr = { { { 'p', 'q' } } };
-            Arrays.replaceIf(arr, c -> c == 'p', 'r');
-            assertEquals('r', arr[0][0][0]);
-            assertEquals('q', arr[0][0][1]);
-        }
-
-        @Test
-        void replaceIf_char3D_replacesBWithZ() {
-            char[][][] a = { { { 'a', 'b', 'c' } } };
-            Arrays.replaceIf(a, c -> c == 'b', 'z');
-
-            assertEquals('a', a[0][0][0]);
-            assertEquals('z', a[0][0][1]);
-            assertEquals('c', a[0][0][2]);
-        }
-
-        @Test
-        void replaceIf_1D_byte_zerosEvenValues() {
-            byte[] arr = { 1, 2, 3, 4, 5 };
-            Arrays.replaceIf(arr, b -> b % 2 == 0, (byte) 0);
-            assertEquals(1, arr[0]);
-            assertEquals(0, arr[1]);
-            assertEquals(3, arr[2]);
-            assertEquals(0, arr[3]);
-            assertEquals(5, arr[4]);
-        }
-
-        @Test
-        void replaceIfChangesBytesAboveOne() {
-            final byte[] a = { 1, 2, 3 };
-            Arrays.replaceIf(a, b -> b > 1, (byte) 9);
-            assertArrayEquals(new byte[] { 1, 9, 9 }, a);
-        }
-
-        @Test
-        void replaceIf_byteArray_zerosValuesAboveThree() {
-            byte[] a = { 1, 2, 3, 4, 5 };
-            Arrays.replaceIf(a, b -> b > 3, (byte) 0);
-
-            assertArrayEquals(new byte[] { 1, 2, 3, 0, 0 }, a);
-        }
-
-        @Test
-        void replaceIf_2D_byte_replacesValuesAboveThree() {
-            byte[][] arr = { { 1, 2, 3 }, { 4, 5, 6 } };
-            Arrays.replaceIf(arr, b -> b > 3, (byte) 99);
-            assertEquals(1, arr[0][0]);
-            assertEquals(2, arr[0][1]);
-            assertEquals(99, arr[1][0]);
-        }
-
-        @Test
-        void replaceIf_byte2D_zerosEvenValues() {
-            byte[][] a = { { 1, 2, 3 }, { 4, 5, 6 } };
-            Arrays.replaceIf(a, b -> b % 2 == 0, (byte) 0);
-
-            assertEquals(1, a[0][0]);
-            assertEquals(0, a[0][1]);
-            assertEquals(3, a[0][2]);
-            assertEquals(0, a[1][0]);
-            assertEquals(5, a[1][1]);
-            assertEquals(0, a[1][2]);
-        }
-
-        @Test
-        void replaceIf_3D_byte_zerosValuesAtLeastTwenty() {
-            byte[][][] arr = { { { 10, 20, 30 } } };
-            Arrays.replaceIf(arr, b -> b >= 20, (byte) 0);
-            assertEquals(10, arr[0][0][0]);
-            assertEquals(0, arr[0][0][1]);
-            assertEquals(0, arr[0][0][2]);
-        }
-
-        @Test
-        void replaceIf_byte3D_replacesValuesAboveThree() {
-            byte[][][] a = { { { 1, 2, 3, 4, 5 } } };
-            Arrays.replaceIf(a, b -> b > 3, (byte) 9);
-
-            assertEquals(1, a[0][0][0]);
-            assertEquals(2, a[0][0][1]);
-            assertEquals(3, a[0][0][2]);
-            assertEquals(9, a[0][0][3]);
-            assertEquals(9, a[0][0][4]);
-        }
-
-        @Test
-        void replaceIf_1D_short_zerosValuesAboveTwenty() {
-            short[] arr = { 10, 20, 30, 40 };
-            Arrays.replaceIf(arr, s -> s > 20, (short) 0);
-            assertEquals(10, arr[0]);
-            assertEquals(20, arr[1]);
-            assertEquals(0, arr[2]);
-            assertEquals(0, arr[3]);
-        }
-
-        @Test
-        void replaceIfChangesOnlyTheMatchingShort() {
-            final short[] a = { 1, 2, 3 };
-            Arrays.replaceIf(a, s -> s == 2, (short) 99);
-            assertArrayEquals(new short[] { 1, 99, 3 }, a);
-        }
-
-        @Test
-        void replaceIf_shortArray_zerosValuesAtLeastThirty() {
-            short[] a = { 10, 20, 30, 40 };
-            Arrays.replaceIf(a, s -> s >= 30, (short) 0);
-
-            assertArrayEquals(new short[] { 10, 20, 0, 0 }, a);
-        }
-
-        @Test
-        void replaceIf_2D_short_replacesValuesAtLeastThreeHundred() {
-            short[][] arr = { { 100, 200 }, { 300, 400 } };
-            Arrays.replaceIf(arr, s -> s >= 300, (short) 999);
-            assertEquals(100, arr[0][0]);
-            assertEquals(200, arr[0][1]);
-            assertEquals(999, arr[1][0]);
-            assertEquals(999, arr[1][1]);
-        }
-
-        @Test
-        void replaceIf_short2D_zerosValuesAboveThirty() {
-            short[][] a = { { 10, 20, 30 }, { 40, 50, 60 } };
-            Arrays.replaceIf(a, s -> s > 30, (short) 0);
-
-            assertEquals(10, a[0][0]);
-            assertEquals(20, a[0][1]);
-            assertEquals(30, a[0][2]);
-            assertEquals(0, a[1][0]);
-            assertEquals(0, a[1][1]);
-            assertEquals(0, a[1][2]);
-        }
-
-        @Test
-        void replaceIf_3D_short_replacesSixty() {
-            short[][][] arr = { { { 50, 60, 70 } } };
-            Arrays.replaceIf(arr, s -> s == 60, (short) 100);
-            assertEquals(50, arr[0][0][0]);
-            assertEquals(100, arr[0][0][1]);
-            assertEquals(70, arr[0][0][2]);
-        }
-
-        @Test
-        void replaceIf_short3D_zerosValuesUpToTwenty() {
-            short[][][] a = { { { 10, 20, 30, 40 } } };
-            Arrays.replaceIf(a, s -> s <= 20, (short) 0);
-
-            assertEquals(0, a[0][0][0]);
-            assertEquals(0, a[0][0][1]);
-            assertEquals(30, a[0][0][2]);
-            assertEquals(40, a[0][0][3]);
-        }
-
-        @Test
-        void replaceIf_1D_int_zerosValuesAboveThree() {
-            int[] arr = { 1, 2, 3, 4, 5 };
-            Arrays.replaceIf(arr, i -> i > 3, 0);
-            assertEquals(1, arr[0]);
-            assertEquals(2, arr[1]);
-            assertEquals(3, arr[2]);
-            assertEquals(0, arr[3]);
-            assertEquals(0, arr[4]);
-        }
-
-        @Test
-        void replaceIf_allMatches() {
-            int[] a = { 2, 4, 6, 8 };
-            Arrays.replaceIf(a, i -> i % 2 == 0, 0);
-
-            assertArrayEquals(new int[] { 0, 0, 0, 0 }, a);
-        }
-
-        @Test
-        void replaceIf_int_predicateMatchesAll_allReplaced() {
-            final int[] a = { 1, 2, 3 };
-            Arrays.replaceIf(a, i -> true, -1);
-            assertArrayEquals(new int[] { -1, -1, -1 }, a);
-        }
-
-        @Test
-        void replaceIf_int_predicateMatchesNone_unchanged() {
-            final int[] a = { 1, 2, 3 };
-            Arrays.replaceIf(a, i -> i > 100, 0);
-            assertArrayEquals(new int[] { 1, 2, 3 }, a);
-        }
-
-        @Test
-        void replaceIf_intArray_zerosEvenValues() {
-            int[] a = { 1, 2, 3, 4, 5 };
-            Arrays.replaceIf(a, i -> i % 2 == 0, 0);
-
-            assertArrayEquals(new int[] { 1, 0, 3, 0, 5 }, a);
-        }
-
-        @Test
-        void replaceIf_noMatches() {
-            int[] a = { 1, 3, 5, 7 };
-            Arrays.replaceIf(a, i -> i % 2 == 0, 0);
-
-            assertArrayEquals(new int[] { 1, 3, 5, 7 }, a);
-        }
-
-        @Test
-        void replaceIf_predicateThrows_propagates() {
+        void predicateFailureInVectorPropagatesBeforeMutation() {
             final int[] a = { 1, 2, 3 };
             assertThrows(RuntimeException.class, () -> Arrays.replaceIf(a, i -> {
                 if (i == 2) {
@@ -1242,38 +407,7 @@ class ArraysMutationTest {
                 }
                 return false;
             }, 0));
-            // Before exception, only one element was tested and not replaced
             assertArrayEquals(new int[] { 1, 2, 3 }, a);
-        }
-
-        @Test
-        void replaceIf_2D_int_marksEvenValuesWithMinusOne() {
-            int[][] arr = { { 1, 2, 3 }, { 4, 5, 6 } };
-            Arrays.replaceIf(arr, i -> i % 2 == 0, -1);
-            assertEquals(1, arr[0][0]);
-            assertEquals(-1, arr[0][1]);
-            assertEquals(3, arr[0][2]);
-            assertEquals(-1, arr[1][0]);
-        }
-
-        @Test
-        void replaceIf_int_2D_withNullSubArrays_skipped() {
-            final int[][] a = { { 1, 2, 3 }, null, { 4, 5 } };
-            Arrays.replaceIf(a, i -> i % 2 == 0, 0);
-            assertArrayEquals(new int[] { 1, 0, 3 }, a[0]);
-            assertNull(a[1]);
-            assertArrayEquals(new int[] { 0, 5 }, a[2]);
-        }
-
-        @Test
-        void replaceIf_int2D_zerosEvenValues() {
-            int[][] a = { { 1, 2, 3 }, { 4, 5, 6 } };
-            Arrays.replaceIf(a, i -> i % 2 == 0, 0);
-
-            assertEquals(1, a[0][0]);
-            assertEquals(0, a[0][1]);
-            assertEquals(3, a[0][2]);
-            assertEquals(0, a[1][0]);
         }
 
         @Test
@@ -1297,215 +431,44 @@ class ArraysMutationTest {
         }
 
         @Test
-        void replaceIf_3D_int_replacesTwenty() {
-            int[][][] arr = { { { 10, 20, 30 } } };
-            Arrays.replaceIf(arr, i -> i == 20, 200);
-            assertEquals(10, arr[0][0][0]);
-            assertEquals(200, arr[0][0][1]);
-            assertEquals(30, arr[0][0][2]);
+        void floatReplaceIfHandlesNaNPredicatesAndReplacements() {
+            final float[] withNaN = { 1.0f, Float.NaN, 3.0f, Float.NaN };
+            Arrays.replaceIf(withNaN, Float::isNaN, 0.0f);
+            assertArrayEquals(new float[] { 1.0f, 0.0f, 3.0f, 0.0f }, withNaN, 0.0f);
+
+            final float[] replacedWithNaN = { 1.0f, 2.0f };
+            Arrays.replaceIf(replacedWithNaN, f -> f == 1.0f, Float.NaN);
+            assertTrue(Float.isNaN(replacedWithNaN[0]));
+            assertEquals(2.0f, replacedWithNaN[1], 0.0f);
         }
 
         @Test
-        void replaceIf_int_3D_withNullSubArrays_skipped() {
-            final int[][][] a = { { { 1, 2 }, null }, null, { { 3, 4 } } };
-            Arrays.replaceIf(a, i -> i > 2, 99);
-            assertArrayEquals(new int[] { 1, 2 }, a[0][0]);
-            assertNull(a[0][1]);
-            assertNull(a[1]);
-            assertArrayEquals(new int[] { 99, 99 }, a[2][0]);
+        void doubleReplaceIfHandlesNaNReplacementAndEqualityQuirk() {
+            final double[] replacedWithNaN = { 1.0, 2.0, 3.0 };
+            Arrays.replaceIf(replacedWithNaN, d -> d == 2.0, Double.NaN);
+            assertEquals(1.0, replacedWithNaN[0], 0.0);
+            assertTrue(Double.isNaN(replacedWithNaN[1]), "Element at index 1 should be NaN");
+            assertEquals(3.0, replacedWithNaN[2], 0.0);
+
+            // NaN != NaN: a predicate `d -> d == Double.NaN` never matches NaN; Double::isNaN does.
+            final double[] withNaN = { 1.0, Double.NaN, 3.0 };
+            Arrays.replaceIf(withNaN, d -> d == Double.NaN, -1.0);
+            assertEquals(1.0, withNaN[0], 0.0);
+            assertTrue(Double.isNaN(withNaN[1]));
+            assertEquals(3.0, withNaN[2], 0.0);
+
+            Arrays.replaceIf(withNaN, Double::isNaN, -1.0);
+            assertEquals(-1.0, withNaN[1], 0.0);
         }
 
         @Test
-        void replaceIf_int3D_replacesValuesAboveThree() {
-            int[][][] a = { { { 1, 2, 3, 4, 5 } } };
-            Arrays.replaceIf(a, i -> i > 3, 99);
-
-            assertEquals(1, a[0][0][0]);
-            assertEquals(2, a[0][0][1]);
-            assertEquals(3, a[0][0][2]);
-            assertEquals(99, a[0][0][3]);
-            assertEquals(99, a[0][0][4]);
-        }
-
-        @Test
-        void replaceIf_1D_long_zerosValuesAtLeastThreeHundred() {
-            long[] arr = { 100L, 200L, 300L, 400L };
-            Arrays.replaceIf(arr, l -> l >= 300L, 0L);
-            assertEquals(100L, arr[0]);
-            assertEquals(200L, arr[1]);
-            assertEquals(0L, arr[2]);
-            assertEquals(0L, arr[3]);
-        }
-
-        @Test
-        void replaceIf_longArray_zerosTwoHundred() {
-            long[] a = { 100L, 200L, 300L };
-            Arrays.replaceIf(a, l -> l == 200L, 0L);
-
-            assertArrayEquals(new long[] { 100L, 0L, 300L }, a);
-        }
-
-        @Test
-        void replaceIf_2D_long_replacesValuesBelowThreeThousand() {
-            long[][] arr = { { 1000L, 2000L }, { 3000L, 4000L } };
-            Arrays.replaceIf(arr, l -> l < 3000L, 999L);
-            assertEquals(999L, arr[0][0]);
-            assertEquals(999L, arr[0][1]);
-            assertEquals(3000L, arr[1][0]);
-            assertEquals(4000L, arr[1][1]);
-        }
-
-        @Test
-        void replaceIfChangesEvenLongsInEveryRow() {
-            final long[][] a = { { 1L, 2L }, { 3L, 4L } };
-            Arrays.replaceIf(a, l -> l % 2 == 0, 999L);
-            assertArrayEquals(new long[] { 1L, 999L }, a[0]);
-            assertArrayEquals(new long[] { 3L, 999L }, a[1]);
-        }
-
-        @Test
-        void replaceIf_long2D_zerosValuesAtLeastThreeHundred() {
-            long[][] a = { { 100L, 200L }, { 300L, 400L } };
-            Arrays.replaceIf(a, l -> l >= 300L, 0L);
-
-            assertEquals(100L, a[0][0]);
-            assertEquals(200L, a[0][1]);
-            assertEquals(0L, a[1][0]);
-            assertEquals(0L, a[1][1]);
-        }
-
-        @Test
-        void replaceIf_3D_long_replacesOneHundred() {
-            long[][][] arr = { { { 50L, 100L, 150L } } };
-            Arrays.replaceIf(arr, l -> l == 100L, 999L);
-            assertEquals(50L, arr[0][0][0]);
-            assertEquals(999L, arr[0][0][1]);
-            assertEquals(150L, arr[0][0][2]);
-        }
-
-        @Test
-        void replaceIf_long3D_replacesTwoHundred() {
-            long[][][] a = { { { 100L, 200L, 300L } } };
-            Arrays.replaceIf(a, l -> l == 200L, 999L);
-
-            assertEquals(100L, a[0][0][0]);
-            assertEquals(999L, a[0][0][1]);
-            assertEquals(300L, a[0][0][2]);
-        }
-
-        @Test
-        void floatReplaceIfWithNaN() throws Exception {
-            float[] a1 = { 1.0f, Float.NaN, 3.0f, Float.NaN };
-            Arrays.replaceIf(a1, Float::isNaN, 0.0f);
-            assertArrayEquals(new float[] { 1.0f, 0.0f, 3.0f, 0.0f }, a1, 0.0f);
-        }
-
-        @Test
-        void replaceIf_float_naNReplacement() {
-            final float[] a = { 1.0f, 2.0f };
-            Arrays.replaceIf(a, f -> f == 1.0f, Float.NaN);
-            assertTrue(Float.isNaN(a[0]));
-            assertEquals(2.0f, a[1], 0.0f);
-        }
-
-        @Test
-        void replaceIf_floatArray_zerosValuesAboveTwoAndAHalf() {
-            float[] a = { 1.0f, 2.0f, 3.0f, 4.0f };
-            Arrays.replaceIf(a, f -> f > 2.5f, 0.0f);
-
-            assertArrayEquals(new float[] { 1.0f, 2.0f, 0.0f, 0.0f }, a, 0.0001f);
-        }
-
-        @Test
-        void replaceIf_2D_float_replacesValuesBelowThree() {
-            float[][] arr = { { 1.5f, 2.5f }, { 3.5f, 4.5f } };
-            Arrays.replaceIf(arr, f -> f < 3.0f, 9.9f);
-            assertEquals(9.9f, arr[0][0], 0.001f);
-            assertEquals(9.9f, arr[0][1], 0.001f);
-            assertEquals(3.5f, arr[1][0], 0.001f);
-            assertEquals(4.5f, arr[1][1], 0.001f);
-        }
-
-        @Test
-        void replaceIf_float2D_zerosValuesAboveTwoAndAHalf() {
-            float[][] a = { { 1.0f, 2.0f }, { 3.0f, 4.0f } };
-            Arrays.replaceIf(a, f -> f > 2.5f, 0.0f);
-
-            assertEquals(1.0f, a[0][0], 0.0001f);
-            assertEquals(2.0f, a[0][1], 0.0001f);
-            assertEquals(0.0f, a[1][0], 0.0001f);
-            assertEquals(0.0f, a[1][1], 0.0001f);
-        }
-
-        @Test
-        void replaceIf_3D_float_replacesTwenty() {
-            float[][][] arr = { { { 10.0f, 20.0f } } };
-            Arrays.replaceIf(arr, f -> f == 20.0f, 200.0f);
-            assertEquals(10.0f, arr[0][0][0], 0.001f);
-            assertEquals(200.0f, arr[0][0][1], 0.001f);
-        }
-
-        @Test
-        void replaceIf_float3D_zerosValuesAtLeastTwo() {
-            float[][][] a = { { { 1.0f, 2.0f, 3.0f } } };
-            Arrays.replaceIf(a, f -> f >= 2.0f, 0.0f);
-
-            assertEquals(1.0f, a[0][0][0], 0.0001f);
-            assertEquals(0.0f, a[0][0][1], 0.0001f);
-            assertEquals(0.0f, a[0][0][2], 0.0001f);
-        }
-
-        @Test
-        void replaceIf_1D_double_zerosValuesAboveThree() {
-            double[] arr = { 1.5, 2.5, 3.5, 4.5 };
-            Arrays.replaceIf(arr, d -> d > 3.0, 0.0);
-            assertEquals(1.5, arr[0], 0.001);
-            assertEquals(2.5, arr[1], 0.001);
-            assertEquals(0.0, arr[2], 0.001);
-            assertEquals(0.0, arr[3], 0.001);
-        }
-
-        @Test
-        void replaceIf_double_naNReplacement_isWritten() {
-            final double[] a = { 1.0, 2.0, 3.0 };
-            Arrays.replaceIf(a, d -> d == 2.0, Double.NaN);
-            assertEquals(1.0, a[0], 0.0);
-            assertTrue(Double.isNaN(a[1]), "Element at index 1 should be NaN");
-            assertEquals(3.0, a[2], 0.0);
-        }
-
-        @Test
-        void replaceIf_double_predicateOnNaN_quirk() {
-            // NaN != NaN. A predicate `d -> d == Double.NaN` will NEVER match NaN.
-            // Use Double.isNaN(d) instead.
-            final double[] a = { 1.0, Double.NaN, 3.0 };
-            Arrays.replaceIf(a, d -> d == Double.NaN, -1.0); // bogus predicate
-            // Nothing replaced — because NaN == NaN is false
-            assertEquals(1.0, a[0], 0.0);
-            assertTrue(Double.isNaN(a[1]));
-            assertEquals(3.0, a[2], 0.0);
-
-            // Now use proper Double.isNaN predicate — NaN gets replaced
-            Arrays.replaceIf(a, Double::isNaN, -1.0);
-            assertEquals(-1.0, a[1], 0.0);
-        }
-
-        @Test
-        void replaceIf_doubleArray_zerosValuesAboveThree() {
-            double[] a = { 1.0, 2.0, 3.0, 4.0, 5.0 };
-            Arrays.replaceIf(a, d -> d > 3.0, 0.0);
-
-            assertArrayEquals(new double[] { 1.0, 2.0, 3.0, 0.0, 0.0 }, a, 0.0001);
-        }
-
-        @Test
-        void doubleReplaceIf_naN_infinity() throws Exception {
-            double[][] grid = { { 1.0, -2.0 }, { Double.NaN, 4.0 } };
-            Arrays.replaceIf(grid, x -> Double.isNaN(x), 0.0);
+        void doubleReplaceIfHandlesNaNAndInfinityInNestedArrays() {
+            final double[][] grid = { { 1.0, -2.0 }, { Double.NaN, 4.0 } };
+            Arrays.replaceIf(grid, Double::isNaN, 0.0);
             assertArrayEquals(new double[] { 1.0, -2.0 }, grid[0], 0.0);
             assertArrayEquals(new double[] { 0.0, 4.0 }, grid[1], 0.0);
 
-            double[][][] cube = { { { 1.0 }, { Double.POSITIVE_INFINITY } }, { { 3.0 }, { -4.0 } } };
+            final double[][][] cube = { { { 1.0 }, { Double.POSITIVE_INFINITY } }, { { 3.0 }, { -4.0 } } };
             Arrays.replaceIf(cube, x -> !Double.isFinite(x), -1.0);
             assertEquals(1.0, cube[0][0][0], 0.0);
             assertEquals(-1.0, cube[0][1][0], 0.0);
@@ -1514,64 +477,66 @@ class ArraysMutationTest {
         }
 
         @Test
-        void replaceIf_2D_double_replacesValuesBelowTwentyFive() {
-            double[][] arr = { { 10.5, 20.5 }, { 30.5, 40.5 } };
-            Arrays.replaceIf(arr, d -> d < 25.0, 100.0);
-            assertEquals(100.0, arr[0][0], 0.001);
-            assertEquals(100.0, arr[0][1], 0.001);
-            assertEquals(30.5, arr[1][0], 0.001);
-            assertEquals(40.5, arr[1][1], 0.001);
+        void objectGridReplaceIfHandlesNullElementsAndEmptyBranches() {
+            final int[] calls = { 0 };
+            ff.replaceIf((Integer[][]) null, val -> {
+                calls[0]++;
+                return true;
+            }, 0);
+            ff.replaceIf(new Integer[0][], val -> {
+                calls[0]++;
+                return true;
+            }, 0);
+            assertEquals(0, calls[0]);
+
+            final Integer[][] withNulls = { { 1, null, 3 }, null, {}, { null, 5, 6 } };
+            ff.replaceIf(withNulls, val -> val == null, 0);
+            assertArrayEquals(new Integer[] { 1, 0, 3 }, withNulls[0]);
+            assertNull(withNulls[1]);
+            assertEquals(0, withNulls[2].length);
+            assertArrayEquals(new Integer[] { 0, 5, 6 }, withNulls[3]);
+
+            final Integer[][] byCondition = { { 1, 2, 3 }, { 4, 5, 6 } };
+            ff.replaceIf(byCondition, val -> val > 3, -1);
+            assertArrayEquals(new Integer[] { 1, 2, 3 }, byCondition[0]);
+            assertArrayEquals(new Integer[] { -1, -1, -1 }, byCondition[1]);
+
+            final String[][] strings = { { "a", "b", null }, { "c", null, "d" } };
+            ff.replaceIf(strings, val -> val == null, "empty");
+            assertArrayEquals(new String[] { "a", "b", "empty" }, strings[0]);
+            assertArrayEquals(new String[] { "c", "empty", "d" }, strings[1]);
         }
 
         @Test
-        void replaceIf_double2D_zerosValuesBelowThree() {
-            double[][] a = { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
-            Arrays.replaceIf(a, d -> d < 3.0, 0.0);
+        void objectCubeReplaceIfHandlesNullElementsAndEmptyBranches() {
+            final int[] calls = { 0 };
+            fff.replaceIf((Integer[][][]) null, val -> {
+                calls[0]++;
+                return true;
+            }, 0);
+            fff.replaceIf(new Integer[0][][], val -> {
+                calls[0]++;
+                return true;
+            }, 0);
+            assertEquals(0, calls[0]);
 
-            assertEquals(0.0, a[0][0], 0.0001);
-            assertEquals(0.0, a[0][1], 0.0001);
-            assertEquals(3.0, a[0][2], 0.0001);
-            assertEquals(4.0, a[1][0], 0.0001);
-        }
+            final Integer[][][] withNulls = { { { 1, null, 3 } }, null, { null, {}, { null, 5 } } };
+            fff.replaceIf(withNulls, val -> val == null, 0);
+            assertArrayEquals(new Integer[] { 1, 0, 3 }, withNulls[0][0]);
+            assertNull(withNulls[1]);
+            assertNull(withNulls[2][0]);
+            assertEquals(0, withNulls[2][1].length);
+            assertArrayEquals(new Integer[] { 0, 5 }, withNulls[2][2]);
 
-        @Test
-        void replaceIf_3D_double_replacesTenAndAHalf() {
-            double[][][] arr = { { { 5.5, 10.5 } } };
-            Arrays.replaceIf(arr, d -> d == 10.5, 99.9);
-            assertEquals(5.5, arr[0][0][0], 0.001);
-            assertEquals(99.9, arr[0][0][1], 0.001);
-        }
+            final Integer[][][] byCondition = { { { 1, 2, 3 } }, { { 4, 5, 6 } } };
+            fff.replaceIf(byCondition, val -> val > 3, -1);
+            assertArrayEquals(new Integer[] { 1, 2, 3 }, byCondition[0][0]);
+            assertArrayEquals(new Integer[] { -1, -1, -1 }, byCondition[1][0]);
 
-        @Test
-        void replaceIf_double3D_zerosValuesAboveThree() {
-            double[][][] a = { { { 1.1, 2.2, 3.3, 4.4 } } };
-            Arrays.replaceIf(a, d -> d > 3.0, 0.0);
-
-            assertEquals(1.1, a[0][0][0], 0.0001);
-            assertEquals(2.2, a[0][0][1], 0.0001);
-            assertEquals(0.0, a[0][0][2], 0.0001);
-            assertEquals(0.0, a[0][0][3], 0.0001);
-        }
-
-        @Test
-        void ff_replaceIf_skipsNullSubArrays() throws Exception {
-            Integer[][] arr = { { 1, null, 3 }, null, { null, 5, 6 } };
-            ff.replaceIf(arr, val -> val == null, 0);
-            assertArrayEquals(new Integer[] { 1, 0, 3 }, arr[0]);
-            assertNull(arr[1]);
-            assertArrayEquals(new Integer[] { 0, 5, 6 }, arr[2]);
-        }
-
-        @Test
-        void ff_replaceIf_replacesNullsWithZero() {
-            Integer[][] arr = { { 1, null, 3 }, { null, 5, null } };
-            Arrays.ff.replaceIf(arr, val -> val == null, 0);
-            assertEquals(1, arr[0][0]);
-            assertEquals(0, arr[0][1]);
-            assertEquals(3, arr[0][2]);
-            assertEquals(0, arr[1][0]);
-            assertEquals(5, arr[1][1]);
-            assertEquals(0, arr[1][2]);
+            final String[][][] strings = { { { "apple", "banana" } }, { { "cat", "dog" } } };
+            fff.replaceIf(strings, str -> str.length() > 3, "***");
+            assertArrayEquals(new String[] { "***", "***" }, strings[0][0]);
+            assertArrayEquals(new String[] { "cat", "dog" }, strings[1][0]);
         }
 
         @Test
@@ -1604,42 +569,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void replaceIfHandlesNullElementsAndMatchesAcrossRows() throws Exception {
-            // Test replacing null values
-            Integer[][] array = { { 1, null, 3 }, { null, 5, 6 } };
-            ff.replaceIf(array, val -> val == null, 0);
-            assertArrayEquals(new Integer[] { 1, 0, 3 }, array[0]);
-            assertArrayEquals(new Integer[] { 0, 5, 6 }, array[1]);
-
-            // Test replacing based on condition
-            Integer[][] array2 = { { 1, 2, 3 }, { 4, 5, 6 } };
-            ff.replaceIf(array2, val -> val > 3, -1);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, array2[0]);
-            assertArrayEquals(new Integer[] { -1, -1, -1 }, array2[1]);
-
-            // Test with null array
-            Integer[][] nullArray = null;
-            ff.replaceIf(nullArray, val -> val == null, 0); // Should not throw
-
-            // Test with empty array
-            Integer[][] emptyArray = {};
-            ff.replaceIf(emptyArray, val -> val == null, 0); // Should not throw
-
-            // Test with array containing null sub-arrays
-            Integer[][] arrayWithNulls = { { 1, 2 }, null, { 3, 4 } };
-            ff.replaceIf(arrayWithNulls, val -> val > 2, 0);
-            assertArrayEquals(new Integer[] { 1, 2 }, arrayWithNulls[0]);
-            assertNull(arrayWithNulls[1]);
-            assertArrayEquals(new Integer[] { 0, 0 }, arrayWithNulls[2]);
-
-            // Test with String array
-            String[][] stringArray = { { "a", "b", null }, { "c", null, "d" } };
-            ff.replaceIf(stringArray, val -> val == null, "empty");
-            assertArrayEquals(new String[] { "a", "b", "empty" }, stringArray[0]);
-            assertArrayEquals(new String[] { "c", "empty", "d" }, stringArray[1]);
-        }
-
-        @Test
         void replaceIfObservesEarlierReplacementsInSharedRows() {
             final int[] row = { 1, 2 };
             final int[][][] cube = { { row }, null, { row } };
@@ -1665,59 +594,6 @@ class ArraysMutationTest {
             assertEquals(List.of("old", "new"), visitedWords);
             assertArrayEquals(new String[] { "new" }, words);
         }
-
-        @Test
-        void fff_replaceIf_nullInputIsIgnored() {
-            Integer[][][] arr = null;
-            Arrays.fff.replaceIf(arr, val -> val == null, 0);
-            assertNull(arr);
-        }
-
-        @Test
-        void fff_replaceIf_skipsNullsAtAllLevels() throws Exception {
-            Integer[][][] arr = { { { 1, null, 3 } }, null, { null, { null, 5 } } };
-            fff.replaceIf(arr, v -> v == null, 0);
-            assertArrayEquals(new Integer[] { 1, 0, 3 }, arr[0][0]);
-            assertNull(arr[1]);
-            assertNull(arr[2][0]);
-            assertArrayEquals(new Integer[] { 0, 5 }, arr[2][1]);
-        }
-
-        @Test
-        void replaceIfReplacesNullsAndSelectedIntegersInACube() throws Exception {
-            // Test replacing null values
-            Integer[][][] arr = { { { 1, 2, null } }, { { 3, null, 5 } } };
-            fff.replaceIf(arr, val -> val == null, 0);
-            assertEquals(1, arr[0][0][0]);
-            assertEquals(2, arr[0][0][1]);
-            assertEquals(0, arr[0][0][2]);
-            assertEquals(3, arr[1][0][0]);
-            assertEquals(0, arr[1][0][1]);
-            assertEquals(5, arr[1][0][2]);
-
-            // Test replacing based on condition
-            Integer[][][] arr2 = { { { 1, 2, 3 } }, { { 4, 5, 6 } } };
-            fff.replaceIf(arr2, val -> val > 3, -1);
-            assertEquals(1, arr2[0][0][0]);
-            assertEquals(2, arr2[0][0][1]);
-            assertEquals(3, arr2[0][0][2]);
-            assertEquals(-1, arr2[1][0][0]);
-            assertEquals(-1, arr2[1][0][1]);
-            assertEquals(-1, arr2[1][0][2]);
-
-            // Test with empty array
-            Integer[][][] emptyArr = new Integer[0][][];
-            fff.replaceIf(emptyArr, val -> val == null, 0);
-            assertEquals(0, emptyArr.length);
-
-            // Test with String array
-            String[][][] strArr = { { { "apple", "banana" } }, { { "cat", "dog" } } };
-            fff.replaceIf(strArr, str -> str.length() > 3, "***");
-            assertEquals("***", strArr[0][0][0]);
-            assertEquals("***", strArr[0][0][1]);
-            assertEquals("cat", strArr[1][0][0]);
-            assertEquals("dog", strArr[1][0][1]);
-        }
     }
 
     @Nested
@@ -1725,10 +601,10 @@ class ArraysMutationTest {
 
         @ParameterizedTest(name = "{0}, dimension {1}: empty flat mutation")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#nestedPrimitiveArrayCases")
-        void mutateViaFlatArray_nullOrEmptyOuterArray_skipsAction(Class<?> elementType, int dimensions) throws Throwable {
-            java.lang.reflect.Method method = arrayMethod("mutateViaFlatArray", elementType, dimensions, 2);
-            int[] calls = { 0 };
-            Object action = callback(method.getParameterTypes()[1], values -> {
+        void nullOrEmptyOuterArraySkipsAction(final Class<?> elementType, final int dimensions) throws Throwable {
+            final java.lang.reflect.Method method = arrayMethod("mutateViaFlatArray", elementType, dimensions, 2);
+            final int[] calls = { 0 };
+            final Object action = callback(method.getParameterTypes()[1], values -> {
                 calls[0]++;
                 return null;
             });
@@ -1739,15 +615,15 @@ class ArraysMutationTest {
 
         @ParameterizedTest(name = "{0}, dimension {1}: ragged flat mutation")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#nestedPrimitiveArrayCases")
-        void mutateViaFlatArray_raggedInput_updatesValuesAndPreservesEmptyBranches(Class<?> elementType, int dimensions) throws Throwable {
-            Object row = primitiveArray(elementType, 1, 2);
-            Object rows = nestedArray(elementType, 2, null, primitiveArray(elementType), row);
-            Object input = dimensions == 2 ? rows : nestedArray(elementType, 3, null, nestedArray(elementType, 2), rows);
-            java.lang.reflect.Method method = arrayMethod("mutateViaFlatArray", elementType, dimensions, 2);
-            int[] calls = { 0 };
-            Object action = callback(method.getParameterTypes()[1], values -> {
+        void raggedInputUpdatesValuesAndPreservesEmptyBranches(final Class<?> elementType, final int dimensions) throws Throwable {
+            final Object row = primitiveArray(elementType, 1, 2);
+            final Object rows = nestedArray(elementType, 2, null, primitiveArray(elementType), row);
+            final Object input = dimensions == 2 ? rows : nestedArray(elementType, 3, null, nestedArray(elementType, 2), rows);
+            final java.lang.reflect.Method method = arrayMethod("mutateViaFlatArray", elementType, dimensions, 2);
+            final int[] calls = { 0 };
+            final Object action = callback(method.getParameterTypes()[1], values -> {
                 calls[0]++;
-                Object flat = values[0];
+                final Object flat = values[0];
                 assertEquals(2, java.lang.reflect.Array.getLength(flat));
                 assertEquals(primitiveValue(elementType, 1), java.lang.reflect.Array.get(flat, 0));
                 assertEquals(primitiveValue(elementType, 2), java.lang.reflect.Array.get(flat, 1));
@@ -1766,17 +642,17 @@ class ArraysMutationTest {
 
         @ParameterizedTest(name = "{0}, dimension {1}: visits every element in row order")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#nestedPrimitiveArrayCases")
-        void mutateViaFlatArray_nestedPrimitiveArrays_visitsEveryElementInOrder(Class<?> elementType, int dimensions) throws Throwable {
-            Object firstRow = primitiveArray(elementType, 1, 2);
-            Object secondRow = primitiveArray(elementType, 3);
-            Object grid = nestedArray(elementType, 2, firstRow, secondRow);
-            Object input = dimensions == 2 ? grid : nestedArray(elementType, 3, grid, nestedArray(elementType, 2, primitiveArray(elementType, 4)));
-            int expectedLength = dimensions == 2 ? 3 : 4;
-            java.lang.reflect.Method method = arrayMethod("mutateViaFlatArray", elementType, dimensions, 2);
-            int[] visited = { 0 };
-            Object action = callback(method.getParameterTypes()[1], values -> {
-                Object flat = values[0];
-                int length = java.lang.reflect.Array.getLength(flat);
+        void nestedPrimitiveArraysVisitEveryElementInOrder(final Class<?> elementType, final int dimensions) throws Throwable {
+            final Object firstRow = primitiveArray(elementType, 1, 2);
+            final Object secondRow = primitiveArray(elementType, 3);
+            final Object grid = nestedArray(elementType, 2, firstRow, secondRow);
+            final Object input = dimensions == 2 ? grid : nestedArray(elementType, 3, grid, nestedArray(elementType, 2, primitiveArray(elementType, 4)));
+            final int expectedLength = dimensions == 2 ? 3 : 4;
+            final java.lang.reflect.Method method = arrayMethod("mutateViaFlatArray", elementType, dimensions, 2);
+            final int[] visited = { 0 };
+            final Object action = callback(method.getParameterTypes()[1], values -> {
+                final Object flat = values[0];
+                final int length = java.lang.reflect.Array.getLength(flat);
                 visited[0] += length;
                 assertEquals(expectedLength, length);
                 for (int i = 0; i < expectedLength; i++) {
@@ -1787,6 +663,54 @@ class ArraysMutationTest {
 
             invokeArrayMethod(method, input, action);
             assertEquals(expectedLength, visited[0]);
+        }
+
+        @ParameterizedTest(name = "{0}, dimension {1}: sorts across nested rows and preserves null/empty branches")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#nestedPrimitiveArrayCases")
+        void sortsNestedPrimitiveArraysPreservingRaggedAndNullBranches(final Class<?> elementType, final int dimensions) throws Throwable {
+            final Object row1 = primitiveArray(elementType, 3, 2);
+            final Object row2 = primitiveArray(elementType, 4, 1);
+            final Object emptyRow = primitiveArray(elementType);
+            final Object input = dimensions == 2 ? nestedArray(elementType, 2, row1, null, emptyRow, row2)
+                    : nestedArray(elementType, 3, nestedArray(elementType, 2, row1, null), null, nestedArray(elementType, 2),
+                            nestedArray(elementType, 2, emptyRow, row2));
+            final java.lang.reflect.Method method = arrayMethod("mutateViaFlatArray", elementType, dimensions, 2);
+            final Object sortAction = callback(method.getParameterTypes()[1], values -> {
+                final Object flat = values[0];
+                if (flat instanceof boolean[] a) {
+                    CommonUtil.sort(a);
+                } else if (flat instanceof char[] a) {
+                    java.util.Arrays.sort(a);
+                } else if (flat instanceof byte[] a) {
+                    java.util.Arrays.sort(a);
+                } else if (flat instanceof short[] a) {
+                    java.util.Arrays.sort(a);
+                } else if (flat instanceof int[] a) {
+                    java.util.Arrays.sort(a);
+                } else if (flat instanceof long[] a) {
+                    java.util.Arrays.sort(a);
+                } else if (flat instanceof float[] a) {
+                    java.util.Arrays.sort(a);
+                } else if (flat instanceof double[] a) {
+                    java.util.Arrays.sort(a);
+                }
+                return null;
+            });
+
+            invokeArrayMethod(method, input, sortAction);
+
+            final Object expectedRow1 = elementType == boolean.class ? new boolean[] { false, false } : primitiveArray(elementType, 1, 2);
+            final Object expectedRow2 = elementType == boolean.class ? new boolean[] { true, true } : primitiveArray(elementType, 3, 4);
+            assertTrue(java.util.Objects.deepEquals(expectedRow1, row1));
+            assertTrue(java.util.Objects.deepEquals(expectedRow2, row2));
+            assertEquals(0, java.lang.reflect.Array.getLength(emptyRow));
+            if (dimensions == 2) {
+                assertNull(java.lang.reflect.Array.get(input, 1));
+            } else {
+                assertNull(java.lang.reflect.Array.get(java.lang.reflect.Array.get(input, 0), 1));
+                assertNull(java.lang.reflect.Array.get(input, 1));
+                assertEquals(0, java.lang.reflect.Array.getLength(java.lang.reflect.Array.get(input, 2)));
+            }
         }
 
         @ParameterizedTest
@@ -1861,222 +785,14 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArrayInvertsEveryBooleanRow() {
-            boolean[][] arr = { { true, false, true }, { false, true, false } };
-            Arrays.mutateViaFlatArray(arr, flat -> {
-                for (int i = 0; i < flat.length; i++) {
-                    flat[i] = !flat[i];
-                }
-            });
-            assertArrayEquals(new boolean[] { false, true, false }, arr[0]);
-            assertArrayEquals(new boolean[] { true, false, true }, arr[1]);
-        }
-
-        @Test
-        void mutateViaFlatArray_boolean2D_visitsElementsInRowOrder() {
-            boolean[][] a = { { true, false }, { true, false } };
-            List<Boolean> result = new ArrayList<>();
-
-            Arrays.mutateViaFlatArray(a, subArray -> {
-                for (boolean val : subArray) {
-                    result.add(val);
-                }
-            });
-
-            assertEquals(4, result.size());
-            assertTrue(result.get(0));
-            assertFalse(result.get(1));
-        }
-
-        @Test
-        void mutateViaFlatArraySortsBooleansAcrossRows() {
-            // Test sorting operation
-            boolean[][] arr = { { true, false, true }, { false, true } };
-            Arrays.mutateViaFlatArray(arr, flatArr -> {
-                // Sort to have all false values first
-                CommonUtil.sort(flatArr);
-            });
-            // After sorting, false values come first
-            assertArrayEquals(new boolean[] { false, false, true }, arr[0]);
-            assertArrayEquals(new boolean[] { true, true }, arr[1]);
-
-            // Test with operation that sets all to true
-            boolean[][] arr2 = { { true, false }, { false, true } };
-            Arrays.mutateViaFlatArray(arr2, flatArr -> {
-                for (int i = 0; i < flatArr.length; i++) {
-                    flatArr[i] = true;
-                }
-            });
-            assertArrayEquals(new boolean[] { true, true }, arr2[0]);
-            assertArrayEquals(new boolean[] { true, true }, arr2[1]);
-
-            // Test with empty array
-            boolean[][] emptyArr = {};
-            Arrays.mutateViaFlatArray(emptyArr, flatArr -> {
-                // Should not be called
-                fail("Operation should not be called on empty array");
-            });
-
-            // Test with array containing empty sub-arrays
-            boolean[][] mixedArr = { { true, false }, {}, { true } };
-            Arrays.mutateViaFlatArray(mixedArr, flatArr -> {
-                for (int i = 0; i < flatArr.length; i++) {
-                    flatArr[i] = !flatArr[i];
-                }
-            });
-            assertArrayEquals(new boolean[] { false, true }, mixedArr[0]);
-            assertArrayEquals(new boolean[] {}, mixedArr[1]);
-            assertArrayEquals(new boolean[] { false }, mixedArr[2]);
-        }
-
-        @Test
         void flatBooleanMutationPropagatesTheOriginalCheckedException() {
-            boolean[][] input = { { true, false }, { true } };
-            Exception failure = new Exception("Test exception");
+            final boolean[][] input = { { true, false }, { true } };
+            final Exception failure = new Exception("Test exception");
 
-            Exception thrown = assertThrows(Exception.class, () -> Arrays.mutateViaFlatArray(input, flat -> {
+            final Exception thrown = assertThrows(Exception.class, () -> Arrays.mutateViaFlatArray(input, flat -> {
                 throw failure;
             }));
             assertSame(failure, thrown);
-        }
-
-        @Test
-        void mutateViaFlatArraySetsEveryBooleanAcrossPlanes() {
-            boolean[][][] arr = { { { true, false } }, { { false, true } } };
-            Arrays.mutateViaFlatArray(arr, flat -> {
-                for (int i = 0; i < flat.length; i++) {
-                    flat[i] = true;
-                }
-            });
-            assertTrue(arr[0][0][0]);
-            assertTrue(arr[0][0][1]);
-            assertTrue(arr[1][0][0]);
-            assertTrue(arr[1][0][1]);
-        }
-
-        @Test
-        void mutateViaFlatArray_boolean3D_visitsElementsInRowOrder() {
-            boolean[][][] a = { { { true, false } }, { { true } } };
-            List<Boolean> result = new ArrayList<>();
-
-            Arrays.mutateViaFlatArray(a, subArray -> {
-                for (boolean val : subArray) {
-                    result.add(val);
-                }
-            });
-
-            assertEquals(3, result.size());
-        }
-
-        @Test
-        void mutateViaFlatArrayUpdatesBooleansAcrossPlanes() {
-            // Test with normal three-dimensional array
-            boolean[][][] arr = { { { true, false } }, { { false, true }, { true, true } } };
-            Arrays.mutateViaFlatArray(arr, flatArr -> {
-                // Reverse all values
-                for (int i = 0; i < flatArr.length; i++) {
-                    flatArr[i] = !flatArr[i];
-                }
-            });
-            assertArrayEquals(new boolean[] { false, true }, arr[0][0]);
-            assertArrayEquals(new boolean[] { true, false }, arr[1][0]);
-            assertArrayEquals(new boolean[] { false, false }, arr[1][1]);
-
-            // Test with empty three-dimensional array
-            boolean[][][] emptyArr = {};
-            Arrays.mutateViaFlatArray(emptyArr, flatArr -> {
-                // Should not be called
-                fail("Operation should not be called on empty array");
-            });
-
-            // Test counting operation
-            boolean[][][] countArr = { { { true, false, true } }, { { false, false } } };
-            int[] trueCount = { 0 };
-            Arrays.mutateViaFlatArray(countArr, flatArr -> {
-                for (boolean b : flatArr) {
-                    if (b) {
-                        trueCount[0]++;
-                    }
-                }
-            });
-            assertEquals(2, trueCount[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_2D_nullRowsArePreserved_byte() {
-            final byte[][] a = new byte[][] { { 3, 1 }, null, {}, { 7, 2 } };
-            Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));
-            assertNull(a[1]);
-            assertEquals(0, a[2].length);
-            assertArrayEquals(new byte[] { 1, 2 }, a[0]);
-            assertArrayEquals(new byte[] { 3, 7 }, a[3]);
-        }
-
-        @Test
-        void mutateViaFlatArray_byteGrid_sortsValuesInRowOrder() {
-            // mutateViaFlatArray({{3,1},{4,2}}, t -> sort(t)) => {{1,2},{3,4}}
-            byte[][] arr = { { 3, 1 }, { 4, 2 } };
-            Arrays.mutateViaFlatArray(arr, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new byte[] { 1, 2 }, arr[0]);
-            assertArrayEquals(new byte[] { 3, 4 }, arr[1]);
-        }
-
-        @Test
-        void mutateViaFlatArray_3D_sortPreservesNested_short() {
-            final short[][][] a = new short[][][] { { { 5, 2 }, null }, { {}, { 8, 1 } } };
-            Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new short[] { 1, 2 }, a[0][0]);
-            assertNull(a[0][1]);
-            assertEquals(0, a[1][0].length);
-            assertArrayEquals(new short[] { 5, 8 }, a[1][1]);
-        }
-
-        @Test
-        void mutateViaFlatArraySumsIntegersAcrossRows() {
-            int[][] arr = { { 1, 2, 3 }, { 4, 5 } };
-            final int[] sum = { 0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> {
-                for (int val : subArr) {
-                    sum[0] += val;
-                }
-            });
-            assertEquals(15, sum[0]);
-        }
-
-        @Test
-        void mutateViaFlatArray_2D_nullRowsArePreserved_int() {
-            // null rows must remain null after the round-trip.
-            final int[][] a = new int[][] { { 3, 1 }, null, {}, { 7, 2 } };
-            Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));
-            // flattened = {3,1,7,2} -> sorted = {1,2,3,7}; copy back row-by-row, null/empty skipped.
-            assertNull(a[1]);
-            assertEquals(0, a[2].length);
-            assertArrayEquals(new int[] { 1, 2 }, a[0]);
-            assertArrayEquals(new int[] { 3, 7 }, a[3]);
-        }
-
-        @Test
-        void mutateViaFlatArray_2D_sortPreservesJaggedStructure_int() {
-            final int[][] a = new int[][] { { 3, 1, 4 }, { 1, 5, 9 } };
-            Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new int[] { 1, 1, 3 }, a[0]);
-            assertArrayEquals(new int[] { 4, 5, 9 }, a[1]);
-        }
-
-        @Test
-        void mutateViaFlatArray_int2D_visitsElementsInRowOrder() {
-            int[][] a = { { 1, 2 }, { 3, 4 } };
-            List<Integer> result = new ArrayList<>();
-
-            Arrays.mutateViaFlatArray(a, subArray -> {
-                for (int val : subArray) {
-                    result.add(val);
-                }
-            });
-
-            assertEquals(4, result.size());
-            assertEquals(1, result.get(0));
-            assertEquals(4, result.get(3));
         }
 
         @Test
@@ -2092,118 +808,197 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArray_3D_sortPreservesNested_int() {
-            final int[][][] a = new int[][][] { { { 5, 2 }, null }, { {}, { 8, 1 } } };
-            Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));
-            // flattened: {5,2,8,1} -> sorted {1,2,5,8}
-            assertArrayEquals(new int[] { 1, 2 }, a[0][0]);
-            assertNull(a[0][1]);
-            assertEquals(0, a[1][0].length);
-            assertArrayEquals(new int[] { 5, 8 }, a[1][1]);
+        void primitiveFlatMutationUsesTemporaryCopyAndLastSharedRowWins() {
+            final int[] row = { 1, 2 };
+            final int[][] grid = { row, null, row };
+            Arrays.mutateViaFlatArray(grid, flat -> {
+                assertArrayEquals(new int[] { 1, 2, 1, 2 }, flat);
+                for (int i = 0; i < flat.length; i++) {
+                    flat[i] = i + 10;
+                }
+                assertArrayEquals(new int[] { 1, 2 }, row);
+            });
+            assertArrayEquals(new int[] { 12, 13 }, row);
+            assertSame(grid[0], grid[2]);
+
+            final int[] cubeRow = { 3, 4 };
+            final int[][][] cube = { { cubeRow }, null, { cubeRow } };
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                for (int i = 0; i < flat.length; i++) {
+                    flat[i] = i + 20;
+                }
+                assertArrayEquals(new int[] { 3, 4 }, cubeRow);
+            });
+            assertArrayEquals(new int[] { 22, 23 }, cubeRow);
+            assertSame(cube[0][0], cube[2][0]);
         }
 
         @Test
-        void mutateViaFlatArray_int3D_visitsElementsInRowOrder() {
-            int[][][] a = { { { 1, 2 } }, { { 3 } } };
-            List<Integer> result = new ArrayList<>();
+        void repeatedPlanesGetSeparateFlatRangesAndTheLastWriteWins() {
+            final int[][] plane = { { 1, 2 }, null, { 3 } };
+            final int[][][] cube = { plane, null, {}, plane };
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertArrayEquals(new int[] { 1, 2, 3, 1, 2, 3 }, flat);
+                flat[0] = 4;
+                flat[4] = 5;
+                flat[5] = 6;
+            });
+            assertArrayEquals(new int[][] { { 1, 5 }, null, { 6 } }, plane);
+        }
 
-            Arrays.mutateViaFlatArray(a, subArray -> {
-                for (int val : subArray) {
-                    result.add(val);
-                }
+        @Test
+        void consecutivePrimitivePlanesUsePostActionLengthsAndKeepTheNextPlaneAligned() {
+            final int[][] plane = { { 1 }, { 2, 3 } };
+            final int[][] end = { { 4, 5 } };
+            final int[][][] cube = { plane, plane, plane, null, plane, plane, plane, end };
+
+            Arrays.mutateViaFlatArray(cube, flat -> {
+                assertEquals(20, flat.length);
+                plane[1] = null;
+                java.util.Arrays.setAll(flat, i -> i + 1);
             });
 
-            assertEquals(3, result.size());
+            assertArrayEquals(new int[] { 6 }, plane[0]);
+            assertArrayEquals(new int[] { 7, 8 }, end[0]);
         }
 
         @Test
-        void mutateViaFlatArray_floatGrid_sortsValuesInRowOrder() {
-            float[][] grid = { { 4.0f, 1.0f }, { 3.0f, 2.0f } };
-            Arrays.mutateViaFlatArray(grid, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new float[] { 1.0f, 2.0f }, grid[0], 0.0f);
-            assertArrayEquals(new float[] { 3.0f, 4.0f }, grid[1], 0.0f);
+        void repeatedPlaneGrownDuringActionRetainsWritesBeforeRunningOutOfElements() {
+            final int[][] plane = { null, { 1, 2 }, null, null };
+            final int[][][] cube = { plane, plane };
+            assertThrows(IndexOutOfBoundsException.class, () -> Arrays.mutateViaFlatArray(cube, flat -> {
+                plane[0] = new int[1];
+                java.util.Arrays.setAll(flat, i -> i + 10);
+            }));
+            // The second occurrence has enough data for its first row only.
+            assertArrayEquals(new int[] { 13 }, plane[0]);
+            assertArrayEquals(new int[] { 11, 12 }, plane[1]);
         }
 
         @Test
-        void mutateViaFlatArraySumsDoublesAcrossRows() {
-            double[][] arr = { { 1.5, 2.5 }, { 3.5, 4.5 } };
-            final double[] sum = { 0.0 };
-            Arrays.mutateViaFlatArray(arr, subArr -> {
-                for (double val : subArr) {
-                    sum[0] += val;
+        void objectFlatMutationSkipsActionForNullOrEmptyOuterArrays() {
+            final int[] calls = { 0 };
+            ff.mutateViaFlatArray((Object[][]) null, flat -> calls[0]++);
+            ff.mutateViaFlatArray(new Object[0][], flat -> calls[0]++);
+            fff.mutateViaFlatArray((Object[][][]) null, flat -> calls[0]++);
+            fff.mutateViaFlatArray(new Object[0][][], flat -> calls[0]++);
+            assertEquals(0, calls[0]);
+        }
+
+        @Test
+        void flatMutationInvokesActionForNonemptyOuterArraysWithoutElements() {
+            final int[] calls = { 0 };
+            final int[][] emptyIntRows = { null, {} };
+            Arrays.mutateViaFlatArray(emptyIntRows, flat -> {
+                assertEquals(0, flat.length);
+                calls[0]++;
+            });
+            assertNull(emptyIntRows[0]);
+            assertEquals(0, emptyIntRows[1].length);
+
+            Arrays.mutateViaFlatArray(new int[][][] { null, { null, {} } }, flat -> {
+                assertEquals(0, flat.length);
+                calls[0]++;
+            });
+
+            final String[][] emptyStringRows = { null, {} };
+            Arrays.ff.mutateViaFlatArray(emptyStringRows, flat -> {
+                assertEquals(String[].class, flat.getClass());
+                assertEquals(0, flat.length);
+                calls[0]++;
+            });
+            assertNull(emptyStringRows[0]);
+            assertEquals(0, emptyStringRows[1].length);
+
+            Arrays.fff.mutateViaFlatArray(new String[][][] { null, { null, {} } }, flat -> {
+                assertEquals(String[].class, flat.getClass());
+                assertEquals(0, flat.length);
+                calls[0]++;
+            });
+            assertEquals(4, calls[0]);
+        }
+
+        @Test
+        void objectGridMutateViaFlatArraySortsAndPreservesMissingRows() {
+            final Object[][] objects = { new Object[] { 3, 1 }, new Object[] { 2 } };
+            ff.mutateViaFlatArray(objects, java.util.Arrays::sort);
+            assertArrayEquals(new Object[] { 1, 2 }, objects[0]);
+            assertArrayEquals(new Object[] { 3 }, objects[1]);
+
+            final String[][] strings = { { "b", "a" } };
+            ff.mutateViaFlatArray(strings, java.util.Arrays::sort);
+            assertArrayEquals(new String[] { "a", "b" }, strings[0]);
+
+            final Integer[][] array = { { 3, 1, 4 }, { 1, 5, 9 } };
+            ff.mutateViaFlatArray(array, java.util.Arrays::sort);
+            assertArrayEquals(new Integer[] { 1, 1, 3 }, array[0]);
+            assertArrayEquals(new Integer[] { 4, 5, 9 }, array[1]);
+
+            final Integer[][] withNullAndEmpty = { { 5, 3 }, null, {}, { 1, 4 } };
+            ff.mutateViaFlatArray(withNullAndEmpty, java.util.Arrays::sort);
+            assertArrayEquals(new Integer[] { 1, 3 }, withNullAndEmpty[0]);
+            assertNull(withNullAndEmpty[1]);
+            assertArrayEquals(new Integer[0], withNullAndEmpty[2]);
+            assertArrayEquals(new Integer[] { 4, 5 }, withNullAndEmpty[3]);
+
+            final Integer[][] scaled = { { 1, 2 }, { 3, 4 } };
+            ff.mutateViaFlatArray(scaled, arr -> {
+                for (int i = 0; i < arr.length; i++) {
+                    arr[i] = arr[i] * 10;
                 }
             });
-            assertEquals(12.0, sum[0], 0.001);
+            assertArrayEquals(new Integer[] { 10, 20 }, scaled[0]);
+            assertArrayEquals(new Integer[] { 30, 40 }, scaled[1]);
         }
 
         @Test
-        void mutateViaFlatArray_2D_sortPreservesJaggedStructure_double() {
-            final double[][] a = new double[][] { { 3.0, 1.0, 4.0 }, { 1.5, 5.0, 9.5 } };
-            Arrays.mutateViaFlatArray(a, t -> java.util.Arrays.sort(t));
-            assertArrayEquals(new double[] { 1.0, 1.5, 3.0 }, a[0]);
-            assertArrayEquals(new double[] { 4.0, 5.0, 9.5 }, a[1]);
-        }
+        void objectCubeMutateViaFlatArraySortsAndPreservesMissingPlanes() {
+            final Integer[][][] sorted = { { { 5, 2 } }, { { 9, 1 } }, { { 3, 7 } } };
+            fff.mutateViaFlatArray(sorted, java.util.Arrays::sort);
+            assertArrayEquals(new Integer[] { 1, 2 }, sorted[0][0]);
+            assertArrayEquals(new Integer[] { 3, 5 }, sorted[1][0]);
+            assertArrayEquals(new Integer[] { 7, 9 }, sorted[2][0]);
 
-        @Test
-        void mutateViaFlatArray_double2D_visitsElementsInRowOrder() {
-            double[][] a = { { 1.0, 2.0 }, { 3.0, 4.0 } };
-            List<Double> result = new ArrayList<>();
-
-            Arrays.mutateViaFlatArray(a, subArray -> {
-                for (double val : subArray) {
-                    result.add(val);
+            final Integer[][][] reversed = { { { 1, 2 } }, { { 3, 4 } } };
+            fff.mutateViaFlatArray(reversed, flat -> {
+                for (int i = 0; i < flat.length / 2; i++) {
+                    final Integer temp = flat[i];
+                    flat[i] = flat[flat.length - 1 - i];
+                    flat[flat.length - 1 - i] = temp;
                 }
             });
+            assertArrayEquals(new Integer[] { 4, 3 }, reversed[0][0]);
+            assertArrayEquals(new Integer[] { 2, 1 }, reversed[1][0]);
 
-            assertEquals(4, result.size());
-            assertEquals(1.0, result.get(0), 0.0001);
+            final Integer[][][] mixed = { { { 1, 2 } }, null, { {} }, { { 3, 4 } } };
+            fff.mutateViaFlatArray(mixed, flat -> {
+                for (int i = 0; i < flat.length; i++) {
+                    flat[i] = flat[i] * 10;
+                }
+            });
+            assertArrayEquals(new Integer[] { 10, 20 }, mixed[0][0]);
+            assertNull(mixed[1]);
+            assertEquals(0, mixed[2][0].length);
+            assertArrayEquals(new Integer[] { 30, 40 }, mixed[3][0]);
         }
 
         @Test
-        void mutateViaFlatArray_doubleCube_sortsValuesInRowOrder() {
-            double[][][] cube = { { { 9.0, 2.0 } }, { { 5.0 }, { 1.0 } } };
-            Arrays.mutateViaFlatArray(cube, arr -> java.util.Arrays.sort(arr));
-            assertArrayEquals(new double[] { 1.0, 2.0 }, cube[0][0], 0.0);
-            assertArrayEquals(new double[] { 5.0 }, cube[1][0], 0.0);
-            assertArrayEquals(new double[] { 9.0 }, cube[1][1], 0.0);
+        void objectGridStoreFailureLeavesEarlierRowsModified() {
+            // row 0 is a plain Object[] and is copied back successfully; row 1 is a String[] and fails.
+            final Object[][] a = { new Object[] { "a", "b" }, new String[] { "c", "d" } };
+
+            assertThrows(ArrayStoreException.class, () -> Arrays.ff.mutateViaFlatArray(a, flat -> {
+                for (int i = 0; i < flat.length; i++) {
+                    flat[i] = Integer.valueOf(i);
+                }
+            }));
+
+            assertArrayEquals(new Object[] { 0, 1 }, a[0], "rows copied before the failure keep their new values");
+            assertArrayEquals(new Object[] { "c", "d" }, a[1], "this failing row is untouched only because its very first element fails");
         }
 
         @Test
-        void ff_mutateViaFlatArray_assignableValue_succeeds() {
-            final Object[][] a = { new Object[] { 3, 1 }, new Object[] { 2 } };
-
-            Arrays.ff.mutateViaFlatArray(a, flat -> java.util.Arrays.sort(flat));
-
-            assertArrayEquals(new Object[] { 1, 2 }, a[0]);
-            assertArrayEquals(new Object[] { 3 }, a[1]);
-        }
-
-        @Test
-        void ff_mutateViaFlatArray_narrowerRowType_throwsArrayStoreException() {
-            // flatten() allocates by the OUTER component type (Object[]), so storing an Integer is
-            // legal in the flat array but illegal for the String[] row it is copied back into.
-            final Object[][] a = { new String[] { "x", "y" } };
-
-            assertThrows(ArrayStoreException.class, () -> Arrays.ff.mutateViaFlatArray(a, flat -> flat[0] = Integer.valueOf(1)));
-        }
-
-        @Test
-        void ff_mutateViaFlatArray_nullAndEmpty_areNoOps() {
-            assertDoesNotThrow(() -> Arrays.ff.mutateViaFlatArray((Object[][]) null, flat -> flat[0] = 1));
-            assertDoesNotThrow(() -> Arrays.fff.mutateViaFlatArray((Object[][][]) null, flat -> flat[0] = 1));
-
-            final Object[][] empty = {};
-            assertDoesNotThrow(() -> Arrays.ff.mutateViaFlatArray(empty, flat -> java.util.Arrays.sort(flat)));
-            assertEquals(0, empty.length);
-
-            final Object[][] emptyRows = { new Object[0], null };
-            assertDoesNotThrow(() -> Arrays.ff.mutateViaFlatArray(emptyRows, flat -> java.util.Arrays.sort(flat)));
-            assertEquals(0, emptyRows[0].length);
-            assertNull(emptyRows[1]);
-        }
-
-        @Test
-        void ff_mutateViaFlatArray_storeFailure_alsoPartiallyUpdatesTheFailingRow() {
+        void objectGridStoreFailureAlsoPartiallyUpdatesTheFailingRow() {
             // System.arraycopy copies the assignable prefix before throwing, so the row that fails is
             // itself left half-written when the offending element is not the first one.
             final Object[][] a = { new Object[] { "a", "b" }, new String[] { "c", "d" } };
@@ -2217,6 +1012,27 @@ class ArraysMutationTest {
 
             assertArrayEquals(new Object[] { 0, 1 }, a[0]);
             assertArrayEquals(new Object[] { "KEPT", "d" }, a[1], "the failing row keeps the elements copied before the offending one");
+        }
+
+        @Test
+        void objectCubeStoreFailureThrowsForNarrowerRowType() {
+            final Object[][][] a = { { new String[] { "p", "q" } } };
+
+            assertThrows(ArrayStoreException.class, () -> Arrays.fff.mutateViaFlatArray(a, flat -> flat[0] = Integer.valueOf(9)));
+        }
+
+        @Test
+        void repeatedObjectPlaneStopsAtTheFirstIncompatibleStore() {
+            final String[] row = { "a", "b" };
+            final Object[][] plane = { null, row, {} };
+            final Object[][][] cube = { plane, plane, plane };
+            assertThrows(ArrayStoreException.class, () -> fff.mutateViaFlatArray(cube, flat -> {
+                flat[1] = "first";
+                flat[2] = "second";
+                flat[3] = 42;
+                flat[4] = "unreachable";
+            }));
+            assertArrayEquals(new String[] { "second", "first" }, row);
         }
 
         @Test
@@ -2236,28 +1052,32 @@ class ArraysMutationTest {
         }
 
         @Test
-        void ff_mutateViaFlatArray_storeFailure_leavesArrayPartiallyModified() {
-            // row 0 is a plain Object[] and is copied back successfully; row 1 is a String[] and fails.
-            final Object[][] a = { new Object[] { "a", "b" }, new String[] { "c", "d" } };
+        void writingToTheOuterArrayAsARowRedirectsLaterPlanes() {
+            final Object[][][] cube = new Object[3][][];
+            final Object[][] original = { { "old" } };
+            final Object[][] replacement = { { "before", "before" } };
+            cube[0] = new Object[][] { cube };
+            cube[1] = original;
+            cube[2] = original;
 
-            assertThrows(ArrayStoreException.class, () -> Arrays.ff.mutateViaFlatArray(a, flat -> {
-                for (int i = 0; i < flat.length; i++) {
-                    flat[i] = Integer.valueOf(i);
-                }
-            }));
+            fff.mutateViaFlatArray(cube, flat -> {
+                // The first row is the outer array. Its three stores redirect both
+                // remaining values to a new plane before the next plane is read.
+                assertEquals(5, flat.length);
+                assertSame(cube[0], flat[0]);
+                assertSame(original, flat[1]);
+                assertSame(original, flat[2]);
+                flat[1] = replacement;
+                flat[2] = null;
+                flat[3] = "first";
+                flat[4] = "second";
+            });
 
-            assertArrayEquals(new Object[] { 0, 1 }, a[0], "rows copied before the failure keep their new values");
-            assertArrayEquals(new Object[] { "c", "d" }, a[1], "this failing row is untouched only because its very first element fails");
-        }
-
-        @Test
-        void ff_mutateViaFlatArray_uniformRowType_hasNoStoreHazard() {
-            // when the declared type already matches the rows there is no widening gap at all
-            final String[][] a = { { "b", "a" } };
-
-            Arrays.ff.mutateViaFlatArray(a, flat -> java.util.Arrays.sort(flat));
-
-            assertArrayEquals(new String[] { "a", "b" }, a[0]);
+            assertSame(cube, cube[0][0]);
+            assertSame(replacement, cube[1]);
+            assertNull(cube[2]);
+            assertArrayEquals(new Object[] { "first", "second" }, replacement[0]);
+            assertArrayEquals(new Object[] { "old" }, original[0]);
         }
 
         @Test
@@ -2289,71 +1109,6 @@ class ArraysMutationTest {
             assertArrayEquals(new int[] { 3, 4 }, cube[0][0]);
             assertArrayEquals(new String[] { "a", "b" }, objects[0]);
             assertArrayEquals(new String[] { "c", "d" }, objectCube[0][0]);
-        }
-
-        @Test
-        void flatMutationInvokesActionForNonemptyOuterArraysWithoutElements() {
-            final int[] calls = { 0 };
-            Arrays.mutateViaFlatArray(new int[][] { null, {} }, flat -> {
-                assertEquals(0, flat.length);
-                calls[0]++;
-            });
-            Arrays.mutateViaFlatArray(new int[][][] { null, { null, {} } }, flat -> {
-                assertEquals(0, flat.length);
-                calls[0]++;
-            });
-            Arrays.ff.mutateViaFlatArray(new String[][] { null, {} }, flat -> {
-                assertEquals(String[].class, flat.getClass());
-                assertEquals(0, flat.length);
-                calls[0]++;
-            });
-            Arrays.fff.mutateViaFlatArray(new String[][][] { null, { null, {} } }, flat -> {
-                assertEquals(String[].class, flat.getClass());
-                assertEquals(0, flat.length);
-                calls[0]++;
-            });
-            assertEquals(4, calls[0]);
-        }
-
-        @Test
-        void mutateViaFlatArraySortsObjectRowsAndHandlesMissingRows() throws Exception {
-            // Test sorting all elements
-            Integer[][] array = { { 3, 1, 4 }, { 1, 5, 9 } };
-            ff.mutateViaFlatArray(array, arr -> java.util.Arrays.sort(arr));
-            assertArrayEquals(new Integer[] { 1, 1, 3 }, array[0]);
-            assertArrayEquals(new Integer[] { 4, 5, 9 }, array[1]);
-
-            // Test with null sub-arrays
-            Integer[][] arrayWithNulls = { { 5, 3 }, null, { 1, 4 } };
-            ff.mutateViaFlatArray(arrayWithNulls, arr -> java.util.Arrays.sort(arr));
-            assertArrayEquals(new Integer[] { 1, 3 }, arrayWithNulls[0]);
-            assertNull(arrayWithNulls[1]);
-            assertArrayEquals(new Integer[] { 4, 5 }, arrayWithNulls[2]);
-
-            // Test with empty sub-arrays
-            Integer[][] arrayWithEmpty = { { 5, 3 }, {}, { 1, 4 } };
-            ff.mutateViaFlatArray(arrayWithEmpty, arr -> java.util.Arrays.sort(arr));
-            assertArrayEquals(new Integer[] { 1, 3 }, arrayWithEmpty[0]);
-            assertArrayEquals(new Integer[] {}, arrayWithEmpty[1]);
-            assertArrayEquals(new Integer[] { 4, 5 }, arrayWithEmpty[2]);
-
-            // Test with empty array
-            Integer[][] emptyArray = {};
-            ff.mutateViaFlatArray(emptyArray, arr -> java.util.Arrays.sort(arr)); // Should not throw
-
-            // Test with null array
-            Integer[][] nullArray = null;
-            ff.mutateViaFlatArray(nullArray, arr -> java.util.Arrays.sort(arr)); // Should not throw
-
-            // Test with custom operation
-            Integer[][] array2 = { { 1, 2 }, { 3, 4 } };
-            ff.mutateViaFlatArray(array2, arr -> {
-                for (int i = 0; i < arr.length; i++) {
-                    arr[i] = arr[i] * 10;
-                }
-            });
-            assertArrayEquals(new Integer[] { 10, 20 }, array2[0]);
-            assertArrayEquals(new Integer[] { 30, 40 }, array2[1]);
         }
 
         @Test
@@ -2403,42 +1158,25 @@ class ArraysMutationTest {
         }
 
         @Test
-        void objectFlattenAndFlatMutationPreserveArrayValuedElementTypes() {
+        void objectFlatMutationPreservesArrayValuedElementTypes() {
             final int[] value = { 1, 2 };
             final int[][][] grid = { { value }, null, {} };
             final int[][][][] cube = { grid, null };
-            final int[][] flatGrid = Arrays.ff.flatten(grid);
-            final int[][] flatCube = Arrays.fff.flatten(cube);
-
-            assertEquals(int[][].class, flatGrid.getClass());
-            assertEquals(int[][].class, flatCube.getClass());
-            assertEquals(1, flatGrid.length);
-            assertEquals(1, flatCube.length);
-            assertSame(value, flatGrid[0]);
-            assertSame(value, flatCube[0]);
-            assertEquals(int[][].class, Arrays.ff.flatten(new int[0][][]).getClass());
-            assertEquals(int[][].class, Arrays.fff.flatten(new int[0][][][]).getClass());
-
             final int[] replacement = { 3 };
+
             Arrays.ff.mutateViaFlatArray(grid, flat -> {
                 assertEquals(int[][].class, flat.getClass());
                 flat[0] = replacement;
                 assertSame(value, grid[0][0]);
             });
             assertSame(replacement, grid[0][0]);
+
             Arrays.fff.mutateViaFlatArray(cube, flat -> {
                 assertEquals(int[][].class, flat.getClass());
                 flat[0] = value;
                 assertSame(replacement, cube[0][0][0]);
             });
             assertSame(value, cube[0][0][0]);
-        }
-
-        @Test
-        void fff_mutateViaFlatArray_narrowerRowType_throwsArrayStoreException() {
-            final Object[][][] a = { { new String[] { "p", "q" } } };
-
-            assertThrows(ArrayStoreException.class, () -> Arrays.fff.mutateViaFlatArray(a, flat -> flat[0] = Integer.valueOf(9)));
         }
 
         @Test
@@ -2497,50 +1235,6 @@ class ArraysMutationTest {
         }
 
         @Test
-        void mutateViaFlatArraySortsAcrossObjectPlanes() throws Exception {
-            // Test sorting all elements
-            Integer[][][] arr = { { { 5, 2 } }, { { 9, 1 } }, { { 3, 7 } } };
-            fff.mutateViaFlatArray(arr, flat -> java.util.Arrays.sort(flat));
-            assertEquals(1, arr[0][0][0]);
-            assertEquals(2, arr[0][0][1]);
-            assertEquals(3, arr[1][0][0]);
-            assertEquals(5, arr[1][0][1]);
-            assertEquals(7, arr[2][0][0]);
-            assertEquals(9, arr[2][0][1]);
-
-            // Test reversing elements
-            Integer[][][] arr2 = { { { 1, 2 } }, { { 3, 4 } } };
-            fff.mutateViaFlatArray(arr2, flat -> {
-                for (int i = 0; i < flat.length / 2; i++) {
-                    Integer temp = flat[i];
-                    flat[i] = flat[flat.length - 1 - i];
-                    flat[flat.length - 1 - i] = temp;
-                }
-            });
-            assertEquals(4, arr2[0][0][0]);
-            assertEquals(3, arr2[0][0][1]);
-            assertEquals(2, arr2[1][0][0]);
-            assertEquals(1, arr2[1][0][1]);
-
-            // Test with empty array
-            Integer[][][] emptyArr = new Integer[0][][];
-            fff.mutateViaFlatArray(emptyArr, flat -> java.util.Arrays.sort(flat));
-            assertEquals(0, emptyArr.length);
-
-            // Test with null and empty sub-arrays
-            Integer[][][] mixedArr = { { { 1, 2 } }, null, { {} }, { { 3, 4 } } };
-            fff.mutateViaFlatArray(mixedArr, flat -> {
-                for (int i = 0; i < flat.length; i++) {
-                    flat[i] = flat[i] * 10;
-                }
-            });
-            assertEquals(10, mixedArr[0][0][0]);
-            assertEquals(20, mixedArr[0][0][1]);
-            assertEquals(30, mixedArr[3][0][0]);
-            assertEquals(40, mixedArr[3][0][1]);
-        }
-
-        @Test
         void objectFlatMutationReportsRowsGrownByTheCallback() {
             final String[][][] cube = { { { "a" }, { "b" } } };
 
@@ -2550,448 +1244,6 @@ class ArraysMutationTest {
             }));
             assertArrayEquals(new String[] { "updated" }, cube[0][0]);
             assertArrayEquals(new String[2], cube[0][1]);
-        }
-
-        @Test
-        void repeatedPlanesGetSeparateFlatRangesAndTheLastWriteWins() {
-            final int[][] plane = { { 1, 2 }, null, { 3 } };
-            final int[][][] cube = { plane, null, {}, plane };
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertArrayEquals(new int[] { 1, 2, 3, 1, 2, 3 }, flat);
-                flat[0] = 4;
-                flat[4] = 5;
-                flat[5] = 6;
-            });
-            assertArrayEquals(new int[][] { { 1, 5 }, null, { 6 } }, plane);
-        }
-
-        @Test
-        void consecutivePlaneCopyBackFitsInABoundedHeap() throws IOException, InterruptedException {
-            // Isolate the heap limit from the test runner. The inputs and flat array fit in 110 MiB,
-            // but an extra array of eight million row references would exhaust the heap during write-back.
-            ArrayTestSupport.runWithHeapLimit(RepeatedPlaneCopy.class, 110);
-        }
-
-        private static final class RepeatedPlaneCopy {
-            public static void main(final String[] args) {
-                final byte[][] plane = new byte[1 << 24][];
-                final byte[] shared = { 0 };
-                java.util.Arrays.fill(plane, 0, plane.length / 2, shared);
-
-                // Leave a gap before the third visit. The second write then goes through the bounded
-                // row compactor even when adjacent primitive copies can skip an intermediate write.
-                for (final int visits : new int[] { 2, 3 }) {
-                    final byte[][][] cube = visits == 2 ? new byte[][][] { plane, plane } : new byte[][][] { plane, plane, null, plane };
-                    Arrays.mutateViaFlatArray(cube, flat -> {
-                        for (int i = 1; i <= visits; i++) {
-                            flat[i * (plane.length / 2) - 1] = (byte) i;
-                        }
-                    });
-                    assertEquals(visits, shared[0], "The last occurrence must win");
-                }
-            }
-        }
-
-        @Test
-        void repeatedSparsePlanesCanHaveBillionsOfLogicalRows() {
-            final int[][] plane = new int[1 << 16][];
-            final int[][][] cube = new int[1 << 16][][];
-            java.util.Arrays.fill(cube, plane);
-            Arrays.mutateViaFlatArray(cube, flat -> assertEquals(0, flat.length));
-
-            plane[plane.length - 1] = new int[] { 1 };
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertEquals(cube.length, flat.length);
-                flat[flat.length - 1] = 42;
-            });
-            assertEquals(42, plane[plane.length - 1][0]);
-        }
-
-        @Test
-        void repeatedLargePlanesKeepCopyOrderAcrossGapsAndTrailingPairs() {
-            final int[][] first = new int[4096][];
-            final int[][] second = new int[first.length][];
-            final int[][] third = new int[first.length][];
-            first[0] = new int[] { 1 };
-            second[second.length - 1] = new int[] { 2 };
-            third[1] = new int[] { 3 };
-            final int[][][] cube = { first, first, null, {}, first, second, second, third, third, null, {} };
-
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertArrayEquals(new int[] { 1, 1, 1, 2, 2, 3, 3 }, flat);
-                java.util.Arrays.setAll(flat, i -> 10 + i);
-            });
-
-            assertEquals(12, first[0][0]);
-            assertEquals(14, second[second.length - 1][0]);
-            assertEquals(16, third[1][0]);
-        }
-
-        @Test
-        void finalVisitToFirstSparsePlaneSkipsEmptyRowsAndWinsSharedWrites() {
-            final int[] shared = { 1 };
-            final int[][] first = new int[4096][];
-            first[0] = new int[0];
-            first[1] = shared;
-            first[first.length - 1] = new int[] { 2 };
-            final int[][] other = new int[first.length][];
-            other[0] = shared;
-            other[1] = new int[] { 3 };
-            final int[][][] cube = { first, { { 4 } }, first, other, first };
-
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertArrayEquals(new int[] { 1, 2, 4, 1, 2, 1, 3, 1, 2 }, flat);
-                java.util.Arrays.setAll(flat, i -> 10 + i);
-            });
-
-            assertEquals(12, cube[1][0][0]);
-            assertEquals(16, other[1][0]);
-            assertEquals(17, shared[0]);
-            assertEquals(18, first[first.length - 1][0]);
-        }
-
-        @Test
-        void interleavedSparsePlanesKeepDistinctFlatRangesAndUseTheCurrentRows() {
-            final int[][] left = new int[1 << 16][];
-            final int[][] right = new int[left.length][];
-            final int[] shared = { 10 };
-            left[0] = shared;
-            left[left.length - 1] = new int[] { 11 };
-            right[1] = shared;
-            // A prefix of distinct empty planes fills the cache. The suffix evicts both
-            // repeated planes before flattening starts copying their four billion row slots.
-            final int distinct = 80;
-            final int visits = 1 << 16;
-            final int[][][] cube = new int[distinct + visits + distinct][][];
-            for (int i = 0; i < distinct; i++) {
-                cube[i] = new int[4096][];
-                cube[cube.length - 1 - i] = cube[i];
-            }
-            for (int i = 0; i < visits; i += 2) {
-                cube[distinct + i] = left;
-                cube[distinct + i + 1] = right;
-            }
-
-            final int end = 3 * visits / 2;
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertEquals(end, flat.length);
-                for (int i = 0; i < flat.length; i++) {
-                    assertEquals(i % 3 == 1 ? 11 : 10, flat[i]);
-                    flat[i] = i;
-                }
-                // The action redirects one of the two shared destinations before copy-back.
-                right[1] = new int[1];
-            });
-
-            assertEquals(end - 3, shared[0]);
-            assertEquals(end - 2, left[left.length - 1][0]);
-            assertEquals(end - 1, right[1][0]);
-        }
-
-        @Test
-        void sparsePlaneCanRepeatConsecutivelyAfterAnInterveningPlane() {
-            // A plane with more than 1,024 populated rows can now share the total row budget.
-            final int count = 1025;
-            final int[][] large = new int[8192][];
-            for (int i = 0; i < count; i++) {
-                large[i * 7] = new int[] { i };
-            }
-
-            final int[][] separator = { { -1 } };
-            final int[][][] cube = { separator, large, separator, large, large, large };
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertEquals(2 + 4 * count, flat.length);
-                assertEquals(-1, flat[0]);
-                assertEquals(-1, flat[count + 1]);
-                java.util.Arrays.setAll(flat, i -> i);
-            });
-
-            assertEquals(count + 1, separator[0][0]);
-            for (int i = 0; i < count; i++) {
-                assertEquals(2 + 3 * count + i, large[i * 7][0]);
-            }
-        }
-
-        @Test
-        void twoLargePlanesCopyBackToTheRowsPresentAfterTheAction() {
-            final int[][] first = new int[4096][];
-            final int[][] second = new int[4096][];
-            first[0] = new int[] { 1 };
-            second[second.length - 1] = new int[] { 2, 3 };
-            final int[][][] cube = { first, second };
-
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertArrayEquals(new int[] { 1, 2, 3 }, flat);
-                cube[0] = second;
-                cube[1] = first;
-            });
-
-            assertArrayEquals(new int[] { 1, 2 }, second[second.length - 1]);
-            assertArrayEquals(new int[] { 3 }, first[0]);
-        }
-
-        @Test
-        void writesReachBothRetainedAndEvictedPlanesOnEveryPass() {
-            // Revisit more planes than the cache holds in reverse order to ensure that
-            // evicting a plane cannot change the winner for a shared destination.
-            final int distinct = 80;
-            final Integer[][][] cube = new Integer[2 * distinct][][];
-            final Integer[] shared = { -1 };
-            for (int i = 0; i < distinct; i++) {
-                final Integer[][] plane = new Integer[4096][];
-                plane[i] = new Integer[] { i };
-                plane[plane.length - 1] = shared;
-                cube[i] = plane;
-                cube[cube.length - 1 - i] = plane;
-            }
-
-            fff.mutateViaFlatArray(cube, flat -> {
-                assertEquals(4 * distinct, flat.length);
-                for (int i = 0; i < cube.length; i++) {
-                    assertEquals(Math.min(i, cube.length - 1 - i), flat[2 * i]);
-                    assertEquals(-1, flat[2 * i + 1]);
-                }
-                java.util.Arrays.setAll(flat, i -> i);
-            });
-
-            for (int i = 0; i < distinct; i++) {
-                assertEquals(2 * (cube.length - 1 - i), cube[i][i][0]);
-            }
-            assertEquals(4 * distinct - 1, shared[0]);
-        }
-
-        @Test
-        void interleavedPlanesStillCopyBackInOrderWhenTheRowCacheFills() {
-            // Fill the entire sparse-row budget with aliases to one row. The next repeated
-            // plane must still receive each range, including a consecutive repeat.
-            final int count = 1 << 16;
-            final int[] shared = { 7 };
-            final int[][] large = new int[count * 2][];
-            java.util.Arrays.fill(large, count, large.length, shared);
-            final int[][] small = new int[4096][];
-            small[0] = new int[] { 8, 9 };
-            final int[][] gap = { { 10 } };
-            final int[][][] cube = { gap, large, small, large, small, small, large };
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertEquals(3 * count + 7, flat.length);
-                assertEquals(8, flat[count + 1]);
-                assertEquals(9, flat[2 * count + 6]);
-                java.util.Arrays.setAll(flat, i -> i);
-            });
-
-            assertEquals(0, gap[0][0]);
-            assertArrayEquals(new int[] { 2 * count + 5, 2 * count + 6 }, small[0]);
-            assertEquals(3 * count + 6, shared[0]);
-        }
-
-        @Test
-        void consecutiveSparsePlanesRetainTheLastCompleteCopyBeforeFailure() {
-            final int[][] plane = new int[4096][];
-            plane[0] = new int[1];
-            plane[4095] = new int[1];
-            final int[][][] cube = new int[7][][];
-            java.util.Arrays.fill(cube, plane);
-
-            assertThrows(IndexOutOfBoundsException.class, () -> Arrays.mutateViaFlatArray(cube, flat -> {
-                java.util.Arrays.setAll(flat, i -> i);
-                plane[4095] = new int[2];
-            }));
-            assertArrayEquals(new int[] { 12 }, plane[0]);
-            assertArrayEquals(new int[] { 10, 11 }, plane[4095]);
-        }
-
-        @Test
-        void consecutivePrimitivePlanesUsePostActionLengthsAndKeepTheNextPlaneAligned() {
-            final int[][] plane = { { 1 }, { 2, 3 } };
-            final int[][] end = { { 4, 5 } };
-            final int[][][] cube = { plane, plane, plane, null, plane, plane, plane, end };
-
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertEquals(20, flat.length);
-                plane[1] = null;
-                java.util.Arrays.setAll(flat, i -> i + 1);
-            });
-
-            assertArrayEquals(new int[] { 6 }, plane[0]);
-            assertArrayEquals(new int[] { 7, 8 }, end[0]);
-        }
-
-        @Test
-        void interleavedSparsePlanesCountEveryVisitAndFollowReplacedRows() {
-            final int[][] left = new int[256][];
-            final int[][] right = new int[128][];
-            left[17] = new int[] { 1 };
-            left[18] = new int[] { 2, 3 };
-            right[1] = new int[0];
-            right[127] = new int[] { 4 };
-
-            final int[][][] pattern = { null, new int[0][], left, right };
-            final int[][][] cube = new int[4096][][];
-            java.util.Arrays.setAll(cube, i -> pattern[i % pattern.length]);
-            cube[0] = new int[128][]; // A distinct, empty first plane precedes the repeating pattern.
-            assertEquals(cube.length, Arrays.totalElementCount(cube));
-
-            final int[] detached = left[18];
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                assertEquals(cube.length, flat.length);
-                for (int i = 0; i < flat.length; i++) {
-                    assertEquals(1 + i % 4, flat[i]);
-                    flat[i] = i;
-                }
-                left[18] = new int[2];
-            });
-
-            final int end = cube.length;
-            assertArrayEquals(new int[] { end - 4 }, left[17]);
-            assertArrayEquals(new int[] { end - 3, end - 2 }, left[18]);
-            assertArrayEquals(new int[] { end - 1 }, right[127]);
-            assertArrayEquals(new int[] { 2, 3 }, detached);
-        }
-
-        @Test
-        void repeatedPlaneGrownDuringActionRetainsWritesBeforeRunningOutOfElements() {
-            final int[][] plane = { null, { 1, 2 }, null, null };
-            final int[][][] cube = { plane, plane };
-            assertThrows(IndexOutOfBoundsException.class, () -> Arrays.mutateViaFlatArray(cube, flat -> {
-                plane[0] = new int[1];
-                java.util.Arrays.setAll(flat, i -> i + 10);
-            }));
-            // The second occurrence has enough data for its first row only.
-            assertArrayEquals(new int[] { 13 }, plane[0]);
-            assertArrayEquals(new int[] { 11, 12 }, plane[1]);
-        }
-
-        @Test
-        void repeatedObjectPlaneStopsAtTheFirstIncompatibleStore() {
-            final String[] row = { "a", "b" };
-            final Object[][] plane = { null, row, {} };
-            final Object[][][] cube = { plane, plane, plane };
-            assertThrows(ArrayStoreException.class, () -> fff.mutateViaFlatArray(cube, flat -> {
-                flat[1] = "first";
-                flat[2] = "second";
-                flat[3] = 42;
-                flat[4] = "unreachable";
-            }));
-            assertArrayEquals(new String[] { "second", "first" }, row);
-        }
-
-        @ParameterizedTest
-        @ValueSource(ints = { 4, 4096 })
-        void selfReferentialPlaneReadsReplacementRowsDuringCopyBack(final int size) {
-            final Object[][] plane = new Object[size][];
-            plane[0] = plane;
-            final Object[][][] cube = { plane, plane, plane };
-            final Object[] replacement = { "before" };
-            fff.mutateViaFlatArray(cube, flat -> {
-                // Writing the second range into the plane itself changes the next destination.
-                flat[size] = null;
-                flat[size + 1] = replacement;
-                flat[2 * size] = "second";
-                flat[2 * size + 1] = "third";
-            });
-            assertNull(plane[0]);
-            assertSame(replacement, plane[1]);
-            assertEquals("third", replacement[0]);
-        }
-
-        @Test
-        void writingToTheOuterArrayAsARowRedirectsLaterPlanes() {
-            final Object[][][] cube = new Object[3][][];
-            final Object[][] original = { { "old" } };
-            final Object[][] replacement = { { "before", "before" } };
-            cube[0] = new Object[][] { cube };
-            cube[1] = original;
-            cube[2] = original;
-
-            fff.mutateViaFlatArray(cube, flat -> {
-                // The first row is the outer array. Its three stores redirect both
-                // remaining values to a new plane before the next plane is read.
-                assertEquals(5, flat.length);
-                assertSame(cube[0], flat[0]);
-                assertSame(original, flat[1]);
-                assertSame(original, flat[2]);
-                flat[1] = replacement;
-                flat[2] = null;
-                flat[3] = "first";
-                flat[4] = "second";
-            });
-
-            assertSame(cube, cube[0][0]);
-            assertSame(replacement, cube[1]);
-            assertNull(cube[2]);
-            assertArrayEquals(new Object[] { "first", "second" }, replacement[0]);
-            assertArrayEquals(new Object[] { "old" }, original[0]);
-        }
-
-        @Test
-        void interleavedObjectPlaneReadsRowsReplacedByAnEarlierCopy() {
-            final Object[] original = { "initial" };
-            final Object[] replacement = { "new" };
-            final Object[][] plane = new Object[8192][];
-            plane[0] = original;
-            final Object[][] gap = { { "gap" } };
-            // The fifth plane uses the whole shared plane as a row, so copying it can replace plane[0].
-            final Object[][][] cube = { gap, plane, gap, plane, { plane }, plane };
-            fff.mutateViaFlatArray(cube, flat -> {
-                flat[3] = "second";
-                flat[4] = replacement;
-                flat[flat.length - 1] = "third";
-            });
-
-            assertSame(replacement, plane[0]);
-            assertArrayEquals(new Object[] { "second" }, original);
-            assertArrayEquals(new Object[] { "third" }, replacement);
-        }
-
-        @Test
-        void writingIntoAnEmptyPlaneAsARowCanIntroduceANarrowerDestination() {
-            final Object[][] empty = new Object[4096][];
-            final Object[][] gap = { { "gap" } };
-            final String[] inserted = { "old", "keep" };
-            final Object[][][] tail = { gap, empty, gap, empty, { empty }, empty, { { "new", 42 } } };
-            // Put the empty plane in a rotating slot. Invalidation must also reach entries
-            // admitted after the cache first filled.
-            final int prefix = 80;
-            final Object[][][] cube = new Object[prefix + tail.length][][];
-            for (int i = 0; i < prefix; i++) {
-                cube[i] = new Object[4096][];
-            }
-            System.arraycopy(tail, 0, cube, prefix, tail.length);
-
-            // The first two visits find no populated rows. Copying into the plane itself then
-            // inserts a String[] just before its next visit, which must fail at the integer.
-            assertThrows(ArrayStoreException.class, () -> fff.mutateViaFlatArray(cube, flat -> {
-                assertEquals(empty.length + 4, flat.length);
-                flat[2 + empty.length - 1] = inserted;
-            }));
-            assertSame(inserted, empty[empty.length - 1]);
-            assertArrayEquals(new String[] { "new", "keep" }, inserted);
-        }
-
-        @Test
-        void primitiveFlatMutationUsesTemporaryCopyAndLastSharedRowWins() {
-            final int[] row = { 1, 2 };
-            final int[][] grid = { row, null, row };
-            Arrays.mutateViaFlatArray(grid, flat -> {
-                assertArrayEquals(new int[] { 1, 2, 1, 2 }, flat);
-                for (int i = 0; i < flat.length; i++) {
-                    flat[i] = i + 10;
-                }
-                assertArrayEquals(new int[] { 1, 2 }, row);
-            });
-            assertArrayEquals(new int[] { 12, 13 }, row);
-            assertSame(grid[0], grid[2]);
-
-            final int[] cubeRow = { 3, 4 };
-            final int[][][] cube = { { cubeRow }, null, { cubeRow } };
-            Arrays.mutateViaFlatArray(cube, flat -> {
-                for (int i = 0; i < flat.length; i++) {
-                    flat[i] = i + 20;
-                }
-                assertArrayEquals(new int[] { 3, 4 }, cubeRow);
-            });
-            assertArrayEquals(new int[] { 22, 23 }, cubeRow);
-            assertSame(cube[0][0], cube[2][0]);
         }
     }
 }

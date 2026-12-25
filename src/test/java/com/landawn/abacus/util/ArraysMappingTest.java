@@ -19,16 +19,20 @@ import static com.landawn.abacus.util.ArrayTestSupport.callback;
 import static com.landawn.abacus.util.ArrayTestSupport.invokeArrayMethod;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.Serializable;
 import java.lang.reflect.Array;
+import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
@@ -37,7 +41,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.Arrays.f;
 import com.landawn.abacus.util.Arrays.ff;
@@ -45,8 +48,111 @@ import com.landawn.abacus.util.Arrays.fff;
 
 class ArraysMappingTest {
 
+    private record Cell(String label) {
+    }
+
+    private record EmptyMappingCase(String label, Class<?> expectedType, Function<AtomicInteger, Object> onNull, Function<AtomicInteger, Object> onEmpty) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
     @Nested
     class MapToObjTests {
+
+        @ParameterizedTest(name = "{0}, dimension {1}: null and empty outer arrays")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveArrayCases")
+        void nullOrEmptyOuterArrayPreservesResultTypeWithoutCallingMapper(Class<?> elementType, int dimensions) throws Throwable {
+            final Method method = arrayMethod("mapToObj", elementType, dimensions, 3);
+            final int[] calls = { 0 };
+            final Object mapper = callback(method.getParameterTypes()[1], values -> {
+                calls[0]++;
+                return "unexpected";
+            });
+
+            for (final Object input : new Object[] { null, Array.newInstance(elementType, new int[dimensions]) }) {
+                for (final Class<?> targetType : new Class<?>[] { Object.class, String.class, Integer.class }) {
+                    final Object result = invokeArrayMethod(method, input, mapper, targetType);
+                    assertNotNull(result);
+                    assertEquals(arrayType(targetType, dimensions), result.getClass());
+                    assertEquals(0, Array.getLength(result));
+                }
+            }
+            assertEquals(0, calls[0]);
+        }
+
+        @ParameterizedTest(name = "{0}, dimension {1}: transforms values across Object, String, and generic target paths")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveArrayCases")
+        void transformsPrimitiveArraysAndPreservesRuntimeTypeAndRaggedStructure(Class<?> elementType, int dimensions) throws Throwable {
+            final Method method = arrayMethod("mapToObj", elementType, dimensions, 3);
+            final String prefix = elementType.getSimpleName() + ":";
+            final Object cellMapper = callback(method.getParameterTypes()[1], args -> new Cell(prefix + args[0]));
+            final Object stringMapper = callback(method.getParameterTypes()[1], args -> prefix + args[0]);
+
+            final String s1 = prefix + ArrayTestSupport.primitiveValue(elementType, 1);
+            final String sNeg2 = prefix + ArrayTestSupport.primitiveValue(elementType, -2);
+            final String s3 = prefix + ArrayTestSupport.primitiveValue(elementType, 3);
+            final Cell c1 = new Cell(s1);
+            final Cell cNeg2 = new Cell(sNeg2);
+            final Cell c3 = new Cell(s3);
+
+            switch (dimensions) {
+                case 1 -> {
+                    final Object vector = ArrayTestSupport.primitiveArray(elementType, 1, -2, 3);
+                    final Object[] asObject = (Object[]) invokeArrayMethod(method, vector, stringMapper, Object.class);
+                    assertEquals(Object[].class, asObject.getClass());
+                    assertArrayEquals(new Object[] { s1, sNeg2, s3 }, asObject);
+
+                    final String[] asString = (String[]) invokeArrayMethod(method, vector, stringMapper, String.class);
+                    assertEquals(String[].class, asString.getClass());
+                    assertArrayEquals(new String[] { s1, sNeg2, s3 }, asString);
+
+                    final Cell[] asCell = (Cell[]) invokeArrayMethod(method, vector, cellMapper, Cell.class);
+                    assertEquals(Cell[].class, asCell.getClass());
+                    assertArrayEquals(new Cell[] { c1, cNeg2, c3 }, asCell);
+                }
+                case 2 -> {
+                    final Object pairRow = ArrayTestSupport.primitiveArray(elementType, 1, -2);
+                    final Object grid = ArrayTestSupport.nestedArray(elementType, 2, pairRow, null, ArrayTestSupport.primitiveArray(elementType),
+                            ArrayTestSupport.primitiveArray(elementType, 3));
+                    final Object[][] asObject = (Object[][]) invokeArrayMethod(method, grid, stringMapper, Object.class);
+                    assertEquals(Object[][].class, asObject.getClass());
+                    assertArrayEquals(new Object[][] { { s1, sNeg2 }, {}, {}, { s3 } }, asObject);
+
+                    final String[][] asString = (String[][]) invokeArrayMethod(method, grid, stringMapper, String.class);
+                    assertEquals(String[][].class, asString.getClass());
+                    assertEquals(String[].class, asString[1].getClass());
+                    assertArrayEquals(new String[][] { { s1, sNeg2 }, {}, {}, { s3 } }, asString);
+
+                    final Cell[][] asCell = (Cell[][]) invokeArrayMethod(method, grid, cellMapper, Cell.class);
+                    assertEquals(Cell[][].class, asCell.getClass());
+                    assertEquals(Cell[].class, asCell[1].getClass());
+                    assertArrayEquals(new Cell[][] { { c1, cNeg2 }, {}, {}, { c3 } }, asCell);
+                }
+                case 3 -> {
+                    final Object singleRow = ArrayTestSupport.primitiveArray(elementType, 3);
+                    final Object plane = ArrayTestSupport.nestedArray(elementType, 2, singleRow, null, ArrayTestSupport.primitiveArray(elementType));
+                    final Object cube = ArrayTestSupport.nestedArray(elementType, 3, plane, null, ArrayTestSupport.nestedArray(elementType, 2));
+                    final Object[][][] asObject = (Object[][][]) invokeArrayMethod(method, cube, stringMapper, Object.class);
+                    assertEquals(Object[][][].class, asObject.getClass());
+                    assertArrayEquals(new Object[][][] { { { s3 }, {}, {} }, {}, {} }, asObject);
+
+                    final String[][][] asString = (String[][][]) invokeArrayMethod(method, cube, stringMapper, String.class);
+                    assertEquals(String[][][].class, asString.getClass());
+                    assertEquals(String[][].class, asString[1].getClass());
+                    assertEquals(String[].class, asString[0][1].getClass());
+                    assertArrayEquals(new String[][][] { { { s3 }, {}, {} }, {}, {} }, asString);
+
+                    final Cell[][][] asCell = (Cell[][][]) invokeArrayMethod(method, cube, cellMapper, Cell.class);
+                    assertEquals(Cell[][][].class, asCell.getClass());
+                    assertEquals(Cell[][].class, asCell[1].getClass());
+                    assertEquals(Cell[].class, asCell[0][1].getClass());
+                    assertArrayEquals(new Cell[][][] { { { c3 }, {}, {} }, {}, {} }, asCell);
+                }
+                default -> throw new AssertionError("Unexpected dimension: " + dimensions);
+            }
+        }
 
         @Test
         void primitiveGridsMappedToObjectKeepMixedResultsAndNormalizeEmptyRows() {
@@ -66,45 +172,10 @@ class ArraysMappingTest {
             }
         }
 
-        @ParameterizedTest(name = "reject primitive target {0}")
-        @ValueSource(classes = { boolean.class, char.class, byte.class, short.class, int.class, long.class, float.class, double.class, void.class })
-        void mapToObjRejectsPrimitiveTargetTypesBeforeCallingMapper(Class<?> targetType) {
-            java.lang.reflect.Method method = arrayMethod("mapToObj", int.class, 1, 3);
-            int[] calls = { 0 };
-            Object mapper = callback(method.getParameterTypes()[1], values -> {
-                calls[0]++;
-                return values[0];
-            });
-            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-                    () -> invokeArrayMethod(method, new int[] { 1 }, mapper, targetType));
-            assertTrue(failure.getMessage().contains("reference type"));
-            assertEquals(0, calls[0]);
-        }
-
-        @ParameterizedTest(name = "{0}, dimension {1}: empty mapping")
-        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveArrayCases")
-        void mapToObjNullOrEmptyOuterArrayPreservesResultTypeWithoutCallingMapper(Class<?> elementType, int dimensions) throws Throwable {
-            java.lang.reflect.Method method = arrayMethod("mapToObj", elementType, dimensions, 3);
-            int[] calls = { 0 };
-            Object mapper = callback(method.getParameterTypes()[1], values -> {
-                calls[0]++;
-                return "unexpected";
-            });
-            for (Object input : new Object[] { null, Array.newInstance(elementType, new int[dimensions]) }) {
-                for (Class<?> targetType : new Class<?>[] { String.class, Integer.class }) {
-                    Object result = invokeArrayMethod(method, input, mapper, targetType);
-                    assertNotNull(result);
-                    assertEquals(arrayType(targetType, dimensions), result.getClass());
-                    assertEquals(0, Array.getLength(result));
-                }
-            }
-            assertEquals(0, calls[0]);
-        }
-
-        @ParameterizedTest
+        @ParameterizedTest(name = "{0}: array-valued target adds dimension and maps shared planes separately")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
-        void mapToObjPreservesArrayValuedTargetsAndMapsEachSharedPlaneSeparately(Class<?> elementType) throws Throwable {
-            final var method = arrayMethod("mapToObj", elementType, 3, 3);
+        void preservesArrayValuedTargetsAndMapsEachSharedPlaneSeparately(Class<?> elementType) throws Throwable {
+            final Method method = arrayMethod("mapToObj", elementType, 3, 3);
             final Object row = ArrayTestSupport.primitiveArray(elementType, 1);
             final Object plane = ArrayTestSupport.nestedArray(elementType, 2, row, null, ArrayTestSupport.primitiveArray(elementType));
             final Object cube = ArrayTestSupport.nestedArray(elementType, 3, plane, null, ArrayTestSupport.nestedArray(elementType, 2), plane);
@@ -120,942 +191,301 @@ class ArraysMappingTest {
         }
 
         @Test
-        void mapToObjProducesTypedStringsForYAndNLabels() {
-            final String[] r = Arrays.mapToObj(new boolean[] { true, false, true }, b -> b ? "Y" : "N", String.class);
-            assertEquals(String[].class, r.getClass());
-            assertArrayEquals(new String[] { "Y", "N", "Y" }, r);
+        void preservesNullValuesReturnedByMapper() {
+            final String[] vector = Arrays.mapToObj(new int[] { 1, 2, 3 }, i -> i == 2 ? null : "v" + i, String.class);
+            assertEquals(String[].class, vector.getClass());
+            assertArrayEquals(new String[] { "v1", null, "v3" }, vector);
+
+            final String[][] grid = Arrays.mapToObj(new int[][] { { 1, 2 }, null, { 3 } }, i -> i == 2 ? null : "v" + i, String.class);
+            assertEquals(String[][].class, grid.getClass());
+            assertArrayEquals(new String[][] { { "v1", null }, {}, { "v3" } }, grid);
         }
 
         @Test
-        void mapToObjConvertsBooleansToYesOrNo() throws Exception {
-            boolean[] input = { true, false, true };
-            String[] result = Arrays.mapToObj(input, b -> b ? "YES" : "NO", String.class);
-            assertArrayEquals(new String[] { "YES", "NO", "YES" }, result);
+        void passesBoundaryAndSpecialFloatingPointValuesToMapper() {
+            assertArrayEquals(new String[] { "true", "false" }, Arrays.mapToObj(new boolean[] { true, false }, String::valueOf, String.class));
+            assertArrayEquals(new Integer[] { 0, 65535 }, Arrays.mapToObj(new char[] { '\0', Character.MAX_VALUE }, c -> (int) c, Integer.class));
+            assertArrayEquals(new String[] { "-128", "127" }, Arrays.mapToObj(new byte[] { Byte.MIN_VALUE, Byte.MAX_VALUE }, String::valueOf, String.class));
+            assertArrayEquals(new String[] { "-32768", "32767" },
+                    Arrays.mapToObj(new short[] { Short.MIN_VALUE, Short.MAX_VALUE }, String::valueOf, String.class));
+            assertArrayEquals(new String[] { "-2147483648", "2147483647" },
+                    Arrays.mapToObj(new int[] { Integer.MIN_VALUE, Integer.MAX_VALUE }, String::valueOf, String.class));
+            assertArrayEquals(new String[] { String.valueOf(Long.MIN_VALUE), String.valueOf(Long.MAX_VALUE) },
+                    Arrays.mapToObj(new long[] { Long.MIN_VALUE, Long.MAX_VALUE }, String::valueOf, String.class));
+
+            final Integer[] floatBits = Arrays.mapToObj(new float[] { Float.NaN, -0.0f, 0.0f, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY },
+                    Float::floatToIntBits, Integer.class);
+            assertArrayEquals(new Integer[] { Float.floatToIntBits(Float.NaN), Float.floatToIntBits(-0.0f), Float.floatToIntBits(0.0f),
+                    Float.floatToIntBits(Float.POSITIVE_INFINITY), Float.floatToIntBits(Float.NEGATIVE_INFINITY) }, floatBits);
+
+            final Long[] doubleBits = Arrays.mapToObj(new double[] { Double.NaN, -0.0d, 0.0d, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY },
+                    Double::doubleToLongBits, Long.class);
+            assertArrayEquals(new Long[] { Double.doubleToLongBits(Double.NaN), Double.doubleToLongBits(-0.0d), Double.doubleToLongBits(0.0d),
+                    Double.doubleToLongBits(Double.POSITIVE_INFINITY), Double.doubleToLongBits(Double.NEGATIVE_INFINITY) }, doubleBits);
         }
 
         @Test
-        void mapToObjUsesSingleLetterBooleanLabels() {
-            boolean[] a = { true, false, true };
-            String[] result = Arrays.mapToObj(a, b -> b ? "T" : "F", String.class);
-
-            assertArrayEquals(new String[] { "T", "F", "T" }, result);
-        }
-
-        @Test
-        void mapToObjMapsBooleanGridToBinaryStrings() {
-            boolean[][] arr = { { true, false }, { false, true } };
-            String[][] result = Arrays.mapToObj(arr, b -> b ? "1" : "0", String.class);
-            assertNotNull(result);
-            assertEquals(2, result.length);
-            assertEquals("1", result[0][0]);
-            assertEquals("0", result[0][1]);
-        }
-
-        @Test
-        void mapToObjWritesTrueAndFalseInUppercaseAcrossRows() {
-            boolean[][] a = { { true, false }, { true, false } };
-            String[][] result = Arrays.mapToObj(a, b -> b ? "TRUE" : "FALSE", String.class);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals("TRUE", result[0][0]);
-            assertEquals("FALSE", result[0][1]);
-            assertEquals("TRUE", result[1][0]);
-            assertEquals("FALSE", result[1][1]);
-        }
-
-        @Test
-        void mapToObjLabelsBooleanRowsWithTAndF() throws Exception {
-            boolean[][] input = { { true, false }, { false, true } };
-            String[][] result = Arrays.mapToObj(input, b -> b ? "T" : "F", String.class);
-            assertArrayEquals(new String[][] { { "T", "F" }, { "F", "T" } }, result);
-        }
-
-        @ParameterizedTest(name = "binary digits for {0}")
-        @MethodSource("binaryCubes")
-        void mapToObjPreservesBooleanCubeShapeWhenBoxingBinaryDigits(boolean[][][] input, Integer[][][] expected) {
-            final Integer[][][] result = Arrays.mapToObj(input, b -> b ? 1 : 0, Integer.class);
-            assertNotNull(result);
-            assertEquals(Integer[][][].class, result.getClass());
-            assertArrayEquals(expected, result);
-        }
-
-        private static Stream<Arguments> binaryCubes() {
-            return Stream.of(//
-                    Arguments.of(new boolean[][][] { { { true, false } } }, new Integer[][][] { { { 1, 0 } } }),
-                    Arguments.of(new boolean[][][] { { { true, false } }, { { false } } }, new Integer[][][] { { { 1, 0 } }, { { 0 } } }),
-                    Arguments.of(new boolean[][][] { { { true, false }, { true } }, { { false } } }, new Integer[][][] { { { 1, 0 }, { 1 } }, { { 0 } } }));
-        }
-
-        @Test
-        void mapToObjLabelsRaggedBooleanRowsWithTAndF() {
-            boolean[][][] a = { { { true, false }, { true } } };
-            String[][][] result = Arrays.mapToObj(a, b -> b ? "T" : "F", String.class);
-
-            assertEquals(1, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals("T", result[0][0][0]);
-            assertEquals("F", result[0][0][1]);
-            assertEquals("T", result[0][1][0]);
-        }
-
-        @Test
-        void mapToObjConvertsBooleanPlanesToBinaryStrings() throws Exception {
-            boolean[][][] input = { { { true, false } }, { { false, true } } };
-            String[][][] result = Arrays.mapToObj(input, b -> b ? "1" : "0", String.class);
-            assertArrayEquals(new String[][][] { { { "1", "0" } }, { { "0", "1" } } }, result);
-        }
-
-        @Test
-        void mapToObjLabelsASingleBooleanRowInACubeWithTAndF() {
-            boolean[][][] arr = { { { true, false } } };
-            String[][][] result = Arrays.mapToObj(arr, b -> b ? "T" : "F", String.class);
-
-            assertEquals(1, result.length);
-            assertEquals(1, result[0].length);
-            assertArrayEquals(new String[] { "T", "F" }, result[0][0]);
-        }
-
-        @Test
-        void mapToObjReturnsIntegerCodesForCharacters() {
-            final Integer[] r = Arrays.mapToObj(new char[] { 'a', 'b' }, c -> (int) c, Integer.class);
-            assertArrayEquals(new Integer[] { 97, 98 }, r);
-            assertEquals(Integer[].class, r.getClass());
-        }
-
-        @Test
-        void mapToObjReturnsUppercaseLetters() throws Exception {
-            char[] input = { 'a', 'b', 'c' };
-            String[] result = Arrays.mapToObj(input, c -> String.valueOf(c).toUpperCase(), String.class);
-            assertNotNull(result);
-            assertArrayEquals(new String[] { "A", "B", "C" }, result);
-        }
-
-        @Test
-        void mapToObjUppercasesCharactersInAGrid() {
-            char[][] a = { { 'a', 'b' }, { 'c', 'd' } };
-            String[][] result = Arrays.mapToObj(a, c -> String.valueOf(c).toUpperCase(), String.class);
-
-            assertEquals(2, result.length);
-            assertEquals("A", result[0][0]);
-            assertEquals("B", result[0][1]);
-            assertEquals("C", result[1][0]);
-            assertEquals("D", result[1][1]);
-        }
-
-        @Test
-        void mapToObjReturnsBoxedCharacterCodesInRowOrder() {
-            final char[][] input = { { 'a', 'b' }, { 'c', 'd' } };
-            final Integer[][] result = Arrays.mapToObj(input, c -> (int) c, Integer.class);
-            assertNotNull(result);
-            assertArrayEquals(new Integer[][] { { 97, 98 }, { 99, 100 } }, result);
-        }
-
-        @Test
-        void mapToObjPreservesComponentTypesForMissingOrEmptyCharAndByteGridsAndCubes() throws Exception {
-            String[][] mappedChars2d = Arrays.mapToObj((char[][]) null, c -> String.valueOf(c), String.class);
-            Integer[][][] mappedChars3d = Arrays.mapToObj(new char[0][][], c -> (int) c, Integer.class);
-            String[][] mappedBytes2d = Arrays.mapToObj(new byte[0][], b -> "B" + b, String.class);
-            Integer[][][] mappedBytes3d = Arrays.mapToObj((byte[][][]) null, b -> (int) b, Integer.class);
-
-            assertEquals(0, mappedChars2d.length);
-            assertEquals(String[].class, mappedChars2d.getClass().getComponentType());
-            assertEquals(0, mappedChars3d.length);
-            assertEquals(Integer[][].class, mappedChars3d.getClass().getComponentType());
-            assertEquals(0, mappedBytes2d.length);
-            assertEquals(String[].class, mappedBytes2d.getClass().getComponentType());
-            assertEquals(0, mappedBytes3d.length);
-            assertEquals(Integer[][].class, mappedBytes3d.getClass().getComponentType());
-        }
-
-        @Test
-        void mapToObjAppendsExclamationMarksInACharacterCube() {
-            char[][][] arr = { { { 'x', 'y' } } };
-            String[][][] result = Arrays.mapToObj(arr, c -> c + "!", String.class);
-            assertNotNull(result);
-            assertEquals("x!", result[0][0][0]);
-        }
-
-        @Test
-        void mapToObjConvertsCharactersToStringsInACube() {
-            char[][][] arr = { { { 'x', 'y' } } };
-            String[][][] result = Arrays.mapToObj(arr, c -> String.valueOf(c), String.class);
-            assertEquals(1, result.length);
-            assertEquals("x", result[0][0][0]);
-            assertEquals("y", result[0][0][1]);
-        }
-
-        @Test
-        void mapToObjUppercasesRaggedCharactersInACube() {
-            char[][][] a = { { { 'a', 'b' }, { 'c' } } };
-            String[][][] result = Arrays.mapToObj(a, c -> String.valueOf(c).toUpperCase(), String.class);
-
-            assertEquals(1, result.length);
-            assertEquals("A", result[0][0][0]);
-            assertEquals("B", result[0][0][1]);
-            assertEquals("C", result[0][1][0]);
-        }
-
-        @Test
-        void mapToObjPreservesCharacterOrderAcrossTwoStringPlanes() throws Exception {
-            char[][][] input = { { { 'x', 'y' } }, { { 'z', 'w' } } };
-            String[][][] result = Arrays.mapToObj(input, c -> String.valueOf(c), String.class);
-            assertArrayEquals(new String[][][] { { { "x", "y" } }, { { "z", "w" } } }, result);
-        }
-
-        @Test
-        void mapToObjBoxesCharacterCodesAcrossPlanes() {
-            // char[][][] cube => Integer[][][] with ASCII values
-            char[][][] cube = { { { 'a', 'b' }, { 'c', 'd' } }, { { 'e', 'f' }, { 'g', 'h' } } };
-            Integer[][][] result = Arrays.mapToObj(cube, c -> (int) c, Integer.class);
-            assertEquals(97, result[0][0][0]); // 'a'
-            assertEquals(98, result[0][0][1]); // 'b'
-            assertEquals(99, result[0][1][0]); // 'c'
-            assertEquals(104, result[1][1][1]); // 'h'
-        }
-
-        @ParameterizedTest(name = "hex labels for {0}")
-        @MethodSource("hexBytes")
-        void mapToObjPadsEachHexadecimalByteToTwoDigits(byte[] input, String[] expected) {
-            final String[] result = Arrays.mapToObj(input, b -> String.format(java.util.Locale.ROOT, "%02X", b), String.class);
-            assertNotNull(result);
-            assertEquals(String[].class, result.getClass());
-            assertArrayEquals(expected, result);
-        }
-
-        private static Stream<Arguments> hexBytes() {
-            return Stream.of(//
-                    Arguments.of(new byte[] { 1, 2, 3, 4 }, new String[] { "01", "02", "03", "04" }),
-                    Arguments.of(new byte[] { 1, 2, 15, 16 }, new String[] { "01", "02", "0F", "10" }));
-        }
-
-        @Test
-        void mapToObjProducesTypedStringsForLowercaseBLabels() {
-            final String[] r = Arrays.mapToObj(new byte[] { 1, 2 }, b -> "b" + b, String.class);
-            assertEquals(String[].class, r.getClass());
-            assertArrayEquals(new String[] { "b1", "b2" }, r);
-        }
-
-        @Test
-        void mapToObjBoxesBytesAsIntegers() throws Exception {
-            byte[] input = { 1, 2, 3 };
-            Integer[] result = Arrays.mapToObj(input, b -> (int) b, Integer.class);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, result);
-        }
-
-        @Test
-        void mapToObjAddsABytePrefix() {
-            byte[] a = { 1, 2, 3 };
-            String[] result = Arrays.mapToObj(a, b -> "Byte:" + b, String.class);
-
-            assertArrayEquals(new String[] { "Byte:1", "Byte:2", "Byte:3" }, result);
-        }
-
-        @Test
-        void mapToObjMultipliesBytesByTenInAGrid() {
-            byte[][] arr = { { 1, 2 }, { 3, 4 } };
-            Integer[][] result = Arrays.mapToObj(arr, b -> b * 10, Integer.class);
-            assertNotNull(result);
-            assertEquals(10, result[0][0]);
-            assertEquals(20, result[0][1]);
-        }
-
-        @Test
-        void mapToObjDoublesBytesInAGrid() {
-            byte[][] arr = { { 1, 2 }, { 3, 4 } };
-            Integer[][] result = Arrays.mapToObj(arr, b -> b * 2, Integer.class);
-            assertEquals(2, result[0][0]);
-            assertEquals(4, result[0][1]);
-            assertEquals(6, result[1][0]);
-            assertEquals(8, result[1][1]);
-        }
-
-        @Test
-        void mapToObjPrefixesEachByteInAGridWithB() throws Exception {
-            byte[][] input = { { 1, 2 }, { 3, 4 } };
-            String[][] result = Arrays.mapToObj(input, b -> "B" + b, String.class);
-            assertArrayEquals(new String[][] { { "B1", "B2" }, { "B3", "B4" } }, result);
-        }
-
-        @Test
-        void mapToObjPrefixesFiveAndSixWithLowercaseByte() {
-            byte[][][] arr = { { { 5, 6 } } };
-            String[][][] result = Arrays.mapToObj(arr, b -> "byte:" + b, String.class);
-            assertNotNull(result);
-            assertEquals("byte:5", result[0][0][0]);
-        }
-
-        @Test
-        void mapToObjPrefixesOneAndTwoWithLowercaseByte() {
-            byte[][][] arr = { { { 1, 2 } } };
-            String[][][] result = Arrays.mapToObj(arr, b -> "byte:" + b, String.class);
-            assertEquals("byte:1", result[0][0][0]);
-            assertEquals("byte:2", result[0][0][1]);
-        }
-
-        @Test
-        void mapToObjPrefixesRaggedByteRowsWithCapitalizedByte() {
-            byte[][][] a = { { { 1, 2 }, { 3 } } };
-            String[][][] result = Arrays.mapToObj(a, b -> "Byte" + b, String.class);
-
-            assertEquals(1, result.length);
-            assertEquals("Byte1", result[0][0][0]);
-            assertEquals("Byte2", result[0][0][1]);
-            assertEquals("Byte3", result[0][1][0]);
-        }
-
-        @Test
-        void mapToObjMultipliesEachByteByTenAcrossPlanes() throws Exception {
-            byte[][][] input = { { { 1, 2 } }, { { 3, 4 } } };
-            Integer[][][] result = Arrays.mapToObj(input, b -> b * 10, Integer.class);
-            assertArrayEquals(new Integer[][][] { { { 10, 20 } }, { { 30, 40 } } }, result);
-        }
-
-        @Test
-        void mapToObjProducesTypedStringsForLowercaseSLabels() {
-            final String[] r = Arrays.mapToObj(new short[] { 10, 20 }, s -> "s" + s, String.class);
-            assertEquals(String[].class, r.getClass());
-            assertArrayEquals(new String[] { "s10", "s20" }, r);
-        }
-
-        @Test
-        void mapToObjPrefixesShortsWithS() throws Exception {
-            short[] input = { 10, 20, 30 };
-            String[] result = Arrays.mapToObj(input, s -> "S" + s, String.class);
-            assertNotNull(result);
-            assertArrayEquals(new String[] { "S10", "S20", "S30" }, result);
-        }
-
-        @Test
-        void mapToObjPrefixesShortsWithShortLabel() {
-            short[] arr = { 10, 20, 30 };
-            String[] result = Arrays.mapToObj(arr, s -> "Short:" + s, String.class);
-
-            assertArrayEquals(new String[] { "Short:10", "Short:20", "Short:30" }, result);
-        }
-
-        @Test
-        void mapToObjDividesShortsByTenInAGrid() {
-            short[][] arr = { { 100, 200 }, { 300, 400 } };
-            Integer[][] result = Arrays.mapToObj(arr, s -> s / 10, Integer.class);
-            assertNotNull(result);
-            assertEquals(10, result[0][0]);
-        }
-
-        @Test
-        void mapToObjAddsShortLabelsAcrossRows() {
-            short[][] a = { { 10, 20 }, { 30, 40 } };
-            String[][] result = Arrays.mapToObj(a, s -> "Short:" + s, String.class);
-
-            assertEquals(2, result.length);
-            assertEquals("Short:10", result[0][0]);
-            assertEquals("Short:20", result[0][1]);
-            assertEquals("Short:30", result[1][0]);
-            assertEquals("Short:40", result[1][1]);
-        }
-
-        @Test
-        void mapToObjDividesShortsInAGridByOneHundred() throws Exception {
-            short[][] input = { { 100, 200 }, { 300, 400 } };
-            Integer[][] result = Arrays.mapToObj(input, s -> s / 100, Integer.class);
-            assertArrayEquals(new Integer[][] { { 1, 2 }, { 3, 4 } }, result);
-        }
-
-        @Test
-        void mapToObjDoublesShortsAsLongsInACube() {
-            short[][][] arr = { { { 50, 60 } } };
-            Long[][][] result = Arrays.mapToObj(arr, s -> (long) s * 2, Long.class);
-            assertNotNull(result);
-            assertEquals(100L, result[0][0][0]);
-        }
-
-        @Test
-        void mapToObjAddsShortLabelsAcrossRaggedCube() {
-            short[][][] a = { { { 10, 20 }, { 30 } } };
-            String[][][] result = Arrays.mapToObj(a, s -> "S" + s, String.class);
-
-            assertEquals(1, result.length);
-            assertEquals("S10", result[0][0][0]);
-            assertEquals("S20", result[0][0][1]);
-            assertEquals("S30", result[0][1][0]);
-        }
-
-        @Test
-        void mapToObjMultipliesShortsByAThousandAcrossPlanes() throws Exception {
-            short[][][] input = { { { 1, 2 } }, { { 3, 4 } } };
-            Long[][][] result = Arrays.mapToObj(input, s -> (long) s * 1000, Long.class);
-            assertArrayEquals(new Long[][][] { { { 1000L, 2000L } }, { { 3000L, 4000L } } }, result);
-        }
-
-        @Test
-        void mapToObjLabelsTheFirstAndLastOfTenThousandIntegers() {
-            int[] arr = new int[10000];
-            for (int i = 0; i < arr.length; i++) {
-                arr[i] = i;
+        void mapsLargeIntVectorPreservingBothEnds() {
+            final int size = 10_000;
+            final int[] input = new int[size];
+            for (int i = 0; i < size; i++) {
+                input[i] = i;
             }
 
-            String[] result = Arrays.mapToObj(arr, i -> "Item:" + i, String.class);
-            assertEquals(10000, result.length);
-            assertEquals("Item:0", result[0]);
-            assertEquals("Item:9999", result[9999]);
-        }
-
-        @ParameterizedTest(name = "num prefix for {0}")
-        @MethodSource("numberLabels")
-        void mapToObjPrefixesIntegersWithNum(int[] input, String[] expected) {
-            final String[] result = Arrays.mapToObj(input, i -> "num:" + i, String.class);
-            assertNotNull(result);
+            final String[] result = Arrays.mapToObj(input, i -> "Item:" + i, String.class);
             assertEquals(String[].class, result.getClass());
-            assertArrayEquals(expected, result);
-        }
-
-        private static Stream<Arguments> numberLabels() {
-            return Stream.of(//
-                    Arguments.of(new int[] { 1, 2, 3 }, new String[] { "num:1", "num:2", "num:3" }),
-                    Arguments.of(new int[] { 1, 2, 3, 4, 5 }, new String[] { "num:1", "num:2", "num:3", "num:4", "num:5" }));
+            assertEquals(size, result.length);
+            assertEquals("Item:0", result[0]);
+            assertEquals("Item:9999", result[size - 1]);
         }
 
         @Test
-        void mapToObjPropagatesACheckedExceptionFromTheSecondInteger() {
-            int[] input = { 1, 2, 3 };
-            Throwables.IntFunction<String, Exception> faultyMapper = i -> {
+        void propagatesCheckedAndRuntimeExceptionsAtFailingElement() {
+            final int[] input = { 1, 2, 3 };
+            final int[] checkedCalls = { 0 };
+            final Throwables.IntFunction<String, IOException> checkedMapper = i -> {
+                checkedCalls[0]++;
                 if (i == 2) {
-                    throw new Exception("Conversion failed");
+                    throw new IOException("conversion failed");
                 }
                 return String.valueOf(i);
             };
+            final IOException checked = assertThrows(IOException.class, () -> Arrays.mapToObj(input, checkedMapper, String.class));
+            assertEquals("conversion failed", checked.getMessage());
+            assertEquals(2, checkedCalls[0]);
 
-            assertThrows(Exception.class, () -> {
-                Arrays.mapToObj(input, faultyMapper, String.class);
-            });
-        }
-
-        @Test
-        void mapToObjProducesTypedStringsForIntegersWithAVPrefix() {
-            final String[] r = Arrays.mapToObj(new int[] { 1, 2, 3 }, i -> "v" + i, String.class);
-            assertArrayEquals(new String[] { "v1", "v2", "v3" }, r);
-            // RUNTIME TYPE: must be String[] not Object[]
-            assertEquals(String[].class, r.getClass());
-        }
-
-        @Test
-        void mapToObjPreservesNullValuesReturnedByIntMapper() {
-            final String[] r = Arrays.mapToObj(new int[] { 1, 2, 3 }, i -> i == 2 ? null : "v" + i, String.class);
-            assertArrayEquals(new String[] { "v1", null, "v3" }, r);
-        }
-
-        @Test
-        void mapToObjPropagatesTheRuntimeExceptionMessageFromTheSecondInteger() {
-            final RuntimeException ex = assertThrows(RuntimeException.class, () -> Arrays.mapToObj(new int[] { 1, 2, 3 }, i -> {
+            final RuntimeException runtime = assertThrows(RuntimeException.class, () -> Arrays.mapToObj(input, i -> {
                 if (i == 2) {
                     throw new RuntimeException("boom");
                 }
                 return "v" + i;
             }, String.class));
-            assertEquals("boom", ex.getMessage());
-        }
-
-        @Test
-        void mapToObjAddsANumberLabelToIntegers() throws Exception {
-            int[] input = { 1, 2, 3 };
-            String[] result = Arrays.mapToObj(input, i -> "Number: " + i, String.class);
-            assertArrayEquals(new String[] { "Number: 1", "Number: 2", "Number: 3" }, result);
-        }
-
-        @Test
-        void mapToObjAddsAnIntPrefix() {
-            int[] arr = { 1, 2, 3 };
-            String[] result = Arrays.mapToObj(arr, i -> "Int:" + i, String.class);
-
-            assertArrayEquals(new String[] { "Int:1", "Int:2", "Int:3" }, result);
-        }
-
-        @Test
-        void mapToObjAddsAValuePrefix() {
-            int[] a = { 1, 2, 3, 4, 5 };
-            String[] result = Arrays.mapToObj(a, i -> "Val:" + i, String.class);
-
-            assertEquals(5, result.length);
-            assertEquals("Val:1", result[0]);
-            assertEquals("Val:5", result[4]);
-        }
-
-        @Test
-        void mapToObjConvertsALargeIntegerVectorToStrings() throws Exception {
-            int size = 10000;
-            int[] input = new int[size];
-            for (int i = 0; i < size; i++) {
-                input[i] = i;
-            }
-            String[] result = Arrays.mapToObj(input, i -> String.valueOf(i), String.class);
-            assertEquals(size, result.length);
-            assertEquals("0", result[0]);
-            assertEquals("9999", result[9999]);
-        }
-
-        @Test
-        void mapToObjFormatsIntegerGridAsHexadecimal() {
-            int[][] arr = { { 1, 2, 3 }, { 4, 5, 6 } };
-            String[][] result = Arrays.mapToObj(arr, i -> Integer.toHexString(i), String.class);
-            assertNotNull(result);
-            assertEquals("1", result[0][0]);
-            assertEquals("6", result[1][2]);
-        }
-
-        @Test
-        void mapToObjPreservesEmptySubArraysInIntegerGrid() {
-            final int[][] a = { { 1 }, {}, { 2 } };
-            final String[][] r = Arrays.mapToObj(a, i -> "v" + i, String.class);
-            assertEquals(3, r.length);
-            assertArrayEquals(new String[] { "v1" }, r[0]);
-            assertEquals(0, r[1].length);
-            assertArrayEquals(new String[] { "v2" }, r[2]);
-        }
-
-        @Test
-        void mapToObjReplacesNullSubArrayWithEmptyInIntegerGrid() {
-            // The 2D method recurses to 1D method, where N.isEmpty(null) == true → empty array.
-            // So a null sub-array becomes empty (not preserved as null).
-            final int[][] a = { { 1, 2 }, null, { 3 } };
-            final String[][] r = Arrays.mapToObj(a, i -> "v" + i, String.class);
-            assertEquals(3, r.length);
-            assertArrayEquals(new String[] { "v1", "v2" }, r[0]);
-            assertNotNull(r[1]);
-            assertEquals(0, r[1].length);
-            assertEquals(String[].class, r[1].getClass());
-            assertArrayEquals(new String[] { "v3" }, r[2]);
-        }
-
-        @Test
-        void mapToObjPreservesRuntimeTypeAndRaggedStructureInIntegerGrid() {
-            final int[][] a = { { 1, 2 }, { 3 } };
-            final String[][] r = Arrays.mapToObj(a, i -> "v" + i, String.class);
-            assertEquals(String[][].class, r.getClass());
-            assertEquals(2, r.length);
-            assertArrayEquals(new String[] { "v1", "v2" }, r[0]);
-            assertArrayEquals(new String[] { "v3" }, r[1]);
-            assertEquals(String[].class, r[0].getClass());
-        }
-
-        @Test
-        void mapToObjConvertsIntegerGridToDecimalStrings() {
-            int[][] arr = { { 10, 20 }, { 30, 40 } };
-            String[][] result = Arrays.mapToObj(arr, i -> String.valueOf(i), String.class);
-            assertEquals("10", result[0][0]);
-            assertEquals("40", result[1][1]);
-        }
-
-        @Test
-        void mapToObjPrefixesEachIntegerRowWithV() {
-            int[][] a = { { 1, 2 }, { 3, 4 } };
-            String[][] result = Arrays.mapToObj(a, i -> "V" + i, String.class);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals("V1", result[0][0]);
-            assertEquals("V4", result[1][1]);
-        }
-
-        @Test
-        void mapToObjHalvesIntegersAcrossRows() throws Exception {
-            int[][] input = { { 1, 2 }, { 3, 4 } };
-            Double[][] result = Arrays.mapToObj(input, i -> i * 0.5, Double.class);
-            assertArrayEquals(new Double[][] { { 0.5, 1.0 }, { 1.5, 2.0 } }, result);
-        }
-
-        @Test
-        void mapToObjHalvesIntegersAsDoublesInACube() {
-            int[][][] arr = { { { 10, 20 }, { 30 } } };
-            Double[][][] result = Arrays.mapToObj(arr, i -> i * 0.5, Double.class);
-            assertNotNull(result);
-            assertEquals(5.0, result[0][0][0]);
-        }
-
-        @Test
-        void mapToObjReplacesNullsAtMultipleLevelsInIntegerCube() {
-            final int[][][] a = { { { 1, 2 }, null }, null, { { 3 } } };
-            final String[][][] r = Arrays.mapToObj(a, i -> "v" + i, String.class);
-            assertEquals(String[][][].class, r.getClass());
-            assertEquals(3, r.length);
-            // outer null → becomes empty String[][] (2D method recurses to 2D, which returns empty[0][])
-            assertNotNull(r[1]);
-            assertEquals(0, r[1].length);
-            // inner null becomes empty String[]
-            assertNotNull(r[0][1]);
-            assertEquals(0, r[0][1].length);
-            assertArrayEquals(new String[] { "v1", "v2" }, r[0][0]);
-            assertArrayEquals(new String[] { "v3" }, r[2][0]);
-        }
-
-        @Test
-        void mapToObjScalesIntegersByOneAndAHalfInACube() {
-            int[][][] arr = { { { 1, 2 }, { 3 } } };
-            Double[][][] result = Arrays.mapToObj(arr, i -> i * 1.5, Double.class);
-            assertEquals(1.5, result[0][0][0], 0.001);
-            assertEquals(3.0, result[0][0][1], 0.001);
-            assertEquals(4.5, result[0][1][0], 0.001);
-        }
-
-        @Test
-        void mapToObjPrefixesEachIntegerPlaneWithX() {
-            int[][][] a = { { { 1, 2 } } };
-            String[][][] result = Arrays.mapToObj(a, i -> "X" + i, String.class);
-
-            assertEquals(1, result.length);
-            assertEquals(1, result[0].length);
-            assertEquals("X1", result[0][0][0]);
-        }
-
-        @Test
-        void mapToObjProducesHexadecimalLabelsForIntegerPlanes() throws Exception {
-            int[][][] input = { { { 10, 20 } }, { { 30, 40 } } };
-            String[][][] result = Arrays.mapToObj(input, i -> Integer.toHexString(i), String.class);
-            assertArrayEquals(new String[][][] { { { "a", "14" } }, { { "1e", "28" } } }, result);
-        }
-
-        @Test
-        void mapToObjBoxesIncrementedLongsAsLongs() {
-            final Long[] r = Arrays.mapToObj(new long[] { 100L, 200L }, l -> l + 1, Long.class);
-            assertArrayEquals(new Long[] { 101L, 201L }, r);
-            assertEquals(Long[].class, r.getClass());
-        }
-
-        @Test
-        void mapToObjFormatsLongsInThousands() throws Exception {
-            long[] input = { 1000L, 2000L, 3000L };
-            String[] result = Arrays.mapToObj(input, l -> l / 1000 + "k", String.class);
-            assertArrayEquals(new String[] { "1k", "2k", "3k" }, result);
-        }
-
-        @ParameterizedTest(name = "prefix {0} with L")
-        @MethodSource("longLabels")
-        void mapToObjPrefixesEachLongWithL(long[] values, String[] expected) {
-            final String[] result = Arrays.mapToObj(values, l -> "L" + l, String.class);
-            assertNotNull(result);
-            assertArrayEquals(expected, result);
-        }
-
-        private static Stream<Arguments> longLabels() {
-            return Stream.of(Arguments.of(new long[] { 1L, 2L, 3L }, new String[] { "L1", "L2", "L3" }),
-                    Arguments.of(new long[] { 100L, 200L, 300L }, new String[] { "L100", "L200", "L300" }));
-        }
-
-        @Test
-        void mapToObjAddsALongPrefix() {
-            long[] arr = { 100L, 200L, 300L };
-            String[] result = Arrays.mapToObj(arr, l -> "Long:" + l, String.class);
-
-            assertArrayEquals(new String[] { "Long:100", "Long:200", "Long:300" }, result);
-        }
-
-        @Test
-        void mapToObjFormatsLongsInMillions() {
-            // mapToObj({1000000L,...}, l -> l/1000000 + "M", String.class) => ["1M","2M","3M"]
-            long[] longs = { 1000000L, 2000000L, 3000000L };
-            String[] result = Arrays.mapToObj(longs, l -> l / 1000000 + "M", String.class);
-            assertArrayEquals(new String[] { "1M", "2M", "3M" }, result);
-        }
-
-        @Test
-        void mapToObjDividesLongsByAThousandInAGrid() {
-            long[][] arr = { { 1000L, 2000L }, { 3000L, 4000L } };
-            Integer[][] result = Arrays.mapToObj(arr, l -> (int) (l / 1000), Integer.class);
-            assertNotNull(result);
-            assertEquals(1, result[0][0]);
-            assertEquals(4, result[1][1]);
-        }
-
-        @Test
-        void mapToObjMultipliesLongsByTenInAGrid() {
-            long[][] arr = { { 1L, 2L }, { 3L, 4L } };
-            Integer[][] result = Arrays.mapToObj(arr, l -> (int) (l * 10), Integer.class);
-            assertEquals(10, result[0][0]);
-            assertEquals(40, result[1][1]);
-        }
-
-        @Test
-        void mapToObjAddsLongLabelsAcrossRows() {
-            long[][] a = { { 100L, 200L }, { 300L, 400L } };
-            String[][] result = Arrays.mapToObj(a, l -> "L" + l, String.class);
-
-            assertEquals(2, result.length);
-            assertEquals("L100", result[0][0]);
-            assertEquals("L200", result[0][1]);
-            assertEquals("L300", result[1][0]);
-            assertEquals("L400", result[1][1]);
-        }
-
-        @Test
-        void mapToObjDividesLongsByOneHundredAcrossRows() throws Exception {
-            long[][] input = { { 100L, 200L }, { 300L, 400L } };
-            Integer[][] result = Arrays.mapToObj(input, l -> (int) (l / 100), Integer.class);
-            assertArrayEquals(new Integer[][] { { 1, 2 }, { 3, 4 } }, result);
-        }
-
-        @Test
-        void mapToObjAppendsMillisecondsToLongsInACube() {
-            long[][][] arr = { { { 500L, 600L } } };
-            String[][][] result = Arrays.mapToObj(arr, l -> l + "ms", String.class);
-            assertNotNull(result);
-            assertEquals("500ms", result[0][0][0]);
-        }
-
-        @Test
-        void mapToObjAddsLowercaseLongPrefixInACube() {
-            long[][][] arr = { { { 5L } } };
-            String[][][] result = Arrays.mapToObj(arr, l -> "long:" + l, String.class);
-            assertEquals("long:5", result[0][0][0]);
-        }
-
-        @Test
-        void mapToObjAddsLongLabelsAcrossRaggedCube() {
-            long[][][] a = { { { 100L, 200L }, { 300L } } };
-            String[][][] result = Arrays.mapToObj(a, l -> "Long" + l, String.class);
-
-            assertEquals(1, result.length);
-            assertEquals("Long100", result[0][0][0]);
-            assertEquals("Long200", result[0][0][1]);
-            assertEquals("Long300", result[0][1][0]);
-        }
-
-        @Test
-        void mapToObjPrefixesLongsWithLAcrossPlanes() throws Exception {
-            long[][][] input = { { { 1L, 2L } }, { { 3L, 4L } } };
-            String[][][] result = Arrays.mapToObj(input, l -> "L" + l, String.class);
-            assertArrayEquals(new String[][][] { { { "L1", "L2" } }, { { "L3", "L4" } } }, result);
-        }
-
-        @Test
-        void mapToObjProducesTypedStringsForFloatLabels() {
-            final String[] r = Arrays.mapToObj(new float[] { 1.5f, 2.5f }, f -> "f" + f, String.class);
-            assertEquals(String[].class, r.getClass());
-            assertArrayEquals(new String[] { "f1.5", "f2.5" }, r);
-        }
-
-        @Test
-        void mapToObjTruncatesFloatsToBoxedIntegers() throws Exception {
-            float[] input = { 1.5f, 2.5f, 3.5f };
-            Integer[] result = Arrays.mapToObj(input, f -> (int) f, Integer.class);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, result);
-        }
-
-        @ParameterizedTest(name = "format {0} to one decimal place")
-        @MethodSource("decimalLabels")
-        void mapToObjFormatsFloatsWithOneDecimalPlace(float[] values, String[] expected) {
-            final String[] labels = Arrays.mapToObj(values, f -> String.format(java.util.Locale.ROOT, "%.1f", f), String.class);
-            assertNotNull(labels);
-            assertArrayEquals(expected, labels);
-        }
-
-        private static Stream<Arguments> decimalLabels() {
-            return Stream.of(Arguments.of(new float[] { 1.1f, 2.2f, 3.3f }, new String[] { "1.1", "2.2", "3.3" }),
-                    Arguments.of(new float[] { 1.5f, 2.5f, 3.5f }, new String[] { "1.5", "2.5", "3.5" }));
-        }
-
-        @Test
-        void mapToObjFormatsFloatsWithStringValueOf() {
-            // mapToObj({1.5f,2.5f,3.5f}, f -> String.valueOf(f), String.class) => ["1.5","2.5","3.5"]
-            float[] floats = { 1.5f, 2.5f, 3.5f };
-            String[] result = Arrays.mapToObj(floats, f -> String.valueOf(f), String.class);
-            assertArrayEquals(new String[] { "1.5", "2.5", "3.5" }, result);
-        }
-
-        @Test
-        void mapToObjRoundsFloatsToIntegersInAGrid() {
-            float[][] arr = { { 1.5f, 2.5f }, { 3.5f, 4.5f } };
-            Integer[][] result = Arrays.mapToObj(arr, f -> Math.round(f), Integer.class);
-            assertNotNull(result);
-            assertEquals(2, result[0][0]);
-            assertEquals(5, result[1][1]);
-        }
-
-        @ParameterizedTest(name = "decimal rows for {0}")
-        @MethodSource("floatRows")
-        void mapToObjFormatsFloatRowsWithOneDecimalPlace(float[][] input, String[][] expected) {
-            final String[][] result = Arrays.mapToObj(input, f -> String.format(java.util.Locale.ROOT, "%.1f", f), String.class);
-            assertNotNull(result);
-            assertEquals(String[][].class, result.getClass());
-            assertArrayEquals(expected, result);
-        }
-
-        private static Stream<Arguments> floatRows() {
-            return Stream.of(//
-                    Arguments.of(new float[][] { { 1.5f, 2.5f }, { 3.5f, 4.5f } }, new String[][] { { "1.5", "2.5" }, { "3.5", "4.5" } }),
-                    Arguments.of(new float[][] { { 1.1f, 2.2f }, { 3.3f, 4.4f } }, new String[][] { { "1.1", "2.2" }, { "3.3", "4.4" } }));
-        }
-
-        @Test
-        void mapToObjDoublesFloatsAsDoublesInACube() {
-            float[][][] arr = { { { 0.5f, 0.75f } } };
-            Double[][][] result = Arrays.mapToObj(arr, f -> (double) f * 2, Double.class);
-            assertNotNull(result);
-            assertEquals(1.0, result[0][0][0], 0.01);
-        }
-
-        @Test
-        void mapToObjFormatsFloatsToOneDecimalPlaceInACube() {
-            float[][][] a = { { { 1.5f, 2.5f }, { 3.5f } } };
-            String[][][] result = Arrays.mapToObj(a, f -> String.format(java.util.Locale.ROOT, "%.1f", f), String.class);
-
-            assertEquals(1, result.length);
-            assertEquals("1.5", result[0][0][0]);
-            assertEquals("2.5", result[0][0][1]);
-            assertEquals("3.5", result[0][1][0]);
-        }
-
-        @Test
-        void mapToObjNarrowsFloatsToBoxedLongsAcrossPlanes() throws Exception {
-            float[][][] input = { { { 1.0f, 2.0f } }, { { 3.0f, 4.0f } } };
-            Long[][][] result = Arrays.mapToObj(input, f -> (long) f, Long.class);
-            assertArrayEquals(new Long[][][] { { { 1L, 2L } }, { { 3L, 4L } } }, result);
-        }
-
-        @Test
-        void mapToObjFormatsDoublesToTwoDecimalPlaces() {
-            double[] arr = { 1.5, 2.5, 3.5 };
-            String[] result = Arrays.mapToObj(arr, d -> String.format(java.util.Locale.ROOT, "%.2f", d), String.class);
-            assertNotNull(result);
-            assertEquals("1.50", result[0]);
-            assertEquals("3.50", result[2]);
-        }
-
-        @ParameterizedTest(name = "decimal labels for {0}")
-        @MethodSource("doubleLabels")
-        void mapToObjFormatsDoublesWithOneDecimalPlace(double[] input, String[] expected) {
-            final String[] result = Arrays.mapToObj(input, d -> String.format(java.util.Locale.ROOT, "%.1f", d), String.class);
-            assertNotNull(result);
-            assertEquals(String[].class, result.getClass());
-            assertArrayEquals(expected, result);
-        }
-
-        private static Stream<Arguments> doubleLabels() {
-            return Stream.of(//
-                    Arguments.of(new double[] { 1.5, 2.7, 3.9 }, new String[] { "1.5", "2.7", "3.9" }),
-                    Arguments.of(new double[] { 1.5, 2.5, 3.5 }, new String[] { "1.5", "2.5", "3.5" }));
-        }
-
-        @Test
-        void mapToObjProducesTypedStringsForConcatenatedDoubles() {
-            final String[] r = Arrays.mapToObj(new double[] { 1.5, 2.5 }, d -> "" + d, String.class);
-            assertArrayEquals(new String[] { "1.5", "2.5" }, r);
-            assertEquals(String[].class, r.getClass());
-        }
-
-        @Test
-        void mapToObjRoundsDoublesToLongsInAGrid() {
-            double[][] arr = { { 10.5, 20.5 }, { 30.5, 40.5 } };
-            Long[][] result = Arrays.mapToObj(arr, d -> Math.round(d), Long.class);
-            assertNotNull(result);
-            assertEquals(11L, result[0][0]);
-            assertEquals(41L, result[1][1]);
-        }
-
-        @ParameterizedTest(name = "rounded rows for {0}")
-        @MethodSource("doubleRows")
-        void mapToObjRoundsDoubleRowsToBoxedIntegers(double[][] input, Integer[][] expected) {
-            final Integer[][] result = Arrays.mapToObj(input, d -> (int) Math.round(d), Integer.class);
-            assertNotNull(result);
-            assertEquals(Integer[][].class, result.getClass());
-            assertArrayEquals(expected, result);
-        }
-
-        private static Stream<Arguments> doubleRows() {
-            return Stream.of(//
-                    Arguments.of(new double[][] { { 1.1, 2.2 }, { 3.3, 4.4 } }, new Integer[][] { { 1, 2 }, { 3, 4 } }),
-                    Arguments.of(new double[][] { { 1.5, 2.5 }, { 3.5, 4.5 } }, new Integer[][] { { 2, 3 }, { 4, 5 } }));
-        }
-
-        @Test
-        void mapToObjFormatsDoublesToOneDecimalPlaceInAGrid() {
-            double[][] a = { { 1.1, 2.2 }, { 3.3, 4.4 } };
-            String[][] result = Arrays.mapToObj(a, d -> String.format(java.util.Locale.ROOT, "%.1f", d), String.class);
-
-            assertEquals(2, result.length);
-            assertEquals("1.1", result[0][0]);
-            assertEquals("2.2", result[0][1]);
-            assertEquals("3.3", result[1][0]);
-            assertEquals("4.4", result[1][1]);
-        }
-
-        @Test
-        void mapToObjAddsDollarPrefixToDoublesInACube() {
-            double[][][] arr = { { { 100.25, 200.75 } } };
-            String[][][] result = Arrays.mapToObj(arr, d -> "$" + d, String.class);
-            assertNotNull(result);
-            assertEquals("$100.25", result[0][0][0]);
-        }
-
-        @Test
-        void mapToObjAddsDPrefixToDoublesInACube() {
-            double[][][] arr = { { { 1.5, 2.5 } } };
-            String[][][] result = Arrays.mapToObj(arr, d -> "D" + d, String.class);
-            assertEquals("D1.5", result[0][0][0]);
-            assertEquals("D2.5", result[0][0][1]);
-        }
-
-        @Test
-        void mapToObjFormatsDoublesToOneDecimalPlaceInACube() {
-            double[][][] a = { { { 1.1, 2.2 }, { 3.3 } } };
-            String[][][] result = Arrays.mapToObj(a, d -> String.format(java.util.Locale.ROOT, "%.1f", d), String.class);
-
-            assertEquals(1, result.length);
-            assertEquals("1.1", result[0][0][0]);
-            assertEquals("2.2", result[0][0][1]);
-            assertEquals("3.3", result[0][1][0]);
-        }
-
-        @Test
-        void mapToObjTruncatesDoublesToBoxedIntegersAcrossPlanes() throws Exception {
-            double[][][] input = { { { 1.1, 2.2 } }, { { 3.3, 4.4 } } };
-            Integer[][][] result = Arrays.mapToObj(input, d -> (int) d, Integer.class);
-            assertArrayEquals(new Integer[][][] { { { 1, 2 } }, { { 3, 4 } } }, result);
-        }
-
-        private record Cell(String label) {
-        }
-
-        @ParameterizedTest(name = "{0}: 2D and 3D custom DTO mapping with jagged, null, and empty subarrays")
-        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
-        void mapToObj2DAnd3DCustomDtoWithJaggedNullAndEmptySubArrays(Class<?> elementType) throws Throwable {
-            final java.lang.reflect.Method method2D = arrayMethod("mapToObj", elementType, 2, 3);
-            final java.lang.reflect.Method method3D = arrayMethod("mapToObj", elementType, 3, 3);
-            final String prefix = elementType.getSimpleName() + ":";
-            final Object mapper2D = callback(method2D.getParameterTypes()[1], args -> new Cell(prefix + args[0]));
-            final Object mapper3D = callback(method3D.getParameterTypes()[1], args -> new Cell(prefix + args[0]));
-
-            final Object pairRow = ArrayTestSupport.primitiveArray(elementType, 1, -2);
-            final Object grid = ArrayTestSupport.nestedArray(elementType, 2, pairRow, null, ArrayTestSupport.primitiveArray(elementType));
-            final Cell[][] mapped2D = (Cell[][]) invokeArrayMethod(method2D, grid, mapper2D, Cell.class);
-            assertEquals(Cell[][].class, mapped2D.getClass());
-            assertArrayEquals(new Cell[][] {
-                    { new Cell(prefix + ArrayTestSupport.primitiveValue(elementType, 1)), new Cell(prefix + ArrayTestSupport.primitiveValue(elementType, -2)) },
-                    {}, {} }, mapped2D);
-            assertEquals(Cell[][].class, invokeArrayMethod(method2D, null, mapper2D, Cell.class).getClass());
-            assertEquals(Cell[][].class, invokeArrayMethod(method2D, Array.newInstance(elementType, new int[2]), mapper2D, Cell.class).getClass());
-
-            final Object singleRow = ArrayTestSupport.primitiveArray(elementType, 3);
-            final Object plane = ArrayTestSupport.nestedArray(elementType, 2, singleRow, null, ArrayTestSupport.primitiveArray(elementType));
-            final Object cube = ArrayTestSupport.nestedArray(elementType, 3, plane, null, ArrayTestSupport.nestedArray(elementType, 2));
-            final Cell[][][] mapped3D = (Cell[][][]) invokeArrayMethod(method3D, cube, mapper3D, Cell.class);
-            assertEquals(Cell[][][].class, mapped3D.getClass());
-            assertArrayEquals(new Cell[][][] { { { new Cell(prefix + ArrayTestSupport.primitiveValue(elementType, 3)) }, {}, {} }, {}, {} }, mapped3D);
-            assertEquals(Cell[][][].class, invokeArrayMethod(method3D, null, mapper3D, Cell.class).getClass());
+            assertEquals("boom", runtime.getMessage());
         }
     }
 
     @Nested
-    class MapTests {
+    class PrimitiveCrossTypeMappingTests {
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("emptyCrossTypeCases")
+        void nullAndEmptyOuterArraysReturnEmptyWithoutCallingMapper(EmptyMappingCase testCase) {
+            final AtomicInteger calls = new AtomicInteger();
+
+            final Object fromNull = testCase.onNull().apply(calls);
+            assertNotNull(fromNull);
+            assertEquals(testCase.expectedType(), fromNull.getClass());
+            assertEquals(0, Array.getLength(fromNull));
+
+            final Object fromEmpty = testCase.onEmpty().apply(calls);
+            assertNotNull(fromEmpty);
+            assertEquals(testCase.expectedType(), fromEmpty.getClass());
+            assertEquals(0, Array.getLength(fromEmpty));
+
+            assertEquals(0, calls.get());
+        }
+
+        private static Stream<EmptyMappingCase> emptyCrossTypeCases() {
+            return Stream.of(//
+                    new EmptyMappingCase("int[] -> long[]", long[].class, c -> Arrays.mapToLong((int[]) null, i -> c.incrementAndGet()),
+                            c -> Arrays.mapToLong(new int[0], i -> c.incrementAndGet())),
+                    new EmptyMappingCase("int[][] -> long[][]", long[][].class, c -> Arrays.mapToLong((int[][]) null, i -> c.incrementAndGet()),
+                            c -> Arrays.mapToLong(new int[0][], i -> c.incrementAndGet())),
+                    new EmptyMappingCase("int[][][] -> long[][][]", long[][][].class, c -> Arrays.mapToLong((int[][][]) null, i -> c.incrementAndGet()),
+                            c -> Arrays.mapToLong(new int[0][][], i -> c.incrementAndGet())),
+                    new EmptyMappingCase("int[] -> double[]", double[].class, c -> Arrays.mapToDouble((int[]) null, i -> c.incrementAndGet()),
+                            c -> Arrays.mapToDouble(new int[0], i -> c.incrementAndGet())),
+                    new EmptyMappingCase("int[][] -> double[][]", double[][].class, c -> Arrays.mapToDouble((int[][]) null, i -> c.incrementAndGet()),
+                            c -> Arrays.mapToDouble(new int[0][], i -> c.incrementAndGet())),
+                    new EmptyMappingCase("int[][][] -> double[][][]", double[][][].class, c -> Arrays.mapToDouble((int[][][]) null, i -> c.incrementAndGet()),
+                            c -> Arrays.mapToDouble(new int[0][][], i -> c.incrementAndGet())),
+                    new EmptyMappingCase("long[] -> int[]", int[].class, c -> Arrays.mapToInt((long[]) null, l -> c.incrementAndGet()),
+                            c -> Arrays.mapToInt(new long[0], l -> c.incrementAndGet())),
+                    new EmptyMappingCase("long[][] -> int[][]", int[][].class, c -> Arrays.mapToInt((long[][]) null, l -> c.incrementAndGet()),
+                            c -> Arrays.mapToInt(new long[0][], l -> c.incrementAndGet())),
+                    new EmptyMappingCase("long[][][] -> int[][][]", int[][][].class, c -> Arrays.mapToInt((long[][][]) null, l -> c.incrementAndGet()),
+                            c -> Arrays.mapToInt(new long[0][][], l -> c.incrementAndGet())),
+                    new EmptyMappingCase("long[] -> double[]", double[].class, c -> Arrays.mapToDouble((long[]) null, l -> c.incrementAndGet()),
+                            c -> Arrays.mapToDouble(new long[0], l -> c.incrementAndGet())),
+                    new EmptyMappingCase("long[][] -> double[][]", double[][].class, c -> Arrays.mapToDouble((long[][]) null, l -> c.incrementAndGet()),
+                            c -> Arrays.mapToDouble(new long[0][], l -> c.incrementAndGet())),
+                    new EmptyMappingCase("long[][][] -> double[][][]", double[][][].class, c -> Arrays.mapToDouble((long[][][]) null, l -> c.incrementAndGet()),
+                            c -> Arrays.mapToDouble(new long[0][][], l -> c.incrementAndGet())),
+                    new EmptyMappingCase("double[] -> int[]", int[].class, c -> Arrays.mapToInt((double[]) null, d -> c.incrementAndGet()),
+                            c -> Arrays.mapToInt(new double[0], d -> c.incrementAndGet())),
+                    new EmptyMappingCase("double[][] -> int[][]", int[][].class, c -> Arrays.mapToInt((double[][]) null, d -> c.incrementAndGet()),
+                            c -> Arrays.mapToInt(new double[0][], d -> c.incrementAndGet())),
+                    new EmptyMappingCase("double[][][] -> int[][][]", int[][][].class, c -> Arrays.mapToInt((double[][][]) null, d -> c.incrementAndGet()),
+                            c -> Arrays.mapToInt(new double[0][][], d -> c.incrementAndGet())),
+                    new EmptyMappingCase("double[] -> long[]", long[].class, c -> Arrays.mapToLong((double[]) null, d -> c.incrementAndGet()),
+                            c -> Arrays.mapToLong(new double[0], d -> c.incrementAndGet())),
+                    new EmptyMappingCase("double[][] -> long[][]", long[][].class, c -> Arrays.mapToLong((double[][]) null, d -> c.incrementAndGet()),
+                            c -> Arrays.mapToLong(new double[0][], d -> c.incrementAndGet())),
+                    new EmptyMappingCase("double[][][] -> long[][][]", long[][][].class, c -> Arrays.mapToLong((double[][][]) null, d -> c.incrementAndGet()),
+                            c -> Arrays.mapToLong(new double[0][][], d -> c.incrementAndGet())));
+        }
 
         @Test
-        void objectArrayResultsKeepTheRequestedElementType() {
+        void intMapToLongScalesBeyondIntRangeAndPreservesRaggedStructure() {
+            assertArrayEquals(new long[] { -1_000_000_000L, 0L, 1_000_000_000L, 3_000_000_000L },
+                    Arrays.mapToLong(new int[] { -1, 0, 1, 3 }, i -> i * 1_000_000_000L));
+            assertArrayEquals(new long[] { 4200L }, Arrays.mapToLong(new int[] { 42 }, i -> i * 100L));
+
+            final int[][] grid = { { 1, 2, 3 }, null, {}, { 4 } };
+            assertArrayEquals(new long[][] { { 10L, 20L, 30L }, {}, {}, { 40L } }, Arrays.mapToLong(grid, i -> i * 10L));
+
+            final int[][][] cube = { { { 1, 2 }, null, {} }, null, { { 3, 4 } } };
+            assertArrayEquals(new long[][][] { { { 1L, 4L }, {}, {} }, {}, { { 9L, 16L } } }, Arrays.mapToLong(cube, i -> (long) i * i));
+        }
+
+        @Test
+        void intMapToDoubleAppliesFloatingPointTransformsAndPreservesRaggedStructure() {
+            assertArrayEquals(new double[] { 0.5, 1.0, 1.5, 2.0 }, Arrays.mapToDouble(new int[] { 1, 2, 3, 4 }, i -> i / 2.0));
+
+            final double[] roots = Arrays.mapToDouble(new int[] { 10, 20, 30 }, Math::sqrt);
+            assertArrayEquals(new double[] { Math.sqrt(10), Math.sqrt(20), Math.sqrt(30) }, roots, 1e-12);
+
+            final int[][] grid = { { 1, 2 }, null, {}, { 3 } };
+            assertArrayEquals(new double[][] { { 0.5, 1.0 }, {}, {}, { 1.5 } }, Arrays.mapToDouble(grid, i -> i * 0.5));
+
+            final int[][][] cube = { { { 1, 2 }, null, {} }, null, { { 3 } } };
+            assertArrayEquals(new double[][][] { { { 0.5, 1.0 }, {}, {} }, {}, { { 1.5 } } }, Arrays.mapToDouble(cube, i -> i * 0.5));
+        }
+
+        @Test
+        void intMapToLongAndDoubleHandleLargeVector() {
+            final int size = 1_000;
+            final int[] input = new int[size];
+            for (int i = 0; i < size; i++) {
+                input[i] = i;
+            }
+
+            final long[] squares = Arrays.mapToLong(input, i -> (long) i * i);
+            assertEquals(size, squares.length);
+            assertEquals(0L, squares[0]);
+            assertEquals(998_001L, squares[size - 1]);
+
+            final double[] roots = Arrays.mapToDouble(input, Math::sqrt);
+            assertEquals(size, roots.length);
+            assertEquals(0.0, roots[0], 0.0);
+            assertEquals(Math.sqrt(999), roots[size - 1], 1e-12);
+        }
+
+        @Test
+        void longMapToIntHandlesNarrowingOverflowAndRaggedStructure() {
+            assertArrayEquals(new int[] { -1, 0, 0 }, Arrays.mapToInt(new long[] { Long.MAX_VALUE, 0L, Long.MIN_VALUE }, l -> (int) l));
+            assertArrayEquals(new int[] { 1, 2, 0xFFFF }, Arrays.mapToInt(new long[] { 1L, 2L, Long.MAX_VALUE }, l -> (int) (l & 0xFFFF)));
+
+            final long[][] grid = { { 2L, 4L }, null, {}, { 6L } };
+            assertArrayEquals(new int[][] { { 1, 2 }, {}, {}, { 3 } }, Arrays.mapToInt(grid, l -> (int) (l / 2)));
+
+            final long[][][] cube = { { { 2L, 4L }, null, {} }, null, { { 6L } } };
+            assertArrayEquals(new int[][][] { { { 1, 2 }, {}, {} }, {}, { { 3 } } }, Arrays.mapToInt(cube, l -> (int) (l / 2)));
+        }
+
+        @Test
+        void longMapToDoubleScalesValuesAndPreservesRaggedStructure() {
+            assertArrayEquals(new double[] { 1.0, 2.0, 3.0 }, Arrays.mapToDouble(new long[] { 100L, 200L, 300L }, l -> l / 100.0));
+
+            final long[][] grid = { { 100L, 200L }, null, {}, { 300L } };
+            assertArrayEquals(new double[][] { { 1.0, 2.0 }, {}, {}, { 3.0 } }, Arrays.mapToDouble(grid, l -> l / 100.0));
+
+            final long[][][] cube = { { { 100L, 200L }, null, {} }, null, { { 300L } } };
+            assertArrayEquals(new double[][][] { { { 1.0, 2.0 }, {}, {} }, {}, { { 3.0 } } }, Arrays.mapToDouble(cube, l -> l * 0.01));
+        }
+
+        @Test
+        void doubleMapToIntSupportsRoundingTruncationAndRaggedStructure() {
+            assertArrayEquals(new int[] { 2, 3, 3, 5 }, Arrays.mapToInt(new double[] { 1.5, 2.7, 3.2, 4.9 }, d -> (int) Math.round(d)));
+            assertArrayEquals(new int[] { -2, -2, -4 }, Arrays.mapToInt(new double[] { -1.7, -2.3, -3.9 }, d -> (int) Math.round(d)));
+            assertArrayEquals(new int[] { 1, -2, 3, 0, Integer.MAX_VALUE },
+                    Arrays.mapToInt(new double[] { 1.7, -2.3, 3.999, Double.NaN, Double.POSITIVE_INFINITY }, d -> (int) d));
+
+            final double[][] grid = { { 1.5, 2.7 }, null, {}, { 3.2 } };
+            assertArrayEquals(new int[][] { { 2, 3 }, {}, {}, { 3 } }, Arrays.mapToInt(grid, d -> (int) Math.round(d)));
+
+            final double[][][] cube = { { { 1.5, 2.7 }, null, {} }, null, { { 5.1, 6.8 } } };
+            assertArrayEquals(new int[][][] { { { 2, 3 }, {}, {} }, {}, { { 6, 7 } } }, Arrays.mapToInt(cube, d -> (int) Math.ceil(d)));
+        }
+
+        @Test
+        void doubleMapToLongSupportsRoundingTruncationLargeValuesAndRaggedStructure() {
+            assertArrayEquals(new long[] { 2L, 3L, 3L, 4L }, Arrays.mapToLong(new double[] { 1.5, 2.7, 3.2, 3.9 }, Math::round));
+            assertArrayEquals(new long[] { 1L, -2L, 10_000_000_000L }, Arrays.mapToLong(new double[] { 1.7, -2.3, 1e10 }, d -> (long) d));
+            assertArrayEquals(new long[] { 1050L, 2075L, 3025L }, Arrays.mapToLong(new double[] { 10.50, 20.75, 30.25 }, d -> (long) (d * 100)));
+
+            final double[][] grid = { { 1.9, 2.1 }, null, {}, { 3.5 } };
+            assertArrayEquals(new long[][] { { 2L, 2L }, {}, {}, { 4L } }, Arrays.mapToLong(grid, Math::round));
+
+            final double[][][] cube = { { { 99.9, 199.9 }, null, {} }, null, { { 30.5 } } };
+            assertArrayEquals(new long[][][] { { { 99L, 199L }, {}, {} }, {}, { { 30L } } }, Arrays.mapToLong(cube, d -> (long) Math.floor(d)));
+        }
+
+        @Test
+        void propagatesCheckedAndRuntimeExceptionsFromCrossTypeMappers() {
+            final Throwables.IntToLongFunction<IOException> checkedIntToLong = i -> {
+                if (i == 2) {
+                    throw new IOException("checked failure");
+                }
+                return i * 1000L;
+            };
+            assertEquals("checked failure", assertThrows(IOException.class, () -> Arrays.mapToLong(new int[] { 1, 2, 3 }, checkedIntToLong)).getMessage());
+
+            assertEquals("boom", assertThrows(RuntimeException.class, () -> Arrays.mapToDouble(new int[] { 1, 2 }, i -> {
+                throw new RuntimeException("boom");
+            })).getMessage());
+
+            assertEquals("invalid value", assertThrows(IllegalArgumentException.class, () -> Arrays.mapToDouble(new long[] { 1L, 2L, 3L }, l -> {
+                if (l == 2L) {
+                    throw new IllegalArgumentException("invalid value");
+                }
+                return l * 0.5;
+            })).getMessage());
+        }
+    }
+
+    @Nested
+    class ObjectMapTests {
+
+        @ParameterizedTest(name = "f.map({0}) returns empty Integer[]")
+        @NullAndEmptySource
+        void vectorMapReturnsEmptyTypedArrayWithoutCallingMapper(String[] input) {
+            final AtomicInteger calls = new AtomicInteger();
+            final Integer[] result = f.map(input, s -> {
+                calls.incrementAndGet();
+                return Integer.valueOf(s);
+            }, Integer.class);
+            assertEquals(Integer[].class, result.getClass());
+            assertEquals(0, result.length);
+            assertEquals(0, calls.get());
+        }
+
+        @Test
+        void vectorMapTransformsChainsHandlesNullElementsAndPropagatesExceptions() {
+            final String[] input = { "1", "2", "3" };
+            final Integer[] parsed = f.map(input, Integer::valueOf, Integer.class);
+            assertEquals(Integer[].class, parsed.getClass());
+            assertArrayEquals(new Integer[] { 1, 2, 3 }, parsed);
+
+            final String[] labeled = f.map(parsed, i -> "Value: " + (i * 2), String.class);
+            assertArrayEquals(new String[] { "Value: 2", "Value: 4", "Value: 6" }, labeled);
+
+            final String[] withNull = f.map(new String[] { "1", null, "3" }, s -> s == null ? "NULL" : s, String.class);
+            assertArrayEquals(new String[] { "1", "NULL", "3" }, withNull);
+
+            assertThrows(NumberFormatException.class, () -> f.map(new String[] { "1", "abc", "3" }, Integer::valueOf, Integer.class));
+        }
+
+        @Test
+        void arrayValuedTargetElementTypePreservesRequestedRuntimeComponentType() {
             final Integer[] row = { 1, null };
             // Results of different array types must all fit, so the target cannot narrow to one of them.
             final Object[][] expected = { { "one" }, new Integer[] { 2 } };
-            final Object[][] mapped = Arrays.f.map(row, value -> value == null ? new Integer[] { 2 } : new Object[] { "one" }, Object[].class);
+            final Object[][] mapped = f.map(row, value -> value == null ? new Integer[] { 2 } : new Object[] { "one" }, Object[].class);
             assertSame(Object[][].class, mapped.getClass());
             assertArrayEquals(expected, mapped);
 
-            final Object[][][] grid = Arrays.ff.map(new Integer[][] { null, row }, value -> value == null ? new Integer[] { 2 } : new Object[] { "one" },
+            final Object[][][] grid = ff.map(new Integer[][] { null, row }, value -> value == null ? new Integer[] { 2 } : new Object[] { "one" },
                     Object[].class);
             assertSame(Object[][][].class, grid.getClass());
             assertSame(Object[][].class, grid[1].getClass());
@@ -1063,362 +493,156 @@ class ArraysMappingTest {
         }
 
         @Test
-        void objectResultsKeepMixedValuesAndNormalizeEmptyRowsAndPlanes() {
+        void objectTargetResultsKeepMixedValuesAndNormalizeEmptyRowsAndPlanes() {
             final Integer[] row = { 1, null, 3 };
             final Object[] expected = { 1, "missing", 3 };
-            final Object[] mapped = Arrays.f.map(row, value -> value == null ? "missing" : value, Object.class);
+            final Object[] mapped = f.map(row, value -> value == null ? "missing" : value, Object.class);
             assertSame(Object[].class, mapped.getClass());
             assertArrayEquals(expected, mapped);
 
             final Integer[][][] source = { null, {}, { null, {}, row } };
-            final Object[][][] cube = Arrays.fff.map(source, value -> value == null ? "missing" : value, Object.class);
+            final Object[][][] cube = fff.map(source, value -> value == null ? "missing" : value, Object.class);
             assertSame(Object[][][].class, cube.getClass());
             assertArrayEquals(new Object[][][] { {}, {}, { {}, {}, expected } }, cube);
             assertSame(cube[0], cube[1]);
             assertSame(cube[2][0], cube[2][1]);
-            assertArrayEquals(cube, Arrays.fff.map(cube, value -> value));
-            assertSame(cube[0], Arrays.ff.map((Integer[][]) null, value -> value, Object.class));
-            assertEquals(0, Arrays.fff.map((Integer[][][]) null, value -> value, Object.class).length);
+            assertArrayEquals(cube, fff.map(cube, value -> value));
+            assertSame(cube[0], ff.map((Integer[][]) null, value -> value, Object.class));
+            assertEquals(0, fff.map((Integer[][][]) null, value -> value, Object.class).length);
         }
 
         @Test
-        void rowMappingKeepsMapperExceptionsSeparateFromInferredStoreFailures() {
-            final Number[][] input = new Integer[][] { {}, { 1, 2 } };
-            final ArrayStoreException failure = new ArrayStoreException("from mapper");
-            assertSame(failure, assertThrows(ArrayStoreException.class, () -> Arrays.ff.map(input, n -> {
-                throw failure;
-            })));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.ff.map(input, n -> 0.5d));
-            assertArrayEquals(new String[][] { {}, { "1", "2" } }, Arrays.ff.map(input, Object::toString, String.class));
-            assertArrayEquals(new Number[][] { {}, { 2, 3 } }, Arrays.ff.map(input, n -> n.intValue() + 1, Number.class));
-        }
+        void inferredGridMapPreservesRuntimeTypeAndRaggedStructureAndRejectsNullInput() {
+            assertThrows(IllegalArgumentException.class, () -> ff.map((Integer[][]) null, x -> x * 2));
 
-        @ParameterizedTest(name = "String[] {0} gives an empty Integer[]")
-        @NullAndEmptySource
-        void mapWithIntegerValueOfReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final Integer[] result = f.map(input, Integer::valueOf, Integer.class);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(Integer[].class, result.getClass());
-        }
+            final Number[][] emptyGrid = new Integer[0][];
+            final Number[][] mappedEmpty = ff.map(emptyGrid, n -> n);
+            assertEquals(Integer[][].class, mappedEmpty.getClass());
+            assertEquals(0, mappedEmpty.length);
 
-        @Test
-        void mapParsesStringsAsIntegers() {
-            String[] arr = { "1", "2", "3" };
-            Integer[] result = Arrays.f.map(arr, Integer::valueOf, Integer.class);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, result);
-        }
+            final Integer[][] emptyRows = { {}, {}, {} };
+            final Integer[][] mappedEmptyRows = ff.map(emptyRows, n -> n + 1);
+            assertEquals(Integer[][].class, mappedEmptyRows.getClass());
+            assertArrayEquals(new Integer[][] { {}, {}, {} }, mappedEmptyRows);
 
-        @Test
-        void mapParsesAndDoublesIntegersBeforeAddingLabels() throws Exception {
-            // Test chaining multiple transformations
-            String[] input = { "1", "2", "3" };
-            Integer[] intermediate = f.map(input, Integer::valueOf, Integer.class);
-            String[] result = f.map(intermediate, i -> "Value: " + (i * 2), String.class);
-            assertArrayEquals(new String[] { "Value: 2", "Value: 4", "Value: 6" }, result);
-        }
+            final Number[][] jagged = new Integer[][] { { 1, 2 }, null, {}, { 3, 4, 5 } };
+            final Number[][] mappedJagged = ff.map(jagged, n -> n.intValue() * 2);
+            assertEquals(Integer[][].class, mappedJagged.getClass());
+            assertArrayEquals(new Integer[][] { { 2, 4 }, {}, {}, { 6, 8, 10 } }, mappedJagged);
 
-        @Test
-        void mapConvertsEachIntegerToText() throws Exception {
-            Integer[] input = { 1, 2, 3 };
-            String[] result = f.map(input, String::valueOf, String.class);
-            assertArrayEquals(new String[] { "1", "2", "3" }, result);
+            // Declared Number[][] holds mixed subtypes and nulls without narrowing the array component type.
+            final Number[][] mixedNumbers = { { 1, 2L }, { 3.0, 4f } };
+            final Number[][] mappedMixed = ff.map(mixedNumbers, n -> n.intValue() == 2 ? null : n);
+            assertEquals(Number[][].class, mappedMixed.getClass());
+            assertEquals(Integer.valueOf(1), mappedMixed[0][0]);
+            assertNull(mappedMixed[0][1]);
+            assertEquals(Double.valueOf(3.0), mappedMixed[1][0]);
+            assertEquals(Float.valueOf(4f), mappedMixed[1][1]);
+
+            final Object[][] objects = { { "a", "bb" } };
+            final Object[][] mappedObjects = ff.map(objects, s -> ((String) s).length() % 2 == 0 ? (Object) 1L : (Object) 1);
+            assertEquals(Object[][].class, mappedObjects.getClass());
+            assertArrayEquals(new Object[][] { { 1, 1L } }, mappedObjects);
+
+            assertArrayEquals(new String[][] { { "A", "B" }, { "C", "D" } }, ff.map(new String[][] { { "a", "b" }, { "c", "d" } }, String::toUpperCase));
         }
 
         @Test
-        void mapPropagatesNumberFormatExceptionForAnInvalidInteger() {
-            String[] input = { "1", "abc", "3" };
-            assertThrows(NumberFormatException.class, () -> {
-                f.map(input, Integer::valueOf, Integer.class);
-            });
+        void explicitTargetGridMapHandlesNullEmptyRaggedAndSupertypeTargets() {
+            final Integer[][] fromNull = ff.map((String[][]) null, Integer::parseInt, Integer.class);
+            assertEquals(Integer[][].class, fromNull.getClass());
+            assertEquals(0, fromNull.length);
+
+            final Integer[][] fromEmpty = ff.map(new String[0][], Integer::parseInt, Integer.class);
+            assertEquals(Integer[][].class, fromEmpty.getClass());
+            assertEquals(0, fromEmpty.length);
+
+            final String[][] ragged = { { "1", "2" }, null, {}, { "3" } };
+            final Integer[][] parsed = ff.map(ragged, Integer::parseInt, Integer.class);
+            assertEquals(Integer[][].class, parsed.getClass());
+            assertArrayEquals(new Integer[][] { { 1, 2 }, {}, {}, { 3 } }, parsed);
+
+            // Explicit target allows widening beyond the runtime component type of the input array.
+            final Serializable[][] backedByIntegers = new Integer[][] { { 1 } };
+            assertThrows(IllegalArgumentException.class, () -> ff.map(backedByIntegers, x -> "s"));
+            final Serializable[][] widened = ff.map(backedByIntegers, x -> "s", Serializable.class);
+            assertEquals(Serializable[][].class, widened.getClass());
+            assertArrayEquals(new Serializable[][] { { "s" } }, widened);
+
+            final Number[][] numberInput = new Integer[][] { {}, { 1, 2 } };
+            assertArrayEquals(new Number[][] { {}, { 2L, 3L } }, ff.map(numberInput, n -> n.longValue() + 1L, Number.class));
         }
 
         @Test
-        void mapReplacesNullElementsWithTheNullLabel() throws Exception {
-            String[] input = { "1", null, "3" };
-            String[] result = f.map(input, s -> s == null ? "NULL" : s, String.class);
-            assertArrayEquals(new String[] { "1", "NULL", "3" }, result);
-        }
-
-        @Test
-        void ffMapPreservesDeclaredNumberGridRuntimeType() {
-            final Number[][] in = { { 1, 2 }, { 3, 4 } };
-            final Number[][] out = ff.map(in, n -> n);
-            assertEquals(Number[][].class, out.getClass());
-            // target = Number (runtime component type of the input array); no narrowing happens.
-        }
-
-        @Test
-        void ffMapPreservesEmptyInnerRowsStructure() {
-            final Integer[][] in = { {}, {}, {} };
-            final Integer[][] out = ff.map(in, n -> n + 1);
-            assertEquals(Integer[][].class, out.getClass());
-            assertEquals(3, out.length);
-            for (int i = 0; i < 3; i++) {
-                assertEquals(0, out[i].length);
-            }
-        }
-
-        @Test
-        void ffMapEmptyInputReturnsEmptyOfDeclaredType() {
-            final Integer[][] in = new Integer[0][];
-            final Integer[][] out = ff.map(in, n -> n + 1);
-            assertEquals(Integer[][].class, out.getClass());
-            assertEquals(0, out.length);
-        }
-
-        @Test
-        void mapParsesStringRowsAsIntegers() {
-            String[][] arr = { { "1", "2" }, { "3", "4" } };
-            Integer[][] result = Arrays.ff.map(arr, Integer::valueOf, Integer.class);
-            assertEquals(1, result[0][0]);
-            assertEquals(2, result[0][1]);
-            assertEquals(3, result[1][0]);
-            assertEquals(4, result[1][1]);
-        }
-
-        @Test
-        void ffMapMixedSubtypesStoreIntoObjectGrid() {
-            // Object[][] declared, mapper returns Integer for first cell, Long for second.
-            // The element type is inferred as Object from the runtime component type,
-            // so the result array correctly holds both Integer and Long.
-            final Object[][] in = { { "a", "b" } };
-            final Object[][] out = ff.map(in, s -> ((String) s).length() % 2 == 0 ? (Object) 1L : (Object) 1);
-            assertEquals(Object[][].class, out.getClass());
-            assertNotNull(out[0][0]);
-            assertNotNull(out[0][1]);
-        }
-
-        @Test
-        void ffMapNullResultsPreserveDeclaredNumberGridType() {
-            // Number[][] in, mapper returns nulls for some, Integer for others.
-            // target = Number (runtime component type); nulls and Integers both store fine.
-            final Number[][] in = { { 1, 2 }, { 3, 4 } };
-            final Number[][] out = ff.map(in, n -> n.intValue() % 2 == 0 ? null : n);
-            assertEquals(Number[][].class, out.getClass());
-            assertNull(out[0][1]); // value 2 -> null
-            assertEquals(1, out[0][0]);
-        }
-
-        @Test
-        void mapDoublesIntegersWithoutChangingRaggedRowLengths() throws Exception {
-            Integer[][] arr = { { 1, 2 }, { 3, 4, 5 } };
-            Integer[][] doubled = ff.map(arr, x -> x * 2);
-            assertArrayEquals(new Integer[] { 2, 4 }, doubled[0]);
-            assertArrayEquals(new Integer[] { 6, 8, 10 }, doubled[1]);
-        }
-
-        @Test
-        void unaryMapUppercasesEachStringInAGrid() {
-            String[][] arr = { { "a", "b" }, { "c", "d" } };
-            String[][] result = Arrays.ff.map(arr, String::toUpperCase);
-            assertEquals("A", result[0][0]);
-            assertEquals("B", result[0][1]);
-            assertEquals("C", result[1][0]);
-            assertEquals("D", result[1][1]);
-        }
-
-        @Test
-        void ffMapInferredTypeRejectsAmbiguousInterfaceTarget() throws Exception {
-            java.io.Serializable[][] input = new Integer[][] { { 1 } };
-
-            assertThrows(IllegalArgumentException.class, () -> ff.map(input, x -> "s"));
-
-            java.io.Serializable[][] out = ff.map(input, x -> "s", java.io.Serializable.class);
-
-            assertEquals("s", out[0][0]);
-            assertEquals(java.io.Serializable[][].class, out.getClass());
-        }
-
-        @Test
-        void ffMapInferredTypeRejectsRuntimeComponentWidening() throws Exception {
-            Number[][] input = new Integer[][] { { 1, 2 } };
-
-            assertThrows(IllegalArgumentException.class, () -> ff.map(input, n -> n.longValue() + 1L));
-
-            Number[][] out = ff.map(input, n -> n.longValue() + 1L, Number.class);
-
-            assertEquals(2L, out[0][0]);
-            assertEquals(3L, out[0][1]);
-            assertEquals(Number[][].class, out.getClass());
-        }
-
-        @Test
-        void inferredMapResultArrayAcceptsAllNumberSubtypes() {
-            // Use a Number[][] declared array but stuff Integers and Longs.
-            final Number[][] in = { { 1, 2L }, { 3.0, 4f } };
-            final Number[][] out = ff.map(in, n -> n);
-            assertEquals(Number[][].class, out.getClass());
-            assertEquals(Integer.valueOf(1), out[0][0]);
-            assertEquals(Long.valueOf(2L), out[0][1]);
-            assertEquals(Double.valueOf(3.0), out[1][0]);
-            assertEquals(Float.valueOf(4f), out[1][1]);
-        }
-
-        @Test
-        void inferredGridMappingRejectsANullGridButAcceptsMissingRows() throws Exception {
-            // Test basic mapping
-            Integer[][] array = { { 1, 2 }, { 3, 4 } };
-            Integer[][] doubled = ff.map(array, x -> x * 2);
-            assertArrayEquals(new Integer[] { 2, 4 }, doubled[0]);
-            assertArrayEquals(new Integer[] { 6, 8 }, doubled[1]);
-
-            // Test null array
-            Integer[][] nullArray = null;
-            assertThrows(IllegalArgumentException.class, () -> ff.map(nullArray, x -> x * 2));
-
-            // Test with null sub-arrays
-            Integer[][] arrayWithNulls = { { 1, 2 }, null, { 3, 4 } };
-            Integer[][] mapped = ff.map(arrayWithNulls, x -> x + 10);
-            assertArrayEquals(new Integer[] { 11, 12 }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new Integer[] { 13, 14 }, mapped[2]);
-
-            // Test String transformation
-            String[][] stringArray = { { "hello", "world" }, { "foo", "bar" } };
-            String[][] upperCased = ff.map(stringArray, String::toUpperCase);
-            assertArrayEquals(new String[] { "HELLO", "WORLD" }, upperCased[0]);
-            assertArrayEquals(new String[] { "FOO", "BAR" }, upperCased[1]);
-        }
-
-        @Test
-        void explicitTargetMappingConvertsStringAndIntegerGridsIncludingMissingRows() throws Exception {
-            // Test type conversion
-            String[][] array = { { "1", "2" }, { "3", "4" } };
-            Integer[][] numbers = ff.map(array, Integer::parseInt, Integer.class);
-            assertArrayEquals(new Integer[] { 1, 2 }, numbers[0]);
-            assertArrayEquals(new Integer[] { 3, 4 }, numbers[1]);
-
-            // Test null array
-            String[][] nullArray = null;
-            assertEquals(0, ff.map(nullArray, Integer::parseInt, Integer.class).length);
-
-            // Test with null sub-arrays
-            String[][] arrayWithNulls = { { "1", "2" }, null, { "3", "4" } };
-            Integer[][] mapped = ff.map(arrayWithNulls, Integer::parseInt, Integer.class);
-            assertArrayEquals(new Integer[] { 1, 2 }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new Integer[] { 3, 4 }, mapped[2]);
-
-            // Test Integer to String conversion
-            Integer[][] intArray = { { 10, 20 }, { 30, 40 } };
-            String[][] stringArray = ff.map(intArray, Object::toString, String.class);
-            assertArrayEquals(new String[] { "10", "20" }, stringArray[0]);
-            assertArrayEquals(new String[] { "30", "40" }, stringArray[1]);
-        }
-
-        @Test
-        void mapParsesStringPlanesAsIntegers() {
-            String[][][] arr = { { { "1", "2" } }, { { "3", "4" } } };
-            Integer[][][] result = Arrays.fff.map(arr, Integer::valueOf, Integer.class);
-            assertEquals(1, result[0][0][0]);
-            assertEquals(2, result[0][0][1]);
-            assertEquals(3, result[1][0][0]);
-            assertEquals(4, result[1][0][1]);
-        }
-
-        @Test
-        void fffMapPreservesDeclaredType() {
-            final Integer[][][] in = { { { 1, 2 }, { 3 } }, { { 4 } } };
-            final Integer[][][] out = fff.map(in, n -> n + 1);
-            assertEquals(Integer[][][].class, out.getClass());
-            assertArrayEquals(new Integer[] { 2, 3 }, out[0][0]);
-            assertArrayEquals(new Integer[] { 4 }, out[0][1]);
-            assertArrayEquals(new Integer[] { 5 }, out[1][0]);
-        }
-
-        @Test
-        void unaryMapUppercasesEachStringInACube() {
-            String[][][] arr = { { { "a", "b" } }, { { "c", "d" } } };
-            String[][][] result = Arrays.fff.map(arr, String::toUpperCase);
-            assertEquals("A", result[0][0][0]);
-            assertEquals("B", result[0][0][1]);
-            assertEquals("C", result[1][0][0]);
-            assertEquals("D", result[1][0][1]);
-        }
-
-        @Test
-        void fffMapInferredTypeRejectsRuntimeComponentWidening() throws Exception {
-            Number[][][] input = new Integer[][][] { { { 1, 2 } } };
-
-            assertThrows(IllegalArgumentException.class, () -> fff.map(input, n -> n.longValue() + 1L));
-
-            Number[][][] out = fff.map(input, n -> n.longValue() + 1L, Number.class);
-
-            assertEquals(2L, out[0][0][0]);
-            assertEquals(3L, out[0][0][1]);
-            assertEquals(Number[][][].class, out.getClass());
-        }
-
-        @Test
-        void mapConvertsStringsToIntegersUsingAnExplicitTarget() throws Exception {
-            // Test type conversion
-            String[][][] strings = { { { "1", "2" } }, { { "3", "4" } } };
-            Integer[][][] numbers = fff.map(strings, Integer::parseInt, Integer.class);
-            assertEquals(1, numbers[0][0][0]);
-            assertEquals(2, numbers[0][0][1]);
-            assertEquals(3, numbers[1][0][0]);
-            assertEquals(4, numbers[1][0][1]);
-
-            // Test null input
-            Integer[][][] nullResult = fff.map((String[][][]) null, Integer::parseInt, Integer.class);
-            assertEquals(0, nullResult.length);
-
-            // Test Integer to String conversion
-            Integer[][][] nums = { { { 100, 200 } }, { { 300, 400 } } };
-            String[][][] strs = fff.map(nums, n -> "Number: " + n, String.class);
-            assertEquals("Number: 100", strs[0][0][0]);
-            assertEquals("Number: 200", strs[0][0][1]);
-            assertEquals("Number: 300", strs[1][0][0]);
-            assertEquals("Number: 400", strs[1][0][1]);
-
-            // Test with mixed null elements
-            Integer[][][] mixedNums = { { { 1, null } }, null, { { null, 2 } } };
-            String[][][] mixedStrs = fff.map(mixedNums, n -> n == null ? "NULL" : n.toString(), String.class);
-            assertEquals("1", mixedStrs[0][0][0]);
-            assertEquals("NULL", mixedStrs[0][0][1]);
-            assertEquals(0, mixedStrs[1].length);
-            assertEquals("NULL", mixedStrs[2][0][0]);
-            assertEquals("2", mixedStrs[2][0][1]);
-        }
-
-        @Test
-        void mapTransformsElementsWithinTheInferredComponentType() throws Exception {
-            // Test basic mapping
-            Integer[][][] numbers = { { { 1, 2 } }, { { 3, 4 } } };
-            Integer[][][] doubled = fff.map(numbers, n -> n * 2);
-            assertEquals(2, doubled[0][0][0]);
-            assertEquals(4, doubled[0][0][1]);
-            assertEquals(6, doubled[1][0][0]);
-            assertEquals(8, doubled[1][0][1]);
-
-            // Test with null input
+        void inferredCubeMapPreservesRuntimeTypeAndRaggedStructureAndRejectsNullInput() {
             assertThrows(IllegalArgumentException.class, () -> fff.map((Integer[][][]) null, n -> n * 2));
 
-            // Test with null sub-arrays
-            Integer[][][] mixedArr = { { { 1, 2 } }, null, { { 3, 4 } } };
-            Integer[][][] mappedMixed = fff.map(mixedArr, n -> n + 10);
-            assertEquals(11, mappedMixed[0][0][0]);
-            assertEquals(12, mappedMixed[0][0][1]);
-            assertEquals(0, mappedMixed[1].length);
-            assertEquals(13, mappedMixed[2][0][0]);
-            assertEquals(14, mappedMixed[2][0][1]);
+            final Number[][][] emptyCube = new Integer[0][][];
+            final Number[][][] mappedEmpty = fff.map(emptyCube, n -> n);
+            assertEquals(Integer[][][].class, mappedEmpty.getClass());
+            assertEquals(0, mappedEmpty.length);
 
-            // Test with String array
-            String[][][] strings = { { { "hello", "world" } }, { { "foo", "bar" } } };
-            String[][][] upperStrings = fff.map(strings, String::toUpperCase);
-            assertEquals("HELLO", upperStrings[0][0][0]);
-            assertEquals("WORLD", upperStrings[0][0][1]);
-            assertEquals("FOO", upperStrings[1][0][0]);
-            assertEquals("BAR", upperStrings[1][0][1]);
+            final Number[][][] jagged = new Integer[][][] { { { 1, 2 }, null, {} }, null, {}, { { 3 } } };
+            final Number[][][] mappedJagged = fff.map(jagged, n -> n.intValue() * 3);
+            assertEquals(Integer[][][].class, mappedJagged.getClass());
+            assertArrayEquals(new Integer[][][] { { { 3, 6 }, {}, {} }, {}, {}, { { 9 } } }, mappedJagged);
+
+            final String[][][] strCube = { null, {}, { null, {}, { "hi" } } };
+            assertArrayEquals(new String[][][] { {}, {}, { {}, {}, { "HI" } } }, fff.map(strCube, String::toUpperCase));
         }
 
         @Test
-        void objectMappingAllocatesRowsButRetainsReturnedElementReferences() {
+        void explicitTargetCubeMapHandlesNullEmptyRaggedAndNullElements() {
+            final Integer[][][] fromNull = fff.map((String[][][]) null, Integer::parseInt, Integer.class);
+            assertEquals(Integer[][][].class, fromNull.getClass());
+            assertEquals(0, fromNull.length);
+
+            final Integer[][][] fromEmpty = fff.map(new String[0][][], Integer::parseInt, Integer.class);
+            assertEquals(Integer[][][].class, fromEmpty.getClass());
+            assertEquals(0, fromEmpty.length);
+
+            final Integer[][][] mixed = { { { 1, null }, null }, null, {}, { { null, 2 } } };
+            final String[][][] mapped = fff.map(mixed, n -> n == null ? "NULL" : n.toString(), String.class);
+            assertEquals(String[][][].class, mapped.getClass());
+            assertArrayEquals(new String[][][] { { { "1", "NULL" }, {} }, {}, {}, { { "NULL", "2" } } }, mapped);
+
+            final Number[][][] backedByIntegers = new Integer[][][] { { { 1, 2 } } };
+            final Number[][][] widened = fff.map(backedByIntegers, n -> n.longValue() + 1L, Number.class);
+            assertEquals(Number[][][].class, widened.getClass());
+            assertArrayEquals(new Number[][][] { { { 2L, 3L } } }, widened);
+        }
+
+        @Test
+        void inferredObjectMapAcceptsPecsFunctionAndUnaryOperatorCompatibilityOverload() throws NoSuchMethodException {
+            // Verify both JVM method descriptors exist for binary compatibility with 3.9.4 clients and PECS callers.
+            assertEquals(Object[][].class, ff.class.getMethod("map", Object[][].class, Throwables.UnaryOperator.class).getReturnType());
+            assertEquals(Object[][].class, ff.class.getMethod("map", Object[][].class, Throwables.Function.class).getReturnType());
+            assertEquals(Object[][][].class, fff.class.getMethod("map", Object[][][].class, Throwables.UnaryOperator.class).getReturnType());
+            assertEquals(Object[][][].class, fff.class.getMethod("map", Object[][][].class, Throwables.Function.class).getReturnType());
+
+            final Throwables.Function<Number, Integer, RuntimeException> toInt = n -> n.intValue() * 2;
+            final Number[][] grid = { { 1, 2.5 }, null, {} };
+            final Number[][] mappedGrid = ff.map(grid, toInt);
+            assertEquals(Number[][].class, mappedGrid.getClass());
+            assertArrayEquals(new Number[][] { { 2, 4 }, {}, {} }, mappedGrid);
+
+            final Number[][][] cube = { { { 3L, 4.9 }, null }, null, {} };
+            final Number[][][] mappedCube = fff.map(cube, toInt);
+            assertEquals(Number[][][].class, mappedCube.getClass());
+            assertArrayEquals(new Number[][][] { { { 6, 8 }, {} }, {}, {} }, mappedCube);
+
+            // Explicit UnaryOperator compatibility delegate behaves identically.
+            final Throwables.UnaryOperator<Integer, RuntimeException> inc = n -> n + 1;
+            assertArrayEquals(new Integer[][] { { 2, 3 } }, ff.map(new Integer[][] { { 1, 2 } }, inc));
+            assertArrayEquals(new Integer[][][] { { { 4 } } }, fff.map(new Integer[][][] { { { 3 } } }, inc));
+        }
+
+        @Test
+        void objectMappingAllocatesFreshRowsButRetainsReturnedElementReferences() {
             final StringBuilder value = new StringBuilder("original");
             final StringBuilder[] row = { value };
             final StringBuilder[][] grid = { row, row };
-            final StringBuilder[][] inferred = Arrays.ff.map(grid, element -> element.append('!'));
+            final StringBuilder[][] inferred = ff.map(grid, element -> element.append('!'));
 
             assertNotSame(grid, inferred);
             assertNotSame(row, inferred[0]);
@@ -1428,7 +652,7 @@ class ArraysMappingTest {
             assertEquals("original!!", grid[0][0].toString());
 
             final StringBuilder[][][] cube = { grid };
-            final StringBuilder[][][] explicit = Arrays.fff.map(cube, element -> element, StringBuilder.class);
+            final StringBuilder[][][] explicit = fff.map(cube, element -> element, StringBuilder.class);
 
             assertNotSame(cube, explicit);
             assertNotSame(grid, explicit[0]);
@@ -1437,1833 +661,184 @@ class ArraysMappingTest {
             assertSame(value, explicit[0][0][0]);
             assertSame(value, explicit[0][1][0]);
         }
-
-        @Test
-        void inferredObjectMapAcceptsGeneralPecsFunctionAndUnaryOperatorCompatibilityOverload() throws NoSuchMethodException {
-            // Verify both JVM method descriptors exist for binary compatibility with 3.9.4 clients and PECS callers.
-            assertEquals(Object[][].class, Arrays.ff.class.getMethod("map", Object[][].class, Throwables.UnaryOperator.class).getReturnType());
-            assertEquals(Object[][].class, Arrays.ff.class.getMethod("map", Object[][].class, Throwables.Function.class).getReturnType());
-            assertEquals(Object[][][].class, Arrays.fff.class.getMethod("map", Object[][][].class, Throwables.UnaryOperator.class).getReturnType());
-            assertEquals(Object[][][].class, Arrays.fff.class.getMethod("map", Object[][][].class, Throwables.Function.class).getReturnType());
-
-            final Throwables.Function<Number, Integer, RuntimeException> toInt = n -> n.intValue() * 2;
-            final Number[][] grid = { { 1, 2.5 }, null, {} };
-            final Number[][] mappedGrid = Arrays.ff.map(grid, toInt);
-            assertEquals(Number[][].class, mappedGrid.getClass());
-            assertArrayEquals(new Number[][] { { 2, 4 }, {}, {} }, mappedGrid);
-
-            final Number[][][] cube = { { { 3L, 4.9 }, null }, null, {} };
-            final Number[][][] mappedCube = Arrays.fff.map(cube, toInt);
-            assertEquals(Number[][][].class, mappedCube.getClass());
-            assertArrayEquals(new Number[][][] { { { 6, 8 }, {} }, {}, {} }, mappedCube);
-
-            // Explicit UnaryOperator compatibility delegate behaves identically.
-            final Throwables.UnaryOperator<Integer, RuntimeException> inc = n -> n + 1;
-            assertArrayEquals(new Integer[][] { { 2, 3 } }, Arrays.ff.map(new Integer[][] { { 1, 2 } }, inc));
-            assertArrayEquals(new Integer[][][] { { { 4 } } }, Arrays.fff.map(new Integer[][][] { { { 3 } } }, inc));
-
-            // Null mapper is rejected before null input array on both overloads.
-            final Throwables.Function<Number, Number, RuntimeException> nullFn = null;
-            final Throwables.UnaryOperator<Number, RuntimeException> nullOp = null;
-            assertEquals("'mapper' cannot be null", assertThrows(IllegalArgumentException.class, () -> Arrays.ff.map((Number[][]) null, nullFn)).getMessage());
-            assertEquals("'mapper' cannot be null", assertThrows(IllegalArgumentException.class, () -> Arrays.ff.map((Number[][]) null, nullOp)).getMessage());
-            assertEquals("'mapper' cannot be null",
-                    assertThrows(IllegalArgumentException.class, () -> Arrays.fff.map((Number[][][]) null, nullFn)).getMessage());
-            assertEquals("'mapper' cannot be null",
-                    assertThrows(IllegalArgumentException.class, () -> Arrays.fff.map((Number[][][]) null, nullOp)).getMessage());
-        }
-
-        @Test
-        @SuppressWarnings("unchecked")
-        void mapDistinguishesCallbackExceptionsFromIncompatibleStoresInJaggedInputs() {
-            final Number[][] empty2 = new Integer[0][];
-            final Number[][][] empty3 = new Integer[0][][];
-            assertEquals(Integer[][].class, ff.map(empty2, n -> n).getClass());
-            assertEquals(Integer[][][].class, fff.map(empty3, n -> n).getClass());
-
-            final Number[][] jagged2 = new Integer[][] { { 1, 2 }, null, {} };
-            final Number[][] mapped2 = ff.map(jagged2, n -> n.intValue() * 3);
-            assertEquals(Integer[][].class, mapped2.getClass());
-            assertArrayEquals(new Integer[][] { { 3, 6 }, {}, {} }, mapped2);
-
-            final Number[][][] jagged3 = new Integer[][][] { { { 1 }, null, {} }, null, {} };
-            final Number[][][] mapped3 = fff.map(jagged3, n -> n.intValue() * 3);
-            assertEquals(Integer[][][].class, mapped3.getClass());
-            assertArrayEquals(new Integer[][][] { { { 3 }, {}, {} }, {}, {} }, mapped3);
-
-            final IllegalArgumentException inferred2 = assertThrows(IllegalArgumentException.class, () -> ff.map(jagged2, n -> 2.5d));
-            assertTrue(inferred2.getCause() instanceof ArrayStoreException);
-            final IllegalArgumentException inferred3 = assertThrows(IllegalArgumentException.class, () -> fff.map(jagged3, n -> 2.5d));
-            assertTrue(inferred3.getCause() instanceof ArrayStoreException);
-
-            final ArrayStoreException callbackError = new ArrayStoreException("callback");
-            assertSame(callbackError, assertThrows(ArrayStoreException.class, () -> ff.map(jagged2, n -> {
-                throw callbackError;
-            })));
-            assertSame(callbackError, assertThrows(ArrayStoreException.class, () -> fff.map(jagged3, n -> {
-                throw callbackError;
-            })));
-
-            final Class<Number> intRuntimeType = (Class<Number>) (Class<?>) Integer.class;
-            assertThrows(ArrayStoreException.class, () -> ff.map(jagged2, n -> 2.5d, intRuntimeType));
-            assertThrows(ArrayStoreException.class, () -> fff.map(jagged3, n -> 2.5d, intRuntimeType));
-        }
     }
 
     @Nested
-    class MapToBooleanTests {
+    class ObjectMapToPrimitiveTests {
 
-        @Test
-        void mapToBooleanTestsLengthAboveThreeInVector() {
-            String[] arr = { "hello", "hi", "world", "go" };
-            boolean[] result = Arrays.f.mapToBoolean(arr, s -> s.length() > 3);
-            assertArrayEquals(new boolean[] { true, false, true, false }, result);
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("emptyObjectToPrimitiveCases")
+        void nullAndEmptyOuterArraysReturnEmptyWithoutCallingMapper(EmptyMappingCase testCase) {
+            final AtomicInteger calls = new AtomicInteger();
+
+            final Object fromNull = testCase.onNull().apply(calls);
+            assertNotNull(fromNull);
+            assertEquals(testCase.expectedType(), fromNull.getClass());
+            assertEquals(0, Array.getLength(fromNull));
+
+            final Object fromEmpty = testCase.onEmpty().apply(calls);
+            assertNotNull(fromEmpty);
+            assertEquals(testCase.expectedType(), fromEmpty.getClass());
+            assertEquals(0, Array.getLength(fromEmpty));
+
+            assertEquals(0, calls.get());
         }
 
-        @ParameterizedTest(name = "String[] {0} gives an empty boolean[]")
-        @NullAndEmptySource
-        void mapToBooleanWithAConstantMapperReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final boolean[] result = f.mapToBoolean(input, s -> true);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(boolean[].class, result.getClass());
-        }
-
-        @Test
-        void mapToBooleanEvaluatesStringLengthPredicate() throws Exception {
-            String[] input = { "hello", "hi", "world", "a" };
-            boolean[] result = f.mapToBoolean(input, s -> s.length() > 3);
-            assertArrayEquals(new boolean[] { true, false, true, false }, result);
-        }
-
-        @Test
-        void mapToBooleanTestsLengthAboveThreeInGrid() {
-            String[][] arr = { { "hello", "hi" }, { "world", "go" } };
-            boolean[][] result = Arrays.ff.mapToBoolean(arr, s -> s.length() > 3);
-            assertArrayEquals(new boolean[] { true, false }, result[0]);
-            assertArrayEquals(new boolean[] { true, false }, result[1]);
-        }
-
-        @Test
-        void mapToBooleanMatchesEvenNumbersAndSkipsMissingRows() throws Exception {
-            // Test even number predicate
-            Integer[][] array = { { 1, 2, 3 }, { 4, 5, 6 } };
-            boolean[][] evens = ff.mapToBoolean(array, x -> x % 2 == 0);
-            assertArrayEquals(new boolean[] { false, true, false }, evens[0]);
-            assertArrayEquals(new boolean[] { true, false, true }, evens[1]);
-
-            // Test null array
-            Integer[][] nullArray = null;
-            assertEquals(0, ff.mapToBoolean(nullArray, x -> x % 2 == 0).length);
-
-            // Test with null sub-arrays
-            Integer[][] arrayWithNulls = { { 1, 2 }, null, { 3, 4 } };
-            boolean[][] mapped = ff.mapToBoolean(arrayWithNulls, x -> x > 2);
-            assertArrayEquals(new boolean[] { false, false }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new boolean[] { true, true }, mapped[2]);
-
-            // Test String predicate
-            String[][] stringArray = { { "hello", "hi" }, { "world", "foo" } };
-            boolean[][] longStrings = ff.mapToBoolean(stringArray, s -> s.length() > 3);
-            assertArrayEquals(new boolean[] { true, false }, longStrings[0]);
-            assertArrayEquals(new boolean[] { true, false }, longStrings[1]);
-        }
-
-        @Test
-        void mapToBooleanTestsLengthAboveThreeInCube() {
-            String[][][] arr = { { { "hello", "hi" } }, { { "world", "go" } } };
-            boolean[][][] result = Arrays.fff.mapToBoolean(arr, s -> s.length() > 3);
-            assertArrayEquals(new boolean[] { true, false }, result[0][0]);
-            assertArrayEquals(new boolean[] { true, false }, result[1][0]);
-        }
-
-        @Test
-        void mapToBooleanReplacesNullPlaneWithEmptyInCube() {
-            Integer[][][] arr = { { { 1, 2 } }, null, { { 3 } } };
-            boolean[][][] result = fff.mapToBoolean(arr, x -> x > 1);
-            assertEquals(3, result.length);
-            assertArrayEquals(new boolean[] { false, true }, result[0][0]);
-            assertNotNull(result[1]);
-            assertEquals(0, result[1].length);
-            assertArrayEquals(new boolean[] { true }, result[2][0]);
-        }
-
-        @Test
-        void mapToBooleanBuildsAnEvenNumberMaskForACube() throws Exception {
-            // Test even number check
-            Integer[][][] numbers = { { { 1, 2, 3 } }, { { 4, 5, 6 } } };
-            boolean[][][] evenMask = fff.mapToBoolean(numbers, n -> n % 2 == 0);
-            assertFalse(evenMask[0][0][0]);
-            assertTrue(evenMask[0][0][1]);
-            assertFalse(evenMask[0][0][2]);
-            assertTrue(evenMask[1][0][0]);
-            assertFalse(evenMask[1][0][1]);
-            assertTrue(evenMask[1][0][2]);
-
-            // Test null input
-            boolean[][][] nullResult = fff.mapToBoolean(null, n -> true);
-            assertEquals(0, nullResult.length);
-
-            // Test String length check
-            String[][][] strings = { { { "a", "ab", "abc" } }, { { "abcd", "abcde" } } };
-            boolean[][][] lengthCheck = fff.mapToBoolean(strings, s -> s.length() > 2);
-            assertFalse(lengthCheck[0][0][0]);
-            assertFalse(lengthCheck[0][0][1]);
-            assertTrue(lengthCheck[0][0][2]);
-            assertTrue(lengthCheck[1][0][0]);
-            assertTrue(lengthCheck[1][0][1]);
-        }
-    }
-
-    @Nested
-    class MapToCharTests {
-
-        @ParameterizedTest(name = "String[] {0} gives an empty char[]")
-        @NullAndEmptySource
-        void mapToCharWithAConstantMapperReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final char[] result = f.mapToChar(input, s -> 'a');
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(char[].class, result.getClass());
-        }
-
-        @Test
-        void mapToCharExtractsFirstCharacter() throws Exception {
-            String[] input = { "apple", "banana", "cherry" };
-            char[] result = f.mapToChar(input, s -> s.charAt(0));
-            assertArrayEquals(new char[] { 'a', 'b', 'c' }, result);
-        }
-
-        @Test
-        void mapToCharExtractsInitialLettersAndAsciiCodesFromVector() {
-            // Test with String array
-            String[] input = { "Hello", "World", "Test" };
-            char[] result = f.mapToChar(input, s -> s.charAt(0));
-            assertArrayEquals(new char[] { 'H', 'W', 'T' }, result);
-
-            // Test with empty array
-            String[] emptyInput = {};
-            char[] emptyResult = f.mapToChar(emptyInput, s -> s.charAt(0));
-            assertArrayEquals(new char[] {}, emptyResult);
-
-            // Test with null array
-            String[] nullInput = null;
-            char[] nullResult = f.mapToChar(nullInput, s -> s.charAt(0));
-            assertEquals(0, nullResult.length);
-
-            // Test with Integer array to char
-            Integer[] intInput = { 65, 66, 67 }; // ASCII values for A, B, C
-            char[] charResult = f.mapToChar(intInput, i -> (char) i.intValue());
-            assertArrayEquals(new char[] { 'A', 'B', 'C' }, charResult);
-        }
-
-        @Test
-        void mapToCharSelectsFirstCharactersInGrid() {
-            String[][] arr = { { "apple", "banana" }, { "cherry", "date" } };
-            char[][] result = Arrays.ff.mapToChar(arr, s -> s.charAt(0));
-            assertArrayEquals(new char[] { 'a', 'b' }, result[0]);
-            assertArrayEquals(new char[] { 'c', 'd' }, result[1]);
-        }
-
-        @Test
-        void mapToCharMapsObjectGridsWithNullRowsAndAsciiCodes() throws Exception {
-            // Test first character extraction
-            String[][] array = { { "apple", "banana" }, { "cat", "dog" } };
-            char[][] firstChars = ff.mapToChar(array, s -> s.charAt(0));
-            assertArrayEquals(new char[] { 'a', 'b' }, firstChars[0]);
-            assertArrayEquals(new char[] { 'c', 'd' }, firstChars[1]);
-
-            // Test null array
-            String[][] nullArray = null;
-            assertEquals(0, ff.mapToChar(nullArray, s -> s.charAt(0)).length);
-
-            // Test with null sub-arrays
-            String[][] arrayWithNulls = { { "abc", "def" }, null, { "ghi", "jkl" } };
-            char[][] mapped = ff.mapToChar(arrayWithNulls, s -> s.charAt(1));
-            assertArrayEquals(new char[] { 'b', 'e' }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new char[] { 'h', 'k' }, mapped[2]);
-
-            // Test Integer to char
-            Integer[][] intArray = { { 65, 66 }, { 67, 68 } };
-            char[][] chars = ff.mapToChar(intArray, i -> (char) i.intValue());
-            assertArrayEquals(new char[] { 'A', 'B' }, chars[0]);
-            assertArrayEquals(new char[] { 'C', 'D' }, chars[1]);
-        }
-
-        @Test
-        void mapToCharExtractsInitialLettersFromRaggedGrid() {
-            // Test with String two-dimensional array
-            String[][] input = { { "Apple", "Banana" }, { "Cherry" } };
-            char[][] result = ff.mapToChar(input, s -> s.charAt(0));
-            assertArrayEquals(new char[] { 'A', 'B' }, result[0]);
-            assertArrayEquals(new char[] { 'C' }, result[1]);
-
-            // Test with null two-dimensional array
-            String[][] nullInput = null;
-            char[][] nullResult = ff.mapToChar(nullInput, s -> s.charAt(0));
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToCharSelectsFirstCharactersInCube() {
-            String[][][] arr = { { { "apple", "banana" } } };
-            char[][][] result = Arrays.fff.mapToChar(arr, s -> s.charAt(0));
-            assertArrayEquals(new char[] { 'a', 'b' }, result[0][0]);
-        }
-
-        @Test
-        void mapToCharExtractsInitialLettersFromRaggedCube() {
-            // Test with String three-dimensional array
-            String[][][] input = { { { "Dog", "Elephant" } }, { { "Fox" } } };
-            char[][][] result = fff.mapToChar(input, s -> s.charAt(0));
-            assertArrayEquals(new char[] { 'D', 'E' }, result[0][0]);
-            assertArrayEquals(new char[] { 'F' }, result[1][0]);
-
-            // Test with null three-dimensional array
-            String[][][] nullInput = null;
-            char[][][] nullResult = fff.mapToChar(nullInput, s -> s.charAt(0));
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToCharSelectsTheFirstLetterOfEachWordInACube() throws Exception {
-            // Test extracting first character
-            String[][][] words = { { { "apple", "banana" } }, { { "cat", "dog" } } };
-            char[][][] firstLetters = fff.mapToChar(words, s -> s.charAt(0));
-            assertEquals('a', firstLetters[0][0][0]);
-            assertEquals('b', firstLetters[0][0][1]);
-            assertEquals('c', firstLetters[1][0][0]);
-            assertEquals('d', firstLetters[1][0][1]);
-
-            // Test null input
-            char[][][] nullResult = fff.mapToChar(null, s -> 'x');
-            assertEquals(0, nullResult.length);
-
-            // Test with Integer to char conversion
-            Integer[][][] numbers = { { { 65, 66 } }, { { 67, 68 } } };
-            char[][][] chars = fff.mapToChar(numbers, n -> (char) n.intValue());
-            assertEquals('A', chars[0][0][0]);
-            assertEquals('B', chars[0][0][1]);
-            assertEquals('C', chars[1][0][0]);
-            assertEquals('D', chars[1][0][1]);
-        }
-    }
-
-    @Nested
-    class MapToByteTests {
-
-        @Test
-        void mapToByteMapsStringLengthsInVector() {
-            String[] arr = { "a", "ab", "abc" };
-            byte[] result = Arrays.f.mapToByte(arr, s -> (byte) s.length());
-            assertArrayEquals(new byte[] { 1, 2, 3 }, result);
-        }
-
-        @ParameterizedTest(name = "String[] {0} gives an empty byte[]")
-        @NullAndEmptySource
-        void mapToByteWithAConstantMapperReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final byte[] result = f.mapToByte(input, s -> (byte) 0);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(byte[].class, result.getClass());
-        }
-
-        @Test
-        void mapToByteNarrowsIntegersAndParsesStringsInVector() {
-            // Test with Integer array
-            Integer[] input = { 10, 20, 30, 127, -128 };
-            byte[] result = f.mapToByte(input, i -> i.byteValue());
-            assertArrayEquals(new byte[] { 10, 20, 30, 127, -128 }, result);
-
-            // Test with empty array
-            Integer[] emptyInput = {};
-            byte[] emptyResult = f.mapToByte(emptyInput, i -> i.byteValue());
-            assertArrayEquals(new byte[] {}, emptyResult);
-
-            // Test with null array
-            Integer[] nullInput = null;
-            byte[] nullResult = f.mapToByte(nullInput, i -> i.byteValue());
-            assertEquals(0, nullResult.length);
-
-            // Test with String array containing numbers
-            String[] strInput = { "1", "2", "3" };
-            byte[] byteResult = f.mapToByte(strInput, s -> Byte.parseByte(s));
-            assertArrayEquals(new byte[] { 1, 2, 3 }, byteResult);
-        }
-
-        @Test
-        void mapToByteMapsStringLengthsInGrid() {
-            String[][] arr = { { "a", "ab" }, { "abc", "abcd" } };
-            byte[][] result = Arrays.ff.mapToByte(arr, s -> (byte) s.length());
-            assertArrayEquals(new byte[] { 1, 2 }, result[0]);
-            assertArrayEquals(new byte[] { 3, 4 }, result[1]);
-        }
-
-        @Test
-        void mapToByteNarrowsIntegersAndParsesStringsInGrid() throws Exception {
-            // Test Integer to byte
-            Integer[][] array = { { 10, 20 }, { 30, 40 } };
-            byte[][] bytes = ff.mapToByte(array, Integer::byteValue);
-            assertArrayEquals(new byte[] { 10, 20 }, bytes[0]);
-            assertArrayEquals(new byte[] { 30, 40 }, bytes[1]);
-
-            // Test null array
-            Integer[][] nullArray = null;
-            assertEquals(0, ff.mapToByte(nullArray, Integer::byteValue).length);
-
-            // Test with null sub-arrays
-            Integer[][] arrayWithNulls = { { 1, 2 }, null, { 3, 4 } };
-            byte[][] mapped = ff.mapToByte(arrayWithNulls, Integer::byteValue);
-            assertArrayEquals(new byte[] { 1, 2 }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new byte[] { 3, 4 }, mapped[2]);
-
-            // Test String to byte (parsing)
-            String[][] stringArray = { { "1", "2" }, { "3", "4" } };
-            byte[][] parsedBytes = ff.mapToByte(stringArray, Byte::parseByte);
-            assertArrayEquals(new byte[] { 1, 2 }, parsedBytes[0]);
-            assertArrayEquals(new byte[] { 3, 4 }, parsedBytes[1]);
-        }
-
-        @Test
-        void mapToByteNarrowsIntegersInRaggedGrid() {
-            // Test with Integer two-dimensional array
-            Integer[][] input = { { 10, 20 }, { 30 } };
-            byte[][] result = ff.mapToByte(input, i -> i.byteValue());
-            assertArrayEquals(new byte[] { 10, 20 }, result[0]);
-            assertArrayEquals(new byte[] { 30 }, result[1]);
-
-            // Test with null two-dimensional array
-            Integer[][] nullInput = null;
-            byte[][] nullResult = ff.mapToByte(nullInput, i -> i.byteValue());
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToByteMapsStringLengthsInCube() {
-            String[][][] arr = { { { "a", "ab" } } };
-            byte[][][] result = Arrays.fff.mapToByte(arr, s -> (byte) s.length());
-            assertArrayEquals(new byte[] { 1, 2 }, result[0][0]);
-        }
-
-        @Test
-        void mapToByteNarrowsIntegersInRaggedCube() {
-            // Test with Integer three-dimensional array
-            Integer[][][] input = { { { 1, 2 } }, { { 3 } } };
-            byte[][][] result = fff.mapToByte(input, i -> i.byteValue());
-            assertArrayEquals(new byte[] { 1, 2 }, result[0][0]);
-            assertArrayEquals(new byte[] { 3 }, result[1][0]);
-
-            // Test with null three-dimensional array
-            Integer[][][] nullInput = null;
-            byte[][][] nullResult = fff.mapToByte(nullInput, i -> i.byteValue());
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToByteNarrowsEachIntegerInACube() throws Exception {
-            // Test Integer to byte conversion
-            Integer[][][] numbers = { { { 10, 20 } }, { { 30, 40 } } };
-            byte[][][] bytes = fff.mapToByte(numbers, Integer::byteValue);
-            assertEquals((byte) 10, bytes[0][0][0]);
-            assertEquals((byte) 20, bytes[0][0][1]);
-            assertEquals((byte) 30, bytes[1][0][0]);
-            assertEquals((byte) 40, bytes[1][0][1]);
-
-            // Test null input
-            byte[][][] nullResult = fff.mapToByte(null, n -> (byte) 0);
-            assertEquals(0, nullResult.length);
-
-            // Test String length to byte
-            String[][][] strings = { { { "a", "ab" } }, { { "abc", "abcd" } } };
-            byte[][][] lengths = fff.mapToByte(strings, s -> (byte) s.length());
-            assertEquals((byte) 1, lengths[0][0][0]);
-            assertEquals((byte) 2, lengths[0][0][1]);
-            assertEquals((byte) 3, lengths[1][0][0]);
-            assertEquals((byte) 4, lengths[1][0][1]);
-        }
-    }
-
-    @Nested
-    class MapToShortTests {
-
-        @Test
-        void mapToShortMapsStringLengthsInVector() {
-            String[] arr = { "x", "xy", "xyz" };
-            short[] result = Arrays.f.mapToShort(arr, s -> (short) s.length());
-            assertArrayEquals(new short[] { 1, 2, 3 }, result);
-        }
-
-        @ParameterizedTest(name = "String[] {0} gives an empty short[]")
-        @NullAndEmptySource
-        void mapToShortWithAConstantMapperReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final short[] result = f.mapToShort(input, s -> (short) 0);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(short[].class, result.getClass());
-        }
-
-        @Test
-        void mapToShortNarrowsIntegersAndParsesStringsInVector() {
-            // Test with Integer array
-            Integer[] input = { 100, 200, 300, 32767, -32768 };
-            short[] result = f.mapToShort(input, i -> i.shortValue());
-            assertArrayEquals(new short[] { 100, 200, 300, 32767, -32768 }, result);
-
-            // Test with empty array
-            Integer[] emptyInput = {};
-            short[] emptyResult = f.mapToShort(emptyInput, i -> i.shortValue());
-            assertArrayEquals(new short[] {}, emptyResult);
-
-            // Test with null array
-            Integer[] nullInput = null;
-            short[] nullResult = f.mapToShort(nullInput, i -> i.shortValue());
-            assertEquals(0, nullResult.length);
-
-            // Test with String array containing numbers
-            String[] strInput = { "1000", "2000", "3000" };
-            short[] shortResult = f.mapToShort(strInput, s -> Short.parseShort(s));
-            assertArrayEquals(new short[] { 1000, 2000, 3000 }, shortResult);
-        }
-
-        @Test
-        void mapToShortParsesDecimalStringsInVector() throws Exception {
-            String[] input = { "10", "20", "30" };
-            short[] result = f.mapToShort(input, s -> Short.parseShort(s));
-            assertArrayEquals(new short[] { 10, 20, 30 }, result);
-        }
-
-        @Test
-        void mapToShortMapsStringLengthsInGrid() {
-            String[][] arr = { { "x", "xy" } };
-            short[][] result = Arrays.ff.mapToShort(arr, s -> (short) s.length());
-            assertArrayEquals(new short[] { 1, 2 }, result[0]);
-        }
-
-        @Test
-        void mapToShortNarrowsIntegersAndParsesStringsInGrid() throws Exception {
-            // Test Integer to short
-            Integer[][] array = { { 100, 200 }, { 300, 400 } };
-            short[][] shorts = ff.mapToShort(array, Integer::shortValue);
-            assertArrayEquals(new short[] { 100, 200 }, shorts[0]);
-            assertArrayEquals(new short[] { 300, 400 }, shorts[1]);
-
-            // Test null array
-            Integer[][] nullArray = null;
-            assertEquals(0, ff.mapToShort(nullArray, Integer::shortValue).length);
-
-            // Test with null sub-arrays
-            Integer[][] arrayWithNulls = { { 10, 20 }, null, { 30, 40 } };
-            short[][] mapped = ff.mapToShort(arrayWithNulls, Integer::shortValue);
-            assertArrayEquals(new short[] { 10, 20 }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new short[] { 30, 40 }, mapped[2]);
-
-            // Test String to short
-            String[][] stringArray = { { "100", "200" }, { "300", "400" } };
-            short[][] parsedShorts = ff.mapToShort(stringArray, Short::parseShort);
-            assertArrayEquals(new short[] { 100, 200 }, parsedShorts[0]);
-            assertArrayEquals(new short[] { 300, 400 }, parsedShorts[1]);
-        }
-
-        @Test
-        void mapToShortNarrowsIntegersInRaggedGrid() {
-            // Test with Integer two-dimensional array
-            Integer[][] input = { { 1000, 2000 }, { 3000 } };
-            short[][] result = ff.mapToShort(input, i -> i.shortValue());
-            assertArrayEquals(new short[] { 1000, 2000 }, result[0]);
-            assertArrayEquals(new short[] { 3000 }, result[1]);
-
-            // Test with null two-dimensional array
-            Integer[][] nullInput = null;
-            short[][] nullResult = ff.mapToShort(nullInput, i -> i.shortValue());
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToShortMapsStringLengthsInCube() {
-            String[][][] arr = { { { "x", "xy" } } };
-            short[][][] result = Arrays.fff.mapToShort(arr, s -> (short) s.length());
-            assertArrayEquals(new short[] { 1, 2 }, result[0][0]);
-        }
-
-        @Test
-        void mapToShortNarrowsIntegersInRaggedCube() {
-            // Test with Integer three-dimensional array
-            Integer[][][] input = { { { 100, 200 } }, { { 300 } } };
-            short[][][] result = fff.mapToShort(input, i -> i.shortValue());
-            assertArrayEquals(new short[] { 100, 200 }, result[0][0]);
-            assertArrayEquals(new short[] { 300 }, result[1][0]);
-
-            // Test with null three-dimensional array
-            Integer[][][] nullInput = null;
-            short[][][] nullResult = fff.mapToShort(nullInput, i -> i.shortValue());
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToShortNarrowsEachIntegerInACube() throws Exception {
-            // Test Integer to short conversion
-            Integer[][][] numbers = { { { 100, 200 } }, { { 300, 400 } } };
-            short[][][] shorts = fff.mapToShort(numbers, Integer::shortValue);
-            assertEquals((short) 100, shorts[0][0][0]);
-            assertEquals((short) 200, shorts[0][0][1]);
-            assertEquals((short) 300, shorts[1][0][0]);
-            assertEquals((short) 400, shorts[1][0][1]);
-
-            // Test null input
-            short[][][] nullResult = fff.mapToShort(null, n -> (short) 0);
-            assertEquals(0, nullResult.length);
-
-            // Test with larger numbers
-            Integer[][][] largeNumbers = { { { 1000, 2000 } }, { { 3000, 4000 } } };
-            short[][][] largeShorts = fff.mapToShort(largeNumbers, n -> n.shortValue());
-            assertEquals((short) 1000, largeShorts[0][0][0]);
-            assertEquals((short) 2000, largeShorts[0][0][1]);
-            assertEquals((short) 3000, largeShorts[1][0][0]);
-            assertEquals((short) 4000, largeShorts[1][0][1]);
-        }
-    }
-
-    @Nested
-    class MapToIntTests {
-
-        @Test
-        void mapToIntDoublesLongsBeforeNarrowing() {
-            long[] arr = { 1L, 2L, 3L };
-            int[] result = Arrays.mapToInt(arr, l -> (int) (l * 2));
-            assertArrayEquals(new int[] { 2, 4, 6 }, result);
-        }
-
-        @Test
-        void mapToIntMasksLongExtremeValues() {
-            final int[] r = Arrays.mapToInt(new long[] { 1L, 2L, Long.MAX_VALUE }, l -> (int) (l & 0xFFFF));
-            assertArrayEquals(new int[] { 1, 2, 0xFFFF }, r);
-        }
-
-        @Test
-        void mapToIntScalesAndNarrowsLongVector() {
-            // Test with normal array
-            long[] input = { 1000L, 2000L, 3000L };
-            int[] result = Arrays.mapToInt(input, l -> (int) (l / 1000));
-            assertArrayEquals(new int[] { 1, 2, 3 }, result);
-
-            // Test with empty array
-            long[] emptyInput = {};
-            int[] emptyResult = Arrays.mapToInt(emptyInput, l -> (int) (l / 1000));
-            assertArrayEquals(new int[] {}, emptyResult);
-
-            // Test with null array
-            long[] nullInput = null;
-            int[] nullResult = Arrays.mapToInt(nullInput, l -> (int) (l / 1000));
-            assertEquals(0, nullResult.length);
-
-            // Test with overflow scenario
-            long[] overflowInput = { Long.MAX_VALUE, 0L, Long.MIN_VALUE };
-            int[] overflowResult = Arrays.mapToInt(overflowInput, l -> (int) (l));
-            assertEquals(-1, overflowResult[0]); // overflow
-            assertEquals(0, overflowResult[1]);
-            assertEquals(0, overflowResult[2]); // overflow
-        }
-
-        @Test
-        void mapToIntDividesLongValuesByTen() {
-            long[] a = { 100L, 200L, 300L };
-            int[] result = Arrays.mapToInt(a, l -> (int) (l / 10));
-
-            assertNotNull(result);
-            assertArrayEquals(new int[] { 10, 20, 30 }, result);
-        }
-
-        @Test
-        void mapToIntDividesLongGridByOneHundred() {
-            long[][] arr = { { 1000L, 2000L }, { 3000L, 4000L } };
-            int[][] result = Arrays.mapToInt(arr, l -> (int) (l / 100));
-            assertNotNull(result);
-            assertEquals(10, result[0][0]);
-            assertEquals(40, result[1][1]);
-        }
-
-        @Test
-        void mapToIntReplacesNullSubArrayWithEmptyInLongGrid() {
-            final long[][] a = { { 1L, 2L }, null, { 3L } };
-            final int[][] r = Arrays.mapToInt(a, l -> (int) l);
-            assertEquals(3, r.length);
-            assertArrayEquals(new int[] { 1, 2 }, r[0]);
-            assertNotNull(r[1]);
-            assertEquals(0, r[1].length);
-            assertArrayEquals(new int[] { 3 }, r[2]);
-        }
-
-        @Test
-        void mapToIntDividesRaggedLongGridByOneHundred() {
-            // Test with normal two-dimensional array
-            long[][] input = { { 100L, 200L }, { 300L } };
-            int[][] result = Arrays.mapToInt(input, (long l) -> (int) (l / 100));
-            assertArrayEquals(new int[] { 1, 2 }, result[0]);
-            assertArrayEquals(new int[] { 3 }, result[1]);
-
-            // Test with null two-dimensional array
-            long[][] nullInput = null;
-            int[][] nullResult = Arrays.mapToInt(nullInput, (long l) -> (int) (l / 100));
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToIntNarrowsLongCubeAndSubtractsOneHundred() {
-            long[][][] arr = { { { 500L, 600L } } };
-            int[][][] result = Arrays.mapToInt(arr, l -> (int) l - 100);
-            assertNotNull(result);
-            assertEquals(400, result[0][0][0]);
-        }
-
-        @Test
-        void mapToIntPreservesShapeWhenScalingLongCube() {
-            final long[][][] a = { { { 1L, 2L } }, { { 3L } } };
-            final int[][][] r = Arrays.mapToInt(a, l -> (int) (l * 10));
-            assertEquals(2, r.length);
-            assertArrayEquals(new int[] { 10, 20 }, r[0][0]);
-            assertArrayEquals(new int[] { 30 }, r[1][0]);
-        }
-
-        @Test
-        void mapToIntDividesLongCubeByAThousand() {
-            // Test with normal three-dimensional array
-            long[][][] input = { { { 1000L, 2000L } } };
-            int[][][] result = Arrays.mapToInt(input, (long l) -> (int) (l / 1000));
-            assertArrayEquals(new int[] { 1, 2 }, result[0][0]);
-
-            // Test with null three-dimensional array
-            long[][][] nullInput = null;
-            int[][][] nullResult = Arrays.mapToInt(nullInput, (long l) -> (int) (l / 1000));
-            assertEquals(0, nullResult.length);
-        }
-
-        @ParameterizedTest(name = "round {0}")
-        @MethodSource("roundedDoubles")
-        void mapToIntRoundsDoublesToTheNearestInteger(double[] input, int[] expected) {
-            final int[] result = Arrays.mapToInt(input, d -> (int) Math.round(d));
-            assertNotNull(result);
-            assertEquals(int[].class, result.getClass());
-            assertArrayEquals(expected, result);
-        }
-
-        private static Stream<Arguments> roundedDoubles() {
+        private static Stream<EmptyMappingCase> emptyObjectToPrimitiveCases() {
             return Stream.of(//
-                    Arguments.of(new double[] { 1.5, 2.7, 3.2, 4.9 }, new int[] { 2, 3, 3, 5 }),
-                    Arguments.of(new double[] { 1.5, 2.7, 3.9 }, new int[] { 2, 3, 4 }), Arguments.of(new double[] { 1.7, 2.3, 3.9 }, new int[] { 2, 2, 4 }));
+                    new EmptyMappingCase("f.mapToBoolean", boolean[].class, c -> f.mapToBoolean((String[]) null, s -> c.incrementAndGet() > 0),
+                            c -> f.mapToBoolean(new String[0], s -> c.incrementAndGet() > 0)),
+                    new EmptyMappingCase("ff.mapToBoolean", boolean[][].class, c -> ff.mapToBoolean((String[][]) null, s -> c.incrementAndGet() > 0),
+                            c -> ff.mapToBoolean(new String[0][], s -> c.incrementAndGet() > 0)),
+                    new EmptyMappingCase("fff.mapToBoolean", boolean[][][].class, c -> fff.mapToBoolean((String[][][]) null, s -> c.incrementAndGet() > 0),
+                            c -> fff.mapToBoolean(new String[0][][], s -> c.incrementAndGet() > 0)),
+                    new EmptyMappingCase("f.mapToChar", char[].class, c -> f.mapToChar((String[]) null, s -> (char) c.incrementAndGet()),
+                            c -> f.mapToChar(new String[0], s -> (char) c.incrementAndGet())),
+                    new EmptyMappingCase("ff.mapToChar", char[][].class, c -> ff.mapToChar((String[][]) null, s -> (char) c.incrementAndGet()),
+                            c -> ff.mapToChar(new String[0][], s -> (char) c.incrementAndGet())),
+                    new EmptyMappingCase("fff.mapToChar", char[][][].class, c -> fff.mapToChar((String[][][]) null, s -> (char) c.incrementAndGet()),
+                            c -> fff.mapToChar(new String[0][][], s -> (char) c.incrementAndGet())),
+                    new EmptyMappingCase("f.mapToByte", byte[].class, c -> f.mapToByte((String[]) null, s -> (byte) c.incrementAndGet()),
+                            c -> f.mapToByte(new String[0], s -> (byte) c.incrementAndGet())),
+                    new EmptyMappingCase("ff.mapToByte", byte[][].class, c -> ff.mapToByte((String[][]) null, s -> (byte) c.incrementAndGet()),
+                            c -> ff.mapToByte(new String[0][], s -> (byte) c.incrementAndGet())),
+                    new EmptyMappingCase("fff.mapToByte", byte[][][].class, c -> fff.mapToByte((String[][][]) null, s -> (byte) c.incrementAndGet()),
+                            c -> fff.mapToByte(new String[0][][], s -> (byte) c.incrementAndGet())),
+                    new EmptyMappingCase("f.mapToShort", short[].class, c -> f.mapToShort((String[]) null, s -> (short) c.incrementAndGet()),
+                            c -> f.mapToShort(new String[0], s -> (short) c.incrementAndGet())),
+                    new EmptyMappingCase("ff.mapToShort", short[][].class, c -> ff.mapToShort((String[][]) null, s -> (short) c.incrementAndGet()),
+                            c -> ff.mapToShort(new String[0][], s -> (short) c.incrementAndGet())),
+                    new EmptyMappingCase("fff.mapToShort", short[][][].class, c -> fff.mapToShort((String[][][]) null, s -> (short) c.incrementAndGet()),
+                            c -> fff.mapToShort(new String[0][][], s -> (short) c.incrementAndGet())),
+                    new EmptyMappingCase("f.mapToInt", int[].class, c -> f.mapToInt((String[]) null, s -> c.incrementAndGet()),
+                            c -> f.mapToInt(new String[0], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("ff.mapToInt", int[][].class, c -> ff.mapToInt((String[][]) null, s -> c.incrementAndGet()),
+                            c -> ff.mapToInt(new String[0][], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("fff.mapToInt", int[][][].class, c -> fff.mapToInt((String[][][]) null, s -> c.incrementAndGet()),
+                            c -> fff.mapToInt(new String[0][][], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("f.mapToLong", long[].class, c -> f.mapToLong((String[]) null, s -> c.incrementAndGet()),
+                            c -> f.mapToLong(new String[0], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("ff.mapToLong", long[][].class, c -> ff.mapToLong((String[][]) null, s -> c.incrementAndGet()),
+                            c -> ff.mapToLong(new String[0][], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("fff.mapToLong", long[][][].class, c -> fff.mapToLong((String[][][]) null, s -> c.incrementAndGet()),
+                            c -> fff.mapToLong(new String[0][][], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("f.mapToFloat", float[].class, c -> f.mapToFloat((String[]) null, s -> c.incrementAndGet()),
+                            c -> f.mapToFloat(new String[0], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("ff.mapToFloat", float[][].class, c -> ff.mapToFloat((String[][]) null, s -> c.incrementAndGet()),
+                            c -> ff.mapToFloat(new String[0][], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("fff.mapToFloat", float[][][].class, c -> fff.mapToFloat((String[][][]) null, s -> c.incrementAndGet()),
+                            c -> fff.mapToFloat(new String[0][][], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("f.mapToDouble", double[].class, c -> f.mapToDouble((String[]) null, s -> c.incrementAndGet()),
+                            c -> f.mapToDouble(new String[0], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("ff.mapToDouble", double[][].class, c -> ff.mapToDouble((String[][]) null, s -> c.incrementAndGet()),
+                            c -> ff.mapToDouble(new String[0][], s -> c.incrementAndGet())),
+                    new EmptyMappingCase("fff.mapToDouble", double[][][].class, c -> fff.mapToDouble((String[][][]) null, s -> c.incrementAndGet()),
+                            c -> fff.mapToDouble(new String[0][][], s -> c.incrementAndGet())));
+        }
+
+        @ParameterizedTest(name = "string lengths -> {0} across 1D/2D/3D")
+        @MethodSource("stringLengthTargets")
+        void mapsStringLengthsAcrossDimensionsForNumericTargets(String targetName, Object expected1D, Object actual1D, Object expected2D, Object actual2D,
+                Object expected3D, Object actual3D) {
+            assertArrayEquals(new Object[] { expected1D }, new Object[] { actual1D });
+            assertArrayEquals((Object[]) expected2D, (Object[]) actual2D);
+            assertArrayEquals((Object[]) expected3D, (Object[]) actual3D);
+        }
+
+        private static Stream<Arguments> stringLengthTargets() {
+            final String[] v = { "a", "ab", "abc" };
+            final String[][] g = { { "a", "ab" }, { "abc" } };
+            final String[][][] c = { { { "a", "ab" } }, { { "abc" } } };
+
+            return Stream.of(//
+                    Arguments.of("byte", new byte[] { 1, 2, 3 }, f.mapToByte(v, s -> (byte) s.length()), new byte[][] { { 1, 2 }, { 3 } },
+                            ff.mapToByte(g, s -> (byte) s.length()), new byte[][][] { { { 1, 2 } }, { { 3 } } }, fff.mapToByte(c, s -> (byte) s.length())),
+                    Arguments.of("short", new short[] { 1, 2, 3 }, f.mapToShort(v, s -> (short) s.length()), new short[][] { { 1, 2 }, { 3 } },
+                            ff.mapToShort(g, s -> (short) s.length()), new short[][][] { { { 1, 2 } }, { { 3 } } }, fff.mapToShort(c, s -> (short) s.length())),
+                    Arguments.of("int", new int[] { 1, 2, 3 }, f.mapToInt(v, String::length), new int[][] { { 1, 2 }, { 3 } }, ff.mapToInt(g, String::length),
+                            new int[][][] { { { 1, 2 } }, { { 3 } } }, fff.mapToInt(c, String::length)),
+                    Arguments.of("long", new long[] { 1L, 2L, 3L }, f.mapToLong(v, s -> (long) s.length()), new long[][] { { 1L, 2L }, { 3L } },
+                            ff.mapToLong(g, s -> (long) s.length()), new long[][][] { { { 1L, 2L } }, { { 3L } } }, fff.mapToLong(c, s -> (long) s.length())),
+                    Arguments.of("float", new float[] { 1f, 2f, 3f }, f.mapToFloat(v, s -> (float) s.length()), new float[][] { { 1f, 2f }, { 3f } },
+                            ff.mapToFloat(g, s -> (float) s.length()), new float[][][] { { { 1f, 2f } }, { { 3f } } },
+                            fff.mapToFloat(c, s -> (float) s.length())),
+                    Arguments.of("double", new double[] { 1.0, 2.0, 3.0 }, f.mapToDouble(v, s -> (double) s.length()), new double[][] { { 1.0, 2.0 }, { 3.0 } },
+                            ff.mapToDouble(g, s -> (double) s.length()), new double[][][] { { { 1.0, 2.0 } }, { { 3.0 } } },
+                            fff.mapToDouble(c, s -> (double) s.length())));
+        }
+
+        @Test
+        void mapToBooleanEvaluatesPredicatesAcrossDimensions() {
+            assertArrayEquals(new boolean[] { true, false, true, false }, f.mapToBoolean(new String[] { "hello", "hi", "world", "go" }, s -> s.length() > 3));
+            assertArrayEquals(new boolean[][] { { false, true }, {}, { true, false } },
+                    ff.mapToBoolean(new Integer[][] { { 1, 2 }, null, { 4, 5 } }, x -> x % 2 == 0));
+            assertArrayEquals(new boolean[][][] { { { false, true, false } }, {}, { { true, false, true } } },
+                    fff.mapToBoolean(new Integer[][][] { { { 1, 2, 3 } }, null, { { 4, 5, 6 } } }, n -> n % 2 == 0));
+        }
+
+        @Test
+        void mapToCharExtractsCharactersAndCodeUnitsAcrossDimensions() {
+            assertArrayEquals(new char[] { 'a', 'b', 'c' }, f.mapToChar(new String[] { "apple", "banana", "cherry" }, s -> s.charAt(0)));
+            assertArrayEquals(new char[] { '\0', 'A', Character.MAX_VALUE }, f.mapToChar(new Integer[] { 0, 65, 65535 }, i -> (char) i.intValue()));
+            assertArrayEquals(new char[][] { { 'b', 'e' }, {}, { 'h' } }, ff.mapToChar(new String[][] { { "abc", "def" }, null, { "ghi" } }, s -> s.charAt(1)));
+            assertArrayEquals(new char[][][] { { { 'A', 'B' } }, {}, { { 'C' } } },
+                    fff.mapToChar(new Integer[][][] { { { 65, 66 } }, null, { { 67 } } }, n -> (char) n.intValue()));
+        }
+
+        @Test
+        void mapToByteParsesAndNarrowsWithBoundaryAndOverflowWrappingAcrossDimensions() {
+            assertArrayEquals(new byte[] { 127, -128, 0 }, f.mapToByte(new Integer[] { 127, -128, 0 }, Integer::byteValue));
+            assertArrayEquals(new byte[] { -128, 0, 127 }, f.mapToByte(new Integer[] { 128, 256, -129 }, Integer::byteValue));
+            assertArrayEquals(new byte[] { 1, 2, 3 }, f.mapToByte(new String[] { "1", "2", "3" }, Byte::parseByte));
+            assertArrayEquals(new byte[][] { { 10, 20 }, {}, { 30 } }, ff.mapToByte(new Integer[][] { { 10, 20 }, null, { 30 } }, Integer::byteValue));
+            assertArrayEquals(new byte[][][] { { { 10, 20 } }, {}, { { 30 } } },
+                    fff.mapToByte(new Integer[][][] { { { 10, 20 } }, null, { { 30 } } }, Integer::byteValue));
         }
 
         @Test
-        void mapToIntTruncatesPositiveAndNegativeDoubles() {
-            final int[] r = Arrays.mapToInt(new double[] { 1.7, -2.3, 3.999 }, d -> (int) d);
-            assertArrayEquals(new int[] { 1, -2, 3 }, r);
+        void mapToShortParsesAndNarrowsWithBoundaryAndOverflowWrappingAcrossDimensions() {
+            assertArrayEquals(new short[] { 32767, -32768, 0 }, f.mapToShort(new Integer[] { 32767, -32768, 0 }, Integer::shortValue));
+            assertArrayEquals(new short[] { -32768, 32767 }, f.mapToShort(new Integer[] { 32768, -32769 }, Integer::shortValue));
+            assertArrayEquals(new short[] { 1000, 2000, 3000 }, f.mapToShort(new String[] { "1000", "2000", "3000" }, Short::parseShort));
+            assertArrayEquals(new short[][] { { 100, 200 }, {}, { 300 } },
+                    ff.mapToShort(new String[][] { { "100", "200" }, null, { "300" } }, Short::parseShort));
+            assertArrayEquals(new short[][][] { { { 1000, 2000 } }, {}, { { 3000 } } },
+                    fff.mapToShort(new Integer[][][] { { { 1000, 2000 } }, null, { { 3000 } } }, Integer::shortValue));
         }
 
         @Test
-        void mapToIntRoundsAndTruncatesDoubleVector() {
-            // Test with normal array - rounding
-            double[] input = { 1.7, 2.3, 3.9 };
-            int[] result = Arrays.mapToInt(input, d -> (int) Math.round(d));
-            assertArrayEquals(new int[] { 2, 2, 4 }, result);
-
-            // Test with truncation
-            double[] truncInput = { 1.9, 2.1, 3.7 };
-            int[] truncResult = Arrays.mapToInt(truncInput, d -> (int) d);
-            assertArrayEquals(new int[] { 1, 2, 3 }, truncResult);
-
-            // Test with empty array
-            double[] emptyInput = {};
-            int[] emptyResult = Arrays.mapToInt(emptyInput, d -> (int) d);
-            assertArrayEquals(new int[] {}, emptyResult);
-
-            // Test with null array
-            double[] nullInput = null;
-            int[] nullResult = Arrays.mapToInt(nullInput, d -> (int) d);
-            assertEquals(0, nullResult.length);
-
-            // Test with negative values
-            double[] negativeInput = { -1.7, -2.3, -3.9 };
-            int[] negativeResult = Arrays.mapToInt(negativeInput, d -> (int) Math.round(d));
-            assertArrayEquals(new int[] { -2, -2, -4 }, negativeResult);
-        }
-
-        @Test
-        void mapToIntTruncatesFractionalDoubles() {
-            double[] a = { 1.9, 2.9, 3.9 };
-            int[] result = Arrays.mapToInt(a, d -> (int) d);
-
-            assertArrayEquals(new int[] { 1, 2, 3 }, result);
-        }
-
-        @Test
-        void mapToIntTruncatesDoubleGrid() {
-            double[][] arr = { { 10.5, 20.5 }, { 30.5, 40.5 } };
-            int[][] result = Arrays.mapToInt(arr, d -> (int) d);
-            assertNotNull(result);
-            assertEquals(10, result[0][0]);
-            assertEquals(40, result[1][1]);
-        }
-
-        @Test
-        void mapToIntPreservesShapeWhenScalingDoubleGrid() {
-            final double[][] a = { { 1.1, 2.2 }, { 3.3 } };
-            final int[][] r = Arrays.mapToInt(a, d -> (int) (d * 10));
-            assertEquals(2, r.length);
-            assertArrayEquals(new int[] { 11, 22 }, r[0]);
-            assertArrayEquals(new int[] { 33 }, r[1]);
-        }
-
-        @Test
-        void mapToIntRoundsRaggedDoubleGridAndAcceptsNull() {
-            // Test with normal two-dimensional array
-            double[][] input = { { 1.5, 2.5 }, { 3.5 } };
-            int[][] result = Arrays.mapToInt(input, (double d) -> (int) Math.round(d));
-            assertArrayEquals(new int[] { 2, 3 }, result[0]);
-            assertArrayEquals(new int[] { 4 }, result[1]);
-
-            // Test with null two-dimensional array
-            double[][] nullInput = null;
-            int[][] nullResult = Arrays.mapToInt(nullInput, (double d) -> (int) d);
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToIntRoundsDoublesAcrossTwoRows() {
-            // mapToInt({{1.5,2.7},{3.2,4.9}}, d -> (int)Math.round(d)) => {{2,3},{3,5}}
-            double[][] array2D = { { 1.5, 2.7 }, { 3.2, 4.9 } };
-            int[][] result = Arrays.mapToInt(array2D, d -> (int) Math.round(d));
-            assertArrayEquals(new int[] { 2, 3 }, result[0]);
-            assertArrayEquals(new int[] { 3, 5 }, result[1]);
-        }
-
-        @Test
-        void mapToIntRoundsUpDoubleCube() {
-            double[][][] arr = { { { 100.8, 200.2 } } };
-            int[][][] result = Arrays.mapToInt(arr, d -> (int) Math.ceil(d));
-            assertNotNull(result);
-            assertEquals(101, result[0][0][0]);
-        }
-
-        @Test
-        void mapToIntRoundsRaggedDoubleCubeAndAcceptsNull() {
-            // Test with normal three-dimensional array
-            double[][][] input = { { { 1.1, 2.9 } }, { { 3.5 } } };
-            int[][][] result = Arrays.mapToInt(input, (double d) -> (int) Math.round(d));
-            assertArrayEquals(new int[] { 1, 3 }, result[0][0]);
-            assertArrayEquals(new int[] { 4 }, result[1][0]);
-
-            // Test with null three-dimensional array
-            double[][][] nullInput = null;
-            int[][][] nullResult = Arrays.mapToInt(nullInput, (double d) -> (int) d);
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToIntRoundsUpAcrossTwoPlanes() {
-            // mapToInt(cube, d -> (int)Math.ceil(d)) => {{{2,3},{4,5}},{{6,7},{8,9}}}
-            double[][][] cube = { { { 1.5, 2.7 }, { 3.2, 4.9 } }, { { 5.1, 6.8 }, { 7.3, 8.6 } } };
-            int[][][] result = Arrays.mapToInt(cube, d -> (int) Math.ceil(d));
-            assertArrayEquals(new int[] { 2, 3 }, result[0][0]);
-            assertArrayEquals(new int[] { 4, 5 }, result[0][1]);
-            assertArrayEquals(new int[] { 6, 7 }, result[1][0]);
-            assertArrayEquals(new int[] { 8, 9 }, result[1][1]);
-        }
-
-        @Test
-        void mapToIntParsesPowersOfTenStrings() {
-            String[] arr = { "1", "10", "100" };
-            int[] result = f.mapToInt(arr, Integer::parseInt);
-            assertArrayEquals(new int[] { 1, 10, 100 }, result);
-        }
-
-        @Test
-        void mapToIntMapsStringLengthsInVector() {
-            String[] arr = { "a", "ab", "abc", "abcd" };
-            int[] result = Arrays.f.mapToInt(arr, String::length);
-            assertArrayEquals(new int[] { 1, 2, 3, 4 }, result);
-        }
-
-        @ParameterizedTest(name = "String[] {0} gives an empty int[]")
-        @NullAndEmptySource
-        void mapToIntWithAConstantMapperReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final int[] result = f.mapToInt(input, s -> 0);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(int[].class, result.getClass());
-        }
-
-        @Test
-        void mapToIntParsesDecimalStringsInVector() throws Exception {
-            String[] input = { "10", "20", "30" };
-            int[] result = f.mapToInt(input, Integer::parseInt);
-            assertArrayEquals(new int[] { 10, 20, 30 }, result);
-        }
-
-        @Test
-        void mapToIntMapsStringLengthsInGrid() {
-            String[][] arr = { { "a", "ab", "abc" } };
-            int[][] result = Arrays.ff.mapToInt(arr, String::length);
-            assertArrayEquals(new int[] { 1, 2, 3 }, result[0]);
-        }
-
-        @Test
-        void mapToIntReplacesNullRowWithEmptyInObjectGrid() {
-            Integer[][] arr = { { 1, 2 }, null, { 3 } };
-            int[][] result = ff.mapToInt(arr, x -> x * 2);
-            assertEquals(3, result.length);
-            assertArrayEquals(new int[] { 2, 4 }, result[0]);
-            assertNotNull(result[1]);
-            assertEquals(0, result[1].length);
-            assertArrayEquals(new int[] { 6 }, result[2]);
-        }
-
-        @Test
-        void mapToIntParsesIntegersAndLengthsInObjectGrid() throws Exception {
-            // Test String to int
-            String[][] array = { { "10", "20" }, { "30", "40" } };
-            int[][] numbers = ff.mapToInt(array, Integer::parseInt);
-            assertArrayEquals(new int[] { 10, 20 }, numbers[0]);
-            assertArrayEquals(new int[] { 30, 40 }, numbers[1]);
-
-            // Test null array
-            String[][] nullArray = null;
-            assertEquals(0, ff.mapToInt(nullArray, Integer::parseInt).length);
-
-            // Test with null sub-arrays
-            String[][] arrayWithNulls = { { "1", "2" }, null, { "3", "4" } };
-            int[][] mapped = ff.mapToInt(arrayWithNulls, Integer::parseInt);
-            assertArrayEquals(new int[] { 1, 2 }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new int[] { 3, 4 }, mapped[2]);
-
-            // Test String length to int
-            String[][] stringArray = { { "hi", "hello" }, { "world", "foo" } };
-            int[][] lengths = ff.mapToInt(stringArray, String::length);
-            assertArrayEquals(new int[] { 2, 5 }, lengths[0]);
-            assertArrayEquals(new int[] { 5, 3 }, lengths[1]);
-        }
-
-        @Test
-        void mapToIntMapsStringLengthsInCube() {
-            String[][][] arr = { { { "a", "ab", "abc" } } };
-            int[][][] result = Arrays.fff.mapToInt(arr, String::length);
-            assertArrayEquals(new int[] { 1, 2, 3 }, result[0][0]);
-        }
-
-        @Test
-        void mapToIntParsesEachStringInACube() throws Exception {
-            // Test String to int parsing
-            String[][][] stringNumbers = { { { "1", "2" } }, { { "3", "4" } } };
-            int[][][] integers = fff.mapToInt(stringNumbers, Integer::parseInt);
-            assertEquals(1, integers[0][0][0]);
-            assertEquals(2, integers[0][0][1]);
-            assertEquals(3, integers[1][0][0]);
-            assertEquals(4, integers[1][0][1]);
-
-            // Test null input
-            int[][][] nullResult = fff.mapToInt(null, s -> 0);
-            assertEquals(0, nullResult.length);
-
-            // Test Double to int conversion
-            Double[][][] doubles = { { { 1.5, 2.7 } }, { { 3.1, 4.9 } } };
-            int[][][] ints = fff.mapToInt(doubles, Double::intValue);
-            assertEquals(1, ints[0][0][0]);
-            assertEquals(2, ints[0][0][1]);
-            assertEquals(3, ints[1][0][0]);
-            assertEquals(4, ints[1][0][1]);
-        }
-    }
-
-    @Nested
-    class MapToLongTests {
-
-        @Test
-        void mapToLongMultipliesIntegersByOneHundred() {
-            int[] arr = { 1, 2, 3, 4, 5 };
-            long[] result = Arrays.mapToLong(arr, i -> (long) i * 100);
-            assertNotNull(result);
-            assertEquals(5, result.length);
-            assertEquals(100L, result[0]);
-            assertEquals(500L, result[4]);
-        }
-
-        @Test
-        void mapToLongPropagatesARuntimeExceptionFromTheSecondInteger() {
-            int[] input = { 1, 2, 3 };
-            Throwables.IntToLongFunction<RuntimeException> faultyMapper = i -> {
-                if (i == 2) {
-                    throw new RuntimeException("Test exception");
-                }
-                return i * 1000L;
-            };
-
-            assertThrows(RuntimeException.class, () -> {
-                Arrays.mapToLong(input, faultyMapper);
-            });
-        }
-
-        @Test
-        void mapToLongMultipliesIntegersByTen() {
-            int[] arr = { 1, 2, 3 };
-            long[] result = Arrays.mapToLong(arr, i -> i * 10L);
-            assertArrayEquals(new long[] { 10L, 20L, 30L }, result);
-        }
-
-        @Test
-        void mapToLongScalesIntegersAndHandlesEmptyInput() {
-            // Test with normal array
-            int[] input = { 1, 2, 3, 4, 5 };
-            long[] result = Arrays.mapToLong(input, i -> i * 1000L);
-            assertArrayEquals(new long[] { 1000L, 2000L, 3000L, 4000L, 5000L }, result);
-
-            // Test with empty array
-            int[] emptyInput = {};
-            long[] emptyResult = Arrays.mapToLong(emptyInput, i -> i * 1000L);
-            assertArrayEquals(new long[] {}, emptyResult);
-
-            // Test with null array
-            int[] nullInput = null;
-            long[] nullResult = Arrays.mapToLong(nullInput, i -> i * 1000L);
-            assertEquals(0, nullResult.length);
-
-            // Test with single element
-            int[] singleInput = { 42 };
-            long[] singleResult = Arrays.mapToLong(singleInput, i -> i * 100L);
-            assertArrayEquals(new long[] { 4200L }, singleResult);
-
-            // Test with negative values
-            int[] negativeInput = { -1, -2, -3 };
-            long[] negativeResult = Arrays.mapToLong(negativeInput, i -> i * 1000L);
-            assertArrayEquals(new long[] { -1000L, -2000L, -3000L }, negativeResult);
-        }
-
-        @Test
-        void mapToLongScalesIntegersByAThousand() {
-            int[] arr = { 1, 2, 3 };
-            long[] result = Arrays.mapToLong(arr, i -> i * 1000L);
-
-            assertArrayEquals(new long[] { 1000L, 2000L, 3000L }, result);
-        }
-
-        @Test
-        void mapToLongDoublesIntegersAfterWidening() {
-            int[] a = { 1, 2, 3, 4, 5 };
-            long[] result = Arrays.mapToLong(a, i -> (long) i * 2);
-
-            assertArrayEquals(new long[] { 2L, 4L, 6L, 8L, 10L }, result);
-        }
-
-        @Test
-        void mapToLongPropagatesACheckedExceptionFromTheSecondInteger() {
-            int[] input = { 1, 2, 3 };
-            Throwables.IntToLongFunction<Exception> mapper = i -> {
-                if (i == 2) {
-                    throw new Exception("Test exception");
-                }
-                return i * 1000L;
-            };
-
-            assertThrows(Exception.class, () -> Arrays.mapToLong(input, mapper));
-        }
-
-        @Test
-        void mapToLongScalesIntegersBeyondTheIntegerRange() {
-            // mapToLong({1,2,3}, i -> i * 1000000000L) => {1000000000L,...}
-            int[] ints = { 1, 2, 3 };
-            long[] longs = Arrays.mapToLong(ints, i -> i * 1000000000L);
-            assertArrayEquals(new long[] { 1000000000L, 2000000000L, 3000000000L }, longs);
-        }
-
-        @Test
-        void mapToLongMultipliesIntegerGridByOneHundred() {
-            int[][] arr = { { 1, 2 }, { 3, 4 } };
-            long[][] result = Arrays.mapToLong(arr, i -> i * 100L);
-            assertEquals(2, result.length);
-            assertArrayEquals(new long[] { 100L, 200L }, result[0]);
-            assertArrayEquals(new long[] { 300L, 400L }, result[1]);
-        }
-
-        @Test
-        void mapToLongWidensRaggedIntegerGrid() {
-            final int[][] a = { { 1, 2 }, { 3 } };
-            final long[][] r = Arrays.mapToLong(a, i -> i * 1_000_000_000L);
-            assertEquals(2, r.length);
-            assertArrayEquals(new long[] { 1_000_000_000L, 2_000_000_000L }, r[0]);
-            assertArrayEquals(new long[] { 3_000_000_000L }, r[1]);
-        }
-
-        @Test
-        void mapToLongMultipliesIntegerGridByTen() {
-            int[][] a = { { 1, 2 }, { 3, 4 } };
-            long[][] result = Arrays.mapToLong(a, i -> (long) i * 10);
-
-            assertEquals(2, result.length);
-            assertEquals(10L, result[0][0]);
-            assertEquals(40L, result[1][1]);
-        }
-
-        @Test
-        void mapToLongScalesRaggedIntegerGridAndHandlesEmptyRows() {
-            // Test with normal two-dimensional array
-            int[][] input = { { 1, 2 }, { 3, 4 }, { 5 } };
-            long[][] result = Arrays.mapToLong(input, (int i) -> i * 100L);
-            assertArrayEquals(new long[] { 100L, 200L }, result[0]);
-            assertArrayEquals(new long[] { 300L, 400L }, result[1]);
-            assertArrayEquals(new long[] { 500L }, result[2]);
-
-            // Test with empty two-dimensional array
-            int[][] emptyInput = {};
-            long[][] emptyResult = Arrays.mapToLong(emptyInput, (int i) -> i * 100L);
-            assertEquals(0, emptyResult.length);
-
-            // Test with null two-dimensional array
-            int[][] nullInput = null;
-            long[][] nullResult = Arrays.mapToLong(nullInput, (int i) -> i * 100L);
-            assertEquals(0, nullResult.length);
-
-            // Test with jagged array containing empty arrays
-            int[][] jaggedInput = { { 1, 2 }, {}, { 3 } };
-            long[][] jaggedResult = Arrays.mapToLong(jaggedInput, (int i) -> i * 10L);
-            assertArrayEquals(new long[] { 10L, 20L }, jaggedResult[0]);
-            assertArrayEquals(new long[] {}, jaggedResult[1]);
-            assertArrayEquals(new long[] { 30L }, jaggedResult[2]);
-        }
-
-        @Test
-        void mapToLongMultipliesGridValuesByALongConstant() {
-            int[][] arr = { { 1, 2 }, { 3, 4 } };
-            long[][] result = Arrays.mapToLong(arr, i -> i * 1000L);
-
-            assertEquals(2, result.length);
-            assertArrayEquals(new long[] { 1000L, 2000L }, result[0]);
-            assertArrayEquals(new long[] { 3000L, 4000L }, result[1]);
-        }
-
-        @Test
-        void constantZeroMapperReturnsNoLongRowsForANullIntegerGrid() {
-            long[][] result = Arrays.mapToLong((int[][]) null, i -> 0L);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-        }
-
-        @Test
-        void mapToLongMultipliesJaggedIntegerRowsByTen() {
-            // Test with jagged arrays - arrays with different sub-array lengths
-            int[][] jaggedArray = { { 1, 2, 3 }, { 4 }, { 5, 6 } };
-            long[][] jaggedLongResult = Arrays.mapToLong(jaggedArray, i -> (long) i * 10);
-
-            assertEquals(3, jaggedLongResult.length);
-            assertArrayEquals(new long[] { 10, 20, 30 }, jaggedLongResult[0]);
-            assertArrayEquals(new long[] { 40 }, jaggedLongResult[1]);
-            assertArrayEquals(new long[] { 50, 60 }, jaggedLongResult[2]);
-        }
-
-        @Test
-        void mapToLongAddsFiveToIntegerCube() {
-            int[][][] arr = { { { 10, 20 } } };
-            long[][][] result = Arrays.mapToLong(arr, i -> (long) i + 5);
-            assertNotNull(result);
-            assertEquals(15L, result[0][0][0]);
-        }
-
-        @Test
-        void mapToLongMultipliesIntegerCubeByFive() {
-            int[][][] arr = { { { 1, 2 } } };
-            long[][][] result = Arrays.mapToLong(arr, i -> i * 5L);
-            assertEquals(5L, result[0][0][0]);
-            assertEquals(10L, result[0][0][1]);
-        }
-
-        @Test
-        void mapToLongMultipliesIntegerCubeByOneHundred() {
-            int[][][] a = { { { 1, 2 } } };
-            long[][][] result = Arrays.mapToLong(a, i -> (long) i * 100);
-
-            assertEquals(100L, result[0][0][0]);
-        }
-
-        @Test
-        void mapToLongMultipliesRaggedIntegerCubeByTen() {
-            // Test with normal three-dimensional array
-            int[][][] input = { { { 1, 2 }, { 3 } }, { { 4, 5, 6 } } };
-            long[][][] result = Arrays.mapToLong(input, (int i) -> i * 10L);
-            assertArrayEquals(new long[] { 10L, 20L }, result[0][0]);
-            assertArrayEquals(new long[] { 30L }, result[0][1]);
-            assertArrayEquals(new long[] { 40L, 50L, 60L }, result[1][0]);
-
-            // Test with null three-dimensional array
-            int[][][] nullInput = null;
-            long[][][] nullResult = Arrays.mapToLong(nullInput, (int i) -> i * 10L);
-            assertEquals(0, nullResult.length);
-
-            // Test with empty three-dimensional array
-            int[][][] emptyInput = {};
-            long[][][] emptyResult = Arrays.mapToLong(emptyInput, (int i) -> i * 10L);
-            assertEquals(0, emptyResult.length);
-        }
-
-        @Test
-        void mapToLongSquaresIntegersAcrossPlanes() {
-            // mapToLong(cube, i -> (long)i*i) => {{{1L,4L},{9L,16L}},{{25L,36L},{49L,64L}}}
-            int[][][] cube = { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7, 8 } } };
-            long[][][] result = Arrays.mapToLong(cube, i -> (long) i * i);
-            assertArrayEquals(new long[] { 1L, 4L }, result[0][0]);
-            assertArrayEquals(new long[] { 9L, 16L }, result[0][1]);
-            assertArrayEquals(new long[] { 25L, 36L }, result[1][0]);
-            assertArrayEquals(new long[] { 49L, 64L }, result[1][1]);
-        }
-
-        @Test
-        void mapToLongRoundsDoubleHundredths() {
-            double[] arr = { 1.5, 2.7, 3.9 };
-            long[] result = Arrays.mapToLong(arr, d -> Math.round(d * 100));
-            assertNotNull(result);
-            assertEquals(150L, result[0]);
-            assertEquals(390L, result[2]);
-        }
-
-        @Test
-        void mapToLongRoundsEachFractionalDouble() {
-            double[] arr = { 1.5, 2.7, 3.9 };
-            long[] result = Arrays.mapToLong(arr, d -> Math.round(d));
-            assertArrayEquals(new long[] { 2L, 3L, 4L }, result);
-        }
-
-        @Test
-        void mapToLongTruncatesPositiveNegativeAndLargeDoubles() {
-            final long[] r = Arrays.mapToLong(new double[] { 1.7, -2.3, 1e10 }, d -> (long) d);
-            assertArrayEquals(new long[] { 1L, -2L, 10_000_000_000L }, r);
-        }
-
-        @Test
-        void mapToLongRoundsAndTruncatesDoubleVector() {
-            // Test with normal array
-            double[] input = { 1.5, 2.7, 3.2 };
-            long[] result = Arrays.mapToLong(input, d -> Math.round(d));
-            assertArrayEquals(new long[] { 2L, 3L, 3L }, result);
-
-            // Test with empty array
-            double[] emptyInput = {};
-            long[] emptyResult = Arrays.mapToLong(emptyInput, d -> Math.round(d));
-            assertArrayEquals(new long[] {}, emptyResult);
-
-            // Test with null array
-            double[] nullInput = null;
-            long[] nullResult = Arrays.mapToLong(nullInput, d -> Math.round(d));
-            assertEquals(0, nullResult.length);
-
-            // Test with large values
-            double[] largeInput = { 1e10, 2e10, 3e10 };
-            long[] largeResult = Arrays.mapToLong(largeInput, d -> (long) d);
-            assertArrayEquals(new long[] { 10000000000L, 20000000000L, 30000000000L }, largeResult);
-        }
-
-        @Test
-        void mapToLongScalesDoublesByTen() {
-            double[] a = { 1.5, 2.5, 3.5 };
-            long[] result = Arrays.mapToLong(a, d -> (long) (d * 10));
-
-            assertArrayEquals(new long[] { 15L, 25L, 35L }, result);
-        }
-
-        @Test
-        void mapToLongConvertsPricesToCents() {
-            // mapToLong({10.50,20.75,30.25}, d -> (long)(d*100)) => {1050,2075,3025}
-            double[] prices = { 10.50, 20.75, 30.25 };
-            long[] cents = Arrays.mapToLong(prices, d -> (long) (d * 100));
-            assertArrayEquals(new long[] { 1050, 2075, 3025 }, cents);
-        }
-
-        @Test
-        void mapToLongRoundsDoubleGrid() {
-            double[][] arr = { { 10.5, 20.5 }, { 30.5, 40.5 } };
-            long[][] result = Arrays.mapToLong(arr, d -> Math.round(d));
-            assertNotNull(result);
-            assertEquals(11L, result[0][0]);
-            assertEquals(41L, result[1][1]);
-        }
-
-        @Test
-        void mapToLongRoundsRaggedDoubleGridAndAcceptsNull() {
-            // Test with normal two-dimensional array
-            double[][] input = { { 1.1, 2.2 }, { 3.3 } };
-            long[][] result = Arrays.mapToLong(input, (double d) -> Math.round(d));
-            assertArrayEquals(new long[] { 1L, 2L }, result[0]);
-            assertArrayEquals(new long[] { 3L }, result[1]);
-
-            // Test with null two-dimensional array
-            double[][] nullInput = null;
-            long[][] nullResult = Arrays.mapToLong(nullInput, (double d) -> Math.round(d));
-            assertEquals(0, nullResult.length);
+        void mapToIntParsesAndExtractsIntegersAcrossDimensions() {
+            assertArrayEquals(new int[] { 1, 10, 100 }, f.mapToInt(new String[] { "1", "10", "100" }, Integer::parseInt));
+            assertArrayEquals(new int[][] { { 1, 2 }, {}, { 3, 4 } }, ff.mapToInt(new String[][] { { "1", "2" }, null, { "3", "4" } }, Integer::parseInt));
+            assertArrayEquals(new int[][][] { { { 1, 2 } }, {}, { { 3, 4 } } },
+                    fff.mapToInt(new Double[][][] { { { 1.5, 2.7 } }, null, { { 3.1, 4.9 } } }, Double::intValue));
         }
 
         @Test
-        void mapToLongConvertsRowsOfPricesToCents() {
-            // mapToLong({{10.50,20.75},{30.25,40.50}}, d -> (long)(d*100))
-            double[][] prices = { { 10.50, 20.75 }, { 30.25, 40.50 } };
-            long[][] cents = Arrays.mapToLong(prices, d -> (long) (d * 100));
-            assertArrayEquals(new long[] { 1050, 2075 }, cents[0]);
-            assertArrayEquals(new long[] { 3025, 4050 }, cents[1]);
+        void mapToLongParsesAndWidensLongsAcrossDimensions() {
+            assertArrayEquals(new long[] { 100L, 200L, 300L }, f.mapToLong(new String[] { "100", "200", "300" }, Long::parseLong));
+            assertArrayEquals(new long[][] { { 100L, 200L }, {}, { 300L } },
+                    ff.mapToLong(new String[][] { { "100", "200" }, null, { "300" } }, Long::parseLong));
+            assertArrayEquals(new long[][][] { { { 1_000_000L } }, {}, { { 2_000_000L } } },
+                    fff.mapToLong(new String[][][] { { { "1000000" } }, null, { { "2000000" } } }, Long::parseLong));
         }
 
         @Test
-        void mapToLongRoundsDownDoubleCube() {
-            double[][][] arr = { { { 99.9, 199.9 } } };
-            long[][][] result = Arrays.mapToLong(arr, d -> (long) Math.floor(d));
-            assertNotNull(result);
-            assertEquals(99L, result[0][0][0]);
+        void mapToFloatParsesAndConvertsFloatsAcrossDimensions() {
+            assertArrayEquals(new float[] { 1.5f, 2.5f, 3.5f }, f.mapToFloat(new String[] { "1.5", "2.5", "3.5" }, Float::parseFloat));
+            assertArrayEquals(new float[][] { { 1.1f, 2.2f }, {}, { 3.3f } },
+                    ff.mapToFloat(new String[][] { { "1.1", "2.2" }, null, { "3.3" } }, Float::parseFloat));
+            assertArrayEquals(new float[][][] { { { 1.5f, 2.7f } }, {}, { { 3.14f, 4.2f } } },
+                    fff.mapToFloat(new String[][][] { { { "1.5", "2.7" } }, null, { { "3.14", "4.2" } } }, Float::parseFloat));
         }
 
         @Test
-        void mapToLongTruncatesDoublesAcrossPlanes() {
-            final double[][][] a = { { { 1.5, 2.5 } }, { { 3.5 } } };
-            final long[][][] r = Arrays.mapToLong(a, d -> (long) d);
-            assertEquals(2, r.length);
-            assertArrayEquals(new long[] { 1L, 2L }, r[0][0]);
-            assertArrayEquals(new long[] { 3L }, r[1][0]);
-        }
-
-        @Test
-        void mapToLongRoundsRaggedDoubleCubeAndAcceptsNull() {
-            // Test with normal three-dimensional array
-            double[][][] input = { { { 10.5, 20.5 } }, { { 30.5 } } };
-            long[][][] result = Arrays.mapToLong(input, (double d) -> Math.round(d));
-            assertArrayEquals(new long[] { 11L, 21L }, result[0][0]);
-            assertArrayEquals(new long[] { 31L }, result[1][0]);
-
-            // Test with null three-dimensional array
-            double[][][] nullInput = null;
-            long[][][] nullResult = Arrays.mapToLong(nullInput, (double d) -> Math.round(d));
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToLongScalesDoublesByAThousandAcrossPlanes() {
-            // mapToLong(cube, d -> (long)(d*1000))
-            double[][][] cube = { { { 1.5, 2.7 }, { 3.2, 4.9 } }, { { 5.1, 6.8 }, { 7.3, 8.6 } } };
-            long[][][] result = Arrays.mapToLong(cube, d -> (long) (d * 1000));
-            assertArrayEquals(new long[] { 1500, 2700 }, result[0][0]);
-            assertArrayEquals(new long[] { 3200, 4900 }, result[0][1]);
-            assertArrayEquals(new long[] { 5100, 6800 }, result[1][0]);
-            assertArrayEquals(new long[] { 7300, 8600 }, result[1][1]);
-        }
-
-        @Test
-        void mapToLongMapsStringLengthsInVector() {
-            String[] arr = { "abc", "defg" };
-            long[] result = Arrays.f.mapToLong(arr, s -> (long) s.length());
-            assertArrayEquals(new long[] { 3L, 4L }, result);
-        }
-
-        @ParameterizedTest(name = "String[] {0} gives an empty long[]")
-        @NullAndEmptySource
-        void mapToLongWithAConstantMapperReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final long[] result = f.mapToLong(input, s -> 0L);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(long[].class, result.getClass());
-        }
-
-        @Test
-        void mapToLongParsesDecimalStringsInVector() throws Exception {
-            String[] input = { "100", "200", "300" };
-            long[] result = f.mapToLong(input, Long::parseLong);
-            assertArrayEquals(new long[] { 100L, 200L, 300L }, result);
-        }
-
-        @Test
-        void mapToLongMapsStringLengthsInGrid() {
-            String[][] arr = { { "abc", "defg" } };
-            long[][] result = Arrays.ff.mapToLong(arr, s -> (long) s.length());
-            assertArrayEquals(new long[] { 3L, 4L }, result[0]);
-        }
-
-        @Test
-        void mapToLongParsesLongsAndWidensIntegersInObjectGrid() throws Exception {
-            // Test String to long
-            String[][] array = { { "1000000", "2000000" }, { "3000000", "4000000" } };
-            long[][] longs = ff.mapToLong(array, Long::parseLong);
-            assertArrayEquals(new long[] { 1000000L, 2000000L }, longs[0]);
-            assertArrayEquals(new long[] { 3000000L, 4000000L }, longs[1]);
-
-            // Test null array
-            String[][] nullArray = null;
-            assertEquals(0, ff.mapToLong(nullArray, Long::parseLong).length);
-
-            // Test with null sub-arrays
-            String[][] arrayWithNulls = { { "100", "200" }, null, { "300", "400" } };
-            long[][] mapped = ff.mapToLong(arrayWithNulls, Long::parseLong);
-            assertArrayEquals(new long[] { 100L, 200L }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new long[] { 300L, 400L }, mapped[2]);
-
-            // Test Integer to long
-            Integer[][] intArray = { { 100, 200 }, { 300, 400 } };
-            long[][] longValues = ff.mapToLong(intArray, Integer::longValue);
-            assertArrayEquals(new long[] { 100L, 200L }, longValues[0]);
-            assertArrayEquals(new long[] { 300L, 400L }, longValues[1]);
-        }
-
-        @Test
-        void mapToLongMapsStringLengthsInCube() {
-            String[][][] arr = { { { "abc", "defg" } } };
-            long[][][] result = Arrays.fff.mapToLong(arr, s -> (long) s.length());
-            assertArrayEquals(new long[] { 3L, 4L }, result[0][0]);
-        }
-
-        @Test
-        void mapToLongParsesTimestampsInACube() throws Exception {
-            // Test String to long parsing
-            String[][][] timestamps = { { { "1000000" } }, { { "2000000" } } };
-            long[][][] longs = fff.mapToLong(timestamps, Long::parseLong);
-            assertEquals(1000000L, longs[0][0][0]);
-            assertEquals(2000000L, longs[1][0][0]);
-
-            // Test null input
-            long[][][] nullResult = fff.mapToLong(null, s -> 0L);
-            assertEquals(0, nullResult.length);
-
-            // Test Integer to long conversion
-            Integer[][][] numbers = { { { 100, 200 } }, { { 300, 400 } } };
-            long[][][] longNumbers = fff.mapToLong(numbers, Integer::longValue);
-            assertEquals(100L, longNumbers[0][0][0]);
-            assertEquals(200L, longNumbers[0][0][1]);
-            assertEquals(300L, longNumbers[1][0][0]);
-            assertEquals(400L, longNumbers[1][0][1]);
-        }
-    }
-
-    @Nested
-    class MapToFloatTests {
-
-        @Test
-        void mapToFloatMapsStringLengthsInVector() {
-            String[] arr = { "ab", "abc" };
-            float[] result = Arrays.f.mapToFloat(arr, s -> (float) s.length());
-            assertArrayEquals(new float[] { 2.0f, 3.0f }, result, 0.001f);
-        }
-
-        @ParameterizedTest(name = "String[] {0} gives an empty float[]")
-        @NullAndEmptySource
-        void mapToFloatWithAConstantMapperReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final float[] result = f.mapToFloat(input, s -> 0.0f);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(float[].class, result.getClass());
-        }
-
-        @Test
-        void mapToFloatParsesDecimalStringsInVector() throws Exception {
-            String[] input = { "1.5", "2.5", "3.5" };
-            float[] result = f.mapToFloat(input, Float::parseFloat);
-            assertArrayEquals(new float[] { 1.5f, 2.5f, 3.5f }, result);
-        }
-
-        @Test
-        void mapToFloatMapsStringLengthsInGrid() {
-            String[][] arr = { { "ab", "abc" } };
-            float[][] result = Arrays.ff.mapToFloat(arr, s -> (float) s.length());
-            assertArrayEquals(new float[] { 2.0f, 3.0f }, result[0], 0.001f);
-        }
-
-        @Test
-        void mapToFloatParsesFloatsAndWidensIntegersInObjectGrid() throws Exception {
-            // Test String to float
-            String[][] array = { { "1.5", "2.5" }, { "3.5", "4.5" } };
-            float[][] floats = ff.mapToFloat(array, Float::parseFloat);
-            assertArrayEquals(new float[] { 1.5f, 2.5f }, floats[0]);
-            assertArrayEquals(new float[] { 3.5f, 4.5f }, floats[1]);
-
-            // Test null array
-            String[][] nullArray = null;
-            assertEquals(0, ff.mapToFloat(nullArray, Float::parseFloat).length);
-
-            // Test with null sub-arrays
-            String[][] arrayWithNulls = { { "1.1", "2.2" }, null, { "3.3", "4.4" } };
-            float[][] mapped = ff.mapToFloat(arrayWithNulls, Float::parseFloat);
-            assertArrayEquals(new float[] { 1.1f, 2.2f }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new float[] { 3.3f, 4.4f }, mapped[2]);
-
-            // Test Integer to float
-            Integer[][] intArray = { { 10, 20 }, { 30, 40 } };
-            float[][] floatValues = ff.mapToFloat(intArray, Integer::floatValue);
-            assertArrayEquals(new float[] { 10.0f, 20.0f }, floatValues[0]);
-            assertArrayEquals(new float[] { 30.0f, 40.0f }, floatValues[1]);
-        }
-
-        @Test
-        void mapToFloatMapsStringLengthsInCube() {
-            String[][][] arr = { { { "ab", "abc" } } };
-            float[][][] result = Arrays.fff.mapToFloat(arr, s -> (float) s.length());
-            assertArrayEquals(new float[] { 2.0f, 3.0f }, result[0][0], 0.001f);
-        }
-
-        @Test
-        void mapToFloatParsesDecimalsInACube() throws Exception {
-            // Test String to float parsing
-            String[][][] decimals = { { { "1.5", "2.7" } }, { { "3.14", "4.2" } } };
-            float[][][] floats = fff.mapToFloat(decimals, Float::parseFloat);
-            assertEquals(1.5f, floats[0][0][0], 0.001f);
-            assertEquals(2.7f, floats[0][0][1], 0.001f);
-            assertEquals(3.14f, floats[1][0][0], 0.001f);
-            assertEquals(4.2f, floats[1][0][1], 0.001f);
-
-            // Test null input
-            float[][][] nullResult = fff.mapToFloat(null, s -> 0.0f);
-            assertEquals(0, nullResult.length);
-
-            // Test Integer to float conversion
-            Integer[][][] numbers = { { { 10, 20 } }, { { 30, 40 } } };
-            float[][][] floatNumbers = fff.mapToFloat(numbers, Integer::floatValue);
-            assertEquals(10.0f, floatNumbers[0][0][0], 0.001f);
-            assertEquals(20.0f, floatNumbers[0][0][1], 0.001f);
-            assertEquals(30.0f, floatNumbers[1][0][0], 0.001f);
-            assertEquals(40.0f, floatNumbers[1][0][1], 0.001f);
-        }
-    }
-
-    @Nested
-    class MapToDoubleTests {
-
-        @Test
-        void mapToDoubleHalvesIntegerVector() {
-            int[] arr = { 1, 2, 3, 4 };
-            double[] result = Arrays.mapToDouble(arr, i -> i * 0.5);
-            assertNotNull(result);
-            assertEquals(4, result.length);
-            assertEquals(0.5, result[0], 0.001);
-            assertEquals(2.0, result[3], 0.001);
-        }
-
-        @Test
-        void mapToDoublePropagatesRuntimeExceptionFromIntMapper() {
-            assertThrows(RuntimeException.class, () -> Arrays.mapToDouble(new int[] { 1, 2 }, i -> {
-                throw new RuntimeException("boom");
-            }));
-        }
-
-        @Test
-        void mapToDoubleHalvesAndComputesSquareRootsOfIntegers() {
-            // Test with normal array
-            int[] input = { 1, 2, 3, 4 };
-            double[] result = Arrays.mapToDouble(input, i -> i / 2.0);
-            assertArrayEquals(new double[] { 0.5, 1.0, 1.5, 2.0 }, result);
-
-            // Test with empty array
-            int[] emptyInput = {};
-            double[] emptyResult = Arrays.mapToDouble(emptyInput, i -> i / 2.0);
-            assertArrayEquals(new double[] {}, emptyResult);
-
-            // Test with null array
-            int[] nullInput = null;
-            double[] nullResult = Arrays.mapToDouble(nullInput, i -> i / 2.0);
-            assertEquals(0, nullResult.length);
-
-            // Test with mathematical operations
-            int[] mathInput = { 10, 20, 30 };
-            double[] mathResult = Arrays.mapToDouble(mathInput, i -> Math.sqrt(i));
-            assertEquals(Math.sqrt(10), mathResult[0], 0.0001);
-            assertEquals(Math.sqrt(20), mathResult[1], 0.0001);
-            assertEquals(Math.sqrt(30), mathResult[2], 0.0001);
-        }
-
-        @Test
-        void mapToDoublePreservesExactProductsOfIntegers() {
-            int[] arr = { 1, 2, 3 };
-            double[] result = Arrays.mapToDouble(arr, i -> i * 1.5);
-
-            assertArrayEquals(new double[] { 1.5, 3.0, 4.5 }, result);
-        }
-
-        @Test
-        void mapToDoublePreservesExactHalvesOfIntegers() {
-            // mapToDouble({1,2,3}, i -> i/2.0) => {0.5, 1.0, 1.5}
-            int[] ints = { 1, 2, 3 };
-            double[] doubles = Arrays.mapToDouble(ints, i -> i / 2.0);
-            assertArrayEquals(new double[] { 0.5, 1.0, 1.5 }, doubles);
-        }
-
-        @Test
-        void mapToDoubleDividesIntegerGridByTen() {
-            int[][] arr = { { 10, 20 }, { 30, 40 } };
-            double[][] result = Arrays.mapToDouble(arr, i -> i / 10.0);
-            assertNotNull(result);
-            assertEquals(1.0, result[0][0], 0.001);
-            assertEquals(4.0, result[1][1], 0.001);
-        }
-
-        @Test
-        void mapToDoubleHalvesEvenIntegerGrid() {
-            int[][] arr = { { 2, 4 }, { 6, 8 } };
-            double[][] result = Arrays.mapToDouble(arr, i -> i / 2.0);
-            assertEquals(1.0, result[0][0], 0.001);
-            assertEquals(4.0, result[1][1], 0.001);
-        }
-
-        @Test
-        void mapToDoubleHalvesIntegerGridAndAcceptsNull() {
-            // Test with normal two-dimensional array
-            int[][] input = { { 1, 2 }, { 3, 4 } };
-            double[][] result = Arrays.mapToDouble(input, (int i) -> i * 0.5);
-            assertArrayEquals(new double[] { 0.5, 1.0 }, result[0]);
-            assertArrayEquals(new double[] { 1.5, 2.0 }, result[1]);
-
-            // Test with null two-dimensional array
-            int[][] nullInput = null;
-            double[][] nullResult = Arrays.mapToDouble(nullInput, (int i) -> i * 0.5);
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToDoubleScalesIntegerCubeByOneAndAHalf() {
-            int[][][] arr = { { { 100, 200 } } };
-            double[][][] result = Arrays.mapToDouble(arr, i -> i * 1.5);
-            assertNotNull(result);
-            assertEquals(150.0, result[0][0][0], 0.001);
-        }
-
-        @Test
-        void mapToDoubleScalesASingleIntegerInACubeByOneTenth() {
-            int[][][] arr = { { { 10 } } };
-            double[][][] result = Arrays.mapToDouble(arr, i -> i * 0.1);
-            assertEquals(1.0, result[0][0][0], 0.001);
-        }
-
-        @Test
-        void mapToDoubleScalesAnIntegerPairInACubeByOneTenth() {
-            int[][][] a = { { { 10, 20 } } };
-            double[][][] result = Arrays.mapToDouble(a, i -> i * 0.1);
-
-            assertEquals(1.0, result[0][0][0], 0.0001);
-            assertEquals(2.0, result[0][0][1], 0.0001);
-        }
-
-        @Test
-        void mapToDoubleScalesIntegerCubeByOneTenthAndAcceptsNull() {
-            // Test with normal three-dimensional array
-            int[][][] input = { { { 1, 2 } }, { { 3, 4 }, { 5, 6 } } };
-            double[][][] result = Arrays.mapToDouble(input, (int i) -> i * 0.1);
-            assertArrayEquals(new double[] { 0.1, 0.2 }, result[0][0], 0.000001);
-            assertArrayEquals(new double[] { 0.3, 0.4 }, result[1][0], 0.000001);
-            assertArrayEquals(new double[] { 0.5, 0.6 }, result[1][1], 0.000001);
-
-            // Test with null three-dimensional array
-            int[][][] nullInput = null;
-            double[][][] nullResult = Arrays.mapToDouble(nullInput, (int i) -> i * 0.1);
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToDoubleConvertsThousandsToTensWithTolerance() {
-            long[] arr = { 1000L, 2000L, 3000L };
-            double[] result = Arrays.mapToDouble(arr, l -> l / 100.0);
-            assertNotNull(result);
-            assertEquals(10.0, result[0], 0.001);
-            assertEquals(30.0, result[2], 0.001);
-        }
-
-        @Test
-        void mapToDoublePropagatesAnIllegalArgumentFromTheSecondLong() {
-            long[] input = { 1L, 2L, 3L };
-            Throwables.LongToDoubleFunction<IllegalArgumentException> faultyMapper = l -> {
-                if (l == 2L) {
-                    throw new IllegalArgumentException("Invalid value");
-                }
-                return l * 0.5;
-            };
-
-            assertThrows(IllegalArgumentException.class, () -> {
-                Arrays.mapToDouble(input, faultyMapper);
-            });
-        }
-
-        @Test
-        void mapToDoubleScalesLongsByOneAndAHalf() {
-            long[] arr = { 1L, 2L, 3L };
-            double[] result = Arrays.mapToDouble(arr, l -> l * 1.5);
-            assertArrayEquals(new double[] { 1.5, 3.0, 4.5 }, result, 0.001);
-        }
-
-        @Test
-        void mapToDoubleDividesLongPairByOneHundred() {
-            final double[] r = Arrays.mapToDouble(new long[] { 100L, 200L }, l -> l / 100.0);
-            assertArrayEquals(new double[] { 1.0, 2.0 }, r, 0.0);
-        }
-
-        @Test
-        void mapToDoubleHalvesLongVectorAndAcceptsNull() {
-            // Test with normal array
-            long[] input = { 1L, 2L, 3L };
-            double[] result = Arrays.mapToDouble(input, l -> l * 0.5);
-            assertArrayEquals(new double[] { 0.5, 1.0, 1.5 }, result);
-
-            // Test with empty array
-            long[] emptyInput = {};
-            double[] emptyResult = Arrays.mapToDouble(emptyInput, l -> l * 0.5);
-            assertArrayEquals(new double[] {}, emptyResult);
-
-            // Test with null array
-            long[] nullInput = null;
-            double[] nullResult = Arrays.mapToDouble(nullInput, l -> l * 0.5);
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToDoubleHalvesEachLong() {
-            long[] a = { 10L, 20L, 30L };
-            double[] result = Arrays.mapToDouble(a, l -> l * 0.5);
-
-            assertArrayEquals(new double[] { 5.0, 10.0, 15.0 }, result, 0.0001);
-        }
-
-        @Test
-        void mapToDoubleDividesWholeHundredsExactly() {
-            // mapToDouble({100L,200L,300L}, l -> l/100.0) => {1.0,2.0,3.0}
-            long[] values = { 100L, 200L, 300L };
-            double[] result = Arrays.mapToDouble(values, l -> l / 100.0);
-            assertArrayEquals(new double[] { 1.0, 2.0, 3.0 }, result);
-        }
-
-        @Test
-        void mapToDoubleScalesLongGridByOneAndAHalf() {
-            long[][] arr = { { 100L, 200L }, { 300L, 400L } };
-            double[][] result = Arrays.mapToDouble(arr, l -> l * 1.5);
-            assertNotNull(result);
-            assertEquals(150.0, result[0][0], 0.001);
-        }
-
-        @Test
-        void mapToDoubleDividesLongRowsByOneHundred() {
-            final long[][] a = { { 100L, 200L }, { 300L } };
-            final double[][] r = Arrays.mapToDouble(a, l -> l / 100.0);
-            assertEquals(2, r.length);
-            assertArrayEquals(new double[] { 1.0, 2.0 }, r[0], 0.0);
-            assertArrayEquals(new double[] { 3.0 }, r[1], 0.0);
-        }
-
-        @Test
-        void mapToDoubleScalesRaggedLongGridByOneTenth() {
-            // Test with normal two-dimensional array
-            long[][] input = { { 10L, 20L }, { 30L } };
-            double[][] result = Arrays.mapToDouble(input, (long l) -> l * 0.1);
-            assertArrayEquals(new double[] { 1.0, 2.0 }, result[0]);
-            assertArrayEquals(new double[] { 3.0 }, result[1]);
-
-            // Test with null two-dimensional array
-            long[][] nullInput = null;
-            double[][] nullResult = Arrays.mapToDouble(nullInput, (long l) -> l * 0.1);
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToDoubleAddsOneHalfToLongCube() {
-            long[][][] arr = { { { 50L, 75L } } };
-            double[][][] result = Arrays.mapToDouble(arr, l -> l + 0.5);
-            assertNotNull(result);
-            assertEquals(50.5, result[0][0][0], 0.001);
-        }
-
-        @Test
-        void mapToDoubleScalesRaggedLongCubeByOneHundredth() {
-            // Test with normal three-dimensional array
-            long[][][] input = { { { 100L, 200L } }, { { 300L } } };
-            double[][][] result = Arrays.mapToDouble(input, (long l) -> l * 0.01d);
-            assertArrayEquals(new double[] { 1.0, 2.0 }, result[0][0]);
-            assertArrayEquals(new double[] { 3.0 }, result[1][0]);
-
-            // Test with null three-dimensional array
-            long[][][] nullInput = null;
-            double[][][] nullResult = Arrays.mapToDouble(nullInput, (long l) -> l * 0.01d);
-            assertEquals(0, nullResult.length);
-        }
-
-        @Test
-        void mapToDoubleMapsStringLengthsInVector() {
-            String[] arr = { "x", "xyz" };
-            double[] result = Arrays.f.mapToDouble(arr, s -> (double) s.length());
-            assertArrayEquals(new double[] { 1.0, 3.0 }, result, 0.001);
-        }
-
-        @ParameterizedTest(name = "String[] {0} gives an empty double[]")
-        @NullAndEmptySource
-        void mapToDoubleWithAConstantMapperReturnsEmptyForNullOrEmptyStrings(String[] input) {
-            final double[] result = f.mapToDouble(input, s -> 0.0);
-            assertNotNull(result);
-            assertEquals(0, result.length);
-            assertEquals(double[].class, result.getClass());
-        }
-
-        @Test
-        void mapToDoubleParsesDecimalStringsInVector() throws Exception {
-            String[] input = { "1.1", "2.2", "3.3" };
-            double[] result = f.mapToDouble(input, Double::parseDouble);
-            assertArrayEquals(new double[] { 1.1, 2.2, 3.3 }, result);
-        }
-
-        @Test
-        void mapToDoubleMapsStringLengthsInGrid() {
-            String[][] arr = { { "x", "xyz" } };
-            double[][] result = Arrays.ff.mapToDouble(arr, s -> (double) s.length());
-            assertArrayEquals(new double[] { 1.0, 3.0 }, result[0], 0.001);
-        }
-
-        @Test
-        void mapToDoubleParsesDoublesAndWidensIntegersInObjectGrid() throws Exception {
-            // Test String to double
-            String[][] array = { { "1.234", "2.345" }, { "3.456", "4.567" } };
-            double[][] doubles = ff.mapToDouble(array, Double::parseDouble);
-            assertArrayEquals(new double[] { 1.234, 2.345 }, doubles[0]);
-            assertArrayEquals(new double[] { 3.456, 4.567 }, doubles[1]);
-
-            // Test null array
-            String[][] nullArray = null;
-            assertEquals(0, ff.mapToDouble(nullArray, Double::parseDouble).length);
-
-            // Test with null sub-arrays
-            String[][] arrayWithNulls = { { "1.1", "2.2" }, null, { "3.3", "4.4" } };
-            double[][] mapped = ff.mapToDouble(arrayWithNulls, Double::parseDouble);
-            assertArrayEquals(new double[] { 1.1, 2.2 }, mapped[0]);
-            assertEquals(0, mapped[1].length);
-            assertArrayEquals(new double[] { 3.3, 4.4 }, mapped[2]);
-
-            // Test Integer to double
-            Integer[][] intArray = { { 10, 20 }, { 30, 40 } };
-            double[][] doubleValues = ff.mapToDouble(intArray, Integer::doubleValue);
-            assertArrayEquals(new double[] { 10.0, 20.0 }, doubleValues[0]);
-            assertArrayEquals(new double[] { 30.0, 40.0 }, doubleValues[1]);
-        }
-
-        @Test
-        void mapToDoubleMapsStringLengthsInCube() {
-            String[][][] arr = { { { "x", "xyz" } } };
-            double[][][] result = Arrays.fff.mapToDouble(arr, s -> (double) s.length());
-            assertArrayEquals(new double[] { 1.0, 3.0 }, result[0][0], 0.001);
-        }
-
-        @Test
-        void mapToDoubleParsesScientificNotationInACube() throws Exception {
-            // Test String to double parsing with scientific notation
-            String[][][] scientificData = { { { "1.23e10", "4.56e-5" } }, { { "7.89e15" } } };
-            double[][][] doubles = fff.mapToDouble(scientificData, Double::parseDouble);
-            assertEquals(1.23e10, doubles[0][0][0], 0.001);
-            assertEquals(4.56e-5, doubles[0][0][1], 0.00001);
-            assertEquals(7.89e15, doubles[1][0][0], 0.001);
-
-            // Test null input
-            double[][][] nullResult = fff.mapToDouble(null, s -> 0.0);
-            assertEquals(0, nullResult.length);
-
-            // Test Integer to double conversion
-            Integer[][][] numbers = { { { 100, 200 } }, { { 300, 400 } } };
-            double[][][] doubleNumbers = fff.mapToDouble(numbers, Integer::doubleValue);
-            assertEquals(100.0, doubleNumbers[0][0][0], 0.001);
-            assertEquals(200.0, doubleNumbers[0][0][1], 0.001);
-            assertEquals(300.0, doubleNumbers[1][0][0], 0.001);
-            assertEquals(400.0, doubleNumbers[1][0][1], 0.001);
+        void mapToDoubleParsesDecimalsAndScientificNotationAcrossDimensions() {
+            assertArrayEquals(new double[] { 1.1, 2.2, 3.3 }, f.mapToDouble(new String[] { "1.1", "2.2", "3.3" }, Double::parseDouble));
+            assertArrayEquals(new double[][] { { 1.1, 2.2 }, {}, { 3.3 } },
+                    ff.mapToDouble(new String[][] { { "1.1", "2.2" }, null, { "3.3" } }, Double::parseDouble));
+            assertArrayEquals(new double[][][] { { { 1.23e10, 4.56e-5 } }, {}, { { 7.89e15 } } },
+                    fff.mapToDouble(new String[][][] { { { "1.23e10", "4.56e-5" } }, null, { { "7.89e15" } } }, Double::parseDouble));
         }
     }
 
@@ -3271,38 +846,7 @@ class ArraysMappingTest {
     class MappingContractTests {
 
         @Test
-        void mapNumericStringCubesToIntsLongsAndBooleans() throws Exception {
-            String[][][] strs = { { { "1", "2" } }, { { "3", "4" } } };
-            int[][][] ints = fff.mapToInt(strs, Integer::parseInt);
-            assertArrayEquals(new int[] { 1, 2 }, ints[0][0]);
-            assertArrayEquals(new int[] { 3, 4 }, ints[1][0]);
-
-            long[][][] longs = fff.mapToLong(strs, Long::parseLong);
-            assertArrayEquals(new long[] { 1L, 2L }, longs[0][0]);
-
-            boolean[][][] bools = fff.mapToBoolean(strs, s -> Integer.parseInt(s) > 2);
-            assertArrayEquals(new boolean[] { false, false }, bools[0][0]);
-            assertArrayEquals(new boolean[] { true, true }, bools[1][0]);
-        }
-
-        @Test
-        void mapStringVectorsToIntegersAndPrimitiveTargets() throws Exception {
-            String[] strings = { "1", "2", "3" };
-            Integer[] ints = f.map(strings, Integer::valueOf, Integer.class);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, ints);
-
-            assertArrayEquals(new boolean[] { true, false, true }, f.mapToBoolean(new String[] { "hello", "hi", "world" }, s -> s.length() > 3));
-            assertArrayEquals(new char[] { 'a', 'b', 'c' }, f.mapToChar(new String[] { "apple", "banana", "cherry" }, s -> s.charAt(0)));
-            assertArrayEquals(new byte[] { 10, 20, 30 }, f.mapToByte(new String[] { "10", "20", "30" }, Byte::parseByte));
-            assertArrayEquals(new short[] { 100, 200, 300 }, f.mapToShort(new String[] { "100", "200", "300" }, Short::parseShort));
-            assertArrayEquals(new int[] { 10, 20, 30 }, f.mapToInt(new String[] { "10", "20", "30" }, Integer::parseInt));
-            assertArrayEquals(new long[] { 1000L, 2000L, 3000L }, f.mapToLong(new String[] { "1000", "2000", "3000" }, Long::parseLong));
-            assertArrayEquals(new float[] { 1.5f, 2.5f, 3.5f }, f.mapToFloat(new String[] { "1.5", "2.5", "3.5" }, Float::parseFloat), 0.0f);
-            assertArrayEquals(new double[] { 1.5, 2.5, 3.5 }, f.mapToDouble(new String[] { "1.5", "2.5", "3.5" }, Double::parseDouble), 0.0);
-        }
-
-        @Test
-        void objectToPrimitiveMappersMapNullAndEmptyRowsToEmptyArrays() {
+        void objectToPrimitiveMappersNormalizeNullAndEmptySubArraysAcrossAllTargets() {
             final Integer[][] a2 = { { 1, 2 }, null, {} };
             final List<Object> results2 = List.of(ff.mapToBoolean(a2, x -> x > 1), ff.mapToChar(a2, x -> (char) x.intValue()),
                     ff.mapToByte(a2, Integer::byteValue), ff.mapToShort(a2, Integer::shortValue), ff.mapToInt(a2, Integer::intValue),
@@ -3397,110 +941,33 @@ class ArraysMappingTest {
         }
 
         @Test
-        void mapToLongAndDoublePreservesBothEndsOfALargeVector() {
-            // Test with moderately large arrays to check performance and correctness
-            int size = 1000;
-            int[] largeArray = new int[size];
-            for (int i = 0; i < size; i++) {
-                largeArray[i] = i;
-            }
+        void callbackExceptionsPropagateAfterLeadingNullAndEmptySubArrays() {
+            final IllegalStateException failure = new IllegalStateException("from callback");
 
-            // Test mapToLong with large array
-            long[] longResult = Arrays.mapToLong(largeArray, i -> (long) i * i);
-            assertEquals(size, longResult.length);
-            assertEquals(0L, longResult[0]);
-            assertEquals(998001L, longResult[999]); // 999^2
-
-            // Test mapToDouble with large array
-            double[] doubleResult = Arrays.mapToDouble(largeArray, i -> Math.sqrt(i));
-            assertEquals(size, doubleResult.length);
-            assertEquals(0.0, doubleResult[0], 0.001);
-            assertEquals(Math.sqrt(999), doubleResult[999], 0.001);
+            assertSame(failure, assertThrows(IllegalStateException.class, () -> ff.map(new Integer[][] { null, {}, { 1 } }, n -> {
+                throw failure;
+            })));
+            assertSame(failure, assertThrows(IllegalStateException.class, () -> fff.map(new Integer[][][] { null, {}, { null, {}, { 1 } } }, n -> {
+                throw failure;
+            })));
+            assertSame(failure, assertThrows(IllegalStateException.class, () -> ff.mapToInt(new Integer[][] { null, {}, { 1 } }, n -> {
+                throw failure;
+            })));
+            assertSame(failure, assertThrows(IllegalStateException.class, () -> Arrays.mapToLong(new int[][] { null, {}, { 1 } }, n -> {
+                throw failure;
+            })));
         }
 
         @Test
-        void mapSquaresToHalvesAndThenToDecimalLabels() {
-            // Test chaining multiple array operations
-            int[] original = { 1, 2, 3, 4, 5 };
+        void crossTypePipelinePreservesValuesAcrossPrimitiveAndObjectStages() {
+            final int[] original = { 1, 2, 3, 4, 5 };
 
-            // Chain: int -> long -> double -> String
-            long[] longChain = Arrays.mapToLong(original, i -> (long) i * i);
-            double[] doubleChain = Arrays.mapToDouble(longChain, l -> l / 2.0);
-            String[] stringChain = Arrays.mapToObj(doubleChain, d -> String.format(java.util.Locale.ROOT, "%.1f", d), String.class);
+            // Chain: int[] -> long[] -> double[] -> String[]
+            final long[] squared = Arrays.mapToLong(original, i -> (long) i * i);
+            final double[] halved = Arrays.mapToDouble(squared, l -> l / 2.0);
+            final String[] formatted = Arrays.mapToObj(halved, d -> String.format(Locale.ROOT, "%.1f", d), String.class);
 
-            assertArrayEquals(new String[] { "0.5", "2.0", "4.5", "8.0", "12.5" }, stringChain);
-        }
-
-        @Test
-        void typeConversionPreservesBoundaryValues() {
-            // Test byte boundary values
-            Integer[] byteInput = { 127, -128, 0 };
-            byte[] byteResult = f.mapToByte(byteInput, i -> i.byteValue());
-            assertArrayEquals(new byte[] { 127, -128, 0 }, byteResult);
-
-            // Test short boundary values
-            Integer[] shortInput = { 32767, -32768, 0 };
-            short[] shortResult = f.mapToShort(shortInput, i -> i.shortValue());
-            assertArrayEquals(new short[] { 32767, -32768, 0 }, shortResult);
-
-            // Test char boundary values
-            Integer[] charInput = { 0, 65535 }; // Character range
-            char[] charResult = f.mapToChar(charInput, i -> (char) i.intValue());
-            assertArrayEquals(new char[] { 0, 65535 }, charResult);
-        }
-
-        @Test
-        void typeConversionWrapsOnOverflow() {
-            // Test int to byte overflow
-            Integer[] overflowInput = { 128, 256, -129 };
-            byte[] overflowResult = f.mapToByte(overflowInput, i -> i.byteValue());
-            // Java wraps around on overflow
-            assertArrayEquals(new byte[] { -128, 0, 127 }, overflowResult);
-
-            // Test int to short overflow
-            Integer[] shortOverflowInput = { 32768, -32769 };
-            short[] shortOverflowResult = f.mapToShort(shortOverflowInput, i -> i.shortValue());
-            assertArrayEquals(new short[] { -32768, 32767 }, shortOverflowResult);
-        }
-
-        @Test
-        void primitiveCrossTypeMappersHandleJaggedInputsAndRejectNullMappers() {
-            // Direct 2D jagged inputs across all 6 cross-type primitive mappers
-            final int[][] intGrid = { { 1, 2 }, null, {} };
-            assertArrayEquals(new long[][] { { 10L, 20L }, {}, {} }, Arrays.mapToLong(intGrid, i -> i * 10L));
-            assertArrayEquals(new double[][] { { 0.5, 1.0 }, {}, {} }, Arrays.mapToDouble(intGrid, i -> i * 0.5));
-
-            final long[][] longGrid = { { 2L, 4L }, null, {} };
-            assertArrayEquals(new int[][] { { 1, 2 }, {}, {} }, Arrays.mapToInt(longGrid, l -> (int) (l / 2)));
-            assertArrayEquals(new double[][] { { 2.0, 4.0 }, {}, {} }, Arrays.mapToDouble(longGrid, l -> (double) l));
-
-            final double[][] doubleGrid = { { 1.9, 2.1 }, null, {} };
-            assertArrayEquals(new int[][] { { 1, 2 }, {}, {} }, Arrays.mapToInt(doubleGrid, d -> (int) d));
-            assertArrayEquals(new long[][] { { 2L, 2L }, {}, {} }, Arrays.mapToLong(doubleGrid, Math::round));
-
-            // Jagged 2D/3D object mapping with multiple empty planes and rows (both inferred and explicit targetElementType)
-            final String[][][] strCube = { null, {}, { null, {}, { "hi" } } };
-            assertArrayEquals(new String[][][] { {}, {}, { {}, {}, { "HI" } } }, fff.map(strCube, String::toUpperCase));
-            assertArrayEquals(new Integer[][][] { {}, {}, { {}, {}, { 2 } } }, fff.map(strCube, String::length, Integer.class));
-
-            final int[][][] intCube = { { { 1, 2 }, null, {} }, null, { { 3 } } };
-            assertArrayEquals(new long[][][] { { { 10L, 20L }, {}, {} }, {}, { { 30L } } }, Arrays.mapToLong(intCube, i -> i * 10L));
-            assertArrayEquals(new double[][][] { { { 0.5, 1.0 }, {}, {} }, {}, { { 1.5 } } }, Arrays.mapToDouble(intCube, i -> i * 0.5));
-
-            final long[][][] longCube = { { { 2L, 4L }, null, {} }, null, { { 6L } } };
-            assertArrayEquals(new int[][][] { { { 1, 2 }, {}, {} }, {}, { { 3 } } }, Arrays.mapToInt(longCube, l -> (int) (l / 2)));
-            assertArrayEquals(new double[][][] { { { 2.0, 4.0 }, {}, {} }, {}, { { 6.0 } } }, Arrays.mapToDouble(longCube, l -> (double) l));
-
-            final double[][][] doubleCube = { { { 1.9, 2.1 }, null, {} }, null, { { 3.5 } } };
-            assertArrayEquals(new int[][][] { { { 1, 2 }, {}, {} }, {}, { { 3 } } }, Arrays.mapToInt(doubleCube, d -> (int) d));
-            assertArrayEquals(new long[][][] { { { 2L, 2L }, {}, {} }, {}, { { 4L } } }, Arrays.mapToLong(doubleCube, Math::round));
-
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mapToLong((int[][][]) null, null));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mapToDouble((int[][][]) null, null));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mapToInt((long[][][]) null, null));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mapToDouble((long[][][]) null, null));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mapToInt((double[][][]) null, null));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.mapToLong((double[][][]) null, null));
+            assertArrayEquals(new String[] { "0.5", "2.0", "4.5", "8.0", "12.5" }, formatted);
         }
     }
 }

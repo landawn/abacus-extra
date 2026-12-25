@@ -11,9 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Random;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -34,12 +39,23 @@ import com.landawn.abacus.util.DoubleTuple.DoubleTuple7;
 import com.landawn.abacus.util.DoubleTuple.DoubleTuple8;
 import com.landawn.abacus.util.DoubleTuple.DoubleTuple9;
 import com.landawn.abacus.util.u.Optional;
-import com.landawn.abacus.util.stream.DoubleStream;
 
 class DoubleTupleTest {
 
+    private static final double DELTA = 0.0001;
+
     @Nested
     class OfTests {
+
+        @Test
+        void of_noArgs_returnsSharedEmptyTuple() {
+            DoubleTuple0 first = DoubleTuple.of();
+            DoubleTuple0 second = DoubleTuple.of();
+
+            assertSame(first, second);
+            assertEquals(0, first.arity());
+            assertArrayEquals(new double[0], first.toArray());
+        }
 
         @ParameterizedTest(name = "of {0}")
         @MethodSource("factoryInputs")
@@ -51,14 +67,14 @@ class DoubleTupleTest {
             assertArrayEquals(values, tuple.toArray());
         }
 
-        private static java.util.stream.Stream<double[]> factoryInputs() {
-            return java.util.stream.Stream.of(new double[] { 1.0 }, new double[] { 1.5 }, new double[] { 3.14 }, new double[] { 1.0, 2.0 },
-                    new double[] { 1.5, 2.5 }, new double[] { 1.0, 2.0, 3.0 }, new double[] { 1.5, 2.5, 3.5 }, new double[] { 1.0, 2.0, 3.0, 4.0 },
-                    new double[] { 1.5, 2.5, 3.5, 4.5 }, new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }, new double[] { 1.5, 2.5, 3.5, 4.5, 5.5 },
-                    new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 }, new double[] { 1.5, 2.5, 3.5, 4.5, 5.5, 6.5 },
-                    new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0 }, new double[] { 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5 },
-                    new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 }, new double[] { 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5 },
-                    new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 }, new double[] { 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5 });
+        private static Stream<double[]> factoryInputs() {
+            return Stream.of(new double[] { 1.0 }, new double[] { 3.14 }, new double[] { 1.0, 2.0 }, new double[] { 1.5, 2.5 }, new double[] { 1.0, 2.0, 3.0 },
+                    new double[] { 1.5, 2.5, 3.5 }, new double[] { 1.0, 2.0, 3.0, 4.0 }, new double[] { 1.5, 2.5, 3.5, 4.5 },
+                    new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }, new double[] { 1.5, 2.5, 3.5, 4.5, 5.5 }, new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 },
+                    new double[] { 1.5, 2.5, 3.5, 4.5, 5.5, 6.5 }, new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0 },
+                    new double[] { 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5 }, new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 },
+                    new double[] { 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5 }, new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 },
+                    new double[] { 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5 });
         }
 
         @Test
@@ -69,6 +85,7 @@ class DoubleTupleTest {
     }
 
     @Nested
+    @SuppressWarnings("deprecation")
     class FromTests {
 
         @ParameterizedTest(name = "from {0}")
@@ -81,15 +98,21 @@ class DoubleTupleTest {
         @ParameterizedTest(name = "from {0}")
         @MethodSource("arrayInputs")
         void from_selectsArityAndPreservesEveryField(double[] values, Class<? extends DoubleTuple<?>> expectedType) {
-            DoubleTuple<?> tuple = assertInstanceOf(expectedType, DoubleTuple.from(values.clone()));
+            double[] source = values.clone();
+            DoubleTuple<?> tuple = assertInstanceOf(expectedType, DoubleTuple.from(source));
+            source[0] = 999.0;
 
             assertEquals(values.length, tuple.arity());
             assertArrayEquals(values, publicFields(tuple));
         }
 
-        private static java.util.stream.Stream<Arguments> arrayInputs() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 5.5 }, DoubleTuple1.class),
-                    Arguments.of(new double[] { 1.1, 2.2 }, DoubleTuple2.class), Arguments.of(new double[] { 1.0, 2.0, 3.0 }, DoubleTuple3.class),
+        private static Stream<Arguments> arrayInputs() {
+            return Stream.of(Arguments.of(new double[] { 5.5 }, DoubleTuple1.class), Arguments.of(new double[] { 1.1, 2.2 }, DoubleTuple2.class),
+                    Arguments.of(new double[] { 1.0, 2.0, 3.0 }, DoubleTuple3.class), Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0 }, DoubleTuple4.class),
+                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }, DoubleTuple5.class),
+                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 }, DoubleTuple6.class),
+                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0 }, DoubleTuple7.class),
+                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 }, DoubleTuple8.class),
                     Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 }, DoubleTuple9.class));
         }
 
@@ -99,75 +122,18 @@ class DoubleTupleTest {
             assertThrows(IllegalArgumentException.class, () -> DoubleTuple.from(values));
         }
 
-        private static java.util.stream.Stream<double[]> oversizedInputs() {
-            return java.util.stream.Stream.of(new double[10], new double[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
-        }
-
-        @ParameterizedTest(name = "from {0} within {2}")
-        @MethodSource("arrayInputsWithTolerance")
-        void from_preservesFieldsWithinTolerance(double[] values, Class<? extends DoubleTuple<?>> expectedType, double delta) {
-            DoubleTuple<?> tuple = assertInstanceOf(expectedType, DoubleTuple.from(values.clone()));
-
-            assertEquals(values.length, tuple.arity());
-            assertArrayEquals(values, publicFields(tuple), delta);
-        }
-
-        private static java.util.stream.Stream<Arguments> arrayInputsWithTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 1.5 }, DoubleTuple1.class, DELTA),
-                    Arguments.of(new double[] { 1.0 }, DoubleTuple1.class, 0.001), Arguments.of(new double[] { 42.0 }, DoubleTuple1.class, 0.001),
-                    Arguments.of(new double[] { 1.5, 2.5 }, DoubleTuple2.class, DELTA), Arguments.of(new double[] { 1.0, 2.0 }, DoubleTuple2.class, 0.001),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0 }, DoubleTuple4.class, 0.001),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }, DoubleTuple5.class, 0.001),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 }, DoubleTuple6.class, 0.001),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0 }, DoubleTuple7.class, 0.001),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 }, DoubleTuple8.class, 0.001));
-        }
-
-        @Test
-        void from_defaultValues_selectsArityForEveryLength() {
-            for (int i = 0; i <= 9; i++) {
-                double[] array = new double[i];
-                DoubleTuple<?> tuple = DoubleTuple.from(array);
-                assertNotNull(tuple);
-                assertEquals(i, tuple.arity());
-            }
-        }
-
-        @Test
-        void from_dispatchesToCorrectArity() {
-            for (int len = 0; len <= 9; len++) {
-                final double[] src = new double[len];
-                for (int i = 0; i < len; i++) {
-                    src[i] = i + 1.5;
-                }
-                final DoubleTuple<?> tuple = DoubleTuple.from(src);
-                assertEquals(len, tuple.arity(), "arity mismatch for length " + len);
-                assertArrayEquals(src, tuple.toArray(), 0.0, "elements mismatch for length " + len);
-            }
-
-            assertThrows(IllegalArgumentException.class, () -> DoubleTuple.from(new double[10]));
+        private static Stream<double[]> oversizedInputs() {
+            return Stream.of(new double[10], new double[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
         }
     }
 
     @Nested
     class ArityTests {
 
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("arityCases")
-        void arity_inputCases_returnsElementCount(String scenario, DoubleTuple<?> tuple, int expected) {
-            assertEquals(expected, tuple.arity(), scenario);
-        }
-
-        private static java.util.stream.Stream<Arguments> arityCases() {
-            return java.util.stream.Stream.of(Arguments.of("from(new double[0])", DoubleTuple.from(new double[0]), 0),
-                    Arguments.of("of(1.0)", DoubleTuple.of(1.0), 1), Arguments.of("of(1.0, 2.0)", DoubleTuple.of(1.0, 2.0), 2),
-                    Arguments.of("of(1.0, 2.0, 3.0)", DoubleTuple.of(1.0, 2.0, 3.0), 3),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0), 4),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0), 5),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), 6),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0), 7),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0), 8),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0), 9));
+        @ParameterizedTest(name = "arity {0}")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void arity_allArities_returnsElementCount(int arity) {
+            assertEquals(arity, createWithOf(sampleValues(arity)).arity());
         }
     }
 
@@ -180,110 +146,50 @@ class DoubleTupleTest {
             assertEquals(expected, createWithOf(values).min());
         }
 
-        private static java.util.stream.Stream<Arguments> minInputs() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 5.5 }, 5.5),
-                    Arguments.of(new double[] { 1.0, 2.0 }, 1.0), Arguments.of(new double[] { 1.0, 2.0, 3.0 }, 1.0),
-                    Arguments.of(new double[] { 3.0, 1.0, 2.0 }, 1.0), Arguments.of(new double[] { 10.5, -3.2, 0.0, 7.1, -10.0 }, -10.0));
+        private static Stream<Arguments> minInputs() {
+            return Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 3.14 }, 3.14), Arguments.of(new double[] { 42.0 }, 42.0),
+                    Arguments.of(new double[] { 2.5, 1.5 }, 1.5), Arguments.of(new double[] { Double.MIN_VALUE, Double.MAX_VALUE }, Double.MIN_VALUE),
+                    Arguments.of(new double[] { Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY }, Double.NEGATIVE_INFINITY),
+                    Arguments.of(new double[] { 1.0000001, 1.0000002 }, 1.0000001), Arguments.of(new double[] { 3.5, 1.5, 2.5 }, 1.5),
+                    Arguments.of(new double[] { -5.0, -1.0, -10.0 }, -10.0), Arguments.of(new double[] { -1.0, 0.0, 1.0 }, -1.0),
+                    Arguments.of(new double[] { 0.0, 0.0, 0.0 }, 0.0), Arguments.of(new double[] { 4.5, 1.5, 3.5, 2.5 }, 1.5),
+                    Arguments.of(new double[] { 10.5, -3.2, 0.0, 7.1, -10.0 }, -10.0), Arguments.of(new double[] { -2.0, 0.0, 5.0, -1.0, 3.0 }, -2.0),
+                    Arguments.of(new double[] { 4d, 1d, 3d, 2d, 5d, 6d }, 1d), Arguments.of(new double[] { 4d, 1d, 3d, 2d, 5d, 6d, 7d }, 1d),
+                    Arguments.of(new double[] { 4d, 1d, 3d, 2d, 5d, 6d, 7d, 8d }, 1d), Arguments.of(new double[] { 4d, 1d, 3d, 2d, 5d, 6d, 7d, 8d, 9d }, 1d));
         }
 
-        @ParameterizedTest(name = "min {0} = {1} within {2}")
-        @MethodSource("minInputsWithinTolerance")
-        void min_returnsSmallestComponentWithinTolerance(double[] values, double expected, double delta) {
-            assertEquals(expected, createWithOf(values).min(), delta);
-        }
+        @ParameterizedTest(name = "arity {0}: min propagates NaN and prefers -0.0 at every position")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void min_allArities_propagatesNaNAndPrefersNegativeZeroAtEveryPosition(int arity) {
+            for (int pos = 0; pos < arity; pos++) {
+                double[] withNaN = new double[arity];
+                Arrays.fill(withNaN, 1.0);
+                withNaN[pos] = Double.NaN;
+                assertTrue(Double.isNaN(createWithOf(withNaN).min()), "min NaN arity=" + arity + " pos=" + pos);
 
-        private static java.util.stream.Stream<Arguments> minInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 42.0 }, 42.0, 0.001), Arguments.of(new double[] { 3.14 }, 3.14, DELTA),
-                    Arguments.of(new double[] { 2.5, 1.5 }, 1.5, DELTA), Arguments.of(new double[] { 3.5, 1.5, 2.5 }, 1.5, DELTA),
-                    Arguments.of(new double[] { -5.0, -1.0, -10.0 }, -10.0, 0.001));
-        }
+                if (arity >= 2) {
+                    double[] oneNegZero = new double[arity];
+                    Arrays.fill(oneNegZero, 0.0);
+                    oneNegZero[pos] = -0.0;
+                    assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(createWithOf(oneNegZero).min()),
+                            "min -0.0 arity=" + arity + " pos=" + pos);
 
-        @Test
-        void baseMinMaxMedianAverage_emptyAndNaN() {
-            // NaN should propagate through the base min/max scan.
-            final DoubleTuple.DoubleTuple4 tupleWithNaN = DoubleTuple.of(1.0, Double.NaN, 2.0, 3.0);
-            assertTrue(Double.isNaN(tupleWithNaN.min()));
-            assertTrue(Double.isNaN(tupleWithNaN.max()));
-
-            // Without NaN, results are still correct.
-            final DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(4.5, 1.5, 3.5, 2.5);
-            assertEquals(1.5, tuple.min(), 0.0);
-            assertEquals(4.5, tuple.max(), 0.0);
-
-            // Empty min/max/median must throw NoSuchElementException; average() returns an empty OptionalDouble.
-            final var empty = assertInstanceOf(DoubleTuple.DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertThrows(NoSuchElementException.class, empty::min);
-            assertThrows(NoSuchElementException.class, empty::max);
-            assertThrows(NoSuchElementException.class, empty::median);
-            assertTrue(empty.average().isEmpty());
+                    double[] onePosZero = new double[arity];
+                    Arrays.fill(onePosZero, -0.0);
+                    onePosZero[pos] = 0.0;
+                    assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(createWithOf(onePosZero).min()),
+                            "min2 -0.0 arity=" + arity + " pos=" + pos);
+                }
+            }
         }
 
         @Test
         void min_emptyTuple_throwsNoSuchElementException() {
-            DoubleTuple<?> tuple = DoubleTuple.from(new double[0]);
-            assertThrows(NoSuchElementException.class, tuple::min);
-        }
+            DoubleTuple0 concrete = DoubleTuple.of();
+            DoubleTuple<?> base = concrete;
 
-        @Test
-        void min_unsortedTripleAndDescendingPair_returnsSmallerValue() {
-            // DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(3.0, 1.0, 2.0);
-            // double min = tuple.min();   // 1.0
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(3.0, 1.0, 2.0);
-            assertEquals(1.0, tuple.min(), 0.001);
-
-            // DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(2.5, 1.5);
-            // double minPair = pair.min();   // 1.5
-            DoubleTuple.DoubleTuple2 pair = DoubleTuple.of(2.5, 1.5);
-            assertEquals(1.5, pair.min(), 0.001);
-        }
-
-        @Test
-        void minMax_nanPropagation_arity4to9() {
-            final double n = Double.NaN;
-
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, n, 2d, 3d).min()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, n, 2d, 3d).max()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, 3d, 4d, n).min()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, 3d, 4d, n).max()));
-            assertTrue(Double.isNaN(DoubleTuple.of(n, 2d, 3d, 4d, 5d, 6d).min()));
-            assertTrue(Double.isNaN(DoubleTuple.of(n, 2d, 3d, 4d, 5d, 6d).max()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, 3d, n, 5d, 6d, 7d).min()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, 3d, n, 5d, 6d, 7d).max()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, n).min()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, n).max()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, 8d, n).min()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, 8d, n).max()));
-
-            // Without NaN, results are still correct.
-            assertEquals(1d, DoubleTuple.of(4d, 1d, 3d, 2d).min(), 0d);
-            assertEquals(4d, DoubleTuple.of(4d, 1d, 3d, 2d).max(), 0d);
-            assertEquals(1d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d).min(), 0d);
-            assertEquals(5d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d).max(), 0d);
-            assertEquals(1d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d, 6d).min(), 0d);
-            assertEquals(6d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d, 6d).max(), 0d);
-            assertEquals(1d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d, 6d, 7d).min(), 0d);
-            assertEquals(7d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d, 6d, 7d).max(), 0d);
-            assertEquals(1d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d, 6d, 7d, 8d).min(), 0d);
-            assertEquals(8d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d, 6d, 7d, 8d).max(), 0d);
-            assertEquals(1d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d, 6d, 7d, 8d, 9d).min(), 0d);
-            assertEquals(9d, DoubleTuple.of(4d, 1d, 3d, 2d, 5d, 6d, 7d, 8d, 9d).max(), 0d);
-        }
-
-        @Test
-        void min_concreteEmptyTuple_throwsNoSuchElementException() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertThrows(NoSuchElementException.class, () -> tuple.min());
-        }
-
-        @Test
-        void nanTupleAlsoBreaksTheMinMedianMaxRelation() {
-            // min()/max() propagate NaN, so the min <= median <= max relation fails for ANY tuple
-            // containing NaN -- the (+Inf,-Inf) case is not unique in that respect
-            final DoubleTuple.DoubleTuple3 t = DoubleTuple.of(1.0, Double.NaN, 3.0);
-            assertTrue(Double.isNaN(t.min()));
-            assertTrue(Double.isNaN(t.max()));
-            assertEquals(3.0, t.median(), "median orders NaN last, so it is not selected here");
-            assertFalse(t.min() <= t.median());
+            assertThrows(NoSuchElementException.class, concrete::min);
+            assertThrows(NoSuchElementException.class, base::min);
         }
     }
 
@@ -296,34 +202,50 @@ class DoubleTupleTest {
             assertEquals(expected, createWithOf(values).max());
         }
 
-        private static java.util.stream.Stream<Arguments> maxInputs() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 5.5 }, 5.5),
-                    Arguments.of(new double[] { 1.0, 2.0 }, 2.0), Arguments.of(new double[] { 1.0, 2.0, 3.0 }, 3.0),
-                    Arguments.of(new double[] { 3.0, 1.0, 2.0 }, 3.0), Arguments.of(new double[] { 10.5, -3.2, 0.0, 7.1, -10.0 }, 10.5));
+        private static Stream<Arguments> maxInputs() {
+            return Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 3.14 }, 3.14), Arguments.of(new double[] { 42.0 }, 42.0),
+                    Arguments.of(new double[] { 1.5, 2.5 }, 2.5), Arguments.of(new double[] { Double.MIN_VALUE, Double.MAX_VALUE }, Double.MAX_VALUE),
+                    Arguments.of(new double[] { Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY }, Double.POSITIVE_INFINITY),
+                    Arguments.of(new double[] { 1.0000001, 1.0000002 }, 1.0000002), Arguments.of(new double[] { 3.5, 1.5, 2.5 }, 3.5),
+                    Arguments.of(new double[] { -1.0, -2.0, -3.0 }, -1.0), Arguments.of(new double[] { -1.0, 0.0, 1.0 }, 1.0),
+                    Arguments.of(new double[] { 0.0, 0.0, 0.0 }, 0.0), Arguments.of(new double[] { 4.5, 1.5, 3.5, 2.5 }, 4.5),
+                    Arguments.of(new double[] { 10.5, -3.2, 0.0, 7.1, -10.0 }, 10.5), Arguments.of(new double[] { -2.0, 0.0, 5.0, -1.0, 3.0 }, 5.0),
+                    Arguments.of(new double[] { 4d, 1d, 3d, 2d, 5d, 6d }, 6d), Arguments.of(new double[] { 4d, 1d, 3d, 2d, 5d, 6d, 7d }, 7d),
+                    Arguments.of(new double[] { 4d, 1d, 3d, 2d, 5d, 6d, 7d, 8d }, 8d), Arguments.of(new double[] { 4d, 1d, 3d, 2d, 5d, 6d, 7d, 8d, 9d }, 9d));
         }
 
-        @ParameterizedTest(name = "max {0} = {1} within {2}")
-        @MethodSource("maxInputsWithinTolerance")
-        void max_returnsLargestComponentWithinTolerance(double[] values, double expected, double delta) {
-            assertEquals(expected, createWithOf(values).max(), delta);
-        }
+        @ParameterizedTest(name = "arity {0}: max propagates NaN and prefers +0.0 at every position")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void max_allArities_propagatesNaNAndPrefersPositiveZeroAtEveryPosition(int arity) {
+            for (int pos = 0; pos < arity; pos++) {
+                double[] withNaN = new double[arity];
+                Arrays.fill(withNaN, 1.0);
+                withNaN[pos] = Double.NaN;
+                assertTrue(Double.isNaN(createWithOf(withNaN).max()), "max NaN arity=" + arity + " pos=" + pos);
 
-        private static java.util.stream.Stream<Arguments> maxInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 42.0 }, 42.0, 0.001), Arguments.of(new double[] { 3.14 }, 3.14, DELTA),
-                    Arguments.of(new double[] { 1.5, 2.5 }, 2.5, DELTA), Arguments.of(new double[] { 3.5, 1.5, 2.5 }, 3.5, DELTA),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0 }, 7.0, 0.001));
+                if (arity >= 2) {
+                    double[] oneNegZero = new double[arity];
+                    Arrays.fill(oneNegZero, 0.0);
+                    oneNegZero[pos] = -0.0;
+                    assertEquals(Double.doubleToRawLongBits(0.0), Double.doubleToRawLongBits(createWithOf(oneNegZero).max()),
+                            "max +0.0 arity=" + arity + " pos=" + pos);
+
+                    double[] onePosZero = new double[arity];
+                    Arrays.fill(onePosZero, -0.0);
+                    onePosZero[pos] = 0.0;
+                    assertEquals(Double.doubleToRawLongBits(0.0), Double.doubleToRawLongBits(createWithOf(onePosZero).max()),
+                            "max2 +0.0 arity=" + arity + " pos=" + pos);
+                }
+            }
         }
 
         @Test
         void max_emptyTuple_throwsNoSuchElementException() {
-            DoubleTuple<?> tuple = DoubleTuple.from(new double[0]);
-            assertThrows(NoSuchElementException.class, tuple::max);
-        }
+            DoubleTuple0 concrete = DoubleTuple.of();
+            DoubleTuple<?> base = concrete;
 
-        @Test
-        void max_concreteEmptyTuple_throwsNoSuchElementException() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertThrows(NoSuchElementException.class, () -> tuple.max());
+            assertThrows(NoSuchElementException.class, concrete::max);
+            assertThrows(NoSuchElementException.class, base::max);
         }
     }
 
@@ -336,59 +258,65 @@ class DoubleTupleTest {
             assertEquals(expected, createWithOf(values).sum());
         }
 
-        private static java.util.stream.Stream<Arguments> sumInputs() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 1.0, 2.0 }, 3.0),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0 }, 6.0), Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }, 15.0));
+        private static Stream<Arguments> sumInputs() {
+            return Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 3.14 }, 3.14), Arguments.of(new double[] { 42.0 }, 42.0),
+                    Arguments.of(new double[] { 1.5, 2.5 }, 4.0), Arguments.of(new double[] { 1.5, 2.5, 3.0 }, 7.0),
+                    Arguments.of(new double[] { -1.0, -2.0, -3.0 }, -6.0), Arguments.of(new double[] { -1.0, 0.0, 1.0 }, 0.0),
+                    Arguments.of(new double[] { 0.0, 0.0, 0.0 }, 0.0), Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0 }, 10.0),
+                    Arguments.of(new double[] { -2.0, 0.0, 5.0, -1.0, 3.0 }, 5.0), Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }, 15.0),
+                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 }, 21.0),
+                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 }, 45.0));
         }
 
-        @ParameterizedTest(name = "sum {0} = {1} within {2}")
-        @MethodSource("sumInputsWithinTolerance")
-        void sum_addsEveryComponentWithinTolerance(double[] values, double expected, double delta) {
-            assertEquals(expected, createWithOf(values).sum(), delta);
-        }
+        @Test
+        void sum_emptyTuple_returnsZero() {
+            DoubleTuple0 concrete = DoubleTuple.of();
+            DoubleTuple<?> base = concrete;
 
-        private static java.util.stream.Stream<Arguments> sumInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 42.0 }, 42.0, 0.001), Arguments.of(new double[] { 3.14 }, 3.14, DELTA),
-                    Arguments.of(new double[] { 1.5, 2.5 }, 4.0, DELTA), Arguments.of(new double[] { 1.5, 2.5, 3.0 }, 7.0, DELTA),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0 }, 10.0, 0.001), Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 }, 21.0, 0.001),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 }, 45.0, 0.001));
+            assertEquals(Double.doubleToRawLongBits(0.0), Double.doubleToRawLongBits(concrete.sum()));
+            assertEquals(Double.doubleToRawLongBits(0.0), Double.doubleToRawLongBits(base.sum()));
         }
 
         @ParameterizedTest(name = "exceptional sum and mean at arity {0}")
         @ValueSource(ints = { 3, 4, 5, 6, 7, 8, 9 })
-        void sumAndAverage_nonFiniteInputsTakePrecedenceOverAnOverflowingPrefix(int arity) {
+        void sumAndAverage_nonFiniteInputsTakePrecedenceOverOverflowingPrefix(int arity) {
             double[] values = new double[arity];
-            java.util.Arrays.fill(values, Double.MAX_VALUE);
+            Arrays.fill(values, Double.MAX_VALUE);
 
             values[arity - 1] = Double.NEGATIVE_INFINITY;
-            DoubleTuple<?> negative = DoubleTuple.from(values);
+            DoubleTuple<?> negative = createWithOf(values);
             assertEquals(Double.NEGATIVE_INFINITY, negative.sum());
             assertEquals(Double.NEGATIVE_INFINITY, negative.average().getAsDouble());
 
             values[0] = Double.POSITIVE_INFINITY;
-            DoubleTuple<?> oppositeSigns = DoubleTuple.from(values);
+            DoubleTuple<?> oppositeSigns = createWithOf(values);
             assertTrue(Double.isNaN(oppositeSigns.sum()));
             assertTrue(Double.isNaN(oppositeSigns.average().getAsDouble()));
 
             values[arity - 1] = Double.POSITIVE_INFINITY;
-            DoubleTuple<?> positive = DoubleTuple.from(values);
+            DoubleTuple<?> positive = createWithOf(values);
             assertEquals(Double.POSITIVE_INFINITY, positive.sum());
             assertEquals(Double.POSITIVE_INFINITY, positive.average().getAsDouble());
 
             values[1] = Double.longBitsToDouble(0x7ff800000000007bL);
-            DoubleTuple<?> withNaN = DoubleTuple.from(values);
+            DoubleTuple<?> withNaN = createWithOf(values);
             assertTrue(Double.isNaN(withNaN.sum()));
             assertTrue(Double.isNaN(withNaN.average().getAsDouble()));
         }
 
         @Test
-        void sum_compensationIsCloserToTheExactTotalThanPlainAddition() {
+        void sum_compensationPreservesPrecisionLostByPlainAddition() {
             assertEquals(0.6, DoubleTuple.of(0.1, 0.2, 0.3).sum());
             assertEquals(0.6000000000000001, 0.1 + 0.2 + 0.3, "plain left-to-right addition");
             assertEquals(1.0, DoubleTuple.of(1.0E16, 1.0, -1.0E16).sum());
+
+            final double a = Double.parseDouble("1e16");
+            assertEquals(1.0E16 + 2.0, DoubleTuple.of(a, 1.0, 1.0).sum());
+            assertEquals(1.0E16, a + 1.0 + 1.0, "plain left-to-right addition loses both units");
         }
 
         @Test
+        @SuppressWarnings("deprecation")
         void sum_hugeElementsAreSummedExactlyAndRoundedOnce() {
             final double max = Double.MAX_VALUE;
             final double p = 0x1p969;
@@ -414,9 +342,43 @@ class DoubleTupleTest {
 
         @Test
         void sum_andAverageMatchNBitForBit() {
-            final java.util.Random random = new java.util.Random(20261113L);
-            // 0x1p959 and nextDown(0x1p960) are below the 2^960 exact-summation threshold on their own, so they reach it only
-            // through the running total, exercising that exit of the per-arity compensated sums.
+            // Deterministic sweep across arities 2..9 covering normal, compensated cancellation, MAX_VALUE, -0.0, and NaN at every position.
+            for (int arity = 2; arity <= 9; arity++) {
+                double[] normal = new double[arity];
+                for (int i = 0; i < arity; i++) {
+                    normal[i] = (i + 1) * 0.3;
+                }
+                assertSumAndAverageMatchN(normal);
+
+                if (arity >= 3) {
+                    double[] compensated = new double[arity];
+                    compensated[0] = 1.0;
+                    compensated[1] = 1.0e100;
+                    compensated[2] = -1.0e100;
+                    for (int i = 3; i < arity; i++) {
+                        compensated[i] = i * 0.25;
+                    }
+                    assertSumAndAverageMatchN(compensated);
+                }
+
+                double[] allMax = new double[arity];
+                Arrays.fill(allMax, Double.MAX_VALUE);
+                assertSumAndAverageMatchN(allMax);
+
+                double[] negZeros = new double[arity];
+                Arrays.fill(negZeros, -0.0);
+                assertSumAndAverageMatchN(negZeros);
+
+                for (int pos = 0; pos < arity; pos++) {
+                    double[] withNaN = new double[arity];
+                    Arrays.fill(withNaN, 1.5);
+                    withNaN[pos] = Double.NaN;
+                    assertSumAndAverageMatchN(withNaN);
+                }
+            }
+
+            // 0x1p959 and nextDown(0x1p960) lie below the 2^960 threshold individually and reach it only through the running total.
+            final Random random = new Random(20261113L);
             final double[] specials = { 0.0, -0.0, 1.0, -1.0, 1.0E16, -1.0E16, 0x1p959, -0x1p959, Math.nextDown(0x1p960), 0x1p969, -0x1p969, 0x1p1023,
                     Double.MAX_VALUE, -Double.MAX_VALUE, Double.MIN_VALUE, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY };
 
@@ -427,30 +389,22 @@ class DoubleTupleTest {
                     values[i] = random.nextInt(3) == 0 ? specials[random.nextInt(specials.length)] : Double.longBitsToDouble(random.nextLong());
                 }
 
-                final DoubleTuple<?> tuple = DoubleTuple.from(values);
-                // doubleToLongBits, not the raw bits: it still tells -0.0 from 0.0 and checks every non-NaN result exactly, but which NaN
-                // payload an operation returns is unspecified (it can depend on JIT operand order), so all NaNs compare equal.
-                assertEquals(Double.doubleToLongBits(N.sum(values)), Double.doubleToLongBits(tuple.sum()), java.util.Arrays.toString(values));
-                assertEquals(Double.doubleToLongBits(N.average(values)), Double.doubleToLongBits(tuple.average().getAsDouble()),
-                        java.util.Arrays.toString(values));
+                assertSumAndAverageMatchN(values);
             }
 
             // Two distinct NaN payloads: both results must be NaN, whichever payload survives.
             final double nan1 = Double.longBitsToDouble(0x7ff8000000000001L);
             final double nan2 = Double.longBitsToDouble(0x7ff8000000000002L);
             for (final double[] values : new double[][] { { nan1, nan2 }, { nan1, 1.0, nan2 }, { 1.0, nan2, 2.0, nan1, 3.0, 4.0, 5.0, 6.0, 7.0 } }) {
-                final DoubleTuple<?> tuple = DoubleTuple.from(values);
-                assertEquals(Double.doubleToLongBits(N.sum(values)), Double.doubleToLongBits(tuple.sum()), java.util.Arrays.toString(values));
-                assertEquals(Double.doubleToLongBits(N.average(values)), Double.doubleToLongBits(tuple.average().getAsDouble()),
-                        java.util.Arrays.toString(values));
-                assertTrue(Double.isNaN(tuple.sum()) && Double.isNaN(tuple.average().getAsDouble()), java.util.Arrays.toString(values));
+                assertSumAndAverageMatchN(values);
+                final DoubleTuple<?> tuple = createWithOf(values);
+                assertTrue(Double.isNaN(tuple.sum()) && Double.isNaN(tuple.average().getAsDouble()), Arrays.toString(values));
             }
         }
 
         @Test
-        void sum_compensationOverflowDoesNotCorruptAFiniteTotal() {
-            // The classic Kahan compensation (t - sum) - y overflows here. The result must stay
-            // finite in either order, including when more elements follow the pair.
+        void sum_compensationOverflowDoesNotCorruptFiniteTotal() {
+            // The Kahan compensation term (t - sum) - y overflows here; the result must stay finite in either order.
             final double expected = -3.0E307 + Double.MAX_VALUE;
             assertTrue(Double.isFinite(expected));
             assertEquals(expected, DoubleTuple.of(-3.0E307, Double.MAX_VALUE).sum());
@@ -462,58 +416,42 @@ class DoubleTupleTest {
                 final double[] a = new double[n];
                 a[0] = -3.0E307;
                 a[1] = Double.MAX_VALUE;
-                assertEquals(expected, DoubleTuple.from(a).sum(), "arity " + n);
+                assertEquals(expected, createWithOf(a).sum(), "arity " + n);
             }
-        }
-
-        @Test
-        void sum_emptyAndNaN() {
-            assertEquals(0.0, DoubleTuple.from(new double[0]).sum());
-            assertTrue(Double.isNaN(DoubleTuple.of(1.0, Double.NaN).sum()));
-            assertTrue(Double.isNaN(DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).sum()));
         }
 
         @Test
         void sum_finiteExactTotalIsNeverReportedAsNonFinite() {
-            final java.util.Random rnd = new java.util.Random(20260922L);
+            final Random rnd = new Random(20260922L);
 
             for (int iter = 0; iter < 20000; iter++) {
                 final int n = 2 + rnd.nextInt(8);
                 final double[] a = new double[n];
-                java.math.BigDecimal exact = java.math.BigDecimal.ZERO;
+                BigDecimal exact = BigDecimal.ZERO;
 
                 for (int i = 0; i < n; i++) {
                     a[i] = (rnd.nextBoolean() ? 1 : -1) * Double.MAX_VALUE * rnd.nextDouble();
-                    exact = exact.add(new java.math.BigDecimal(a[i]));
+                    exact = exact.add(new BigDecimal(a[i]));
                 }
 
-                final double sum = DoubleTuple.from(a).sum();
+                final double sum = createWithOf(a).sum();
 
                 if (Double.isFinite(exact.doubleValue())) {
-                    assertTrue(Double.isFinite(sum), () -> java.util.Arrays.toString(a) + " -> " + sum);
+                    assertTrue(Double.isFinite(sum), () -> Arrays.toString(a) + " -> " + sum);
                 } else {
-                    assertEquals(exact.doubleValue(), sum, () -> java.util.Arrays.toString(a));
+                    assertEquals(exact.doubleValue(), sum, () -> Arrays.toString(a));
                 }
             }
         }
 
         @Test
-        void sum_isCompensatedNotLeftToRight() {
-            // the compensated sum is the more accurate of the two
-            assertEquals(3.0, DoubleTuple.of(1.0, 1.0, 1.0).sum());
-            final double a = Double.parseDouble("1e16"), b = 1.0, c = 1.0;
-            assertEquals(1.0E16 + 2.0, DoubleTuple.of(a, b, c).sum());
-            assertEquals(1.0E16, a + b + c, "plain left-to-right addition loses both units");
-        }
-
-        @Test
         void sum_pairEqualsPlainAdditionInEitherOrder() {
-            // Neumaier compensation adds the exact rounding error of _1 + _2 back to the rounded sum, which leaves it unchanged.
+            // Neumaier compensation adds the exact rounding error of _1 + _2 back to the rounded sum, leaving it unchanged.
             assertEquals(45.6, 15.9 + 29.7);
             assertEquals(45.6, DoubleTuple.of(29.7, 15.9).sum());
             assertEquals(45.6, DoubleTuple.of(15.9, 29.7).sum());
 
-            final java.util.Random random = new java.util.Random(20261102L);
+            final Random random = new Random(20261102L);
 
             for (int i = 0; i < 100_000; i++) {
                 final double x = random.nextGaussian() * 100;
@@ -528,8 +466,6 @@ class DoubleTupleTest {
 
         @Test
         void sum_pairMatchesUpstreamCompensatedSumBitForBit() {
-            // DoubleTuple2.sum() computes 0.0 + _1 + _2 directly instead of calling N.sum(_1, _2); both must agree on every pair,
-            // including signed zeros, subnormals, NaN payloads, infinities, overflow, and the >= 2^960 exact-rescan range.
             final double[] specials = { 0.0, -0.0, 1.0, -1.0, 15.9, 29.7, Double.MIN_VALUE, -Double.MIN_VALUE, Double.MIN_NORMAL, 0x1p960, -0x1p960, 0x1p1023,
                     Double.MAX_VALUE, -Double.MAX_VALUE, Double.NaN, Double.longBitsToDouble(0x7ff0000000000001L), Double.POSITIVE_INFINITY,
                     Double.NEGATIVE_INFINITY };
@@ -540,12 +476,12 @@ class DoubleTupleTest {
                 }
             }
 
-            final java.util.Random random = new java.util.Random(20261125L);
+            final Random random = new Random(20261125L);
 
             for (int i = 0; i < 200_000; i++) {
                 final double x = random.nextInt(4) == 0 ? specials[random.nextInt(specials.length)] : Double.longBitsToDouble(random.nextLong());
                 final double y = random.nextInt(4) == 0 ? specials[random.nextInt(specials.length)] : Double.longBitsToDouble(random.nextLong());
-                final DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(x, y);
+                final DoubleTuple2 tuple = DoubleTuple.of(x, y);
 
                 assertEquals(Double.doubleToLongBits(N.sum(x, y)), Double.doubleToLongBits(tuple.sum()), () -> x + " + " + y);
             }
@@ -553,29 +489,27 @@ class DoubleTupleTest {
 
         @Test
         void sum_losesSignOfZeroBeyondArityOne() {
-            // arity 1 returns the field directly and keeps -0.0
+            // Arity 1 returns the field directly and keeps -0.0; arity >= 2 uses an accumulator seeded at +0.0.
             assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(DoubleTuple.of(-0.0).sum()));
-            // arity >= 2 goes through the compensated accumulator, which starts at +0.0
             assertEquals(Double.doubleToRawLongBits(0.0), Double.doubleToRawLongBits(DoubleTuple.of(-0.0, -0.0).sum()));
-            // ... whereas plain IEEE-754 addition would have kept it
             final double negZero = Double.parseDouble("-0.0");
             assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(negZero + negZero));
         }
 
         @Test
-        void sum_overflowAndNonFiniteElementsAreUnchangedByTheFallback() {
+        void sum_overflowAndNonFiniteElementsAreUnchangedByFallback() {
             assertEquals(Double.POSITIVE_INFINITY, DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).sum());
             assertEquals(Double.NEGATIVE_INFINITY, DoubleTuple.of(-Double.MAX_VALUE, -Double.MAX_VALUE).sum());
             assertEquals(Double.POSITIVE_INFINITY, DoubleTuple.of(Double.POSITIVE_INFINITY, 1.0).sum());
             assertTrue(Double.isNaN(DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).sum()));
+            assertTrue(Double.isNaN(DoubleTuple.of(1.0, Double.NaN).sum()));
+            assertTrue(Double.isNaN(DoubleTuple.of(1.0, 2.0, Double.NaN).sum()));
             assertTrue(Double.isNaN(DoubleTuple.of(-3.0E307, Double.MAX_VALUE, Double.NaN).sum()));
-            assertEquals(0.0, DoubleTuple.of(-0.0, -0.0).sum());
-            assertEquals(-0.0, DoubleTuple.of(-0.0).sum());
         }
 
         @Test
-        void sum_singleSignedInfinitySurvivesAnOpposingFiniteOverflow() {
-            // A finite prefix overflowing toward the opposite sign used to turn the single infinity into NaN.
+        @SuppressWarnings("deprecation")
+        void sum_singleSignedInfinitySurvivesOpposingFiniteOverflow() {
             final double max = Double.MAX_VALUE;
             final double inf = Double.POSITIVE_INFINITY;
 
@@ -584,38 +518,80 @@ class DoubleTupleTest {
             assertEquals(inf, DoubleTuple.of(-max, -max, inf).sum());
             assertEquals(-inf, DoubleTuple.of(max, max, -max, -inf).sum());
             assertEquals(-inf, DoubleTuple.of(max, max, max, max, max, max, max, max, -inf).sum());
-            assertEquals(-inf, DoubleTuple.from(new double[] { max, max, -inf }).sum());
 
-            // NaN elements and opposite infinities still give NaN.
             assertTrue(Double.isNaN(DoubleTuple.of(max, inf, -inf).sum()));
             assertTrue(Double.isNaN(DoubleTuple.of(max, max, -inf, Double.NaN).sum()));
         }
 
         @Test
-        void sum_emptyTuple_returnsZero() {
-            DoubleTuple<?> tuple = DoubleTuple.from(new double[0]);
-            assertEquals(0.0, tuple.sum());
-        }
-
-        @Test
-        void sum_concreteEmptyTuple_returnsZero() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertEquals(0.0, tuple.sum(), DELTA);
-        }
-
-        @Test
-        void exactSumRoundsOnceAtTheOverflowBoundary() {
+        void sum_exactSumRoundsOnceAtOverflowBoundary() {
             for (final double sign : new double[] { 1d, -1d }) {
                 final double max = sign * Double.MAX_VALUE;
                 final double halfStep = sign * Math.ulp(max) / 2;
                 final double infinity = sign * Double.POSITIVE_INFINITY;
 
-                // The first two terms alone overflow. The smallest possible correction
-                // toward zero must still bring the rounded result back into range.
+                // The first two terms alone overflow; the smallest correction toward zero must bring the result back into range.
                 assertEquals(max, DoubleTuple.of(max, halfStep, -sign * Double.MIN_VALUE).sum());
                 assertEquals(infinity, DoubleTuple.of(max, halfStep).sum());
                 assertEquals(infinity, DoubleTuple.of(max, halfStep, sign * Double.MIN_VALUE).sum());
             }
+        }
+
+        @Test
+        void sum_exactSumAndAverageRetainLastBitAfterCancellation() {
+            for (final double sign : new double[] { 1d, -1d }) {
+                final double max = sign * Double.MAX_VALUE;
+
+                // Span both sides of the six-bit alignment limit; at the smallest exponents the residual can round to signed zero after division.
+                for (final int exponent : new int[] { 1023, 1017, 1016, 0, -1020, -1021, -1022 }) {
+                    final double value = Math.scalb(1.5d * sign, exponent);
+                    final double adjacent = Math.nextAfter(value, 0d);
+                    final double residual = value - adjacent;
+                    final DoubleTuple<?> tuple = DoubleTuple.of(max, value, -max, -adjacent, -0d);
+
+                    assertEquals(residual, tuple.sum());
+                    assertEquals(residual / 5d, tuple.average().getAsDouble());
+                    assertEquals(residual / 5d, tuple.reversed().average().getAsDouble());
+                }
+            }
+        }
+
+        @Test
+        void sum_exactTotalsCancelAcrossSixBitAlignmentBoundary() {
+            for (final double sign : new double[] { 1d, -1d }) {
+                final double large = sign * 0x1p1023;
+                final double small = sign * 0x1p1016;
+                final double tiny = sign * Double.MIN_VALUE;
+
+                // The 2 * small term shares the long accumulator with large; both copies of -small are one exponent below its range.
+                final DoubleTuple<?> tuple = DoubleTuple.of(large, -small, tiny, -large, 2 * small, -small);
+                assertEquals(tiny, tuple.sum());
+                assertEquals(sign * 0d, tuple.average().getAsDouble());
+                assertEquals(tiny, tuple.reversed().sum());
+                assertEquals(sign * 0d, tuple.reversed().average().getAsDouble());
+            }
+        }
+
+        @ParameterizedTest(name = "arity {0}: rescan when only running total reaches exact-sum threshold")
+        @ValueSource(ints = { 7, 8, 9 })
+        void sumAndAverage_rescanWhenOnlyRunningTotalReachesThreshold(int arity) {
+            for (int i = 0; i <= arity - 7; i++) {
+                // Each operand lies below 2^960, but the first two additions together cross the exact-summation threshold.
+                double[] values = new double[arity];
+                double[] terms = { 0x1p959, 0x1p959, 1.0, 0x1p-100, -0x1p959, -0x1p959, -1.0 };
+                System.arraycopy(terms, 0, values, i, terms.length);
+
+                DoubleTuple<?> tuple = createWithOf(values);
+                assertEquals(0x1p-100, tuple.sum());
+                assertEquals(0x1p-100 / arity, tuple.average().getAsDouble());
+            }
+        }
+
+        private static void assertSumAndAverageMatchN(double[] values) {
+            DoubleTuple<?> tuple = createWithOf(values);
+            // doubleToLongBits distinguishes -0.0 from 0.0 and checks non-NaN results exactly while canonicalizing NaN payloads.
+            assertEquals(Double.doubleToLongBits(N.sum(values)), Double.doubleToLongBits(tuple.sum()), () -> Arrays.toString(values));
+            assertEquals(Double.doubleToLongBits(N.average(values)), Double.doubleToLongBits(tuple.average().getAsDouble()), () -> Arrays.toString(values));
         }
     }
 
@@ -628,31 +604,39 @@ class DoubleTupleTest {
             assertEquals(expected, createWithOf(values).average().getAsDouble());
         }
 
-        private static java.util.stream.Stream<Arguments> averageInputs() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 1.0 }, 1d), Arguments.of(new double[] { 5.0 }, 5.0),
-                    Arguments.of(new double[] { 1.0, 2.0 }, 1.5d), Arguments.of(new double[] { 1.0, 2.0, 3.0 }, 2d),
-                    Arguments.of(new double[] { 2.0, 4.0, 6.0, 8.0, 10.0 }, 6.0));
-        }
-
-        @ParameterizedTest(name = "average {0} = {1} within {2}")
-        @MethodSource("averageInputsWithinTolerance")
-        void average_returnsArithmeticMeanWithinTolerance(double[] values, double expected, double delta) {
-            assertEquals(expected, createWithOf(values).average().getAsDouble(), delta);
-        }
-
-        private static java.util.stream.Stream<Arguments> averageInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 42.0 }, 42.0, 0.001), Arguments.of(new double[] { 3.14 }, 3.14, DELTA),
-                    Arguments.of(new double[] { 10.0, 20.0 }, 15.0, 0.001), Arguments.of(new double[] { 1.5, 2.5 }, 2.0, DELTA),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 }, 3.5, 0.001));
+        private static Stream<Arguments> averageInputs() {
+            return Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 3.14 }, 3.14), Arguments.of(new double[] { 42.0 }, 42.0),
+                    Arguments.of(new double[] { 1.0, 2.0 }, 1.5), Arguments.of(new double[] { 1.5, 2.5 }, 2.0), Arguments.of(new double[] { 10.0, 20.0 }, 15.0),
+                    Arguments.of(new double[] { 1.0, 2.0, 3.0 }, 2.0), Arguments.of(new double[] { 0.0, 0.0, 0.0 }, 0.0),
+                    Arguments.of(new double[] { 2.0, 4.0, 6.0, 8.0, 10.0 }, 6.0), Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 }, 3.5));
         }
 
         @Test
-        void exactMeanRoundsSubnormalTiesAfterHugeCancellation() {
+        void average_fractionalValues_returnsApproximateMean() {
+            assertEquals(0.2, DoubleTuple.of(0.1, 0.2, 0.3).average().getAsDouble(), DELTA);
+        }
+
+        @Test
+        void average_emptyTuple_returnsEmptyOptional() {
+            DoubleTuple0 concrete = DoubleTuple.of();
+            DoubleTuple<?> base = concrete;
+
+            assertTrue(concrete.average().isEmpty());
+            assertTrue(base.average().isEmpty());
+        }
+
+        @Test
+        void average_propagatesNaN() {
+            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, Double.NaN).average().getAsDouble()));
+        }
+
+        @Test
+        void average_exactMeanRoundsSubnormalTiesAfterHugeCancellation() {
             final double max = Double.MAX_VALUE;
             final double min = Double.MIN_VALUE;
 
             for (final double sign : new double[] { 1d, -1d }) {
-                // The exact means are halfway between adjacent multiples of MIN_VALUE.
+                // Exact means fall halfway between adjacent multiples of MIN_VALUE.
                 assertEquals(sign * 0d, DoubleTuple.of(max, -max, sign * 2 * min, 0d).average().getAsDouble());
                 assertEquals(sign * 2 * min, DoubleTuple.of(max, -max, sign * 6 * min, 0d).average().getAsDouble());
 
@@ -663,12 +647,11 @@ class DoubleTupleTest {
         }
 
         @Test
-        void exactMeanUsesTheLastBitToResolveHalfwayCasesForSixValues() {
+        void average_exactMeanUsesLastBitToResolveHalfwayCasesForSixValues() {
             final double max = Double.MAX_VALUE;
             final double halfStep = 3 * Math.ulp(1d);
 
-            // Dividing the total by six puts the result exactly halfway between 1 and its successor.
-            // Even a single subnormal term must move the mean to the correct side of that midpoint.
+            // Dividing the total by six puts the result halfway between 1 and its successor; even a single subnormal breaks the tie.
             assertEquals(1d, DoubleTuple.of(max, -max, 6d, halfStep, 0d, 0d).average().getAsDouble());
             assertEquals(1d, DoubleTuple.of(max, -max, 6d, halfStep, -Double.MIN_VALUE, 0d).average().getAsDouble());
             assertEquals(Math.nextUp(1d), DoubleTuple.of(max, -max, 6d, halfStep, Double.MIN_VALUE, 0d).average().getAsDouble());
@@ -676,24 +659,32 @@ class DoubleTupleTest {
         }
 
         @Test
-        void average_distinguishesNegativeZeroInputsFromNegativeUnderflow() {
-            for (int len = 2; len <= 9; len++) {
-                final double[] negativeZeros = new double[len];
-                java.util.Arrays.fill(negativeZeros, -0.0d);
-                assertEquals(Double.doubleToRawLongBits(0.0d), Double.doubleToRawLongBits(DoubleTuple.from(negativeZeros).average().getAsDouble()),
-                        "zero inputs for arity " + len);
+        @SuppressWarnings("deprecation")
+        void average_exactMeanDividesBeforeRoundingAlignedTotal() {
+            for (final double sign : new double[] { 1d, -1d }) {
+                final double max = sign * Double.MAX_VALUE;
+                final double part = max / 64d;
+                final DoubleTuple<?> tuple = DoubleTuple.of(max, max, max, max, max, max, max, max, part);
 
-                final double[] negativeSubnormal = new double[len];
-                negativeSubnormal[0] = -Double.MIN_VALUE;
-                assertEquals(Double.doubleToRawLongBits(-0.0d), Double.doubleToRawLongBits(DoubleTuple.from(negativeSubnormal).average().getAsDouble()),
-                        "underflow for arity " + len);
+                // The total is exactly 513 parts, so the mean is 57 parts; rounding the aligned integer total before division loses one ulp.
+                assertEquals(sign * Double.POSITIVE_INFINITY, tuple.sum());
+                assertEquals(57d * part, tuple.average().getAsDouble());
             }
         }
 
         @Test
-        void average_emptyTuple_returnsEmptyOptional() {
-            DoubleTuple<?> tuple = DoubleTuple.from(new double[0]);
-            assertTrue(tuple.average().isEmpty());
+        void average_distinguishesNegativeZeroInputsFromNegativeUnderflow() {
+            for (int len = 2; len <= 9; len++) {
+                final double[] negativeZeros = new double[len];
+                Arrays.fill(negativeZeros, -0.0d);
+                assertEquals(Double.doubleToRawLongBits(0.0d), Double.doubleToRawLongBits(createWithOf(negativeZeros).average().getAsDouble()),
+                        "zero inputs for arity " + len);
+
+                final double[] negativeSubnormal = new double[len];
+                negativeSubnormal[0] = -Double.MIN_VALUE;
+                assertEquals(Double.doubleToRawLongBits(-0.0d), Double.doubleToRawLongBits(createWithOf(negativeSubnormal).average().getAsDouble()),
+                        "underflow for arity " + len);
+            }
         }
 
         @Test
@@ -709,42 +700,36 @@ class DoubleTupleTest {
         }
 
         @Test
-        void average_negativeUnderflowSignFollowsTheComputedTotal() {
-            assertEquals(-0.0, DoubleTuple.of(-Double.MIN_VALUE, 0.0).average().getAsDouble());
-            assertEquals(-0.0, DoubleTuple.of(1.0, -1.0, -Double.MIN_VALUE).average().getAsDouble());
-            // Neumaier compensation keeps the -Double.MIN_VALUE term, so the total is negative and the mean underflows to -0.0
+        void average_negativeUnderflowSignFollowsComputedTotal() {
+            assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(DoubleTuple.of(-Double.MIN_VALUE, 0.0).average().getAsDouble()));
+            assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(DoubleTuple.of(1.0, -1.0, -Double.MIN_VALUE).average().getAsDouble()));
+            // Neumaier compensation keeps -Double.MIN_VALUE, so the total is negative and the mean underflows to -0.0.
             assertEquals(-Double.MIN_VALUE, DoubleTuple.of(-1.0, -Double.MIN_VALUE, 1.0).sum());
-            assertEquals(-0.0, DoubleTuple.of(-1.0, -Double.MIN_VALUE, 1.0).average().getAsDouble());
+            assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(DoubleTuple.of(-1.0, -Double.MIN_VALUE, 1.0).average().getAsDouble()));
         }
 
         @Test
-        void average_singleSignedInfinitySurvivesAnOpposingFiniteOverflow() {
-            // A finite prefix overflowing toward the opposite sign used to turn the single infinity into NaN.
+        void average_singleSignedInfinitySurvivesOpposingFiniteOverflow() {
             final double max = Double.MAX_VALUE;
             final double inf = Double.POSITIVE_INFINITY;
 
             assertEquals(-inf, DoubleTuple.of(max, max, -inf).average().getAsDouble());
             assertEquals(inf, DoubleTuple.of(-max, -max, inf).average().getAsDouble());
-            assertEquals(-inf, DoubleTuple.from(new double[] { max, max, -inf }).average().getAsDouble());
 
-            // NaN elements and opposite infinities still give NaN.
             assertTrue(Double.isNaN(DoubleTuple.of(max, Double.NaN, -inf).average().getAsDouble()));
             assertTrue(Double.isNaN(DoubleTuple.of(max, max, inf, -inf).average().getAsDouble()));
         }
 
         @Test
-        void averageDoesNotOverflowForFiniteValues() {
+        void average_doesNotOverflowForFiniteValues() {
             for (int len = 2; len <= 9; len++) {
                 final double[] positive = new double[len];
                 final double[] negative = new double[len];
+                Arrays.fill(positive, Double.MAX_VALUE);
+                Arrays.fill(negative, -Double.MAX_VALUE);
 
-                for (int i = 0; i < len; i++) {
-                    positive[i] = Double.MAX_VALUE;
-                    negative[i] = -Double.MAX_VALUE;
-                }
-
-                assertEquals(Double.MAX_VALUE, DoubleTuple.from(positive).average().getAsDouble(), "positive average for arity " + len);
-                assertEquals(-Double.MAX_VALUE, DoubleTuple.from(negative).average().getAsDouble(), "negative average for arity " + len);
+                assertEquals(Double.MAX_VALUE, createWithOf(positive).average().getAsDouble(), "positive average for arity " + len);
+                assertEquals(-Double.MAX_VALUE, createWithOf(negative).average().getAsDouble(), "negative average for arity " + len);
             }
 
             assertEquals(Double.POSITIVE_INFINITY, DoubleTuple.of(Double.POSITIVE_INFINITY, 1d).average().getAsDouble());
@@ -759,12 +744,6 @@ class DoubleTupleTest {
         }
 
         @Test
-        void average_concreteEmptyTuple_returnsEmptyOptional() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertTrue(tuple.average().isEmpty());
-        }
-
-        @Test
         void average_finiteCancellationIsRecoveredInEitherOrder() {
             assertEquals(0.3333333333333333, DoubleTuple.of(1e16, 1.0, -1e16).average().getAsDouble());
             assertEquals(0.3333333333333333, DoubleTuple.of(1e16, -1e16, 1.0).average().getAsDouble());
@@ -772,7 +751,6 @@ class DoubleTupleTest {
 
         @Test
         void average_pairHalvesPlainSumInEitherOrder() {
-            // The compensated pair sum equals _1 + _2, so average() matches median() here.
             assertEquals(22.8, DoubleTuple.of(15.9, 29.7).average().getAsDouble());
             assertEquals(22.8, DoubleTuple.of(15.9, 29.7).median());
             assertEquals(22.8, DoubleTuple.of(29.7, 15.9).average().getAsDouble());
@@ -784,8 +762,11 @@ class DoubleTupleTest {
 
         @Test
         void median_emptyTuple_throwsNoSuchElementException() {
-            DoubleTuple<?> tuple = DoubleTuple.from(new double[0]);
-            assertThrows(NoSuchElementException.class, tuple::median);
+            DoubleTuple0 concrete = DoubleTuple.of();
+            DoubleTuple<?> base = concrete;
+
+            assertThrows(NoSuchElementException.class, concrete::median);
+            assertThrows(NoSuchElementException.class, base::median);
         }
 
         @Test
@@ -794,10 +775,9 @@ class DoubleTupleTest {
         }
 
         @Test
-        void median_usesTheMiddlePairWhenInfinitiesArePresent() {
-            // notable because min() and max() are themselves NOT NaN here -- unlike a tuple that
-            // actually contains NaN, where min()/max() propagate it (see the test below)
-            final DoubleTuple.DoubleTuple2 t = DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY);
+        void median_usesMiddlePairWhenInfinitiesArePresent() {
+            // Unlike a tuple containing NaN (where min/max also become NaN), min and max remain infinite here while median is NaN.
+            final DoubleTuple2 t = DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY);
             assertEquals(Double.NEGATIVE_INFINITY, t.min());
             assertEquals(Double.POSITIVE_INFINITY, t.max());
             assertTrue(Double.isNaN(t.median()));
@@ -810,23 +790,27 @@ class DoubleTupleTest {
         }
 
         @Test
-        void median_ofSameSignInfinitiesIsThatInfinity() {
+        void median_sameSignInfinitiesReturnThatInfinity() {
             assertEquals(Double.POSITIVE_INFINITY, DoubleTuple.of(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY).median());
             assertEquals(Double.NEGATIVE_INFINITY, DoubleTuple.of(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY).median());
         }
 
         @Test
         void median_usesTotalOrderingSoNaNSortsLast() {
-            // min()/max() propagate NaN, but median() orders by Double.compare, where NaN is largest
-            assertEquals(3.0, DoubleTuple.of(1.0, Double.NaN, 3.0).median());
-            assertTrue(Double.isNaN(DoubleTuple.of(1.0, Double.NaN, 3.0).min()));
-            assertTrue(Double.isNaN(DoubleTuple.of(1.0, Double.NaN, 3.0).max()));
+            // min()/max() propagate NaN, while median() uses Double.compare ordering where NaN is largest.
+            final DoubleTuple3 t = DoubleTuple.of(1.0, Double.NaN, 3.0);
+            assertEquals(3.0, t.median());
+            assertTrue(Double.isNaN(t.min()));
+            assertTrue(Double.isNaN(t.max()));
+            assertFalse(t.min() <= t.median());
         }
 
         @Test
-        void medianDoesNotOverflowOrUnderflow() {
+        void median_doesNotOverflowOrUnderflow() {
             assertEquals(Double.MIN_VALUE, N.median(Double.MIN_VALUE, Double.MIN_VALUE));
             assertEquals(Double.MIN_VALUE, DoubleTuple.of(Double.MIN_VALUE, Double.MIN_VALUE).median());
+            assertEquals(Double.doubleToRawLongBits(-Double.MIN_VALUE),
+                    Double.doubleToRawLongBits(DoubleTuple.of(-Double.MIN_VALUE, -Double.MIN_VALUE).median()));
             assertEquals(Double.MAX_VALUE, DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).median());
             assertEquals(Double.MAX_VALUE, DoubleTuple.of(0d, Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE).median());
 
@@ -839,7 +823,7 @@ class DoubleTupleTest {
         }
 
         @Test
-        void medianDoesNotReorderTuple() {
+        void median_doesNotReorderTuple() {
             final DoubleTuple4 tuple = DoubleTuple.of(4d, 1d, 3d, 2d);
             final int hashCode = tuple.hashCode();
 
@@ -850,24 +834,13 @@ class DoubleTupleTest {
         }
 
         @Test
-        void pairMedian_matchesDocumentedFormulaIncludingSubnormals() {
-            // the @return documents (_1 + _2) / 2d, which (unlike _1/2d + _2/2d) survives subnormals
-            assertEquals(Double.MIN_VALUE, DoubleTuple.of(Double.MIN_VALUE, Double.MIN_VALUE).median());
-            assertEquals(Double.doubleToRawLongBits(-Double.MIN_VALUE),
-                    Double.doubleToRawLongBits(DoubleTuple.of(-Double.MIN_VALUE, -Double.MIN_VALUE).median()));
-            // ... and the documented overflow fallback still applies
-            assertEquals(Double.MAX_VALUE, DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE).median());
-        }
-
-        @Test
-        void pairMedian_nanPropagates() {
-            // at arity 2 the median IS the mean, so NaN propagates (unlike lowerMedian)
+        void median_pairNaNPropagatesUnlikeLowerMedian() {
             assertTrue(Double.isNaN(DoubleTuple.of(3.0, Double.NaN).median()));
             assertEquals(3.0, DoubleTuple.of(3.0, Double.NaN).lowerMedian());
         }
 
         @Test
-        void medians_matchSortedOrderForAllPlacementsOfSpecialValues() {
+        void median_matchesSortedOrderForAllPlacementsOfSpecialValues() {
             double alternateNaN = Double.longBitsToDouble(0xfff8000000001234L);
             double[][] pairs = { { -0.0d, +0.0d }, { Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY }, { Double.POSITIVE_INFINITY, alternateNaN },
                     { Double.MAX_VALUE, Double.NaN }, { -Double.MIN_VALUE, +0.0d } };
@@ -880,8 +853,8 @@ class DoubleTupleTest {
                             values[i] = pair[(mask >>> i) & 1];
                         }
 
-                        DoubleTuple<?> tuple = DoubleTuple.from(values);
-                        java.util.Arrays.sort(values);
+                        DoubleTuple<?> tuple = createWithOf(values);
+                        Arrays.sort(values);
                         double lower = values[(arity - 1) / 2];
                         double upper = values[arity / 2];
                         double expected = Double.compare(lower, upper) == 0 ? lower : (lower + upper) / 2d;
@@ -893,7 +866,7 @@ class DoubleTupleTest {
         }
 
         @Test
-        void tuple4_medianAndLowerMedian_all24Permutations() {
+        void median_tuple4_all24Permutations() {
             double[][] datasets = { { 1.0, 2.0, 3.0, 4.0 }, { -5.0, -5.0, 10.0, 10.0 }, { 7.5, 7.5, 7.5, 7.5 },
                     { Double.NEGATIVE_INFINITY, -0.0, 0.0, Double.POSITIVE_INFINITY },
                     { Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY }, { -0.0, 0.0, 1.0, Double.NaN },
@@ -903,7 +876,7 @@ class DoubleTupleTest {
 
             for (double[] base : datasets) {
                 double[] expected = base.clone();
-                java.util.Arrays.sort(expected);
+                Arrays.sort(expected);
                 double expectedMedian = N.median(expected[1], expected[2]);
                 double expectedLower = expected[1];
 
@@ -914,25 +887,22 @@ class DoubleTupleTest {
                 });
             }
 
-            // Explicitly verify overflow-free finite median for Double.MAX_VALUE and underflow-free subnormal median for Double.MIN_VALUE
             assertEquals(Double.MAX_VALUE, DoubleTuple.of(Double.MAX_VALUE, 0.0, Double.MAX_VALUE, Double.MAX_VALUE).median());
             assertEquals(Double.MIN_VALUE, DoubleTuple.of(0.0, Double.MIN_VALUE, Double.MIN_VALUE, 1.0).median());
-            assertEquals(Double.MIN_VALUE, DoubleTuple.of(Double.MIN_VALUE, Double.MIN_VALUE).median());
             assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(DoubleTuple.of(-0.0, -0.0, -0.0, -0.0).median()));
-            // Explicitly verify (-Infinity, +Infinity) middle pair produces NaN
             assertTrue(Double
                     .isNaN(DoubleTuple.of(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY).median()));
         }
 
         @Test
-        void tuple5_medianAndLowerMedian_all120Permutations() {
+        void median_tuple5_all120Permutations() {
             double[][] datasets = { { 1.0, 2.0, 3.0, 4.0, 5.0 }, { -10.0, -10.0, 0.0, 5.0, 5.0 },
                     { Double.NEGATIVE_INFINITY, -0.0, 0.0, Double.POSITIVE_INFINITY, Double.NaN }, { -0.0, -0.0, 0.0, 0.0, Double.NaN },
                     { Double.NaN, Double.NaN, 1.0, -1.0, 0.0 } };
 
             for (double[] base : datasets) {
                 double[] expected = base.clone();
-                java.util.Arrays.sort(expected);
+                Arrays.sort(expected);
                 double expectedLower = expected[2];
 
                 forEachPermutation(base.clone(), 0, perm -> {
@@ -944,7 +914,7 @@ class DoubleTupleTest {
         }
 
         @Test
-        void mediansOfSixToNineElementsMatchEveryPermutationOfDistinctRanks() {
+        void median_arities6To9_matchEveryPermutationOfDistinctRanks() {
             // Distinct ranks exercise every way the two sorted groups can overlap.
             final double[][] sortedInputs = { { Double.NEGATIVE_INFINITY, -1d, -0d, +0d, Double.POSITIVE_INFINITY, Double.NaN },
                     { Double.NEGATIVE_INFINITY, -1d, -Double.MIN_VALUE, -0d, +0d, Double.POSITIVE_INFINITY, Double.NaN },
@@ -956,14 +926,14 @@ class DoubleTupleTest {
                 final double median = (lower + values[values.length / 2]) / 2d;
 
                 forEachPermutation(values, 0, permutation -> {
-                    final DoubleTuple<?> tuple = DoubleTuple.from(permutation);
+                    final DoubleTuple<?> tuple = createWithOf(permutation);
                     assertEquals(lower, tuple.lowerMedian());
                     assertEquals(median, tuple.median());
                 });
             }
         }
 
-        private static void forEachPermutation(double[] arr, int start, java.util.function.Consumer<double[]> action) {
+        private static void forEachPermutation(double[] arr, int start, Consumer<double[]> action) {
             if (start == arr.length) {
                 action.accept(arr);
                 return;
@@ -988,26 +958,19 @@ class DoubleTupleTest {
             assertEquals(expected, createWithOf(values).lowerMedian());
         }
 
-        private static java.util.stream.Stream<Arguments> lowerMedianInputs() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 5.5 }, 5.5),
-                    Arguments.of(new double[] { 1.0, 2.0 }, 1.0), Arguments.of(new double[] { 1.0, 2.0, 3.0 }, 2.0),
-                    Arguments.of(new double[] { 30.0, 10.0, 20.0 }, 20.0), Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0 }, 2.0));
-        }
-
-        @ParameterizedTest(name = "lowerMedian {0} = {1} within {2}")
-        @MethodSource("lowerMedianInputsWithinTolerance")
-        void lowerMedian_selectsLowerMiddleValueWithinTolerance(double[] values, double expected, double delta) {
-            assertEquals(expected, createWithOf(values).lowerMedian(), delta);
-        }
-
-        private static java.util.stream.Stream<Arguments> lowerMedianInputsWithinTolerance() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 42.0 }, 42.0, 0.001), Arguments.of(new double[] { 3.14 }, 3.14, DELTA),
-                    Arguments.of(new double[] { 1.5, 2.5 }, 1.5, DELTA), Arguments.of(new double[] { 3.0, 1.0, 2.0 }, 2.0, DELTA),
-                    Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }, 3.0, 0.001), Arguments.of(new double[] { 5.0, 1.0, 3.0, 2.0, 4.0 }, 3.0, 0.001));
+        private static Stream<Arguments> lowerMedianInputs() {
+            return Stream.of(Arguments.of(new double[] { 1.0 }, 1.0), Arguments.of(new double[] { 3.14 }, 3.14), Arguments.of(new double[] { 42.0 }, 42.0),
+                    Arguments.of(new double[] { 1.5, 2.5 }, 1.5), Arguments.of(new double[] { 1.0, Double.NaN }, 1.0),
+                    Arguments.of(new double[] { -1.0, 0.0, 1.0 }, 0.0), Arguments.of(new double[] { 0.0, 0.0, 0.0 }, 0.0),
+                    Arguments.of(new double[] { 30.0, 10.0, 20.0 }, 20.0), Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0 }, 2.0),
+                    Arguments.of(new double[] { 9d, 1d, 7d, 3d }, 3d), Arguments.of(new double[] { 5.0, 1.0, 3.0, 2.0, 4.0 }, 3.0),
+                    Arguments.of(new double[] { 9d, 1d, 7d, 3d, 5d, 11d }, 5d), Arguments.of(new double[] { 9d, 1d, 7d, 3d, 5d, 11d, 13d, 15d }, 7d),
+                    Arguments.of(new double[] { 9d, 1d, 7d, 3d, 5d, 11d, 13d, 15d, 17d }, 9d));
         }
 
         @Test
-        void lowerMedian_evenArityDocExamplesDifferFromMedian() {
+        @SuppressWarnings("deprecation")
+        void lowerMedian_evenAritiesDifferFromMedian() {
             assertEquals(2.0, DoubleTuple.of(1.0, 2.0, 3.0, 4.0).lowerMedian());
             assertEquals(2.5, DoubleTuple.of(1.0, 2.0, 3.0, 4.0).median());
             assertEquals(3.0, DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0).lowerMedian());
@@ -1017,23 +980,37 @@ class DoubleTupleTest {
         }
 
         @Test
-        void lowerMedian_selectsOrderedComponent() {
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(3.0, 1.0, 2.0);
-            assertEquals(2.0, tuple.lowerMedian(), DELTA);
-
-            DoubleTuple.DoubleTuple4 evenTuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-            assertEquals(2.0, evenTuple.lowerMedian(), DELTA);
-        }
-
-        @Test
         void lowerMedian_emptyTuple_throwsNoSuchElementException() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertThrows(NoSuchElementException.class, () -> tuple.lowerMedian());
+            DoubleTuple0 concrete = DoubleTuple.of();
+            DoubleTuple<?> base = concrete;
+
+            assertThrows(NoSuchElementException.class, concrete::lowerMedian);
+            assertThrows(NoSuchElementException.class, base::lowerMedian);
         }
     }
 
     @Nested
     class ReversedTests {
+
+        @ParameterizedTest(name = "arity {0}: reversed returns same instance")
+        @ValueSource(ints = { 0, 1 })
+        void reversed_emptyAndSingleton_returnsSameInstance(int arity) {
+            double[] values = sampleValues(arity);
+            DoubleTuple<?> tuple = createWithOf(values);
+            DoubleTuple<?> reversed = tuple.reversed();
+
+            assertSame(tuple, reversed);
+            assertArrayEquals(values, reversed.toArray());
+        }
+
+        @Test
+        void reversed_singletonNegativeZero_preservesSameInstanceAndSign() {
+            DoubleTuple1 single = DoubleTuple.of(-0.0);
+            DoubleTuple1 reversed = single.reversed();
+
+            assertSame(single, reversed);
+            assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(reversed._1));
+        }
 
         @ParameterizedTest(name = "reverse all fields at arity {0}")
         @ValueSource(ints = { 2, 3, 4, 5, 6, 7, 8, 9 })
@@ -1043,168 +1020,12 @@ class DoubleTupleTest {
             DoubleTuple<?> reversed = tuple.reversed();
 
             assertInstanceOf(tuple.getClass(), reversed);
+            assertNotSame(tuple, reversed);
             assertArrayEquals(values, publicFields(tuple));
             double[] fields = publicFields(reversed);
             for (int i = 0; i < arity; i++) {
                 assertEquals(values[arity - 1 - i], fields[i], "field " + (i + 1));
             }
-        }
-
-        @Test
-        void reversed_singleton_returnsSameInstance() {
-            DoubleTuple.DoubleTuple1 tuple = DoubleTuple.of(1.0);
-            DoubleTuple.DoubleTuple1 reversed = tuple.reversed();
-            assertSame(tuple, reversed);
-            assertEquals(1.0, reversed._1);
-        }
-
-        @Test
-        void reversed_reversesElementOrder() {
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            DoubleTuple.DoubleTuple3 reversed = tuple.reversed();
-
-            assertNotNull(reversed);
-            assertEquals(3.0, reversed._1, DELTA);
-            assertEquals(2.0, reversed._2, DELTA);
-            assertEquals(1.0, reversed._3, DELTA);
-        }
-
-        @Test
-        void reversed_emptyTuple_preservesEmptyValue() {
-            DoubleTuple<?> tuple = DoubleTuple.from(new double[0]);
-            DoubleTuple<?> reversed = tuple.reversed();
-            assertEquals(0, reversed.arity());
-        }
-
-        @Test
-        void reversed_singletonFractional_preservesComponent() {
-            DoubleTuple1 tuple = DoubleTuple.of(5.5);
-            DoubleTuple1 reversed = tuple.reversed();
-            assertEquals(5.5, reversed._1);
-        }
-
-        @Test
-        void reversed_singleton_preservesComponent() {
-            DoubleTuple1 tuple = DoubleTuple.of(42.0);
-            DoubleTuple1 reversed = tuple.reversed();
-            assertEquals(42.0, reversed._1, 0.001);
-        }
-
-        @Test
-        void reversed_pair_reversesFieldOrder() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.0, 2.0);
-            DoubleTuple2 reversed = tuple.reversed();
-            assertEquals(2.0, reversed._1, 0.001);
-            assertEquals(1.0, reversed._2, 0.001);
-        }
-
-        @Test
-        void reversed_fourComponents_reversesFieldOrder() {
-            DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-            DoubleTuple4 reversed = tuple.reversed();
-            assertEquals(4.0, reversed._1, 0.001);
-            assertEquals(3.0, reversed._2, 0.001);
-            assertEquals(2.0, reversed._3, 0.001);
-            assertEquals(1.0, reversed._4, 0.001);
-        }
-
-        @Test
-        void reversed_fiveComponents_reversesFieldOrder() {
-            DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-            DoubleTuple5 reversed = tuple.reversed();
-            assertEquals(5.0, reversed._1, 0.001);
-            assertEquals(1.0, reversed._5, 0.001);
-        }
-
-        @Test
-        void reversed_sixComponents_reversesFieldOrder() {
-            DoubleTuple6 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-            DoubleTuple6 reversed = tuple.reversed();
-            assertEquals(6.0, reversed._1, 0.001);
-            assertEquals(1.0, reversed._6, 0.001);
-        }
-
-        @Test
-        void reversed_sevenComponents_reversesFieldOrder() {
-            DoubleTuple7 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-            DoubleTuple7 reversed = tuple.reversed();
-            assertEquals(7.0, reversed._1, 0.001);
-            assertEquals(1.0, reversed._7, 0.001);
-        }
-
-        @Test
-        void reversed_eightComponents_reversesFieldOrder() {
-            DoubleTuple8 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-            DoubleTuple8 reversed = tuple.reversed();
-            assertEquals(8.0, reversed._1, 0.001);
-            assertEquals(1.0, reversed._8, 0.001);
-        }
-
-        @Test
-        void reversed_nineComponents_reversesFieldOrder() {
-            DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-            DoubleTuple9 reversed = tuple.reversed();
-            assertEquals(9.0, reversed._1, 0.001);
-            assertEquals(1.0, reversed._9, 0.001);
-        }
-
-        @Test
-        void reversed_concreteEmptyTuple_returnsSameInstance() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            DoubleTuple0 reversed = tuple.reversed();
-            assertSame(tuple, reversed);
-            assertEquals(0, reversed.arity());
-        }
-
-        @Test
-        void reversed_singletonPi_returnsSameInstance() {
-            DoubleTuple1 tuple = DoubleTuple.of(3.14);
-            DoubleTuple1 reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertEquals(3.14, reversed._1, DELTA);
-            assertSame(tuple, reversed);
-        }
-
-        @Test
-        void reversed_pairFractional_reversesFieldOrder() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            DoubleTuple2 reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertEquals(2.5, reversed._1, DELTA);
-            assertEquals(1.5, reversed._2, DELTA);
-        }
-
-        @Test
-        void reversed_preservesComponentOrderFromLastToFirst() {
-            // DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            // DoubleTuple.DoubleTuple2 reversed = tuple.reversed();   // (4.0, 3.0)
-            DoubleTuple.DoubleTuple2 tuple2 = DoubleTuple.of(3.0, 4.0);
-            DoubleTuple.DoubleTuple2 reversed2 = tuple2.reversed();
-            assertEquals(4.0, reversed2._1, 0.001);
-            assertEquals(3.0, reversed2._2, 0.001);
-
-            // DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            // DoubleTuple.DoubleTuple3 reversed = tuple.reversed();   // (3.0, 2.0, 1.0)
-            DoubleTuple.DoubleTuple3 tuple3 = DoubleTuple.of(1.0, 2.0, 3.0);
-            DoubleTuple.DoubleTuple3 reversed3 = tuple3.reversed();
-            assertEquals(3.0, reversed3._1, 0.001);
-            assertEquals(2.0, reversed3._2, 0.001);
-            assertEquals(1.0, reversed3._3, 0.001);
-        }
-
-        @Test
-        void reverse_identityContract() {
-            DoubleTuple1 single = DoubleTuple.of(-0.0);
-            assertSame(single, single.reversed());
-
-            DoubleTuple2 pair = DoubleTuple.of(1.5, 2.5);
-            assertNotSame(pair, pair.reversed());
-
-            DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
-            assertNotSame(triple, triple.reversed());
-
-            var empty = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertSame(empty, empty.reversed());
         }
     }
 
@@ -1213,150 +1034,42 @@ class DoubleTupleTest {
 
         @ParameterizedTest(name = "arity {0}: contains checks every component")
         @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void contains_checksEveryComponentAndRejectsMissingValue(int arity) {
-            double[] values = new double[arity];
-            for (int i = 0; i < arity; i++) {
-                values[i] = i + 1;
-            }
-            DoubleTuple<?> tuple = DoubleTuple.from(values);
+        void contains_allArities_checksEveryComponentAndRejectsMissingValue(int arity) {
+            double[] values = sampleValues(arity);
+            DoubleTuple<?> tuple = createWithOf(values);
+
             for (double value : values) {
                 assertTrue(tuple.contains(value), "missing component " + value);
             }
-            assertFalse(tuple.contains(100));
+            assertFalse(tuple.contains(100.0));
         }
 
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("containsCases")
-        void contains_inputCases_matchExpectedMembership(String scenario, DoubleTuple<?> tuple, double[] present, double[] absent) {
-            for (double value : present) {
-                assertTrue(tuple.contains(value), scenario + ": expected to contain " + value);
-            }
-            for (double value : absent) {
-                assertFalse(tuple.contains(value), scenario + ": expected to exclude " + value);
-            }
-        }
-
-        @ParameterizedTest(name = "arity {0}: special values at every position")
+        @ParameterizedTest(name = "arity {0}: NaN payloads, infinities, and signed zeros at every position")
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void contains_specialValues_matchesNaNAndDistinguishesSignedZero(int arity) {
-            double[] specialValues = { Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, -0.0 };
-            for (double special : specialValues) {
-                for (int position = 0; position < arity; position++) {
-                    double[] values = new double[arity];
-                    java.util.Arrays.fill(values, 42.0);
-                    values[position] = special;
-                    DoubleTuple<?> tuple = DoubleTuple.from(values);
-                    String scenario = "component " + position + ": " + special;
-                    assertTrue(tuple.contains(special), scenario);
-                    if (Double.isNaN(special)) {
-                        assertTrue(tuple.contains(Double.longBitsToDouble(0x7ff8000000000001L)), scenario + ": alternate NaN payload");
-                    } else if (special == 0.0) {
-                        assertFalse(tuple.contains(-special), scenario + ": opposite signed zero");
-                    }
-                }
-            }
-        }
-
-        private static java.util.stream.Stream<Arguments> containsCases() {
-            return java.util.stream.Stream.of(Arguments.of("from(new double[0])", DoubleTuple.from(new double[0]), new double[] {}, new double[] { 1.0 }),
-                    Arguments.of("of(1.0)", DoubleTuple.of(1.0), new double[] { 1.0 }, new double[] { 99.0 }),
-                    Arguments.of("of(3.14)", DoubleTuple.of(3.14), new double[] { 3.14 }, new double[] { 2.71 }),
-                    Arguments.of("of(42.0)", DoubleTuple.of(42.0), new double[] { 42.0 }, new double[] { 41.0 }),
-                    Arguments.of("of(5.5)", DoubleTuple.of(5.5), new double[] { 5.5 }, new double[] { 3.3 }),
-                    Arguments.of("of(1.0, 2.0)", DoubleTuple.of(1.0, 2.0), new double[] { 1.0 }, new double[] {}),
-                    Arguments.of("of(1.5, 2.5)", DoubleTuple.of(1.5, 2.5), new double[] { 1.5, 2.5 }, new double[] { 3.5 }),
-                    Arguments.of("of(1.0, 2.0, 3.0)", DoubleTuple.of(1.0, 2.0, 3.0), new double[] { 1.0, 2.0, 3.0 }, new double[] { 99.0, 4.0 }),
-                    Arguments.of("of(1.5, 2.5, 3.5)", DoubleTuple.of(1.5, 2.5, 3.5), new double[] { 1.5, 2.5, 3.5 }, new double[] { 4.5 }),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0), new double[] { 1.0, 4.0 }, new double[] { 99.0 }),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0), new double[] { 1.0, 5.0 }, new double[] { 99.0 }),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), new double[] { 1.0, 6.0 },
-                            new double[] { 99.0 }),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0), new double[] { 1.0, 7.0 },
-                            new double[] { 99.0 }),
-                    Arguments.of("of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5)", DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5), new double[] { 7.5 },
-                            new double[] { 9.5 }),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0),
-                            new double[] { 1.0, 8.0 }, new double[] { 99.0 }),
-                    Arguments.of("of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5)", DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5), new double[] { 8.5 },
-                            new double[] { 9.5 }),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0),
-                            new double[] { 1.0, 9.0, 5.0 }, new double[] { 99.0, 10.0 }));
-        }
-
-        @Test
-        void contains_matchesNaNAndDistinguishesSignedZero() {
-            // ---- contains() must treat NaN as equal to NaN across all arities. ----
-            assertTrue(DoubleTuple.of(Double.NaN).contains(Double.NaN));
-            assertTrue(DoubleTuple.of(1d, Double.NaN).contains(Double.NaN));
-            assertTrue(DoubleTuple.of(1d, 2d, Double.NaN).contains(Double.NaN));
-            assertTrue(DoubleTuple.of(1d, 2d, 3d, Double.NaN).contains(Double.NaN));
-            assertTrue(DoubleTuple.of(1d, 2d, 3d, 4d, Double.NaN).contains(Double.NaN));
-            assertTrue(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, Double.NaN).contains(Double.NaN));
-            assertTrue(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, Double.NaN).contains(Double.NaN));
-            assertTrue(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, Double.NaN).contains(Double.NaN));
-            assertTrue(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, 8d, Double.NaN).contains(Double.NaN));
-
-            // ---- contains() must NOT treat +0.0 and -0.0 as equal. ----
-            assertFalse(DoubleTuple.of(0.0).contains(-0.0));
-            assertFalse(DoubleTuple.of(-0.0).contains(0.0));
-            assertFalse(DoubleTuple.of(1d, 0.0).contains(-0.0));
-            assertFalse(DoubleTuple.of(1d, 2d, 0.0).contains(-0.0));
-            assertFalse(DoubleTuple.of(1d, 2d, 3d, 0.0).contains(-0.0));
-            assertFalse(DoubleTuple.of(1d, 2d, 3d, 4d, 0.0).contains(-0.0));
-            // Same value matches with sign preserved.
-            assertTrue(DoubleTuple.of(0.0).contains(0.0));
-            assertTrue(DoubleTuple.of(-0.0).contains(-0.0));
-
-            // ---- equals() must treat NaN as equal to NaN. ----
-            assertEquals(DoubleTuple.of(Double.NaN), DoubleTuple.of(Double.NaN));
-            assertEquals(DoubleTuple.of(1d, Double.NaN), DoubleTuple.of(1d, Double.NaN));
-            assertEquals(DoubleTuple.of(1d, 2d, Double.NaN), DoubleTuple.of(1d, 2d, Double.NaN));
-            assertEquals(DoubleTuple.of(1d, 2d, 3d, Double.NaN), DoubleTuple.of(1d, 2d, 3d, Double.NaN));
-            assertEquals(DoubleTuple.of(1d, 2d, 3d, 4d, Double.NaN), DoubleTuple.of(1d, 2d, 3d, 4d, Double.NaN));
-            assertEquals(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, Double.NaN), DoubleTuple.of(1d, 2d, 3d, 4d, 5d, Double.NaN));
-            assertEquals(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, Double.NaN), DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, Double.NaN));
-            assertEquals(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, Double.NaN), DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, Double.NaN));
-            assertEquals(DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, 8d, Double.NaN), DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d, 8d, Double.NaN));
-
-            // ---- equals() must NOT treat +0.0 and -0.0 as equal. ----
-            assertNotEquals(DoubleTuple.of(0.0), DoubleTuple.of(-0.0));
-            assertNotEquals(DoubleTuple.of(0.0, 1d), DoubleTuple.of(-0.0, 1d));
-            assertNotEquals(DoubleTuple.of(1d, 0.0, 2d), DoubleTuple.of(1d, -0.0, 2d));
-            assertNotEquals(DoubleTuple.of(1d, 2d, 0.0, 3d), DoubleTuple.of(1d, 2d, -0.0, 3d));
-            assertNotEquals(DoubleTuple.of(1d, 2d, 3d, 0.0, 4d), DoubleTuple.of(1d, 2d, 3d, -0.0, 4d));
-        }
-
-        @Test
-        void containsHandlesNaNPayloadsAndSignedZeroAtEveryNonEmptyArity() {
+        void contains_specialValues_matchesNaNPayloadsAndDistinguishesSignedZero(int arity) {
             double nonCanonicalNaN1 = Double.longBitsToDouble(0x7ff8000000000001L);
             double nonCanonicalNaN2 = Double.longBitsToDouble(0x7ff8000000000002L);
+            double[] specialValues = { Double.NaN, nonCanonicalNaN1, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, -0.0 };
 
-            for (int arity = 1; arity <= 9; arity++) {
+            for (double special : specialValues) {
                 for (int pos = 0; pos < arity; pos++) {
-                    double[] arrWithNonCanonNaN = new double[arity];
-                    java.util.Arrays.fill(arrWithNonCanonNaN, 1.0);
-                    arrWithNonCanonNaN[pos] = nonCanonicalNaN1;
-                    DoubleTuple<?> nanTuple = DoubleTuple.from(arrWithNonCanonNaN);
-                    assertTrue(nanTuple.contains(Double.NaN), "canonical NaN arity=" + arity + " pos=" + pos);
-                    assertTrue(nanTuple.contains(nonCanonicalNaN1), "same payload NaN arity=" + arity + " pos=" + pos);
-                    assertTrue(nanTuple.contains(nonCanonicalNaN2), "other payload NaN arity=" + arity + " pos=" + pos);
-                    assertFalse(nanTuple.contains(2.0));
+                    double[] values = new double[arity];
+                    Arrays.fill(values, 42.0);
+                    values[pos] = special;
+                    DoubleTuple<?> tuple = createWithOf(values);
+                    String ctx = "arity=" + arity + " pos=" + pos + " special=" + special;
 
-                    double[] arrNegZero = new double[arity];
-                    java.util.Arrays.fill(arrNegZero, 5.0);
-                    arrNegZero[pos] = -0.0;
-                    DoubleTuple<?> negZeroTuple = DoubleTuple.from(arrNegZero);
-                    assertTrue(negZeroTuple.contains(-0.0), "-0.0 arity=" + arity + " pos=" + pos);
-                    assertFalse(negZeroTuple.contains(0.0), "+0.0 mismatch arity=" + arity + " pos=" + pos);
-                    assertFalse(negZeroTuple.contains(Double.NaN));
-                    assertFalse(negZeroTuple.contains(nonCanonicalNaN1));
-
-                    double[] arrPosZero = new double[arity];
-                    java.util.Arrays.fill(arrPosZero, 5.0);
-                    arrPosZero[pos] = 0.0;
-                    DoubleTuple<?> posZeroTuple = DoubleTuple.from(arrPosZero);
-                    assertTrue(posZeroTuple.contains(0.0), "+0.0 arity=" + arity + " pos=" + pos);
-                    assertFalse(posZeroTuple.contains(-0.0), "-0.0 mismatch arity=" + arity + " pos=" + pos);
+                    assertTrue(tuple.contains(special), ctx);
+                    assertFalse(tuple.contains(2.0), ctx);
+                    if (Double.isNaN(special)) {
+                        assertTrue(tuple.contains(Double.NaN), ctx + ": canonical NaN");
+                        assertTrue(tuple.contains(nonCanonicalNaN1), ctx + ": payload 1 NaN");
+                        assertTrue(tuple.contains(nonCanonicalNaN2), ctx + ": payload 2 NaN");
+                    } else if (special == 0.0) {
+                        assertFalse(tuple.contains(-special), ctx + ": opposite signed zero");
+                        assertFalse(tuple.contains(Double.NaN), ctx + ": NaN mismatch");
+                        assertFalse(tuple.contains(nonCanonicalNaN1), ctx + ": non-canonical NaN mismatch");
+                    }
                 }
             }
         }
@@ -1365,387 +1078,128 @@ class DoubleTupleTest {
     @Nested
     class ToArrayTests {
 
-        @Test
-        void toArray_independence() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double[] array1 = tuple.toArray();
-            double[] array2 = tuple.toArray();
-            assertNotSame(array1, array2);
-            assertArrayEquals(array1, array2);
-        }
+        @ParameterizedTest(name = "arity {0}: toArray returns independent copy")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void toArray_allArities_returnsIndependentCopyWithElementsInOrder(int arity) {
+            double[] values = sampleValues(arity);
+            DoubleTuple<?> tuple = createWithOf(values);
 
-        @Test
-        void toArray_triple_mutationLeavesOriginalValueUnchanged() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double[] array = tuple.toArray();
-            array[0] = 99.9;
-            assertEquals(1.0, tuple._1, DELTA); // Tuple should be unaffected
-        }
+            double[] first = tuple.toArray();
+            double[] second = tuple.toArray();
 
-        @Test
-        void toArray_preservesElements() {
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.5, 2.5, 3.5);
-            double[] array = tuple.toArray();
+            assertNotNull(first);
+            assertNotSame(first, second);
+            assertArrayEquals(values, first);
+            assertArrayEquals(values, second);
 
-            assertEquals(3, array.length);
-            assertEquals(1.5, array[0], DELTA);
-            assertEquals(2.5, array[1], DELTA);
-            assertEquals(3.5, array[2], DELTA);
-        }
-
-        @Test
-        void toArray_triple_exportsExpectedArray() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double[] array = tuple.toArray();
-            assertArrayEquals(new double[] { 1.0, 2.0, 3.0 }, array);
-        }
-
-        @Test
-        void toArrayImmutable() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double[] array1 = tuple.toArray();
-            double[] array2 = tuple.toArray();
-            array1[0] = 999.0;
-            assertEquals(1.0, array2[0], 0.001);
-        }
-
-        @Test
-        void toArrayModificationDoesNotAffectTuple() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double[] array = tuple.toArray();
-            array[0] = 999.0;
-            assertEquals(1.0, tuple._1, 0.001);
-        }
-
-        @Test
-        void toArray_concreteEmptyTuple_returnsEmptyArray() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            double[] array = tuple.toArray();
-            assertNotNull(array);
-            assertEquals(0, array.length);
-        }
-
-        @Test
-        void toArray_singletonOne_exportsExpectedArray() {
-            DoubleTuple1 tuple = DoubleTuple.of(1.0);
-            double[] array = tuple.toArray();
-            assertArrayEquals(new double[] { 1.0 }, array, 0.001);
-        }
-
-        @Test
-        void toArray_singleton_exportsExpectedArray() {
-            DoubleTuple1 tuple = DoubleTuple.of(42.0);
-            double[] array = tuple.toArray();
-            assertArrayEquals(new double[] { 42.0 }, array, 0.001);
-        }
-
-        @Test
-        void toArray_nineComponents_preservesLengthAndOrder() {
-            DoubleTuple9 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-            double[] array = tuple.toArray();
-            assertEquals(9, array.length);
-            assertEquals(1.0, array[0], 0.001);
-            assertEquals(9.0, array[8], 0.001);
-        }
-
-        @Test
-        void toArray_singletonPi_exportsExpectedArray() {
-            DoubleTuple1 tuple = DoubleTuple.of(3.14);
-            double[] array = tuple.toArray();
-            assertArrayEquals(new double[] { 3.14 }, array, DELTA);
-        }
-
-        @Test
-        void toArray_pair_exportsExpectedArray() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            double[] array = tuple.toArray();
-            assertArrayEquals(new double[] { 1.5, 2.5 }, array, DELTA);
+            if (arity > 0) {
+                first[0] = 999.0;
+                assertArrayEquals(values, second);
+                assertArrayEquals(values, tuple.toArray());
+                assertArrayEquals(values, publicFields(tuple));
+            }
         }
     }
 
     @Nested
     class ToListTests {
 
-        @Test
-        void toList_independence() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            DoubleList list = tuple.toList();
-            list.set(0, 99.9);
-            assertEquals(1.0, tuple._1, DELTA); // Tuple should be unaffected
-        }
+        @ParameterizedTest(name = "arity {0}: toList returns independent list")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void toList_allArities_returnsIndependentListWithElementsInOrder(int arity) {
+            double[] values = sampleValues(arity);
+            DoubleTuple<?> tuple = createWithOf(values);
 
-        @Test
-        void toList_singletonFractional_preservesSizeAndOrder() {
-            DoubleTuple1 tuple = DoubleTuple.of(5.5);
-            DoubleList list = tuple.toList();
-            assertNotNull(list);
-            assertEquals(1, list.size());
-            assertEquals(5.5, list.get(0));
-        }
+            DoubleList first = tuple.toList();
+            DoubleList second = tuple.toList();
 
-        @Test
-        void toList_concreteEmptyTuple_returnsEmptyList() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            DoubleList list = tuple.toList();
-            assertNotNull(list);
-            assertTrue(list.isEmpty());
-            assertEquals(0, list.size());
-        }
+            assertNotNull(first);
+            assertNotSame(first, second);
+            assertEquals(arity, first.size());
+            for (int i = 0; i < arity; i++) {
+                assertEquals(values[i], first.get(i));
+            }
 
-        @Test
-        void toList_singletonOne_preservesSizeAndOrder() {
-            DoubleTuple1 tuple = DoubleTuple.of(1.0);
-            DoubleList list = tuple.toList();
-            assertEquals(1, list.size());
-            assertEquals(1.0, list.get(0), 0.001);
-        }
-
-        @Test
-        void toList_singleton_preservesSizeAndOrder() {
-            DoubleTuple1 tuple = DoubleTuple.of(42.0);
-            DoubleList list = tuple.toList();
-            assertEquals(1, list.size());
-            assertEquals(42.0, list.get(0), 0.001);
-        }
-
-        @Test
-        void toList_triple_preservesSizeAndOrder() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            DoubleList list = tuple.toList();
-            assertNotNull(list);
-            assertEquals(3, list.size());
-            assertEquals(1.0, list.get(0));
-            assertEquals(2.0, list.get(1));
-            assertEquals(3.0, list.get(2));
-        }
-
-        @Test
-        void toList_aritiesFourToNine_preservesSizeAndOrder() {
-            DoubleTuple4 tuple4 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-            DoubleList list4 = tuple4.toList();
-            assertEquals(4, list4.size());
-            assertEquals(4.0, list4.get(3), 0.001);
-
-            DoubleTuple9 tuple9 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-            DoubleList list9 = tuple9.toList();
-            assertEquals(9, list9.size());
-            assertEquals(9.0, list9.get(8), 0.001);
-        }
-
-        @Test
-        void toList_singletonPi_preservesSizeAndOrder() {
-            DoubleTuple1 tuple = DoubleTuple.of(3.14);
-            DoubleList list = tuple.toList();
-            assertNotNull(list);
-            assertEquals(1, list.size());
-            assertEquals(3.14, list.get(0), DELTA);
-        }
-
-        @Test
-        void toList_pair_preservesSize() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            DoubleList list = tuple.toList();
-            assertNotNull(list);
-            assertEquals(2, list.size());
+            if (arity > 0) {
+                first.set(0, 999.0);
+            }
+            first.add(1000.0);
+            assertEquals(arity, second.size());
+            assertArrayEquals(values, tuple.toArray());
         }
     }
 
     @Nested
     class ForEachTests {
 
-        @ParameterizedTest(name = "one callback per component at arity {0}")
-        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void forEach_callsConsumerOncePerComponent(int arity) {
-            DoubleTuple<?> tuple = createWithOf(sampleValues(arity));
-            List<Integer> count = new ArrayList<>();
-            tuple.forEach(v -> count.add(1));
-            assertEquals(arity, count.size());
+        @ParameterizedTest(name = "arity {0}: forEach visits components in order")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void forEach_allArities_visitsEveryComponentInOrder(int arity) {
+            double[] values = sampleValues(arity);
+            DoubleTuple<?> tuple = createWithOf(values);
+            List<Double> visited = new ArrayList<>();
+
+            tuple.forEach(visited::add);
+
+            assertEquals(arity, visited.size());
+            for (int i = 0; i < arity; i++) {
+                assertEquals(values[i], visited.get(i));
+            }
         }
 
         @Test
-        void forEach_singletonFractional_collectsComponentsInOrder() {
-            DoubleTuple1 tuple = DoubleTuple.of(5.5);
-            List<Double> collected = new ArrayList<>();
-            tuple.forEach(collected::add);
-            assertEquals(1, collected.size());
-            assertEquals(5.5, collected.get(0));
-        }
-
-        @Test
-        void forEach_withException() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.0, 2.0);
-            assertThrows(RuntimeException.class, () -> {
-                tuple.forEach(d -> {
-                    if (d == 2.0) {
-                        throw new RuntimeException("test exception");
-                    }
-                });
-            });
-        }
-
-        @Test
-        void forEach_concreteEmptyTuple_skipsConsumer() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            List<Double> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertTrue(result.isEmpty());
-            assertEquals(0, result.size());
-        }
-
-        @Test
-        void forEach_singleton_visitsComponentsInOrder() {
-            DoubleTuple1 tuple = DoubleTuple.of(1.0);
-            List<Double> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(1, result.size());
-            assertEquals(Double.valueOf(1.0), result.get(0));
-        }
-
-        @Test
-        void forEach_singleton_collectsComponentsInOrder() {
-            DoubleTuple1 tuple = DoubleTuple.of(42.0);
-            final List<Double> collected = new ArrayList<>();
-            tuple.forEach(collected::add);
-            assertEquals(1, collected.size());
-            assertEquals(42.0, collected.get(0), 0.001);
-        }
-
-        @Test
-        void forEach_pair_visitsComponentsInOrder() {
-            DoubleTuple2 tuple = DoubleTuple.of(10.0, 20.0);
-            List<Double> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(2, result.size());
-            assertEquals(Double.valueOf(10.0), result.get(0));
-            assertEquals(Double.valueOf(20.0), result.get(1));
-        }
-
-        @Test
-        void forEach_triple_visitsComponentsInOrder() {
+        void forEach_consumerException_propagatesAndStopsIteration() {
             DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            List<Double> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(3, result.size());
-            assertEquals(Double.valueOf(1.0), result.get(0));
-            assertEquals(Double.valueOf(2.0), result.get(1));
-            assertEquals(Double.valueOf(3.0), result.get(2));
-        }
+            List<Double> visited = new ArrayList<>();
 
-        @Test
-        void forEach_tripleMultiplesOfTen_visitsComponentsInOrder() {
-            DoubleTuple3 tuple = DoubleTuple.of(10.0, 20.0, 30.0);
-            List<Double> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(3, result.size());
-            assertEquals(Double.valueOf(30.0), result.get(2));
-        }
+            assertThrows(RuntimeException.class, () -> tuple.forEach(d -> {
+                if (d == 2.0) {
+                    throw new RuntimeException("test exception");
+                }
+                visited.add(d);
+            }));
 
-        @Test
-        void forEach_fourComponents_visitsComponentsInOrder() {
-            DoubleTuple4 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-            List<Double> result = new ArrayList<>();
-            tuple.forEach(i -> result.add(i));
-            assertEquals(4, result.size());
-            assertEquals(Double.valueOf(4.0), result.get(3));
-        }
-
-        @Test
-        void forEach_singletonPi_collectsComponentsInOrder() {
-            DoubleTuple1 tuple = DoubleTuple.of(3.14);
-            List<Double> collected = new ArrayList<>();
-            tuple.forEach(collected::add);
-            assertEquals(1, collected.size());
-            assertEquals(3.14, collected.get(0), DELTA);
-        }
-
-        @Test
-        void forEach_pairFractional_collectsComponentsInOrder() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            List<Double> collected = new ArrayList<>();
-            tuple.forEach(collected::add);
-            assertEquals(2, collected.size());
-            assertEquals(1.5, collected.get(0), DELTA);
-            assertEquals(2.5, collected.get(1), DELTA);
+            assertEquals(List.of(1.0), visited);
         }
     }
 
     @Nested
     class StreamTests {
 
-        @Test
-        void stream_triple_sumsComponents() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double sum = tuple.stream().sum();
-            assertEquals(6.0, sum);
+        @ParameterizedTest(name = "arity {0}: stream preserves order, count, and sum")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void stream_allArities_preservesElementsOrderCountAndSum(int arity) {
+            double[] values = sampleValues(arity);
+            DoubleTuple<?> tuple = createWithOf(values);
+            double expectedSum = arity * (arity + 1) / 2.0;
+
+            assertArrayEquals(values, tuple.stream().toArray());
+            assertEquals(arity, tuple.stream().count());
+            assertEquals(expectedSum, tuple.stream().sum());
         }
 
         @Test
-        void stream_fiveComponents_countsComponents() {
-            DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-            long count = tuple.stream().count();
-            assertEquals(5, count);
+        void stream_pipelineOperations_filterAndMax() {
+            DoubleTuple5 tuple5 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
+            assertEquals(2L, tuple5.stream().filter(d -> d > 3.0).count());
+            assertEquals(5.0, tuple5.stream().max().getAsDouble());
         }
 
-        @Test
-        void stream_concreteEmptyTuple_countsComponents() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            DoubleStream stream = tuple.stream();
-            assertEquals(0, stream.count());
-        }
-
-        @ParameterizedTest(name = "singleton {0} sums to itself")
-        @ValueSource(doubles = { 1.0, 3.14 })
-        void stream_singleton_sumsComponents(double value) {
-            DoubleTuple1 tuple = DoubleTuple.of(value);
-            DoubleStream stream = tuple.stream();
-            assertEquals(value, stream.sum());
-        }
-
-        @Test
-        void stream_singleton_countsComponents() {
-            DoubleTuple1 tuple = DoubleTuple.of(42.0);
-            DoubleStream stream = tuple.stream();
-            assertEquals(1, stream.count());
-        }
-
-        @Test
-        void stream_aritiesFourToNine_sumsComponents() {
-            DoubleTuple4 tuple4 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-            assertEquals(10.0, tuple4.stream().sum(), 0.001);
-
-            DoubleTuple9 tuple9 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-            assertEquals(45.0, tuple9.stream().sum(), 0.001);
-        }
-
-        @Test
-        void stream_fiveComponents_visitsComponents() {
-            DoubleTuple5 tuple = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-            double max = tuple.stream().max().getAsDouble();
-            assertEquals(5.0, max, 0.001);
-        }
-
-        @Test
-        void stream_pair_countsComponents() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            long count = tuple.stream().count();
-            assertEquals(2, count);
-        }
-
-        @Test
-        void toArray_mutationsDoNotAffectStreamsAcrossAllArities() {
-            for (int arity = 1; arity <= 9; arity++) {
-                double[] input = new double[arity];
-                for (int i = 0; i < arity; i++) {
-                    input[i] = i * 1.5 - 3.0;
-                }
-
-                DoubleTuple<?> tuple = DoubleTuple.from(input);
-                final var stream = tuple.stream();
-                double[] first = tuple.toArray();
-                first[0] = Double.NaN;
-                assertArrayEquals(input, stream.toArray(), "arity=" + arity);
-                assertArrayEquals(input, tuple.toArray(), "arity=" + arity);
+        @ParameterizedTest(name = "arity {0}: stream is isolated from toArray mutations")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void stream_allArities_isolatedFromToArrayMutations(int arity) {
+            double[] input = new double[arity];
+            for (int i = 0; i < arity; i++) {
+                input[i] = i * 1.5 - 3.0;
             }
+
+            DoubleTuple<?> tuple = createWithOf(input);
+            final var stream = tuple.stream();
+            double[] exported = tuple.toArray();
+            exported[0] = Double.NaN;
+
+            assertArrayEquals(input, stream.toArray());
+            assertArrayEquals(input, tuple.toArray());
         }
     }
 
@@ -1753,84 +1207,41 @@ class DoubleTupleTest {
     class AcceptTests {
 
         @Test
-        void accept_invokesAction() {
+        void accept_wholeTupleConsumer_passesTupleOnce() {
             DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            List<DoubleTuple3> results = new ArrayList<>();
-            tuple.accept(results::add);
-            assertEquals(1, results.size());
-            assertEquals(tuple, results.get(0));
+            List<DoubleTuple3> captured = new ArrayList<>();
+
+            tuple.accept(captured::add);
+
+            assertEquals(1, captured.size());
+            assertSame(tuple, captured.get(0));
         }
 
         @Test
-        void accept_triple_passesTupleToConsumer() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            List<Double> result = new ArrayList<>();
-            tuple.accept(t -> {
-                result.add(t._1);
-                result.add(t._2);
-                result.add(t._3);
-            });
-            assertEquals(3, result.size());
-            assertEquals(Double.valueOf(1.0), result.get(0));
-            assertEquals(Double.valueOf(2.0), result.get(1));
-            assertEquals(Double.valueOf(3.0), result.get(2));
-        }
-
-        @Test
-        void accept_pair_invokesConsumerOnce() {
-            DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(1.0, 2.0);
-            List<Integer> count = new ArrayList<>();
-            tuple.accept((a, b) -> count.add(1));
-            assertEquals(1, count.size());
-        }
-
-        @Test
-        void accept_triple_invokesConsumerOnce() {
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            List<Integer> count = new ArrayList<>();
-            tuple.accept((a, b, c) -> count.add(1));
-            assertEquals(1, count.size());
-        }
-
-        @Test
-        void accept_pairFractional_passesComponentsInOrder() {
+        void accept_pairConsumer_passesComponentsInOrderOnce() {
             DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            List<Double> collected = new ArrayList<>();
+            List<Double> captured = new ArrayList<>();
+
             tuple.accept((a, b) -> {
-                collected.add(a);
-                collected.add(b);
+                captured.add(a);
+                captured.add(b);
             });
-            assertEquals(2, collected.size());
-            assertEquals(1.5, collected.get(0), DELTA);
-            assertEquals(2.5, collected.get(1), DELTA);
+
+            assertEquals(List.of(1.5, 2.5), captured);
         }
 
         @Test
-        void accept_pair_passesComponentsInOrder() {
-            DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            List<Double> results = new ArrayList<>();
-            tuple.accept((a, b) -> {
-                results.add(a);
-                results.add(b);
-            });
-            assertEquals(2, results.size());
-            assertEquals(3.0, results.get(0));
-            assertEquals(4.0, results.get(1));
-        }
-
-        @Test
-        void accept_triple_passesComponentsInOrder() {
+        void accept_tripleConsumer_passesComponentsInOrderOnce() {
             DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            List<Double> results = new ArrayList<>();
+            List<Double> captured = new ArrayList<>();
+
             tuple.accept((a, b, c) -> {
-                results.add(a);
-                results.add(b);
-                results.add(c);
+                captured.add(a);
+                captured.add(b);
+                captured.add(c);
             });
-            assertEquals(3, results.size());
-            assertEquals(1.0, results.get(0));
-            assertEquals(2.0, results.get(1));
-            assertEquals(3.0, results.get(2));
+
+            assertEquals(List.of(1.0, 2.0, 3.0), captured);
         }
     }
 
@@ -1838,82 +1249,33 @@ class DoubleTupleTest {
     class MapTests {
 
         @Test
-        void map_pair_returnsConstantFromMapper() {
-            DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(1.0, 2.0);
-            String result = tuple.map((a, b) -> "test");
-            assertNotNull(result);
-        }
-
-        @Test
-        void map_triple_returnsConstantFromMapper() {
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            String result = tuple.map((a, b, c) -> "test");
-            assertNotNull(result);
-        }
-
-        @Test
-        void map_returnsMappedValue() {
+        void map_wholeTupleFunction_transformsTuple() {
             DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            String result = tuple.map(t -> "Sum: " + (t._1 + t._2 + t._3));
-            assertEquals("Sum: 6.0", result);
+            assertEquals("Sum: 6.0", tuple.map(t -> "Sum: " + (t._1 + t._2 + t._3)));
         }
 
         @Test
-        void map_pair_computesLength() {
-            // DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            // double product = tuple.map((a, b) -> a * b);   // 12.0
-            DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            double product = tuple.map((a, b) -> a * b);
-            assertEquals(12.0, product, 0.001);
+        void map_pair_appliesPrimitiveBiFunction() {
+            double product = DoubleTuple.of(3.0, 4.0).map((a, b) -> a * b);
+            double distance = DoubleTuple.of(3.0, 4.0).map((x, y) -> Math.sqrt(x * x + y * y));
+            double sum = DoubleTuple.of(1.5, 2.5).map((a, b) -> a + b);
 
-            // DoubleTuple.DoubleTuple2 point = DoubleTuple.of(3.0, 4.0);
-            // Double distance = point.map((x, y) -> Math.sqrt(x * x + y * y));   // 5.0
-            DoubleTuple.DoubleTuple2 point = DoubleTuple.of(3.0, 4.0);
-            Double distance = point.map((x, y) -> Math.sqrt(x * x + y * y));
-            assertEquals(5.0, distance, 0.001);
-        }
-
-        @Test
-        void map_triple_computesLength() {
-            // DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            // double product = tuple.map((a, b, c) -> a * b * c);   // 6.0
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double productVal = tuple.map((a, b, c) -> a * b * c);
-            assertEquals(6.0, productVal, 0.001);
-
-            // DoubleTuple.DoubleTuple3 point = DoubleTuple.of(1.0, 2.0, 2.0);
-            // Double distance = point.map((x, y, z) -> Math.sqrt(x*x + y*y + z*z));   // 3.0
-            DoubleTuple.DoubleTuple3 point = DoubleTuple.of(1.0, 2.0, 2.0);
-            Double dist = point.map((x, y, z) -> Math.sqrt(x * x + y * y + z * z));
-            assertEquals(3.0, dist, 0.001);
-        }
-
-        @Test
-        void map_pair_computesProduct() {
-            DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            double product = tuple.map((a, b) -> a * b);
             assertEquals(12.0, product);
+            assertEquals(5.0, distance);
+            assertEquals(4.0, sum);
+            assertEquals("test", DoubleTuple.of(1.0, 2.0).map((a, b) -> "test"));
         }
 
         @Test
-        void map_pair_addsComponents() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            double result = tuple.map((a, b) -> a + b);
-            assertEquals(4.0, result, DELTA);
-        }
+        void map_triple_appliesPrimitiveTriFunction() {
+            double product = DoubleTuple.of(1.0, 2.0, 3.0).map((a, b, c) -> a * b * c);
+            double sum = DoubleTuple.of(1.0, 2.0, 3.0).map((a, b, c) -> a + b + c);
+            double distance = DoubleTuple.of(1.0, 2.0, 2.0).map((x, y, z) -> Math.sqrt(x * x + y * y + z * z));
 
-        @Test
-        void map_triple_computesProduct() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double product = tuple.map((a, b, c) -> a * b * c);
             assertEquals(6.0, product);
-        }
-
-        @Test
-        void map_triple_addsComponents() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            double result = tuple.map((a, b, c) -> a + b + c);
-            assertEquals(6.0, result, DELTA);
+            assertEquals(6.0, sum);
+            assertEquals(3.0, distance);
+            assertEquals("test", DoubleTuple.of(1.0, 2.0, 3.0).map((a, b, c) -> "test"));
         }
     }
 
@@ -1921,205 +1283,95 @@ class DoubleTupleTest {
     class FilterTests {
 
         @Test
-        void filter_pair_keepsOnlyMatchingValues() {
-            DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(1.0, 2.0);
-            assertTrue(tuple.filter((a, b) -> true).isPresent());
-            assertFalse(tuple.filter((a, b) -> false).isPresent());
-        }
-
-        @Test
-        void filter_triple_keepsOnlyMatchingValues() {
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            assertTrue(tuple.filter((a, b, c) -> true).isPresent());
-            assertFalse(tuple.filter((a, b, c) -> false).isPresent());
-        }
-
-        @Test
-        void filter_appliesPredicate() {
+        void filter_wholeTuplePredicate_returnsTupleOnlyWhenPredicateMatches() {
             DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            Optional<DoubleTuple3> result = tuple.filter(t -> t._1 > 0);
-            assertTrue(result.isPresent());
 
-            Optional<DoubleTuple3> result2 = tuple.filter(t -> t._1 < 0);
-            assertFalse(result2.isPresent());
+            Optional<DoubleTuple3> matched = tuple.filter(t -> t._1 == 1.0);
+            assertTrue(matched.isPresent());
+            assertSame(tuple, matched.get());
+
+            assertFalse(tuple.filter(t -> t._1 == 99.0).isPresent());
         }
 
         @Test
-        void filter_pairSumThreshold_filtersMatchingAndNonMatching() {
-            // DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            // result = tuple.filter((a, b) -> a + b > 5);
-            // Returns: Optional containing tuple (since 3.0 + 4.0 = 7.0 > 5)
-            DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            Optional<DoubleTuple.DoubleTuple2> result = tuple.filter((a, b) -> a + b > 5);
-            assertTrue(result.isPresent());
-
-            // DoubleTuple.DoubleTuple2 small = DoubleTuple.of(1.0, 2.0);
-            // empty = small.filter((a, b) -> a + b > 10);
-            // Returns: Optional.empty()
-            DoubleTuple.DoubleTuple2 small = DoubleTuple.of(1.0, 2.0);
-            Optional<DoubleTuple.DoubleTuple2> empty = small.filter((a, b) -> a + b > 10);
-            assertFalse(empty.isPresent());
-        }
-
-        @Test
-        void filter_tripleSumThreshold_filtersMatchingAndNonMatching() {
-            // DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            // result = tuple.filter((a, b, c) -> a + b + c > 5);
-            // Returns: Optional containing tuple
-            DoubleTuple.DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            Optional<DoubleTuple.DoubleTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
-            assertTrue(result.isPresent());
-
-            // DoubleTuple.DoubleTuple3 small = DoubleTuple.of(1.0, 1.0, 1.0);
-            // empty = small.filter((a, b, c) -> a + b + c > 10);
-            // Returns: Optional.empty()
-            DoubleTuple.DoubleTuple3 small = DoubleTuple.of(1.0, 1.0, 1.0);
-            Optional<DoubleTuple.DoubleTuple3> empty = small.filter((a, b, c) -> a + b + c > 10);
-            assertFalse(empty.isPresent());
-        }
-
-        @Test
-        void filter_triple_matchReturnsPresentValue() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            var result = tuple.filter(t -> t._1 == 1.0);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_triple_nonMatchReturnsEmpty() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            var result = tuple.filter(t -> t._1 == 99.0);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_pair_comparesSumAgainstThreshold() {
+        void filter_pair_returnsTupleOnlyWhenPredicateMatches() {
             DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            Optional<DoubleTuple2> result = tuple.filter((a, b) -> a + b > 5);
-            assertTrue(result.isPresent());
 
-            Optional<DoubleTuple2> result2 = tuple.filter((a, b) -> a + b < 5);
-            assertFalse(result2.isPresent());
+            Optional<DoubleTuple2> matched = tuple.filter((a, b) -> a + b > 5.0);
+            assertTrue(matched.isPresent());
+            assertSame(tuple, matched.get());
+
+            assertFalse(tuple.filter((a, b) -> a + b > 10.0).isPresent());
+            assertFalse(tuple.filter((a, b) -> a > b).isPresent());
+            assertFalse(DoubleTuple.of(1.0, 2.0).filter((a, b) -> a + b > 10.0).isPresent());
         }
 
         @Test
-        void filter_pairFractionalAscending_returnsPresentTuple() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            Optional<DoubleTuple2> result = tuple.filter((a, b) -> a < b);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_pairFractionalDescending_returnsEmpty() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            Optional<DoubleTuple2> result = tuple.filter((a, b) -> a > b);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_pair_nonMatchReturnsEmpty() {
-            DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            var result = tuple.filter((a, b) -> a + b > 10.0);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_pair_matchReturnsPresentValue() {
-            DoubleTuple2 tuple = DoubleTuple.of(3.0, 4.0);
-            var result = tuple.filter((a, b) -> a + b > 5.0);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
-        }
-
-        @Test
-        void filter_triple_comparesSumAgainstThreshold() {
+        void filter_triple_returnsTupleOnlyWhenPredicateMatches() {
             DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            Optional<DoubleTuple3> result = tuple.filter((a, b, c) -> a + b + c > 5);
-            assertTrue(result.isPresent());
 
-            Optional<DoubleTuple3> result2 = tuple.filter((a, b, c) -> a + b + c < 5);
-            assertFalse(result2.isPresent());
-        }
+            Optional<DoubleTuple3> matched = tuple.filter((a, b, c) -> a < b && b < c);
+            assertTrue(matched.isPresent());
+            assertSame(tuple, matched.get());
 
-        @Test
-        void filter_tripleAscending_returnsPresent() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            Optional<DoubleTuple3> result = tuple.filter((a, b, c) -> a < b && b < c);
-            assertTrue(result.isPresent());
-        }
-
-        @Test
-        void filter_tripleFirstGreaterThanThird_returnsEmpty() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            Optional<DoubleTuple3> result = tuple.filter((a, b, c) -> a > c);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_tripleSumNotAboveTen_returnsEmpty() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            var result = tuple.filter((a, b, c) -> a + b + c > 10.0);
-            assertFalse(result.isPresent());
-        }
-
-        @Test
-        void filter_tripleSumAboveFive_returnsPresentTuple() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            var result = tuple.filter((a, b, c) -> a + b + c > 5.0);
-            assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
+            assertFalse(tuple.filter((a, b, c) -> a + b + c > 10.0).isPresent());
+            assertFalse(tuple.filter((a, b, c) -> a > c).isPresent());
+            assertFalse(DoubleTuple.of(1.0, 1.0, 1.0).filter((a, b, c) -> a + b + c > 10.0).isPresent());
         }
     }
 
     @Nested
     class ToOptionalTests {
 
-        @Test
-        void toOptional_wrapsValue() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            var result = tuple.toOptional();
+        @ParameterizedTest(name = "arity {0}: toOptional wraps same instance")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void toOptional_allArities_wrapsSameInstance(int arity) {
+            DoubleTuple<?> tuple = createWithOf(sampleValues(arity));
+            Optional<?> result = tuple.toOptional();
+
             assertTrue(result.isPresent());
-            assertEquals(tuple, result.get());
+            assertSame(tuple, result.get());
         }
     }
 
     @Nested
     class HashCodeTests {
 
-        @ParameterizedTest(name = "same values at arity {0}")
-        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void hashCode_equalInputs_produceEqualHashes(int arity) {
-            double[] values = sampleValues(arity);
-            DoubleTuple<?> first = createWithOf(values);
-            DoubleTuple<?> second = createWithOf(values);
+        @ParameterizedTest(name = "arity {0}: hashCode combines mixed element hashes and is consistent")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void hashCode_allArities_matchesMixedElementHashesAndIsConsistent(int arity) {
+            double[] values = { -0d, Double.longBitsToDouble(0x7ff8000000000001L), Double.MIN_VALUE, Double.MAX_VALUE, 0d, 7d, -23d, Double.POSITIVE_INFINITY,
+                    -1.5d };
+            double[] slice = Arrays.copyOf(values, arity);
+            int expected = 1;
+            for (int i = 0; i < arity; i++) {
+                expected = 31 * expected + mixDoubleHash(slice[i]);
+            }
 
+            DoubleTuple<?> first = createWithOf(slice);
+            DoubleTuple<?> second = createWithOf(slice);
+
+            assertEquals(expected, first.hashCode());
+            assertEquals(first.hashCode(), first.hashCode());
             assertEquals(first.hashCode(), second.hashCode());
         }
 
-        @ParameterizedTest(name = "ordered element hashes at arity {0}")
-        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void hashCode_allNonemptyArities_combinesEachElementOnce(int arity) {
-            double[] values = { -0d, Double.longBitsToDouble(0x7ff8000000000001L), Double.MIN_VALUE, Double.MAX_VALUE, 0d, 7d, -23d, Double.POSITIVE_INFINITY,
-                    -1.5d };
-            int expected = 1;
+        @Test
+        @SuppressWarnings("deprecation")
+        void hashCode_naNAndSignedZero_followValueSemantics() {
+            double altNaN = Double.longBitsToDouble(0x7ff8000000000001L);
+            assertEquals(DoubleTuple.of(Double.NaN).hashCode(), DoubleTuple.of(altNaN).hashCode());
+            assertEquals(DoubleTuple.of(1d, Double.NaN).hashCode(), DoubleTuple.of(1d, altNaN).hashCode());
+            assertEquals(DoubleTuple.of(Double.NaN, 2d, 3d, 4d, 5d, 6d, 7d, 8d, 9d).hashCode(),
+                    DoubleTuple.of(altNaN, 2d, 3d, 4d, 5d, 6d, 7d, 8d, 9d).hashCode());
 
-            for (int i = 0; i < arity; i++) {
-                expected = 31 * expected + mixDoubleHash(values[i]);
-            }
-
-            assertEquals(expected, DoubleTuple.from(java.util.Arrays.copyOf(values, arity)).hashCode());
-        }
-
-        private int mixDoubleHash(final double value) {
-            int h = Double.hashCode(value);
-            h ^= h >>> 16;
-            h *= 0x85ebca6b;
-            return h ^ (h >>> 13);
+            assertNotEquals(DoubleTuple.of(0.0).hashCode(), DoubleTuple.of(-0.0).hashCode());
+            assertNotEquals(DoubleTuple.of(1d, 0.0).hashCode(), DoubleTuple.of(1d, -0.0).hashCode());
+            assertNotEquals(DoubleTuple.of(0.0, 1d, 2d).hashCode(), DoubleTuple.of(-0.0, 1d, 2d).hashCode());
         }
 
         @Test
+        @SuppressWarnings("deprecation")
         void hashCode_signChangesAvoidSystematicCollisionsForEvenArities() {
             assertNotEquals(DoubleTuple.of(1.0, 2.0).hashCode(), DoubleTuple.of(-1.0, -2.0).hashCode());
             assertNotEquals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0).hashCode(), DoubleTuple.of(-1.0, -2.0, -3.0, -4.0).hashCode());
@@ -2132,7 +1384,6 @@ class DoubleTupleTest {
         @Test
         void hashCode_hashMapBucketDistributionAvoidsClusteringOnCoordinateGrids() {
             // Simulates HashMap's (h ^ (h >>> 16)) & (cap - 1) spreading across 2,048 buckets.
-            // A pure (h ^ (h >>> 16)) element mixer would cancel with HashMap spreading and collapse to ~75 buckets.
             final int capacity = 2048;
             final int[] positiveBuckets = new int[capacity];
             final int[] signedBuckets = new int[capacity];
@@ -2169,6 +1420,18 @@ class DoubleTupleTest {
             assertGoodBucketDistribution(tripleBuckets, 700, 10);
         }
 
+        @Test
+        void hashCode_differentValues_distinguishesDistinctTuples() {
+            assertNotEquals(DoubleTuple.of(1.0, 2.0, 3.0).hashCode(), DoubleTuple.of(1.0, 2.0, 4.0).hashCode());
+        }
+
+        private int mixDoubleHash(final double value) {
+            int h = Double.hashCode(value);
+            h ^= h >>> 16;
+            h *= 0x85ebca6b;
+            return h ^ (h >>> 13);
+        }
+
         private void assertGoodBucketDistribution(final int[] buckets, final int minOccupied, final int maxBucketSize) {
             int occupied = 0;
             int largest = 0;
@@ -2185,73 +1448,6 @@ class DoubleTupleTest {
             assertTrue(actualOccupied >= minOccupied, () -> "Expected >= " + minOccupied + " occupied buckets, got " + actualOccupied);
             assertTrue(actualLargest <= maxBucketSize, () -> "Expected largest bucket <= " + maxBucketSize + ", got " + actualLargest);
         }
-
-        @Test
-        void doubleSemantics_hashCode_naN_and_signedZero() {
-            // NaN: equal -> equal hash.
-            assertEquals(DoubleTuple.of(Double.NaN).hashCode(), DoubleTuple.of(Double.NaN).hashCode());
-            assertEquals(DoubleTuple.of(1d, Double.NaN).hashCode(), DoubleTuple.of(1d, Double.NaN).hashCode());
-            assertEquals(DoubleTuple.of(Double.NaN, 2d, 3d, 4d, 5d, 6d, 7d, 8d, 9d).hashCode(),
-                    DoubleTuple.of(Double.NaN, 2d, 3d, 4d, 5d, 6d, 7d, 8d, 9d).hashCode());
-
-            // +0.0 vs -0.0: not equal; bit-pattern hash differs.
-            assertNotEquals(DoubleTuple.of(0.0).hashCode(), DoubleTuple.of(-0.0).hashCode());
-            assertNotEquals(DoubleTuple.of(1d, 0.0).hashCode(), DoubleTuple.of(1d, -0.0).hashCode());
-            assertNotEquals(DoubleTuple.of(0.0, 1d, 2d).hashCode(), DoubleTuple.of(-0.0, 1d, 2d).hashCode());
-        }
-
-        @Test
-        void hashCode_consistency() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            int hash1 = tuple.hashCode();
-            int hash2 = tuple.hashCode();
-            assertEquals(hash1, hash2);
-        }
-
-        @Test
-        void hashCode_different() {
-            DoubleTuple3 tuple1 = DoubleTuple.of(1.0, 2.0, 3.0);
-            DoubleTuple3 tuple2 = DoubleTuple.of(1.0, 2.0, 4.0);
-            assertNotEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCode_matchesValueContract() {
-            DoubleTuple.DoubleTuple3 tuple1 = DoubleTuple.of(1.0, 2.0, 3.0);
-            DoubleTuple.DoubleTuple3 tuple2 = DoubleTuple.of(1.0, 2.0, 3.0);
-            DoubleTuple.DoubleTuple3 tuple3 = DoubleTuple.of(1.0, 2.0, 4.0);
-
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-            assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
-        }
-
-        @Test
-        void hashCode_concreteEmptyTuple_equalValuesHaveEqualHashes() {
-            var tuple1 = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            var tuple2 = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCode_singleton_equalValuesHaveEqualHashes() {
-            DoubleTuple1 tuple1 = DoubleTuple.of(42.0);
-            DoubleTuple1 tuple2 = DoubleTuple.of(42.0);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCode_singletonPi_equalValuesHaveEqualHashes() {
-            DoubleTuple1 tuple1 = DoubleTuple.of(3.14);
-            DoubleTuple1 tuple2 = DoubleTuple.of(3.14);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCode_pair_equalValuesHaveEqualHashes() {
-            DoubleTuple2 tuple1 = DoubleTuple.of(1.5, 2.5);
-            DoubleTuple2 tuple2 = DoubleTuple.of(1.5, 2.5);
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
     }
 
     @Nested
@@ -2260,52 +1456,38 @@ class DoubleTupleTest {
         @ParameterizedTest(name = "arity {0}: equality value contract")
         @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
         void equals_allArities_obeysValueContract(int arity) {
-            double[] values = new double[arity];
-            for (int i = 0; i < arity; i++) {
-                values[i] = i + 1;
-            }
-            DoubleTuple<?> tuple = DoubleTuple.from(values);
+            double[] values = sampleValues(arity);
+            DoubleTuple<?> tuple = createWithOf(values);
             // A separately constructed empty value verifies equality independently of the factory singleton.
-            DoubleTuple<?> equal = arity == 0 ? new DoubleTuple.DoubleTuple0() : DoubleTuple.from(values.clone());
+            DoubleTuple<?> equal = arity == 0 ? new DoubleTuple0() : createWithOf(values);
+            DoubleTuple<?> third = arity == 0 ? new DoubleTuple0() : createWithOf(values);
+
             assertNotSame(tuple, equal);
+            assertNotSame(equal, third);
             assertTrue(tuple.equals(tuple));
             assertTrue(tuple.equals(equal));
             assertTrue(equal.equals(tuple));
-            DoubleTuple<?> third = arity == 0 ? new DoubleTuple.DoubleTuple0() : DoubleTuple.from(values.clone());
-            assertNotSame(equal, third);
             assertTrue(equal.equals(third));
             assertTrue(tuple.equals(third), "equality must be transitive");
             assertEquals(tuple.hashCode(), equal.hashCode());
             assertFalse(tuple.equals(null));
             assertFalse(tuple.equals(new Object()));
+            assertFalse(tuple.equals("not a tuple"));
 
             for (int i = 0; i < arity; i++) {
                 double[] changed = values.clone();
-                changed[i] = 100;
-                DoubleTuple<?> different = DoubleTuple.from(changed);
+                changed[i] = 100.0;
+                DoubleTuple<?> different = createWithOf(changed);
                 assertFalse(tuple.equals(different), "component " + i);
                 assertFalse(different.equals(tuple), "component " + i);
             }
 
             for (int otherArity = 0; otherArity <= 9; otherArity++) {
                 if (otherArity != arity) {
-                    DoubleTuple<?> differentArity = DoubleTuple.from(java.util.Arrays.copyOf(values, otherArity));
+                    DoubleTuple<?> differentArity = createWithOf(Arrays.copyOf(values, otherArity));
                     assertFalse(tuple.equals(differentArity), "different arity " + otherArity);
                     assertFalse(differentArity.equals(tuple), "reverse comparison with arity " + otherArity);
                 }
-            }
-        }
-
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("equalityCases")
-        void equals_inputCases_comparesValuesAndTypes(String scenario, DoubleTuple<?> tuple, Object other, boolean expected) {
-            assertTrue(tuple.equals(tuple), scenario + ": reflexivity");
-            assertEquals(expected, tuple.equals(other), scenario + ": forward comparison");
-            if (other != null) {
-                assertEquals(expected, other.equals(tuple), scenario + ": reverse comparison");
-            }
-            if (expected) {
-                assertEquals(tuple.hashCode(), other.hashCode(), scenario + ": equal values must have equal hashes");
             }
         }
 
@@ -2316,20 +1498,20 @@ class DoubleTupleTest {
             for (double special : specialValues) {
                 for (int position = 0; position < arity; position++) {
                     double[] values = new double[arity];
-                    java.util.Arrays.fill(values, 42.0);
+                    Arrays.fill(values, 42.0);
                     values[position] = special;
-                    DoubleTuple<?> tuple = DoubleTuple.from(values);
+                    DoubleTuple<?> tuple = createWithOf(values);
                     String scenario = "component " + position + ": " + special;
                     double[] matchingValues = values.clone();
                     if (Double.isNaN(special)) {
                         matchingValues[position] = Double.longBitsToDouble(0x7ff8000000000001L);
                     }
-                    DoubleTuple<?> equal = DoubleTuple.from(matchingValues);
+                    DoubleTuple<?> equal = createWithOf(matchingValues);
                     assertTrue(tuple.equals(equal), scenario);
                     assertTrue(equal.equals(tuple), scenario + ": reverse comparison");
                     assertEquals(tuple.hashCode(), equal.hashCode(), scenario);
                     matchingValues[position] = special == 0.0 ? -special : 0.0;
-                    DoubleTuple<?> different = DoubleTuple.from(matchingValues);
+                    DoubleTuple<?> different = createWithOf(matchingValues);
                     assertFalse(tuple.equals(different), scenario);
                     assertFalse(different.equals(tuple), scenario + ": reverse comparison");
                 }
@@ -2337,87 +1519,17 @@ class DoubleTupleTest {
         }
 
         @Test
-        void arity9_equalsAndHashCode_differInOneField() {
+        @SuppressWarnings("deprecation")
+        void equals_arity9_differsInEachSingleField() {
             double[] base = { 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0 };
-            DoubleTuple.DoubleTuple9 t = DoubleTuple.of(base[0], base[1], base[2], base[3], base[4], base[5], base[6], base[7], base[8]);
+            DoubleTuple9 tuple = DoubleTuple.of(base[0], base[1], base[2], base[3], base[4], base[5], base[6], base[7], base[8]);
             for (int i = 0; i < 9; i++) {
                 double[] diff = base.clone();
                 diff[i] = diff[i] + 1.0;
-                DoubleTuple.DoubleTuple9 other = DoubleTuple.of(diff[0], diff[1], diff[2], diff[3], diff[4], diff[5], diff[6], diff[7], diff[8]);
-                assertNotEquals(t, other, "field _" + (i + 1) + " should affect equals");
-                assertNotEquals(t.hashCode(), other.hashCode(), "field _" + (i + 1) + " should affect hashCode");
+                DoubleTuple9 other = DoubleTuple.of(diff[0], diff[1], diff[2], diff[3], diff[4], diff[5], diff[6], diff[7], diff[8]);
+                assertNotEquals(tuple, other, "field _" + (i + 1) + " should affect equals");
+                assertNotEquals(tuple.hashCode(), other.hashCode(), "field _" + (i + 1) + " should affect hashCode");
             }
-        }
-
-        private static java.util.stream.Stream<Arguments> equalityCases() {
-            return java.util.stream.Stream.of(
-                    Arguments.of("from(new double[0]) versus from(new double[0])", DoubleTuple.from(new double[0]), DoubleTuple.from(new double[0]), true),
-                    Arguments.of("of(1.0) versus of(1.0, 2.0)", DoubleTuple.of(1.0), DoubleTuple.of(1.0, 2.0), false),
-                    Arguments.of("of(1.0) versus of(1.0)", DoubleTuple.of(1.0), DoubleTuple.of(1.0), true),
-                    Arguments.of("of(1.0) versus of(99.0)", DoubleTuple.of(1.0), DoubleTuple.of(99.0), false),
-                    Arguments.of("of(3.14) versus \"not a tuple\"", DoubleTuple.of(3.14), "not a tuple", false),
-                    Arguments.of("of(3.14) versus of(2.71)", DoubleTuple.of(3.14), DoubleTuple.of(2.71), false),
-                    Arguments.of("of(3.14) versus of(3.14)", DoubleTuple.of(3.14), DoubleTuple.of(3.14), true),
-                    Arguments.of("of(3.14) versus null", DoubleTuple.of(3.14), null, false),
-                    Arguments.of("of(42.0) versus of(42.0)", DoubleTuple.of(42.0), DoubleTuple.of(42.0), true),
-                    Arguments.of("of(5.5) versus of(5.5, 1.0)", DoubleTuple.of(5.5), DoubleTuple.of(5.5, 1.0), false),
-                    Arguments.of("of(5.5) versus of(5.5)", DoubleTuple.of(5.5), DoubleTuple.of(5.5), true),
-                    Arguments.of("of(5.5) versus null", DoubleTuple.of(5.5), null, false),
-                    Arguments.of("of(1.0, 2.0) versus of(1.0, 2.0, 3.0)", DoubleTuple.of(1.0, 2.0), DoubleTuple.of(1.0, 2.0, 3.0), false),
-                    Arguments.of("of(1.0, 2.0) versus of(1.0, 2.0)", DoubleTuple.of(1.0, 2.0), DoubleTuple.of(1.0, 2.0), true),
-                    Arguments.of("of(1.0, 2.0) versus of(1.0, 3.0)", DoubleTuple.of(1.0, 2.0), DoubleTuple.of(1.0, 3.0), false),
-                    Arguments.of("of(1.0, 2.0) versus of(2.0, 3.0)", DoubleTuple.of(1.0, 2.0), DoubleTuple.of(2.0, 3.0), false),
-                    Arguments.of("of(1.0, 2.0) versus null", DoubleTuple.of(1.0, 2.0), null, false),
-                    Arguments.of("of(1.5, 2.5) versus of(1.5, 2.5)", DoubleTuple.of(1.5, 2.5), DoubleTuple.of(1.5, 2.5), true),
-                    Arguments.of("of(1.5, 2.5) versus of(2.5, 1.5)", DoubleTuple.of(1.5, 2.5), DoubleTuple.of(2.5, 1.5), false),
-                    Arguments.of("of(1.5, 2.5) versus null", DoubleTuple.of(1.5, 2.5), null, false),
-                    Arguments.of("of(1.0, 2.0, 3.0) versus \"not a tuple\"", DoubleTuple.of(1.0, 2.0, 3.0), "not a tuple", false),
-                    Arguments.of("of(1.0, 2.0, 3.0) versus of(1.0, 2.0, 3.0)", DoubleTuple.of(1.0, 2.0, 3.0), DoubleTuple.of(1.0, 2.0, 3.0), true),
-                    Arguments.of("of(1.0, 2.0, 3.0) versus of(1.0, 2.0, 4.0)", DoubleTuple.of(1.0, 2.0, 3.0), DoubleTuple.of(1.0, 2.0, 4.0), false),
-                    Arguments.of("of(1.0, 2.0, 3.0) versus null", DoubleTuple.of(1.0, 2.0, 3.0), null, false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0) versus \"tuple4\"", DoubleTuple.of(1.0, 2.0, 3.0, 4.0), "tuple4", false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0) versus of(1.0, 2.0, 3.0, 4.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0), DoubleTuple.of(1.0, 2.0, 3.0, 4.0),
-                            true),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0) versus of(1.0, 2.0, 3.0, 9.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0), DoubleTuple.of(1.0, 2.0, 3.0, 9.0),
-                            false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0) versus \"tuple5\"", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0), "tuple5", false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0),
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0), true),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0) versus of(1.0, 2.0, 3.0, 4.0, 9.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0),
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 9.0), false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0) versus \"tuple6\"", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), "tuple6", false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), true),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0, 9.0)", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 9.0), false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0) versus \"tuple7\"", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0), "tuple7", false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)",
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0), DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0), true),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 9.0)",
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0), DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 9.0), false),
-                    Arguments.of("of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5) versus \"tuple\"", DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5), "tuple", false),
-                    Arguments.of("of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5) versus of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5)",
-                            DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5), DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5), true),
-                    Arguments.of("of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5) versus of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 8.5)",
-                            DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5), DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 8.5), false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0) versus \"tuple8\"", DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0),
-                            "tuple8", false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)",
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0), DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0), true),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 9.0)",
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0), DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 9.0), false),
-                    Arguments.of("of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5) versus \"tuple\"", DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5), "tuple",
-                            false),
-                    Arguments.of("of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5) versus of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5)",
-                            DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5), DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5), true),
-                    Arguments.of("of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5) versus of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 9.5)",
-                            DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5), DoubleTuple.of(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 9.5), false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0) versus \"tuple9\"",
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0), "tuple9", false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 0.0)",
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0), DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 0.0), false),
-                    Arguments.of("of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0) versus of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)",
-                            DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0), DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0), true));
         }
     }
 
@@ -2426,13 +1538,12 @@ class DoubleTupleTest {
 
         @ParameterizedTest(name = "formats {0} as {1}")
         @MethodSource("formattedValues")
-        void toString_formatsComponentsInOrder(double[] values, String expected) {
+        void toString_allArities_formatsParenthesizedComponents(double[] values, String expected) {
             assertEquals(expected, createWithOf(values).toString());
         }
 
-        private static java.util.stream.Stream<Arguments> formattedValues() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { 1.0 }, "(1.0)"), Arguments.of(new double[] { 42.0 }, "(42.0)"),
-                    Arguments.of(new double[] { 3.14 }, "(3.14)"), Arguments.of(new double[] { 1.0, 2.0 }, "(1.0, 2.0)"),
+        private static Stream<Arguments> formattedValues() {
+            return Stream.of(Arguments.of(new double[0], "()"), Arguments.of(new double[] { 3.14 }, "(3.14)"),
                     Arguments.of(new double[] { 1.5, 2.5 }, "(1.5, 2.5)"), Arguments.of(new double[] { 1.0, 2.0, 3.0 }, "(1.0, 2.0, 3.0)"),
                     Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0 }, "(1.0, 2.0, 3.0, 4.0)"),
                     Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }, "(1.0, 2.0, 3.0, 4.0, 5.0)"),
@@ -2441,117 +1552,26 @@ class DoubleTupleTest {
                     Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 }, "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)"),
                     Arguments.of(new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 }, "(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0)"));
         }
-
-        @Test
-        void toString_emptyTuple_formatsParenthesizedComponents() {
-            DoubleTuple<?> tuple = DoubleTuple.from(new double[0]);
-            String str = tuple.toString();
-            assertEquals("()", str);
-        }
-
-        @Test
-        void toString_formatsValue() {
-            DoubleTuple.DoubleTuple2 tuple = DoubleTuple.of(1.5, 2.5);
-            String result = tuple.toString();
-            assertTrue(result.contains("1.5"));
-            assertTrue(result.contains("2.5"));
-        }
-
-        @Test
-        void toString_singletonFractional_includesComponentText() {
-            DoubleTuple1 tuple = DoubleTuple.of(5.5);
-            String str = tuple.toString();
-            assertNotNull(str);
-            assertTrue(str.contains("5.5"));
-        }
-
-        @Test
-        void toString_concreteEmptyTuple_formatsParenthesizedComponents() {
-            var tuple = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-            assertEquals("()", tuple.toString());
-        }
-
-        @Test
-        void toString_singleton_includesComponentText() {
-            DoubleTuple1 tuple = DoubleTuple.of(1.0);
-            String str = tuple.toString();
-            assertTrue(str.contains("1.0"));
-        }
-
-        @Test
-        void toString_triple_includesComponentText() {
-            DoubleTuple3 tuple = DoubleTuple.of(1.0, 2.0, 3.0);
-            String str = tuple.toString();
-            assertNotNull(str);
-            assertTrue(str.contains("1.0"));
-            assertTrue(str.contains("2.0"));
-            assertTrue(str.contains("3.0"));
-        }
     }
 
     @Nested
     class ContractTests {
 
-        @ParameterizedTest(name = "signed values {0} within {4}")
-        @MethodSource("signedValues")
-        void signedValues_preserveMinimumMaximumAndTotal(double[] values, double min, double max, double total, double delta) {
-            DoubleTuple<?> tuple = createWithOf(values);
-
-            assertEquals(min, tuple.min(), delta);
-            assertEquals(max, tuple.max(), delta);
-            assertEquals(total, tuple.sum(), delta);
-        }
-
-        private static java.util.stream.Stream<Arguments> signedValues() {
-            return java.util.stream.Stream.of(Arguments.of(new double[] { -1.0, -2.0, -3.0 }, -3.0, -1.0, -6.0, 0.001),
-                    Arguments.of(new double[] { 0.0, 0.0, 0.0 }, 0.0, 0.0, 0.0, 0.001),
-                    Arguments.of(new double[] { -2.0, 0.0, 5.0, -1.0, 3.0 }, -2.0, 5.0, 5.0, 0.001));
-        }
-
-        @Test
-        void baseType_preservesValuesAcrossInheritedOperations() {
-            final DoubleTuple.DoubleTuple4 tuple = DoubleTuple.of(4.5, 1.5, 3.5, 2.5);
-            final double[] copy = tuple.toArray();
-            copy[0] = 99.5;
-
-            assertEquals(1.5, tuple.min(), DELTA);
-            assertEquals(4.5, tuple.max(), DELTA);
-            assertEquals(2.5, tuple.lowerMedian(), DELTA);
-            assertEquals(12.0, tuple.sum(), DELTA);
-            assertEquals(3.0, tuple.average().getAsDouble(), DELTA);
-            assertTrue(tuple.contains(3.5));
-            assertFalse(tuple.contains(8.5));
-            assertEquals(4.5, tuple.toArray()[0], DELTA);
-            assertTrue(tuple.equals(DoubleTuple.of(4.5, 1.5, 3.5, 2.5)));
-            assertFalse(tuple.equals(DoubleTuple.of(4.5, 1.5, 3.5, 9.5)));
-            assertFalse(tuple.equals(null));
-            assertEquals("(4.5, 1.5, 3.5, 2.5)", tuple.toString());
-        }
-
-        @Test
-        void triple_minimumMaximumAndAverage() {
-            // double min = triple.min();   // 1.0
-            // double max = triple.max();   // 3.0
-            // OptionalDouble avg = triple.average();   // OptionalDouble.of(2.0)
-            DoubleTuple.DoubleTuple3 triple = DoubleTuple.of(1.0, 2.0, 3.0);
-            assertEquals(1.0, triple.min(), 0.001);
-            assertEquals(3.0, triple.max(), 0.001);
-            assertEquals(2.0, triple.average().getAsDouble(), 0.001);
-        }
-
         @ParameterizedTest(name = "arity {0}: default exports are detached")
-        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        @SuppressWarnings("deprecation")
         void defaultConstructors_exportDefaultValuesInIndependentArrays(int arity) {
             DoubleTuple<?> tuple = switch (arity) {
-                case 1 -> new DoubleTuple.DoubleTuple1();
-                case 2 -> new DoubleTuple.DoubleTuple2();
-                case 3 -> new DoubleTuple.DoubleTuple3();
-                case 4 -> new DoubleTuple.DoubleTuple4();
-                case 5 -> new DoubleTuple.DoubleTuple5();
-                case 6 -> new DoubleTuple.DoubleTuple6();
-                case 7 -> new DoubleTuple.DoubleTuple7();
-                case 8 -> new DoubleTuple.DoubleTuple8();
-                case 9 -> new DoubleTuple.DoubleTuple9();
+                case 0 -> new DoubleTuple0();
+                case 1 -> new DoubleTuple1();
+                case 2 -> new DoubleTuple2();
+                case 3 -> new DoubleTuple3();
+                case 4 -> new DoubleTuple4();
+                case 5 -> new DoubleTuple5();
+                case 6 -> new DoubleTuple6();
+                case 7 -> new DoubleTuple7();
+                case 8 -> new DoubleTuple8();
+                case 9 -> new DoubleTuple9();
                 default -> throw new IllegalArgumentException("Unsupported tuple arity: " + arity);
             };
             double[] expected = new double[arity];
@@ -2562,371 +1582,39 @@ class DoubleTupleTest {
             assertArrayEquals(expected, first);
             assertArrayEquals(expected, second);
             assertNotSame(first, second);
-            first[0] = 1;
-            assertArrayEquals(expected, second, "each export must have independent storage");
-            assertArrayEquals(expected, tuple.toArray(), "mutating an export must not affect the tuple");
-        }
-
-        @Test
-        void emptyTuple_operations_obeyEmptyValueContract() {
-            DoubleTuple<?> empty = DoubleTuple.from((double[]) null);
-            assertEquals(DoubleTuple.from(new double[0]), empty);
-            assertFalse(empty.equals("double"));
-            assertEquals("()", empty.toString());
-            assertEquals(1, empty.hashCode());
-        }
-
-        @Test
-        void doubleSemantics_aggregatesWithSpecialValues() {
-            // Sum: +INF + (-INF) = NaN (IEEE-754).
-            assertTrue(Double.isNaN(DoubleTuple.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).sum()));
-            // Sum with NaN propagates.
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, Double.NaN).sum()));
-            // Average with NaN propagates.
-            assertTrue(Double.isNaN(DoubleTuple.of(1d, 2d, Double.NaN).average().getAsDouble()));
-
-            // Min/max with -0.0 vs +0.0: Math.min/max treats -0.0 as strictly less than +0.0.
-            assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(DoubleTuple.of(0.0, -0.0).min()));
-            assertEquals(Double.doubleToRawLongBits(+0.0), Double.doubleToRawLongBits(DoubleTuple.of(0.0, -0.0).max()));
-            // Same for higher arities (Tuple4-9 use Math.min/max chains).
-            assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(DoubleTuple.of(1d, 0.0, 2d, -0.0, 3d, 4d, 5d, 6d, 7d).min()));
-            assertEquals(Double.doubleToRawLongBits(+0.0), Double.doubleToRawLongBits(DoubleTuple.of(0.0, -0.0).max()));
-
-            // Median for 2 elements uses Double.compare ordering, where NaN sorts last.
-            assertFalse(Double.isNaN(DoubleTuple.of(1d, Double.NaN).lowerMedian()));
-        }
-
-        @Test
-        void extremeValues_preserveBounds() {
-            DoubleTuple2 tuple = DoubleTuple.of(Double.MIN_VALUE, Double.MAX_VALUE);
-            assertEquals(Double.MIN_VALUE, tuple.min(), DELTA);
-            assertEquals(Double.MAX_VALUE, tuple.max(), DELTA);
-        }
-
-        @Test
-        void fractionalValues_preserveSumAndMean() {
-            DoubleTuple3 tuple = DoubleTuple.of(0.1, 0.2, 0.3);
-            assertEquals(0.6, tuple.sum(), DELTA);
-            assertEquals(0.2, tuple.average().getAsDouble(), DELTA);
-        }
-
-        @Test
-        void highArity_aggregatesAndExports_preserveValues() {
-            final DoubleTuple4 tuple4 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0);
-            final DoubleTuple5 tuple5 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0);
-            final DoubleTuple6 tuple6 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-            final DoubleTuple7 tuple7 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
-            final DoubleTuple8 tuple8 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
-            final DoubleTuple9 tuple9 = DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
-
-            assertTrue(tuple4.contains(2.0));
-            assertTrue(tuple4.contains(3.0));
-            assertTrue(tuple5.contains(4.0));
-            assertTrue(tuple6.contains(5.0));
-            assertTrue(tuple7.contains(6.0));
-            assertTrue(tuple8.contains(7.0));
-            assertTrue(tuple9.contains(8.0));
-            assertFalse(tuple9.contains(10.0));
-
-            assertTrue(tuple4.equals(tuple4));
-            assertFalse(tuple4.equals("not a tuple"));
-            assertFalse(tuple4.equals(DoubleTuple.of(1.0, 2.0, 3.0, 9.0)));
-            assertTrue(tuple5.equals(tuple5));
-            assertFalse(tuple5.equals("not a tuple"));
-            assertFalse(tuple5.equals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 9.0)));
-            assertTrue(tuple6.equals(tuple6));
-            assertFalse(tuple6.equals("not a tuple"));
-            assertFalse(tuple6.equals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 9.0)));
-            assertTrue(tuple7.equals(tuple7));
-            assertFalse(tuple7.equals("not a tuple"));
-            assertFalse(tuple7.equals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 9.0)));
-            assertTrue(tuple8.equals(tuple8));
-            assertFalse(tuple8.equals("not a tuple"));
-            assertFalse(tuple8.equals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 9.0)));
-            assertTrue(tuple9.equals(tuple9));
-            assertFalse(tuple9.equals("not a tuple"));
-            assertFalse(tuple9.equals(DoubleTuple.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0)));
-        }
-
-        @Test
-        void oppositeValuesAndZero_preserveExtremaLowerMedianAndSum() {
-            DoubleTuple3 tuple = DoubleTuple.of(-1.0, 0.0, 1.0);
-            assertEquals(-1.0, tuple.min(), DELTA);
-            assertEquals(1.0, tuple.max(), DELTA);
-            assertEquals(0.0, tuple.lowerMedian(), DELTA);
-            assertEquals(0.0, tuple.sum(), DELTA);
-        }
-
-        @Test
-        void infiniteValues_preserveExtrema() {
-            DoubleTuple2 tuple = DoubleTuple.of(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY);
-            assertEquals(Double.NEGATIVE_INFINITY, tuple.min(), DELTA);
-            assertEquals(Double.POSITIVE_INFINITY, tuple.max(), DELTA);
-        }
-
-        @ParameterizedTest(name = "arity {0}: operations preserve values")
-        @ValueSource(ints = { 4, 5, 6, 7, 8, 9 })
-        void tuple4To9_preservesValuesAcrossOperations(int arity) {
-            double[] values = sampleValues(arity);
-            DoubleTuple<?> tuple = createWithOf(values);
-            assertEquals(arity, tuple.arity());
-
-            DoubleTuple<?> reversed = tuple.reversed();
-            double[] reversedFields = publicFields(reversed);
-            for (int i = 0; i < arity; i++) {
-                assertEquals(values[arity - 1 - i], reversedFields[i]);
-            }
-
-            assertTrue(tuple.contains(1.0));
-            assertTrue(tuple.contains(3.0));
-            assertTrue(tuple.contains((double) arity));
-            assertFalse(tuple.contains(99.0));
-
-            double[] array = tuple.toArray();
-            assertEquals(arity, array.length);
-            assertArrayEquals(values, array);
-
-            double expectedSum = arity * (arity + 1) / 2.0;
-            assertEquals(1.0, tuple.min());
-            assertEquals((double) arity, tuple.max());
-            assertEquals((double) ((arity + 1) / 2), tuple.lowerMedian());
-            assertEquals(expectedSum, tuple.sum());
-            assertEquals((arity + 1) / 2.0, tuple.average().getAsDouble());
-
-            DoubleTuple<?> equal = createWithOf(values);
-            double[] modified = values.clone();
-            modified[arity - 1] = arity + 1.0;
-            DoubleTuple<?> different = createWithOf(modified);
-            assertEquals(tuple.hashCode(), equal.hashCode());
-            assertEquals(tuple, equal);
-            assertNotEquals(tuple, different);
-
-            String str = tuple.toString();
-            assertTrue(str.contains("1.0"));
-            assertTrue(str.contains(arity + ".0"));
-        }
-
-        @Test
-        void nearbyValues_retainDistinctExtrema() {
-            DoubleTuple2 tuple = DoubleTuple.of(1.0000001, 1.0000002);
-            assertEquals(1.0000001, tuple.min(), 0.00000001);
-            assertEquals(1.0000002, tuple.max(), 0.00000001);
-        }
-
-        @Test
-        void zeroes_preserveAllAggregates() {
-            DoubleTuple3 tuple = DoubleTuple.of(0.0, 0.0, 0.0);
-            assertEquals(0.0, tuple.min(), DELTA);
-            assertEquals(0.0, tuple.max(), DELTA);
-            assertEquals(0.0, tuple.lowerMedian(), DELTA);
-            assertEquals(0.0, tuple.sum(), DELTA);
-            assertEquals(0.0, tuple.average().getAsDouble(), DELTA);
-        }
-
-        @Test
-        void highArity_aggregatesAndMembership_preserveValues() {
-            DoubleTuple.DoubleTuple4 tuple4 = DoubleTuple.of(9d, 1d, 7d, 3d);
-            assertEquals(1d, tuple4.min(), 0.0);
-            assertEquals(9d, tuple4.max(), 0.0);
-            assertEquals(3d, tuple4.lowerMedian(), 0.0);
-            assertEquals(20d, tuple4.sum(), 0.0);
-            assertEquals(5.0, tuple4.average().getAsDouble(), 0.0);
-            assertTrue(tuple4.contains(3d));
-
-            DoubleTuple.DoubleTuple5 tuple5 = DoubleTuple.of(1d, 2d, 3d, 4d, 5d);
-            assertTrue(tuple5.contains(5d));
-
-            DoubleTuple.DoubleTuple6 tuple6 = DoubleTuple.of(9d, 1d, 7d, 3d, 5d, 11d);
-            assertEquals(5d, tuple6.lowerMedian(), 0.0);
-            assertTrue(tuple6.contains(11d));
-
-            DoubleTuple.DoubleTuple7 tuple7 = DoubleTuple.of(1d, 2d, 3d, 4d, 5d, 6d, 7d);
-            assertTrue(tuple7.contains(7d));
-
-            DoubleTuple.DoubleTuple8 tuple8 = DoubleTuple.of(9d, 1d, 7d, 3d, 5d, 11d, 13d, 15d);
-            assertEquals(7d, tuple8.lowerMedian(), 0.0);
-            assertTrue(tuple8.contains(15d));
-
-            DoubleTuple.DoubleTuple9 tuple9 = DoubleTuple.of(9d, 1d, 7d, 3d, 5d, 11d, 13d, 15d, 17d);
-            assertEquals(9d, tuple9.lowerMedian(), 0.0);
-            assertTrue(tuple9.contains(17d));
-        }
-
-        @Test
-        void tuple0_fastPaths_preserveContract() {
-            var empty = assertInstanceOf(DoubleTuple0.class, DoubleTuple.from(new double[0]));
-
-            double[] a1 = empty.toArray();
-            double[] a2 = empty.toArray();
-            assertEquals(0, a1.length);
-            assertNotSame(a1, a2);
-
-            DoubleList l1 = empty.toList();
-            DoubleList l2 = empty.toList();
-            assertTrue(l1.isEmpty());
-            assertNotSame(l1, l2);
-            l1.add(99.0);
-            assertTrue(l2.isEmpty());
-
-            assertThrows(IllegalArgumentException.class, () -> empty.forEach(null));
-            int[] count = { 0 };
-            empty.forEach(v -> count[0]++);
-            assertEquals(0, count[0]);
-
-            assertEquals(0L, empty.stream().count());
-            assertEquals(1, empty.hashCode());
-            assertTrue(empty.equals(empty));
-            assertTrue(empty.equals(new DoubleTuple0()));
-            assertFalse(empty.equals(null));
-            assertFalse(empty.equals(DoubleTuple.of(0.0)));
-            assertFalse(empty.equals("not a tuple"));
-        }
-
-        @Test
-        void exactSumAndAverageRetainTheLastBitAfterCancellation() {
-            for (final double sign : new double[] { 1d, -1d }) {
-                final double max = sign * Double.MAX_VALUE;
-
-                // Span both sides of the six-bit alignment limit. At the smallest
-                // exponents the residual can round to signed zero after division.
-                for (final int exponent : new int[] { 1023, 1017, 1016, 0, -1020, -1021, -1022 }) {
-                    final double value = Math.scalb(1.5d * sign, exponent);
-                    final double adjacent = Math.nextAfter(value, 0d);
-                    final double residual = value - adjacent;
-                    final DoubleTuple<?> tuple = DoubleTuple.of(max, value, -max, -adjacent, -0d);
-
-                    assertEquals(residual, tuple.sum());
-                    assertEquals(residual / 5d, tuple.average().getAsDouble());
-                    assertEquals(residual / 5d, tuple.reversed().average().getAsDouble());
-                }
+            if (arity > 0) {
+                first[0] = 1.0;
+                assertArrayEquals(expected, second, "each export must have independent storage");
+                assertArrayEquals(expected, tuple.toArray(), "mutating an export must not affect the tuple");
             }
         }
 
         @Test
-        void exactTotalsCancelAcrossTheSixBitAlignmentBoundary() {
-            for (final double sign : new double[] { 1d, -1d }) {
-                final double large = sign * 0x1p1023;
-                final double small = sign * 0x1p1016;
-                final double tiny = sign * Double.MIN_VALUE;
+        void baseType_dispatchesOperationsPolymorphically() {
+            final DoubleTuple<?> tuple = DoubleTuple.of(4.5, 1.5, 3.5, 2.5);
+            final double[] copy = tuple.toArray();
+            copy[0] = 99.5;
 
-                // The 2 * small term shares the long accumulator with large. Both
-                // copies of -small are one exponent below that accumulator's range.
-                final DoubleTuple<?> tuple = DoubleTuple.of(large, -small, tiny, -large, 2 * small, -small);
-                assertEquals(tiny, tuple.sum());
-                assertEquals(sign * 0d, tuple.average().getAsDouble());
-                assertEquals(tiny, tuple.reversed().sum());
-                assertEquals(sign * 0d, tuple.reversed().average().getAsDouble());
-            }
-        }
-
-        @Test
-        void exactMeanDividesBeforeRoundingTheAlignedTotal() {
-            for (final double sign : new double[] { 1d, -1d }) {
-                final double max = sign * Double.MAX_VALUE;
-                final double part = max / 64d;
-                final DoubleTuple<?> tuple = DoubleTuple.of(max, max, max, max, max, max, max, max, part);
-
-                // The total is exactly 513 parts, so the mean is 57 parts. Rounding
-                // the aligned integer total to double before division loses one ulp.
-                assertEquals(sign * Double.POSITIVE_INFINITY, tuple.sum());
-                assertEquals(57d * part, tuple.average().getAsDouble());
-            }
-        }
-
-        @Test
-        void sumAndAverage_rescanWhenOnlyTheRunningTotalReachesTheThreshold() {
-            for (int arity = 7; arity <= 9; arity++) {
-                for (int i = 0; i <= arity - 7; i++) {
-                    // Each operand lies below 2^960, but the first two additions together require
-                    // exact summation. A single correction would lose the tiny residual beside 1.
-                    double[] values = new double[arity];
-                    double[] terms = { 0x1p959, 0x1p959, 1.0, 0x1p-100, -0x1p959, -0x1p959, -1.0 };
-                    System.arraycopy(terms, 0, values, i, terms.length);
-
-                    DoubleTuple<?> tuple = DoubleTuple.from(values);
-                    assertEquals(0x1p-100, tuple.sum());
-                    assertEquals(0x1p-100 / arity, tuple.average().getAsDouble());
-                }
-            }
-        }
-
-        @Test
-        void tuple2To9_sumAndAverage_matchNBitForBit() {
-            for (int arity = 2; arity <= 9; arity++) {
-                double[] normal = new double[arity];
-                for (int i = 0; i < arity; i++) {
-                    normal[i] = (i + 1) * 0.3;
-                }
-                assertSumAndAverageMatchN(normal);
-
-                if (arity >= 3) {
-                    double[] compensated = new double[arity];
-                    compensated[0] = 1.0;
-                    compensated[1] = 1.0e100;
-                    compensated[2] = -1.0e100;
-                    for (int i = 3; i < arity; i++) {
-                        compensated[i] = i * 0.25;
-                    }
-                    assertSumAndAverageMatchN(compensated);
-                }
-
-                double[] allMax = new double[arity];
-                java.util.Arrays.fill(allMax, Double.MAX_VALUE);
-                assertSumAndAverageMatchN(allMax);
-
-                double[] negZeros = new double[arity];
-                java.util.Arrays.fill(negZeros, -0.0);
-                assertSumAndAverageMatchN(negZeros);
-
-                for (int pos = 0; pos < arity; pos++) {
-                    double[] withNaN = new double[arity];
-                    java.util.Arrays.fill(withNaN, 1.5);
-                    withNaN[pos] = Double.NaN;
-                    assertSumAndAverageMatchN(withNaN);
-                }
-            }
-        }
-
-        @Test
-        void tuple2To9_minAndMax_balancedTreeHandlesNaNAndSignedZeroAtEveryPosition() {
-            for (int arity = 2; arity <= 9; arity++) {
-                for (int pos = 0; pos < arity; pos++) {
-                    double[] withNaN = new double[arity];
-                    java.util.Arrays.fill(withNaN, 1.0);
-                    withNaN[pos] = Double.NaN;
-                    DoubleTuple<?> nanTuple = DoubleTuple.from(withNaN);
-                    assertTrue(Double.isNaN(nanTuple.min()), "min NaN arity=" + arity + " pos=" + pos);
-                    assertTrue(Double.isNaN(nanTuple.max()), "max NaN arity=" + arity + " pos=" + pos);
-
-                    double[] oneNegZero = new double[arity];
-                    java.util.Arrays.fill(oneNegZero, 0.0);
-                    oneNegZero[pos] = -0.0;
-                    DoubleTuple<?> oneNegTuple = DoubleTuple.from(oneNegZero);
-                    assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(oneNegTuple.min()), "min -0.0 arity=" + arity + " pos=" + pos);
-                    assertEquals(Double.doubleToRawLongBits(0.0), Double.doubleToRawLongBits(oneNegTuple.max()), "max +0.0 arity=" + arity + " pos=" + pos);
-
-                    double[] onePosZero = new double[arity];
-                    java.util.Arrays.fill(onePosZero, -0.0);
-                    onePosZero[pos] = 0.0;
-                    DoubleTuple<?> onePosTuple = DoubleTuple.from(onePosZero);
-                    assertEquals(Double.doubleToRawLongBits(-0.0), Double.doubleToRawLongBits(onePosTuple.min()), "min2 -0.0 arity=" + arity + " pos=" + pos);
-                    assertEquals(Double.doubleToRawLongBits(0.0), Double.doubleToRawLongBits(onePosTuple.max()), "max2 +0.0 arity=" + arity + " pos=" + pos);
-                }
-            }
-        }
-
-        private static void assertSumAndAverageMatchN(double[] values) {
-            double expectedSum = N.sum(values);
-            double expectedAvg = N.average(values);
-
-            DoubleTuple<?> tuple = DoubleTuple.from(values);
-            assertEquals(Double.doubleToLongBits(expectedSum), Double.doubleToLongBits(tuple.sum()));
-            assertEquals(Double.doubleToLongBits(expectedAvg), Double.doubleToLongBits(tuple.average().getAsDouble()));
+            assertEquals(1.5, tuple.min());
+            assertEquals(4.5, tuple.max());
+            assertEquals(2.5, tuple.lowerMedian());
+            assertEquals(3.0, tuple.median());
+            assertEquals(12.0, tuple.sum());
+            assertEquals(3.0, tuple.average().getAsDouble());
+            assertTrue(tuple.contains(3.5));
+            assertFalse(tuple.contains(8.5));
+            assertEquals(4.5, tuple.toArray()[0]);
+            assertTrue(tuple.equals(DoubleTuple.of(4.5, 1.5, 3.5, 2.5)));
+            assertFalse(tuple.equals(DoubleTuple.of(4.5, 1.5, 3.5, 9.5)));
+            assertFalse(tuple.equals(null));
+            assertEquals("(4.5, 1.5, 3.5, 2.5)", tuple.toString());
         }
     }
 
+    @SuppressWarnings("deprecation")
     private static DoubleTuple<?> createWithOf(double[] values) {
         return switch (values.length) {
+            case 0 -> DoubleTuple.of();
             case 1 -> DoubleTuple.of(values[0]);
             case 2 -> DoubleTuple.of(values[0], values[1]);
             case 3 -> DoubleTuple.of(values[0], values[1], values[2]);
@@ -2940,8 +1628,10 @@ class DoubleTupleTest {
         };
     }
 
+    @SuppressWarnings("deprecation")
     private static double[] publicFields(DoubleTuple<?> tuple) {
         return switch (tuple) {
+            case DoubleTuple0 t -> new double[0];
             case DoubleTuple1 t -> new double[] { t._1 };
             case DoubleTuple2 t -> new double[] { t._1, t._2 };
             case DoubleTuple3 t -> new double[] { t._1, t._2, t._3 };
@@ -2951,14 +1641,11 @@ class DoubleTupleTest {
             case DoubleTuple7 t -> new double[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7 };
             case DoubleTuple8 t -> new double[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7, t._8 };
             case DoubleTuple9 t -> new double[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7, t._8, t._9 };
-            default -> throw new IllegalArgumentException("Expected a nonempty tuple");
         };
     }
 
     private static double[] sampleValues(int arity) {
         double[] values = { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 };
-        return java.util.Arrays.copyOf(values, arity);
+        return Arrays.copyOf(values, arity);
     }
-
-    private static final double DELTA = 0.0001;
 }

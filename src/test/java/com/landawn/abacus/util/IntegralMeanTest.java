@@ -97,30 +97,29 @@ class IntegralMeanTest {
     @Nested
     class OfTupleTests {
 
-        @Test
+        @ParameterizedTest(name = "count {0}")
+        @ValueSource(ints = { 3, 4, 5, 6, 7, 8, 9 })
         @SuppressWarnings("deprecation")
-        void splitTotalsCrossBothLongBoundariesAfterPrefixOverflow() {
-            for (int count = 3; count <= 9; count++) {
-                for (final long endpoint : new long[] { Long.MIN_VALUE, Long.MAX_VALUE }) {
-                    for (int delta = -1; delta <= 1; delta++) {
-                        // Force the first addition out of range. Cancellation then leaves
-                        // the exact total one below, at, or one above the signed boundary.
-                        final long[] values = new long[count];
-                        values[0] = endpoint;
-                        values[1] = endpoint < 0 ? -2 : 2;
-                        values[2] = delta - values[1];
+        void splitTotalsCrossBothLongBoundariesAfterPrefixOverflow(final int count) {
+            for (final long endpoint : new long[] { Long.MIN_VALUE, Long.MAX_VALUE }) {
+                for (int delta = -1; delta <= 1; delta++) {
+                    // Force the first addition out of range. Cancellation then leaves
+                    // the exact total one below, at, or one above the signed boundary.
+                    final long[] values = new long[count];
+                    values[0] = endpoint;
+                    values[1] = endpoint < 0 ? -2 : 2;
+                    values[2] = delta - values[1];
 
-                        long high = 0;
-                        for (final long value : values) {
-                            high += value >> 4;
-                        }
-
-                        final BigDecimal total = BigDecimal.valueOf(endpoint).add(BigDecimal.valueOf(delta));
-                        final double expected = total.divide(BigDecimal.valueOf(count), 64, RoundingMode.HALF_EVEN).doubleValue();
-                        final String description = total + " / " + count;
-                        assertEquals(expected, IntegralMean.ofTuple(total.longValue(), high, count), description);
-                        assertEquals(expected, LongTuple.from(values).average().getAsDouble(), description);
+                    long high = 0;
+                    for (final long value : values) {
+                        high += value >> 4;
                     }
+
+                    final BigDecimal total = BigDecimal.valueOf(endpoint).add(BigDecimal.valueOf(delta));
+                    final double expected = total.divide(BigDecimal.valueOf(count), 64, RoundingMode.HALF_EVEN).doubleValue();
+                    final String description = total + " / " + count;
+                    assertEquals(expected, IntegralMean.ofTuple(total.longValue(), high, count), description);
+                    assertEquals(expected, LongTuple.from(values).average().getAsDouble(), description);
                 }
             }
         }
@@ -144,18 +143,16 @@ class IntegralMeanTest {
             }
         }
 
-        @Test
-        void overflowTotalsHandleExactAndInexactTailRemainders() {
+        @ParameterizedTest(name = "count {0}")
+        @ValueSource(ints = { 3, 4, 5, 6, 7, 8, 9 })
+        void overflowTotalsHandleExactAndInexactTailRemainders(final int count) {
             // Exercises both tail == 0 (exact divisible and non-divisible) and tail != 0 branches when total overflows long.
-            for (int count = 3; count <= 9; count++) {
-                final int divisor = count;
-                for (final long sign : new long[] { 1L, -1L }) {
-                    final long scaledBase = sign * ((Long.MAX_VALUE >> 4) + 17L);
-                    for (int tail = 0; tail < 16; tail++) {
-                        final BigDecimal total = BigDecimal.valueOf(scaledBase).multiply(BigDecimal.valueOf(16)).add(BigDecimal.valueOf(tail));
-                        final double expected = total.divide(BigDecimal.valueOf(divisor), 64, RoundingMode.HALF_EVEN).doubleValue();
-                        assertEquals(expected, IntegralMean.ofTuple(total.longValue(), scaledBase, divisor), () -> total + " / " + divisor);
-                    }
+            for (final long sign : new long[] { 1L, -1L }) {
+                final long scaledBase = sign * ((Long.MAX_VALUE >> 4) + 17L);
+                for (int tail = 0; tail < 16; tail++) {
+                    final BigDecimal total = BigDecimal.valueOf(scaledBase).multiply(BigDecimal.valueOf(16)).add(BigDecimal.valueOf(tail));
+                    final double expected = total.divide(BigDecimal.valueOf(count), 64, RoundingMode.HALF_EVEN).doubleValue();
+                    assertEquals(expected, IntegralMean.ofTuple(total.longValue(), scaledBase, count), () -> total + " / " + count);
                 }
             }
         }

@@ -29,7 +29,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.landawn.abacus.util.DoubleTuple.DoubleTuple1;
 import com.landawn.abacus.util.DoubleTuple.DoubleTuple2;
-import com.landawn.abacus.util.DoubleTuple.DoubleTuple3;
 import com.landawn.abacus.util.FloatTuple.FloatTuple2;
 import com.landawn.abacus.util.FloatTuple.FloatTuple3;
 import com.landawn.abacus.util.IntTuple.IntTuple1;
@@ -87,22 +86,6 @@ class PrimitiveTupleTest {
             assertEquals(1, tuple1.arity());
             assertEquals(2, tuple2.arity());
             assertEquals(3, tuple3.arity());
-        }
-
-        @Test
-        void isEmptyMatchesZeroArityAcrossAllTupleFamilies() {
-            for (final PrimitiveTuple<?> empty : List.<PrimitiveTuple<?>> of(BooleanTuple.of(), ByteTuple.of(), CharTuple.of(), ShortTuple.of(), IntTuple.of(),
-                    LongTuple.of(), FloatTuple.of(), DoubleTuple.of())) {
-                assertTrue(empty.isEmpty());
-                assertEquals(0, empty.arity());
-            }
-
-            for (final PrimitiveTuple<?> nonEmpty : List.<PrimitiveTuple<?>> of(BooleanTuple.of(true), ByteTuple.of((byte) 1), CharTuple.of('a'),
-                    ShortTuple.of((short) 1), IntTuple.of(1), LongTuple.of(1L), FloatTuple.of(1.0f), DoubleTuple.of(1.0d), IntTuple.of(1, 2),
-                    DoubleTuple.of(1.0, 2.0, 3.0))) {
-                assertFalse(nonEmpty.isEmpty());
-                assertTrue(nonEmpty.arity() > 0);
-            }
         }
     }
 
@@ -223,43 +206,38 @@ class PrimitiveTupleTest {
             assertEquals(5.85, doubleSum[0], 0.001);
         }
 
-        @ParameterizedTest
-        @ValueSource(ints = { Integer.MIN_VALUE, Integer.MAX_VALUE })
-        void acceptPreservesIntLimits(int value) {
-            IntTuple2 tuple = IntTuple.of(value, value);
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("numericLimitTuples")
+        void acceptPreservesNumericLimits(String label, PrimitiveTuple<?> tuple, Object expectedValue) {
             AtomicInteger calls = new AtomicInteger();
             tuple.accept(t -> {
                 calls.incrementAndGet();
-                assertEquals(value, t._1);
-                assertEquals(value, t._2);
+                switch ((Object) t) {
+                    case IntTuple2 i -> {
+                        assertEquals(expectedValue, i._1);
+                        assertEquals(expectedValue, i._2);
+                    }
+                    case LongTuple2 l -> {
+                        assertEquals(expectedValue, l._1);
+                        assertEquals(expectedValue, l._2);
+                    }
+                    case DoubleTuple2 d -> {
+                        assertEquals(expectedValue, d._1);
+                        assertEquals(expectedValue, d._2);
+                    }
+                    default -> throw new AssertionError("Unexpected tuple: " + t);
+                }
             });
             assertEquals(1, calls.get());
         }
 
-        @ParameterizedTest
-        @ValueSource(longs = { Long.MIN_VALUE, Long.MAX_VALUE })
-        void acceptPreservesLongLimits(long value) {
-            LongTuple2 tuple = LongTuple.of(value, value);
-            AtomicInteger calls = new AtomicInteger();
-            tuple.accept(t -> {
-                calls.incrementAndGet();
-                assertEquals(value, t._1);
-                assertEquals(value, t._2);
-            });
-            assertEquals(1, calls.get());
-        }
-
-        @ParameterizedTest
-        @ValueSource(doubles = { Double.MIN_VALUE, Double.MAX_VALUE })
-        void acceptPreservesDoubleLimits(double value) {
-            DoubleTuple2 tuple = DoubleTuple.of(value, value);
-            AtomicInteger calls = new AtomicInteger();
-            tuple.accept(t -> {
-                calls.incrementAndGet();
-                assertEquals(value, t._1);
-                assertEquals(value, t._2);
-            });
-            assertEquals(1, calls.get());
+        static Stream<Arguments> numericLimitTuples() {
+            return Stream.of(Arguments.of("int min", IntTuple.of(Integer.MIN_VALUE, Integer.MIN_VALUE), Integer.MIN_VALUE),
+                    Arguments.of("int max", IntTuple.of(Integer.MAX_VALUE, Integer.MAX_VALUE), Integer.MAX_VALUE),
+                    Arguments.of("long min", LongTuple.of(Long.MIN_VALUE, Long.MIN_VALUE), Long.MIN_VALUE),
+                    Arguments.of("long max", LongTuple.of(Long.MAX_VALUE, Long.MAX_VALUE), Long.MAX_VALUE),
+                    Arguments.of("double min", DoubleTuple.of(Double.MIN_VALUE, Double.MIN_VALUE), Double.MIN_VALUE),
+                    Arguments.of("double max", DoubleTuple.of(Double.MAX_VALUE, Double.MAX_VALUE), Double.MAX_VALUE));
         }
 
         @Test
@@ -324,14 +302,18 @@ class PrimitiveTupleTest {
             String mapped = tuple.map(t -> t.arity() + ":" + t);
 
             assertEquals(expected, mapped, scenario);
+            assertSame(tuple, tuple.map(t -> t));
         }
 
         static Stream<Arguments> allFamilyMappings() {
             return Stream.of(Arguments.of("boolean0", BooleanTuple.of(), "0:()"), Arguments.of("boolean2", BooleanTuple.of(true, false), "2:(true, false)"),
-                    Arguments.of("byte2", ByteTuple.of((byte) 1, (byte) 2), "2:(1, 2)"), Arguments.of("char2", CharTuple.of('A', 'B'), "2:(A, B)"),
-                    Arguments.of("short2", ShortTuple.of((short) 10, (short) 20), "2:(10, 20)"), Arguments.of("int2", IntTuple.of(10, 20), "2:(10, 20)"),
-                    Arguments.of("long2", LongTuple.of(100L, 200L), "2:(100, 200)"), Arguments.of("float2", FloatTuple.of(1.5f, 2.5f), "2:(1.5, 2.5)"),
-                    Arguments.of("double2", DoubleTuple.of(1.5, 2.5), "2:(1.5, 2.5)"));
+                    Arguments.of("byte0", ByteTuple.of(), "0:()"), Arguments.of("byte2", ByteTuple.of((byte) 1, (byte) 2), "2:(1, 2)"),
+                    Arguments.of("char0", CharTuple.of(), "0:()"), Arguments.of("char2", CharTuple.of('A', 'B'), "2:(A, B)"),
+                    Arguments.of("short0", ShortTuple.of(), "0:()"), Arguments.of("short2", ShortTuple.of((short) 10, (short) 20), "2:(10, 20)"),
+                    Arguments.of("int0", IntTuple.of(), "0:()"), Arguments.of("int2", IntTuple.of(10, 20), "2:(10, 20)"),
+                    Arguments.of("long0", LongTuple.of(), "0:()"), Arguments.of("long2", LongTuple.of(100L, 200L), "2:(100, 200)"),
+                    Arguments.of("float0", FloatTuple.of(), "0:()"), Arguments.of("float2", FloatTuple.of(1.5f, 2.5f), "2:(1.5, 2.5)"),
+                    Arguments.of("double0", DoubleTuple.of(), "0:()"), Arguments.of("double2", DoubleTuple.of(1.5, 2.5), "2:(1.5, 2.5)"));
         }
 
         @ParameterizedTest
@@ -426,9 +408,11 @@ class PrimitiveTupleTest {
 
         static Stream<Arguments> allFamilyTuples() {
             return Stream.of(Arguments.of("boolean0", BooleanTuple.of()), Arguments.of("boolean2", BooleanTuple.of(true, false)),
-                    Arguments.of("byte2", ByteTuple.of((byte) 1, (byte) 2)), Arguments.of("char2", CharTuple.of('a', 'b')),
-                    Arguments.of("short2", ShortTuple.of((short) 1, (short) 2)), Arguments.of("int2", IntTuple.of(10, 20)),
-                    Arguments.of("long2", LongTuple.of(100L, 200L)), Arguments.of("float2", FloatTuple.of(1.5f, 2.5f)),
+                    Arguments.of("byte0", ByteTuple.of()), Arguments.of("byte2", ByteTuple.of((byte) 1, (byte) 2)), Arguments.of("char0", CharTuple.of()),
+                    Arguments.of("char2", CharTuple.of('a', 'b')), Arguments.of("short0", ShortTuple.of()),
+                    Arguments.of("short2", ShortTuple.of((short) 1, (short) 2)), Arguments.of("int0", IntTuple.of()), Arguments.of("int2", IntTuple.of(10, 20)),
+                    Arguments.of("long0", LongTuple.of()), Arguments.of("long2", LongTuple.of(100L, 200L)), Arguments.of("float0", FloatTuple.of()),
+                    Arguments.of("float2", FloatTuple.of(1.5f, 2.5f)), Arguments.of("double0", DoubleTuple.of()),
                     Arguments.of("double2", DoubleTuple.of(1.5, 2.5)));
         }
 
@@ -620,32 +604,18 @@ class PrimitiveTupleTest {
             }
         }
 
-        @Test
-        void familiesAreSealedToBuiltInArities() {
-            assertSealedTupleFamily(BooleanTuple.class, BooleanTuple.BooleanTuple0.class, BooleanTuple.BooleanTuple1.class, BooleanTuple.BooleanTuple2.class,
-                    BooleanTuple.BooleanTuple3.class, BooleanTuple.BooleanTuple4.class, BooleanTuple.BooleanTuple5.class, BooleanTuple.BooleanTuple6.class,
-                    BooleanTuple.BooleanTuple7.class, BooleanTuple.BooleanTuple8.class, BooleanTuple.BooleanTuple9.class);
-            assertSealedTupleFamily(ByteTuple.class, ByteTuple.ByteTuple0.class, ByteTuple.ByteTuple1.class, ByteTuple.ByteTuple2.class,
-                    ByteTuple.ByteTuple3.class, ByteTuple.ByteTuple4.class, ByteTuple.ByteTuple5.class, ByteTuple.ByteTuple6.class, ByteTuple.ByteTuple7.class,
-                    ByteTuple.ByteTuple8.class, ByteTuple.ByteTuple9.class);
-            assertSealedTupleFamily(CharTuple.class, CharTuple.CharTuple0.class, CharTuple.CharTuple1.class, CharTuple.CharTuple2.class,
-                    CharTuple.CharTuple3.class, CharTuple.CharTuple4.class, CharTuple.CharTuple5.class, CharTuple.CharTuple6.class, CharTuple.CharTuple7.class,
-                    CharTuple.CharTuple8.class, CharTuple.CharTuple9.class);
-            assertSealedTupleFamily(DoubleTuple.class, DoubleTuple.DoubleTuple0.class, DoubleTuple.DoubleTuple1.class, DoubleTuple.DoubleTuple2.class,
-                    DoubleTuple.DoubleTuple3.class, DoubleTuple.DoubleTuple4.class, DoubleTuple.DoubleTuple5.class, DoubleTuple.DoubleTuple6.class,
-                    DoubleTuple.DoubleTuple7.class, DoubleTuple.DoubleTuple8.class, DoubleTuple.DoubleTuple9.class);
-            assertSealedTupleFamily(FloatTuple.class, FloatTuple.FloatTuple0.class, FloatTuple.FloatTuple1.class, FloatTuple.FloatTuple2.class,
-                    FloatTuple.FloatTuple3.class, FloatTuple.FloatTuple4.class, FloatTuple.FloatTuple5.class, FloatTuple.FloatTuple6.class,
-                    FloatTuple.FloatTuple7.class, FloatTuple.FloatTuple8.class, FloatTuple.FloatTuple9.class);
-            assertSealedTupleFamily(IntTuple.class, IntTuple.IntTuple0.class, IntTuple.IntTuple1.class, IntTuple.IntTuple2.class, IntTuple.IntTuple3.class,
-                    IntTuple.IntTuple4.class, IntTuple.IntTuple5.class, IntTuple.IntTuple6.class, IntTuple.IntTuple7.class, IntTuple.IntTuple8.class,
-                    IntTuple.IntTuple9.class);
-            assertSealedTupleFamily(LongTuple.class, LongTuple.LongTuple0.class, LongTuple.LongTuple1.class, LongTuple.LongTuple2.class,
-                    LongTuple.LongTuple3.class, LongTuple.LongTuple4.class, LongTuple.LongTuple5.class, LongTuple.LongTuple6.class, LongTuple.LongTuple7.class,
-                    LongTuple.LongTuple8.class, LongTuple.LongTuple9.class);
-            assertSealedTupleFamily(ShortTuple.class, ShortTuple.ShortTuple0.class, ShortTuple.ShortTuple1.class, ShortTuple.ShortTuple2.class,
-                    ShortTuple.ShortTuple3.class, ShortTuple.ShortTuple4.class, ShortTuple.ShortTuple5.class, ShortTuple.ShortTuple6.class,
-                    ShortTuple.ShortTuple7.class, ShortTuple.ShortTuple8.class, ShortTuple.ShortTuple9.class);
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("permittedFamilies")
+        void familiesAreSealedToBuiltInArities(Class<?> family) throws ClassNotFoundException {
+            final Class<?>[] expectedSubtypes = new Class<?>[10];
+            for (int arity = 0; arity <= 9; arity++) {
+                expectedSubtypes[arity] = Class.forName(family.getName() + "$" + family.getSimpleName() + arity);
+            }
+            assertSealedTupleFamily(family, expectedSubtypes);
+        }
+
+        static Stream<Class<?>> permittedFamilies() {
+            return Stream.of(PrimitiveTuple.class.getPermittedSubclasses());
         }
 
         /** KryoParser and N.newInstance(Class) need these constructors. */
@@ -708,9 +678,10 @@ class PrimitiveTupleTest {
         }
 
         @Test
+        @SuppressWarnings("deprecation")
         void patternMatchingCoversEveryIntArityWithoutADefaultBranch() {
             // Exhaustive pattern-matching switch over sealed IntTuple<?> without a default branch.
-            final List<IntTuple<?>> samples = List.<IntTuple<?>> of(IntTuple.from(new int[0]), IntTuple.of(1), IntTuple.of(1, 2), IntTuple.of(1, 2, 3),
+            final List<IntTuple<?>> samples = List.<IntTuple<?>> of(IntTuple.of(), IntTuple.of(1), IntTuple.of(1, 2), IntTuple.of(1, 2, 3),
                     IntTuple.of(1, 2, 3, 4), IntTuple.of(1, 2, 3, 4, 5), IntTuple.of(1, 2, 3, 4, 5, 6), IntTuple.of(1, 2, 3, 4, 5, 6, 7),
                     IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8), IntTuple.of(1, 2, 3, 4, 5, 6, 7, 8, 9));
 
@@ -737,104 +708,17 @@ class PrimitiveTupleTest {
     class ContractTests {
 
         @Test
-        void emptyTuplesRemainValuesForWholeTupleCallbacks() {
-            final PrimitiveTuple<?>[] tuples = { BooleanTuple.from(null), ByteTuple.from(null), CharTuple.from(null), ShortTuple.from(null),
-                    IntTuple.from(null), LongTuple.from(null), FloatTuple.from(null), DoubleTuple.from(null) };
-
-            for (final PrimitiveTuple<?> tuple : tuples) {
-                final int[] calls = new int[3];
-
-                assertEquals(0, tuple.arity());
-                tuple.accept(value -> {
-                    assertSame(tuple, value);
-                    calls[0]++;
-                });
-                assertSame(tuple, tuple.map(value -> {
-                    calls[1]++;
-                    return value;
-                }));
-                assertSame(tuple, tuple.filter(value -> {
-                    assertSame(tuple, value);
-                    calls[2]++;
-                    return true;
-                }).get());
-                assertArrayEquals(new int[] { 1, 1, 1 }, calls);
-                assertTrue(tuple.filter(value -> false).isEmpty());
-                assertSame(tuple, tuple.toOptional().get());
-            }
-        }
-
-        @Test
         void baseAcceptMapFilterRejectNullCallbackForEmptyAndNonEmptyTuples() {
             assertEquals("'action' cannot be null", assertThrows(IllegalArgumentException.class, () -> IntTuple.of(1).accept(null)).getMessage());
             assertEquals("'mapper' cannot be null", assertThrows(IllegalArgumentException.class, () -> LongTuple.of(1L).map(null)).getMessage());
             assertEquals("'predicate' cannot be null", assertThrows(IllegalArgumentException.class, () -> ShortTuple.of((short) 1).filter(null)).getMessage());
             assertThrows(IllegalArgumentException.class, () -> ByteTuple.of((byte) 1).accept(null));
-            assertThrows(IllegalArgumentException.class, () -> IntTuple.from(new int[0]).map(null));
-            assertThrows(IllegalArgumentException.class, () -> LongTuple.from(new long[0]).filter(null));
-            assertThrows(IllegalArgumentException.class, () -> ShortTuple.from(new short[0]).accept(null));
-            assertThrows(IllegalArgumentException.class, () -> ByteTuple.from(new byte[0]).map(null));
+            assertThrows(IllegalArgumentException.class, () -> IntTuple.of().map(null));
+            assertThrows(IllegalArgumentException.class, () -> LongTuple.of().filter(null));
+            assertThrows(IllegalArgumentException.class, () -> ShortTuple.of().accept(null));
+            assertThrows(IllegalArgumentException.class, () -> ByteTuple.of().map(null));
             assertThrows(IllegalArgumentException.class, () -> IntTuple.of(1, 2).accept((Throwables.Consumer<IntTuple2, RuntimeException>) null));
             assertThrows(IllegalArgumentException.class, () -> LongTuple.of(1L, 2L, 3L).filter((Throwables.Predicate<LongTuple3, RuntimeException>) null));
-        }
-
-        @Test
-        void wholeTupleOperationsAgreeAndLeaveTuplesUnchanged() {
-            IntTuple2 intPair = IntTuple.of(1, 2);
-            intPair.accept(t -> {
-                assertEquals(1, t._1);
-                assertEquals(2, t._2);
-            });
-            assertEquals(3, (int) intPair.map(t -> t._1 + t._2));
-            assertTrue(intPair.filter(t -> t._1 > 0).isPresent());
-            assertSame(intPair, intPair.toOptional().get());
-            assertEquals(1, intPair._1);
-            assertEquals(2, intPair._2);
-
-            LongTuple2 longPair = LongTuple.of(100L, 200L);
-            longPair.accept(t -> {
-                assertEquals(100L, t._1);
-                assertEquals(200L, t._2);
-            });
-            assertEquals(300L, (long) longPair.map(t -> t._1 + t._2));
-            assertTrue(longPair.filter(t -> t._1 < t._2).isPresent());
-            assertSame(longPair, longPair.toOptional().get());
-            assertEquals(100L, longPair._1);
-            assertEquals(200L, longPair._2);
-
-            DoubleTuple2 doublePair = DoubleTuple.of(1.5, 2.5);
-            doublePair.accept(t -> {
-                assertEquals(1.5, t._1, 0.0001);
-                assertEquals(2.5, t._2, 0.0001);
-            });
-            assertEquals(4.0, doublePair.map(t -> t._1 + t._2), 0.0001);
-            assertTrue(doublePair.filter(t -> t._1 > 0).isPresent());
-            assertSame(doublePair, doublePair.toOptional().get());
-            assertEquals(1.5, doublePair._1, 0.0001);
-            assertEquals(2.5, doublePair._2, 0.0001);
-        }
-
-        @Test
-        void wholeTupleOperationsHandleZeroNegativeAndCancellingValues() {
-            IntTuple2 zeroInts = IntTuple.of(0, 0);
-            assertEquals(0, (int) zeroInts.map(t -> t._1 + t._2));
-            assertTrue(zeroInts.filter(t -> t._1 == 0 && t._2 == 0).isPresent());
-
-            IntTuple2 negativeInts = IntTuple.of(-5, -10);
-            assertEquals(-15, (int) negativeInts.map(t -> t._1 + t._2));
-            assertTrue(negativeInts.filter(t -> t._1 < 0 && t._2 < 0).isPresent());
-
-            FloatTuple3 negativeFloats = FloatTuple.of(-1.0f, -2.0f, -3.0f);
-            assertTrue(negativeFloats.filter(t -> t._1 < 0 && t._2 < 0 && t._3 < 0).isPresent());
-            assertEquals(-6.0f, negativeFloats.map(t -> t._1 + t._2 + t._3), 0.001f);
-
-            DoubleTuple2 zeroDoubles = DoubleTuple.of(0.0, 0.0);
-            assertTrue(zeroDoubles.filter(t -> t._1 == 0.0).isPresent());
-            assertEquals(0.0, zeroDoubles.map(t -> t._1 + t._2), 0.001);
-
-            DoubleTuple3 cancellingDoubles = DoubleTuple.of(-5.0, 0.0, 5.0);
-            assertTrue(cancellingDoubles.filter(t -> t._2 == 0.0).isPresent());
-            assertEquals(0.0, cancellingDoubles.map(t -> t._1 + t._2 + t._3), 0.001);
         }
     }
 

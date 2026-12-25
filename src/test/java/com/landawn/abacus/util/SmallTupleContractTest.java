@@ -12,10 +12,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Random;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SmallTupleContractTest {
@@ -55,117 +59,111 @@ class SmallTupleContractTest {
             }
         }
 
-        @Test
-        void byteAggregatesMatchAnIndependentOracleAtEveryArity() {
-            for (int arity = 1; arity <= 9; arity++) {
-                for (final int[] input : aggregateInputs(arity, Byte.MIN_VALUE, Byte.MAX_VALUE)) {
-                    final byte[] values = new byte[arity];
+        @ParameterizedTest(name = "{0} arity {1}")
+        @MethodSource("smallNumericFamilyArities")
+        @SuppressWarnings("deprecation")
+        void smallNumericAggregatesMatchAnIndependentOracleAtEveryArity(String family, int arity, int minValue, int maxValue) {
+            for (final int[] input : aggregateInputs(arity, minValue, maxValue)) {
+                final int[] sorted = input.clone();
+                java.util.Arrays.sort(sorted);
+                final int sum = java.util.Arrays.stream(input).sum();
+                final double expectedAverage = (double) sum / arity;
+                final double expectedMedian = (sorted[(arity - 1) / 2] + sorted[arity / 2]) / 2d;
+                final int expectedLowerMedian = sorted[(arity - 1) / 2];
 
-                    for (int i = 0; i < arity; i++) {
-                        values[i] = (byte) input[i];
+                switch (family) {
+                    case "byte" -> {
+                        final byte[] values = new byte[arity];
+                        for (int i = 0; i < arity; i++) {
+                            values[i] = (byte) input[i];
+                        }
+                        final ByteTuple<?> tuple = ByteTuple.from(values);
+                        assertEquals(sorted[0], tuple.min());
+                        assertEquals(sorted[arity - 1], tuple.max());
+                        assertEquals(sum, tuple.sum());
+                        assertEquals(expectedAverage, tuple.average().getAsDouble());
+                        assertEquals(expectedMedian, tuple.median());
+                        assertEquals(expectedLowerMedian, tuple.lowerMedian());
+                        assertArrayEquals(values, tuple.toArray());
+                        assertArrayEquals(values, tuple.stream().toArray());
                     }
-
-                    final ByteTuple<?> tuple = ByteTuple.from(values);
-                    final int[] sorted = input.clone();
-                    java.util.Arrays.sort(sorted);
-                    final int sum = java.util.Arrays.stream(input).sum();
-
-                    assertEquals(sorted[0], tuple.min());
-                    assertEquals(sorted[arity - 1], tuple.max());
-                    assertEquals(sum, tuple.sum());
-                    assertEquals((double) sum / arity, tuple.average().getAsDouble());
-                    assertEquals((sorted[(arity - 1) / 2] + sorted[arity / 2]) / 2d, tuple.median());
-                    assertEquals(sorted[(arity - 1) / 2], tuple.lowerMedian());
-                    assertArrayEquals(values, tuple.toArray());
-                    assertArrayEquals(values, tuple.stream().toArray());
+                    case "char" -> {
+                        final char[] values = new char[arity];
+                        for (int i = 0; i < arity; i++) {
+                            values[i] = (char) input[i];
+                        }
+                        final CharTuple<?> tuple = CharTuple.from(values);
+                        assertEquals(sorted[0], tuple.min());
+                        assertEquals(sorted[arity - 1], tuple.max());
+                        assertEquals(sum, tuple.sum());
+                        assertEquals(expectedAverage, tuple.average().getAsDouble());
+                        assertEquals(expectedMedian, tuple.median());
+                        assertEquals(expectedLowerMedian, tuple.lowerMedian());
+                        assertArrayEquals(values, tuple.toArray());
+                        assertArrayEquals(values, tuple.stream().toArray());
+                    }
+                    case "short" -> {
+                        final short[] values = new short[arity];
+                        for (int i = 0; i < arity; i++) {
+                            values[i] = (short) input[i];
+                        }
+                        final ShortTuple<?> tuple = ShortTuple.from(values);
+                        assertEquals(sorted[0], tuple.min());
+                        assertEquals(sorted[arity - 1], tuple.max());
+                        assertEquals(sum, tuple.sum());
+                        assertEquals(expectedAverage, tuple.average().getAsDouble());
+                        assertEquals(expectedMedian, tuple.median());
+                        assertEquals(expectedLowerMedian, tuple.lowerMedian());
+                        assertArrayEquals(values, tuple.toArray());
+                        assertArrayEquals(values, tuple.stream().toArray());
+                    }
+                    default -> throw new AssertionError("Unexpected family: " + family);
                 }
             }
         }
 
-        @Test
-        void charAggregatesMatchAnIndependentUnsignedOracleAtEveryArity() {
-            for (int arity = 1; arity <= 9; arity++) {
-                for (final int[] input : aggregateInputs(arity, Character.MIN_VALUE, Character.MAX_VALUE)) {
-                    final char[] values = new char[arity];
-
-                    for (int i = 0; i < arity; i++) {
-                        values[i] = (char) input[i];
-                    }
-
-                    final CharTuple<?> tuple = CharTuple.from(values);
-                    final int[] sorted = input.clone();
-                    java.util.Arrays.sort(sorted);
-                    final int sum = java.util.Arrays.stream(input).sum();
-
-                    assertEquals(sorted[0], tuple.min());
-                    assertEquals(sorted[arity - 1], tuple.max());
-                    assertEquals(sum, tuple.sum());
-                    assertEquals((double) sum / arity, tuple.average().getAsDouble());
-                    assertEquals((sorted[(arity - 1) / 2] + sorted[arity / 2]) / 2d, tuple.median());
-                    assertEquals(sorted[(arity - 1) / 2], tuple.lowerMedian());
-                    assertArrayEquals(values, tuple.toArray());
-                    assertArrayEquals(values, tuple.stream().toArray());
-                }
-            }
-        }
-
-        @Test
-        void shortAggregatesMatchAnIndependentOracleAtEveryArity() {
-            for (int arity = 1; arity <= 9; arity++) {
-                for (final int[] input : aggregateInputs(arity, Short.MIN_VALUE, Short.MAX_VALUE)) {
-                    final short[] values = new short[arity];
-
-                    for (int i = 0; i < arity; i++) {
-                        values[i] = (short) input[i];
-                    }
-
-                    final ShortTuple<?> tuple = ShortTuple.from(values);
-                    final int[] sorted = input.clone();
-                    java.util.Arrays.sort(sorted);
-                    final int sum = java.util.Arrays.stream(input).sum();
-
-                    assertEquals(sorted[0], tuple.min());
-                    assertEquals(sorted[arity - 1], tuple.max());
-                    assertEquals(sum, tuple.sum());
-                    assertEquals((double) sum / arity, tuple.average().getAsDouble());
-                    assertEquals((sorted[(arity - 1) / 2] + sorted[arity / 2]) / 2d, tuple.median());
-                    assertEquals(sorted[(arity - 1) / 2], tuple.lowerMedian());
-                    assertArrayEquals(values, tuple.toArray());
-                    assertArrayEquals(values, tuple.stream().toArray());
-                }
-            }
+        static Stream<Arguments> smallNumericFamilyArities() {
+            return Stream
+                    .of(Arguments.of("byte", (int) Byte.MIN_VALUE, (int) Byte.MAX_VALUE),
+                            Arguments.of("char", (int) Character.MIN_VALUE, (int) Character.MAX_VALUE),
+                            Arguments.of("short", (int) Short.MIN_VALUE, (int) Short.MAX_VALUE))
+                    .flatMap(spec -> {
+                        final Object[] args = spec.get();
+                        return IntStream.rangeClosed(1, 9).mapToObj(arity -> Arguments.of(args[0], arity, args[1], args[2]));
+                    });
         }
     }
 
     @Nested
     class MedianTests {
 
-        @Test
-        void medianPreservesOriginalOrder() {
+        @ParameterizedTest(name = "arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        @SuppressWarnings("deprecation")
+        void medianPreservesOriginalOrder(final int arity) {
             final byte[] byteValues = { Byte.MAX_VALUE, Byte.MIN_VALUE, 2, -2, 0, 3, -3, 1, -1 };
             final short[] shortValues = { Short.MAX_VALUE, Short.MIN_VALUE, 2000, -2000, 0, 3000, -3000, 1000, -1000 };
 
-            for (int arity = 1; arity <= 9; arity++) {
-                final byte[] expectedBytes = java.util.Arrays.copyOf(byteValues, arity);
-                final short[] expectedShorts = java.util.Arrays.copyOf(shortValues, arity);
-                final ByteTuple<?> byteTuple = ByteTuple.from(expectedBytes);
-                final ShortTuple<?> shortTuple = ShortTuple.from(expectedShorts);
-                final byte[] sortedBytes = expectedBytes.clone();
-                final short[] sortedShorts = expectedShorts.clone();
-                java.util.Arrays.sort(sortedBytes);
-                java.util.Arrays.sort(sortedShorts);
+            final byte[] expectedBytes = java.util.Arrays.copyOf(byteValues, arity);
+            final short[] expectedShorts = java.util.Arrays.copyOf(shortValues, arity);
+            final ByteTuple<?> byteTuple = ByteTuple.from(expectedBytes);
+            final ShortTuple<?> shortTuple = ShortTuple.from(expectedShorts);
+            final byte[] sortedBytes = expectedBytes.clone();
+            final short[] sortedShorts = expectedShorts.clone();
+            java.util.Arrays.sort(sortedBytes);
+            java.util.Arrays.sort(sortedShorts);
 
-                assertEquals((sortedBytes[(arity - 1) / 2] + sortedBytes[arity / 2]) / 2d, byteTuple.median());
-                assertEquals((sortedShorts[(arity - 1) / 2] + sortedShorts[arity / 2]) / 2d, shortTuple.median());
-                assertArrayEquals(expectedBytes, byteTuple.toArray());
-                assertArrayEquals(expectedShorts, shortTuple.toArray());
-                assertArrayEquals(expectedBytes, byteTuple.stream().toArray());
-                assertArrayEquals(expectedShorts, shortTuple.stream().toArray());
-            }
+            assertEquals((sortedBytes[(arity - 1) / 2] + sortedBytes[arity / 2]) / 2d, byteTuple.median());
+            assertEquals((sortedShorts[(arity - 1) / 2] + sortedShorts[arity / 2]) / 2d, shortTuple.median());
+            assertArrayEquals(expectedBytes, byteTuple.toArray());
+            assertArrayEquals(expectedShorts, shortTuple.toArray());
+            assertArrayEquals(expectedBytes, byteTuple.stream().toArray());
+            assertArrayEquals(expectedShorts, shortTuple.stream().toArray());
         }
 
         @ParameterizedTest(name = "arity {0}")
         @ValueSource(ints = { 6, 7, 8, 9 })
+        @SuppressWarnings("deprecation")
         void medianSelectionsPreserveDescendingStreamOrder(int arity) {
             final byte[] bytes = new byte[arity];
             final short[] shorts = new short[arity];
@@ -212,6 +210,7 @@ class SmallTupleContractTest {
     class ExportTests {
 
         @Test
+        @SuppressWarnings("deprecation")
         void booleanExportsStayDetached() {
             final boolean[] values = { true, false, false, true, false, true, true, false, true };
 
@@ -237,149 +236,158 @@ class SmallTupleContractTest {
             }
         }
 
-        @Test
-        void byteExportsAndLowerMedianPreserveSignedOrder() {
-            final byte[] values = { Byte.MAX_VALUE, Byte.MIN_VALUE, 0, -1, 1, Byte.MIN_VALUE, Byte.MAX_VALUE, 42, -42 };
-            final byte[] medians = { Byte.MAX_VALUE, Byte.MIN_VALUE, 0, -1, 0, -1, 0, 0, 0 };
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("smallNumericExportCases")
+        @SuppressWarnings("deprecation")
+        void smallNumericExportsAndLowerMedianPreserveOrder(String family, int[] rawValues, int[] expectedMedians) {
+            for (int arity = 0; arity <= rawValues.length; arity++) {
+                switch (family) {
+                    case "byte" -> {
+                        final byte[] expected = new byte[arity];
+                        for (int i = 0; i < arity; i++) {
+                            expected[i] = (byte) rawValues[i];
+                        }
+                        final ByteTuple<?> tuple = ByteTuple.from(expected);
+                        final byte[] exported = tuple.toArray();
+                        final ByteList list = tuple.toList();
 
-            for (int arity = 0; arity <= values.length; arity++) {
-                final byte[] expected = java.util.Arrays.copyOf(values, arity);
-                final ByteTuple<?> tuple = ByteTuple.from(expected);
-                final byte[] exported = tuple.toArray();
-                final ByteList list = tuple.toList();
+                        assertArrayEquals(expected, exported);
+                        assertArrayEquals(expected, list.toArray());
+                        assertNotSame(exported, tuple.toArray());
+                        assertNotSame(list, tuple.toList());
 
-                assertArrayEquals(expected, exported);
-                assertArrayEquals(expected, list.toArray());
-                assertNotSame(exported, tuple.toArray());
-                assertNotSame(list, tuple.toList());
+                        if (arity == 0) {
+                            assertThrows(NoSuchElementException.class, tuple::lowerMedian);
+                        } else {
+                            exported[0] = 11;
+                            list.set(0, (byte) 12);
+                            assertArrayEquals(expected, tuple.toArray());
+                            assertArrayEquals(expected, tuple.toList().toArray());
+                            assertEquals((byte) expectedMedians[arity - 1], tuple.lowerMedian());
+                        }
 
-                if (arity == 0) {
-                    assertThrows(NoSuchElementException.class, tuple::lowerMedian);
-                } else {
-                    exported[0] = 11;
-                    list.set(0, (byte) 12);
-                    assertArrayEquals(expected, tuple.toArray());
-                    assertArrayEquals(expected, tuple.toList().toArray());
-                    assertEquals(medians[arity - 1], tuple.lowerMedian());
+                        assertArrayEquals(expected, tuple.toArray());
+                        assertArrayEquals(expected, tuple.stream().toArray());
+                    }
+                    case "char" -> {
+                        final char[] expected = new char[arity];
+                        for (int i = 0; i < arity; i++) {
+                            expected[i] = (char) rawValues[i];
+                        }
+                        final CharTuple<?> tuple = CharTuple.from(expected);
+                        final char[] exported = tuple.toArray();
+                        final CharList list = tuple.toList();
+
+                        assertArrayEquals(expected, exported);
+                        assertArrayEquals(expected, list.toArray());
+                        assertNotSame(exported, tuple.toArray());
+                        assertNotSame(list, tuple.toList());
+
+                        if (arity == 0) {
+                            assertThrows(NoSuchElementException.class, tuple::lowerMedian);
+                        } else {
+                            exported[0] = 11;
+                            list.set(0, (char) 12);
+                            assertArrayEquals(expected, tuple.toArray());
+                            assertArrayEquals(expected, tuple.toList().toArray());
+                            assertEquals((char) expectedMedians[arity - 1], tuple.lowerMedian());
+                        }
+
+                        assertArrayEquals(expected, tuple.toArray());
+                        assertArrayEquals(expected, tuple.stream().toArray());
+                    }
+                    case "short" -> {
+                        final short[] expected = new short[arity];
+                        for (int i = 0; i < arity; i++) {
+                            expected[i] = (short) rawValues[i];
+                        }
+                        final ShortTuple<?> tuple = ShortTuple.from(expected);
+                        final short[] exported = tuple.toArray();
+                        final ShortList list = tuple.toList();
+
+                        assertArrayEquals(expected, exported);
+                        assertArrayEquals(expected, list.toArray());
+                        assertNotSame(exported, tuple.toArray());
+                        assertNotSame(list, tuple.toList());
+
+                        if (arity == 0) {
+                            assertThrows(NoSuchElementException.class, tuple::lowerMedian);
+                        } else {
+                            exported[0] = 11;
+                            list.set(0, (short) 12);
+                            assertArrayEquals(expected, tuple.toArray());
+                            assertArrayEquals(expected, tuple.toList().toArray());
+                            assertEquals((short) expectedMedians[arity - 1], tuple.lowerMedian());
+                        }
+
+                        assertArrayEquals(expected, tuple.toArray());
+                        assertArrayEquals(expected, tuple.stream().toArray());
+                    }
+                    default -> throw new AssertionError("Unexpected family: " + family);
                 }
-
-                assertArrayEquals(expected, tuple.toArray());
-                assertArrayEquals(expected, tuple.stream().toArray());
             }
         }
 
-        @Test
-        void charExportsAndLowerMedianPreserveUnsignedCodeUnitOrder() {
-            final char[] values = { Character.MAX_VALUE, 0, 0x8000, 127, 128, 0xD800, 0xDFFF, 1, Character.MAX_VALUE };
-            final char[] medians = { Character.MAX_VALUE, 0, 0x8000, 127, 128, 128, 0x8000, 128, 0x8000 };
-
-            for (int arity = 0; arity <= values.length; arity++) {
-                final char[] expected = java.util.Arrays.copyOf(values, arity);
-                final CharTuple<?> tuple = CharTuple.from(expected);
-                final char[] exported = tuple.toArray();
-                final CharList list = tuple.toList();
-
-                assertArrayEquals(expected, exported);
-                assertArrayEquals(expected, list.toArray());
-                assertNotSame(exported, tuple.toArray());
-                assertNotSame(list, tuple.toList());
-
-                if (arity == 0) {
-                    assertThrows(NoSuchElementException.class, tuple::lowerMedian);
-                } else {
-                    exported[0] = 11;
-                    list.set(0, (char) 12);
-                    assertArrayEquals(expected, tuple.toArray());
-                    assertArrayEquals(expected, tuple.toList().toArray());
-                    assertEquals(medians[arity - 1], tuple.lowerMedian());
-                }
-
-                assertArrayEquals(expected, tuple.toArray());
-                assertArrayEquals(expected, tuple.stream().toArray());
-            }
-        }
-
-        @Test
-        void shortExportsAndLowerMedianPreserveSignedOrder() {
-            final short[] values = { Short.MAX_VALUE, Short.MIN_VALUE, 0, -1, 1, Short.MIN_VALUE, Short.MAX_VALUE, 1024, -1024 };
-            final short[] medians = { Short.MAX_VALUE, Short.MIN_VALUE, 0, -1, 0, -1, 0, 0, 0 };
-
-            for (int arity = 0; arity <= values.length; arity++) {
-                final short[] expected = java.util.Arrays.copyOf(values, arity);
-                final ShortTuple<?> tuple = ShortTuple.from(expected);
-                final short[] exported = tuple.toArray();
-                final ShortList list = tuple.toList();
-
-                assertArrayEquals(expected, exported);
-                assertArrayEquals(expected, list.toArray());
-                assertNotSame(exported, tuple.toArray());
-                assertNotSame(list, tuple.toList());
-
-                if (arity == 0) {
-                    assertThrows(NoSuchElementException.class, tuple::lowerMedian);
-                } else {
-                    exported[0] = 11;
-                    list.set(0, (short) 12);
-                    assertArrayEquals(expected, tuple.toArray());
-                    assertArrayEquals(expected, tuple.toList().toArray());
-                    assertEquals(medians[arity - 1], tuple.lowerMedian());
-                }
-
-                assertArrayEquals(expected, tuple.toArray());
-                assertArrayEquals(expected, tuple.stream().toArray());
-            }
+        static Stream<Arguments> smallNumericExportCases() {
+            return Stream.of(
+                    Arguments.of("byte", new int[] { Byte.MAX_VALUE, Byte.MIN_VALUE, 0, -1, 1, Byte.MIN_VALUE, Byte.MAX_VALUE, 42, -42 },
+                            new int[] { Byte.MAX_VALUE, Byte.MIN_VALUE, 0, -1, 0, -1, 0, 0, 0 }),
+                    Arguments.of("char", new int[] { Character.MAX_VALUE, 0, 0x8000, 127, 128, 0xD800, 0xDFFF, 1, Character.MAX_VALUE },
+                            new int[] { Character.MAX_VALUE, 0, 0x8000, 127, 128, 128, 0x8000, 128, 0x8000 }),
+                    Arguments.of("short", new int[] { Short.MAX_VALUE, Short.MIN_VALUE, 0, -1, 1, Short.MIN_VALUE, Short.MAX_VALUE, 1024, -1024 },
+                            new int[] { Short.MAX_VALUE, Short.MIN_VALUE, 0, -1, 0, -1, 0, 0, 0 }));
         }
     }
 
     @Nested
     class ForEachTests {
 
-        @Test
-        void forEachStopsImmediatelyAndPropagatesTheOriginalCheckedExceptionAtEveryArity() {
+        @ParameterizedTest(name = "arity {0}")
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        @SuppressWarnings("deprecation")
+        void forEachStopsImmediatelyAndPropagatesTheOriginalCheckedExceptionAtEveryArity(final int arity) {
             final boolean[] booleans = { true, false, true, true, false, false, true, false, true };
             final byte[] bytes = { Byte.MIN_VALUE, 1, -2, 3, -4, 5, -6, 7, Byte.MAX_VALUE };
             final char[] chars = { 0, 'a', 'b', 'c', 'd', 'e', 'f', 'g', Character.MAX_VALUE };
             final short[] shorts = { Short.MIN_VALUE, 1, -2, 3, -4, 5, -6, 7, Short.MAX_VALUE };
 
-            for (int arity = 1; arity <= 9; arity++) {
-                final int stopAfter = Math.min(2, arity);
-                final int[] calls = new int[4];
-                final IOException failure = new IOException("callback failure");
-                final BooleanTuple<?> booleanTuple = BooleanTuple.from(java.util.Arrays.copyOf(booleans, arity));
-                final ByteTuple<?> byteTuple = ByteTuple.from(java.util.Arrays.copyOf(bytes, arity));
-                final CharTuple<?> charTuple = CharTuple.from(java.util.Arrays.copyOf(chars, arity));
-                final ShortTuple<?> shortTuple = ShortTuple.from(java.util.Arrays.copyOf(shorts, arity));
+            final int stopAfter = Math.min(2, arity);
+            final int[] calls = new int[4];
+            final IOException failure = new IOException("callback failure");
+            final BooleanTuple<?> booleanTuple = BooleanTuple.from(java.util.Arrays.copyOf(booleans, arity));
+            final ByteTuple<?> byteTuple = ByteTuple.from(java.util.Arrays.copyOf(bytes, arity));
+            final CharTuple<?> charTuple = CharTuple.from(java.util.Arrays.copyOf(chars, arity));
+            final ShortTuple<?> shortTuple = ShortTuple.from(java.util.Arrays.copyOf(shorts, arity));
 
-                assertSame(failure, assertThrows(IOException.class, () -> booleanTuple.forEach(value -> {
-                    assertEquals(booleans[calls[0]++], value);
-                    if (calls[0] == stopAfter) {
-                        throw failure;
-                    }
-                })));
-                assertSame(failure, assertThrows(IOException.class, () -> byteTuple.forEach(value -> {
-                    assertEquals(bytes[calls[1]++], value);
-                    if (calls[1] == stopAfter) {
-                        throw failure;
-                    }
-                })));
-                assertSame(failure, assertThrows(IOException.class, () -> charTuple.forEach(value -> {
-                    assertEquals(chars[calls[2]++], value);
-                    if (calls[2] == stopAfter) {
-                        throw failure;
-                    }
-                })));
-                assertSame(failure, assertThrows(IOException.class, () -> shortTuple.forEach(value -> {
-                    assertEquals(shorts[calls[3]++], value);
-                    if (calls[3] == stopAfter) {
-                        throw failure;
-                    }
-                })));
-                assertArrayEquals(new int[] { stopAfter, stopAfter, stopAfter, stopAfter }, calls);
-            }
+            assertSame(failure, assertThrows(IOException.class, () -> booleanTuple.forEach(value -> {
+                assertEquals(booleans[calls[0]++], value);
+                if (calls[0] == stopAfter) {
+                    throw failure;
+                }
+            })));
+            assertSame(failure, assertThrows(IOException.class, () -> byteTuple.forEach(value -> {
+                assertEquals(bytes[calls[1]++], value);
+                if (calls[1] == stopAfter) {
+                    throw failure;
+                }
+            })));
+            assertSame(failure, assertThrows(IOException.class, () -> charTuple.forEach(value -> {
+                assertEquals(chars[calls[2]++], value);
+                if (calls[2] == stopAfter) {
+                    throw failure;
+                }
+            })));
+            assertSame(failure, assertThrows(IOException.class, () -> shortTuple.forEach(value -> {
+                assertEquals(shorts[calls[3]++], value);
+                if (calls[3] == stopAfter) {
+                    throw failure;
+                }
+            })));
+            assertArrayEquals(new int[] { stopAfter, stopAfter, stopAfter, stopAfter }, calls);
         }
 
         @Test
-        void singletonForEachUsesTheFieldAndPreservesCallbackFailures() throws IOException {
+        void singletonForEachVisitsTheFieldOnce() {
             final BooleanTuple.BooleanTuple1 booleanTuple = BooleanTuple.of(true);
             final ByteTuple.ByteTuple1 byteTuple = ByteTuple.of(Byte.MIN_VALUE);
             final CharTuple.CharTuple1 charTuple = CharTuple.of(Character.MAX_VALUE);
@@ -403,24 +411,6 @@ class SmallTupleContractTest {
                 calls[3]++;
             });
             assertArrayEquals(new int[] { 1, 1, 1, 1 }, calls);
-            assertThrows(IllegalArgumentException.class, () -> booleanTuple.forEach(null));
-            assertThrows(IllegalArgumentException.class, () -> byteTuple.forEach(null));
-            assertThrows(IllegalArgumentException.class, () -> charTuple.forEach(null));
-            assertThrows(IllegalArgumentException.class, () -> shortTuple.forEach(null));
-
-            final IOException failure = new IOException("callback failure");
-            assertSame(failure, assertThrows(IOException.class, () -> booleanTuple.forEach(value -> {
-                throw failure;
-            })));
-            assertSame(failure, assertThrows(IOException.class, () -> byteTuple.forEach(value -> {
-                throw failure;
-            })));
-            assertSame(failure, assertThrows(IOException.class, () -> charTuple.forEach(value -> {
-                throw failure;
-            })));
-            assertSame(failure, assertThrows(IOException.class, () -> shortTuple.forEach(value -> {
-                throw failure;
-            })));
         }
     }
 
@@ -428,6 +418,7 @@ class SmallTupleContractTest {
     class ValueContractTests {
 
         @Test
+        @SuppressWarnings("deprecation")
         void integralHashesIncludeEveryFieldInOrderEvenAfterOverflow() {
             final byte[] bytes = { Byte.MIN_VALUE, Byte.MAX_VALUE, -1, 0, 1, 86, -65, 2, -3 };
             final char[] chars = { Character.MAX_VALUE, 0x8000, 0, 0x7fff, 1, 0xd800, 0xdc00, 17, 65534 };
@@ -453,6 +444,7 @@ class SmallTupleContractTest {
         }
 
         @Test
+        @SuppressWarnings("deprecation")
         void everyBooleanPatternPreservesValueAndHashContractsAcrossAllArities() {
             for (int arity = 0; arity <= 9; arity++) {
                 for (int pattern = 0; pattern < 1 << arity; pattern++) {

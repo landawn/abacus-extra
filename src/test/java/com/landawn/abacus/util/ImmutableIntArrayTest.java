@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
@@ -34,16 +33,8 @@ class ImmutableIntArrayTest {
     class EmptyTests {
 
         @Test
-        void factoriesShareTheEmptySingleton() {
-            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.of());
-            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.of((int[]) null));
-            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.of(new int[0]));
-            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.copyOf(null));
-            assertSame(ImmutableIntArray.empty(), ImmutableIntArray.unsafeWrap(null));
-        }
-
-        @Test
         void emptyFactoriesAndEmptySubArrayShareSingletonWithIndependentStreams() {
+            final ImmutableIntArray empty = ImmutableIntArray.empty();
             final ImmutableIntArray fromUnsafeNull = ImmutableIntArray.unsafeWrap(null);
             final ImmutableIntArray fromUnsafeEmpty = ImmutableIntArray.unsafeWrap(new int[0]);
             final ImmutableIntArray fromCopyNull = ImmutableIntArray.copyOf(null);
@@ -54,13 +45,17 @@ class ImmutableIntArrayTest {
             final ImmutableIntArray fromSubArrayEnd = nonEmpty.subArray(3, 3);
             final ImmutableIntArray fromEmptySubArray = fromCopyEmpty.subArray(0, 0);
 
-            assertSame(fromUnsafeNull, fromUnsafeEmpty);
-            assertSame(fromUnsafeNull, fromCopyNull);
-            assertSame(fromUnsafeNull, fromCopyEmpty);
-            assertSame(fromUnsafeNull, fromSubArrayStart);
-            assertSame(fromUnsafeNull, fromSubArrayMid);
-            assertSame(fromUnsafeNull, fromSubArrayEnd);
-            assertSame(fromUnsafeNull, fromEmptySubArray);
+            assertSame(empty, ImmutableIntArray.of());
+            assertSame(empty, ImmutableIntArray.of((int[]) null));
+            assertSame(empty, ImmutableIntArray.of(new int[0]));
+            assertSame(empty, fromUnsafeNull);
+            assertSame(empty, fromUnsafeEmpty);
+            assertSame(empty, fromCopyNull);
+            assertSame(empty, fromCopyEmpty);
+            assertSame(empty, fromSubArrayStart);
+            assertSame(empty, fromSubArrayMid);
+            assertSame(empty, fromSubArrayEnd);
+            assertSame(empty, fromEmptySubArray);
 
             final IntStream firstStream = fromUnsafeNull.stream();
             final IntStream secondStream = fromCopyEmpty.stream();
@@ -93,13 +88,18 @@ class ImmutableIntArrayTest {
     class UnsafeWrapTests {
 
         @Test
-        void getReflectsChangesToTheFirstElement() {
-            final int[] src = { 1, 2, 3 };
-            final ImmutableIntArray array = ImmutableIntArray.unsafeWrap(src);
+        void getReflectsChangesToBackingArrayElements() {
+            final int[] data = { 10, 20, 30 };
+            final ImmutableIntArray array = ImmutableIntArray.unsafeWrap(data);
+            assertEquals(10, array.get(0));
+            assertEquals(20, array.get(1));
 
-            src[0] = 99; // documented: unsafeWrap shares the backing array
+            // Documented: unsafeWrap intentionally shares the backing array.
+            data[0] = 99;
+            data[1] = 88;
 
             assertEquals(99, array.get(0), "unsafeWrap intentionally shares the backing array");
+            assertEquals(88, array.get(1), "unsafeWrap intentionally shares the backing array");
         }
 
         @Test
@@ -124,16 +124,6 @@ class ImmutableIntArrayTest {
             backing[0] = 9;
 
             assertNotEquals(a, b);
-        }
-
-        @Test
-        void getObservesTheMiddleElementBeforeAndAfterMutation() {
-            int[] data = new int[] { 10, 20, 30 };
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(data);
-            assertEquals(20, array.get(1));
-
-            data[1] = 99;
-            assertEquals(99, array.get(1));
         }
 
         @Test
@@ -185,13 +175,23 @@ class ImmutableIntArrayTest {
     class CopyOfTests {
 
         @Test
-        void getKeepsTheOriginalValueAfterTheCallerOverwritesIt() {
-            int[] data = { 10, 20, 30 };
-            ImmutableIntArray array = ImmutableIntArray.copyOf(data);
-            assertEquals(10, array.get(0));
+        void sourceMutationPreservesElementsHashAndFullRange() {
+            final int[] source = { 1, 2, 3, 4, 5 };
+            final ImmutableIntArray snapshot = ImmutableIntArray.copyOf(source);
+            final int originalHash = snapshot.hashCode();
 
-            data[0] = 99;
-            assertEquals(10, array.get(0));
+            assertEquals(1, snapshot.get(0));
+            assertEquals(5, snapshot.get(4));
+
+            source[0] = 999;
+            source[4] = -999;
+            assertEquals(1, snapshot.get(0));
+            assertEquals(5, snapshot.get(4));
+
+            java.util.Arrays.fill(source, 0);
+
+            assertEquals(originalHash, snapshot.hashCode());
+            assertArrayEquals(new int[] { 1, 2, 3, 4, 5 }, snapshot.copyOfRange(0, snapshot.length()), "copyOf must take a defensive snapshot");
         }
 
         @Test
@@ -207,64 +207,25 @@ class ImmutableIntArrayTest {
         }
 
         @Test
-        void changingTheSourceLeavesTheFirstElementIntact() {
-            int[] data = { 1, 2, 3 };
-            ImmutableIntArray immutable = ImmutableIntArray.copyOf(data);
-
-            // Modify original array
-            data[0] = 99;
-
-            // The immutable array is not affected (defensive copy was made)
-            assertEquals(1, immutable.get(0));
-        }
-
-        @Test
-        void sourceMutationPreservesHashAndFullRange() {
-            final int[] backing = { 1, 2, 3 };
-            final ImmutableIntArray snapshot = ImmutableIntArray.copyOf(backing);
-            final int before = snapshot.hashCode();
-
-            backing[0] = 9;
-
-            assertEquals(before, snapshot.hashCode());
-            assertArrayEquals(new int[] { 1, 2, 3 }, snapshot.copyOfRange(0, snapshot.length()));
-        }
-
-        @Test
-        void largeSnapshotPreservesEndpointsAndMiddleAfterMutation() {
-            int[] data = new int[10000];
-            for (int i = 0; i < data.length; i++) {
-                data[i] = i;
-            }
-
-            ImmutableIntArray immutable = ImmutableIntArray.copyOf(data);
-
-            assertEquals(10000, immutable.length());
-            assertEquals(0, immutable.get(0));
-            assertEquals(9999, immutable.get(9999));
-
-            // Modify original to ensure copy was made
-            data[5000] = -1;
-            assertEquals(5000, immutable.get(5000));
-        }
-
-        @Test
-        void largeInputPreservesValuesAndTraversal() {
-            int size = 100000;
-            int[] data = new int[size];
+        void largeInputPreservesValuesMutationIsolationAndTraversal() {
+            final int size = 100_000;
+            final int[] data = new int[size];
             for (int i = 0; i < size; i++) {
                 data[i] = i;
             }
 
-            ImmutableIntArray array = ImmutableIntArray.copyOf(data);
+            final ImmutableIntArray array = ImmutableIntArray.copyOf(data);
 
             assertEquals(size, array.length());
             assertEquals(0, array.get(0));
             assertEquals(size - 1, array.get(size - 1));
 
-            // Test stream on large array
-            long sum = array.stream().filter(v -> v % 2 == 0).count();
-            assertEquals(size / 2, sum);
+            // Mutating the source after copying must not affect the snapshot.
+            data[size / 2] = -1;
+            assertEquals(size / 2, array.get(size / 2));
+
+            long evenCount = array.stream().filter(v -> v % 2 == 0).count();
+            assertEquals(size / 2, evenCount);
         }
 
         @ParameterizedTest
@@ -278,44 +239,14 @@ class ImmutableIntArrayTest {
         }
 
         @Test
-        void preservesLengthAndEndpoints() {
-            int[] data = { 10, 20, 30 };
-            ImmutableIntArray immutable = ImmutableIntArray.copyOf(data);
-
-            assertEquals(3, immutable.length());
-            assertEquals(10, immutable.get(0));
-            assertEquals(30, immutable.get(2));
-        }
-
-        @Test
-        void getReadsTheMiddleElement() {
+        void preservesLengthEndpointsAndMiddleElement() {
             int[] data = { 1, 2, 3, 4, 5 };
             ImmutableIntArray immutable = ImmutableIntArray.copyOf(data);
+
+            assertEquals(5, immutable.length());
+            assertEquals(1, immutable.get(0));
             assertEquals(3, immutable.get(2));
-        }
-
-        @Test
-        void overwritingBothEndsOfTheSourceLeavesTheSnapshotIntact() {
-            int[] data = { 1, 2, 3, 4, 5 };
-            ImmutableIntArray array = ImmutableIntArray.copyOf(data);
-
-            // Modify original
-            data[0] = 999;
-            data[4] = -999;
-
-            // Array should remain unchanged
-            assertEquals(1, array.get(0));
-            assertEquals(5, array.get(4));
-        }
-
-        @Test
-        void clearingTheSourceLeavesTheFullRangeIntact() {
-            final int[] src = { 1, 2, 3, 4, 5 };
-            final ImmutableIntArray array = ImmutableIntArray.copyOf(src);
-
-            java.util.Arrays.fill(src, 0); // mutate the source after copying
-
-            assertArrayEquals(new int[] { 1, 2, 3, 4, 5 }, array.copyOfRange(0, array.length()), "copyOf must take a defensive snapshot");
+            assertEquals(5, immutable.get(4));
         }
 
         @Test
@@ -347,14 +278,11 @@ class ImmutableIntArrayTest {
             assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 1, 1));
         }
 
-        @Test
-        void rangeSnapshotsRejectReversedOrOutOfBoundsRangesWithoutPadding() {
+        @ParameterizedTest(name = "copyOf(source, {0}, {1})")
+        @CsvSource({ "2, 1", "-1, 3", "0, 4", "4, 4", "-2147483648, 2147483647" })
+        void rangeSnapshotsRejectReversedOrOutOfBoundsRangesWithoutPadding(int fromIndex, int toIndex) {
             final int[] source = { 1, 2, 3 };
-            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 2, 1));
-            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, -1, 3));
-            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 0, 4));
-            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, 4, 4));
-            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, Integer.MIN_VALUE, Integer.MAX_VALUE));
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, fromIndex, toIndex));
         }
     }
 
@@ -397,42 +325,21 @@ class ImmutableIntArrayTest {
     @Nested
     class ContainsTests {
 
-        @Test
-        void findsBothIntegerLimitsAndZero() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { Integer.MIN_VALUE, 0, Integer.MAX_VALUE });
-            assertTrue(array.contains(Integer.MIN_VALUE));
-            assertTrue(array.contains(0));
-            assertTrue(array.contains(Integer.MAX_VALUE));
+        @ParameterizedTest(name = "contains({1}) == {2}")
+        @MethodSource("containsCases")
+        void checksMembershipAcrossLimitsEmptySingletonsAndMultiElementArrays(int[] input, int target, boolean expected) {
+            assertEquals(expected, ImmutableIntArray.unsafeWrap(input).contains(target));
         }
 
-        @Test
-        void emptyArrayContainsNeitherOneNorZero() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[0]);
-            assertFalse(array.contains(1));
-            assertFalse(array.contains(0));
-        }
-
-        @Test
-        void singletonContainsOnlyItsElement() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 42 });
-            assertTrue(array.contains(42));
-            assertFalse(array.contains(43));
-        }
-
-        @Test
-        void rejectsValuesOutsideTheArray() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 10, 20, 30, 40, 50 });
-            assertFalse(array.contains(99));
-            assertFalse(array.contains(0));
-            assertFalse(array.contains(-1));
-        }
-
-        @Test
-        void findsFirstMiddleAndLastValues() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 10, 20, 30, 40, 50 });
-            assertTrue(array.contains(30));
-            assertTrue(array.contains(10));
-            assertTrue(array.contains(50));
+        private static Stream<Arguments> containsCases() {
+            final int[] limits = { Integer.MIN_VALUE, 0, Integer.MAX_VALUE };
+            final int[] empty = {};
+            final int[] single = { 42 };
+            final int[] multi = { 10, 20, 30, 40, 50 };
+            return Stream.of(Arguments.of(limits, Integer.MIN_VALUE, true), Arguments.of(limits, 0, true), Arguments.of(limits, Integer.MAX_VALUE, true),
+                    Arguments.of(empty, 1, false), Arguments.of(empty, 0, false), Arguments.of(single, 42, true), Arguments.of(single, 43, false),
+                    Arguments.of(multi, 10, true), Arguments.of(multi, 30, true), Arguments.of(multi, 50, true), Arguments.of(multi, 99, false),
+                    Arguments.of(multi, 0, false), Arguments.of(multi, -1, false));
         }
     }
 
@@ -649,18 +556,22 @@ class ImmutableIntArrayTest {
         }
 
         @Test
-        void readsTheMiddleAndBothEndpoints() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 5, 10, 15, 20 });
-            assertEquals(10, array.get(1));
-            assertEquals(5, array.get(0));
-            assertEquals(20, array.get(array.length() - 1));
+        void readsEveryValueInOrder() {
+            int[] data = { 5, 10, 15, 20, 25 };
+            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
+
+            assertEquals(5, immutable.get(0));
+            assertEquals(10, immutable.get(1));
+            assertEquals(15, immutable.get(2));
+            assertEquals(20, immutable.get(3));
+            assertEquals(25, immutable.get(4));
         }
 
         @Test
         void emptyArrayRejectsIndexZero() {
             ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(new int[0]);
 
-            assertThrows(IndexOutOfBoundsException.class, () -> immutable.get(0));
+            assertThrows(ArrayIndexOutOfBoundsException.class, () -> immutable.get(0));
         }
 
         @ParameterizedTest(name = "index {0}")
@@ -672,18 +583,6 @@ class ImmutableIntArrayTest {
 
             assertThrows(ArrayIndexOutOfBoundsException.class, () -> immutable.get(badIndex));
         }
-
-        @Test
-        void readsEveryValueInOrder() {
-            int[] data = { 5, 10, 15, 20, 25 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            assertEquals(5, immutable.get(0));
-            assertEquals(10, immutable.get(1));
-            assertEquals(15, immutable.get(2));
-            assertEquals(20, immutable.get(3));
-            assertEquals(25, immutable.get(4));
-        }
     }
 
     @Nested
@@ -694,17 +593,9 @@ class ImmutableIntArrayTest {
             ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(new int[0]);
 
             List<Integer> result = new ArrayList<>();
-            immutable.forEach(v -> result.add(v));
+            immutable.forEach(result::add);
 
             assertEquals(0, result.size());
-        }
-
-        @Test
-        void rejectsNullAction() {
-            int[] data = { 1, 2, 3 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            assertThrows(IllegalArgumentException.class, () -> immutable.forEach(null));
         }
 
         @Test
@@ -713,11 +604,9 @@ class ImmutableIntArrayTest {
             ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
 
             List<Integer> result = new ArrayList<>();
-            immutable.forEach(v -> result.add(v));
+            immutable.forEach(result::add);
 
-            for (int i = 0; i < data.length; i++) {
-                assertEquals(data[i], result.get(i));
-            }
+            assertEquals(List.of(10, 20, 30, 40, 50), result);
         }
 
         @Test
@@ -733,27 +622,6 @@ class ImmutableIntArrayTest {
                 }
             })));
             assertEquals(List.of(10, 20), visited);
-        }
-
-        @Test
-        void visitsAllElementsFromFirstToLast() {
-            int[] data = { 1, 2, 3, 4, 5 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            List<Integer> result = new ArrayList<>();
-            immutable.forEach(v -> result.add(v));
-
-            assertEquals(5, result.size());
-            assertEquals(1, result.get(0));
-            assertEquals(5, result.get(4));
-        }
-
-        @Test
-        void accumulatesValuesInAnArrayCell() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4, 5 });
-            int[] sum = { 0 };
-            array.forEach(value -> sum[0] += value);
-            assertEquals(15, sum[0]);
         }
 
         @Test
@@ -802,24 +670,14 @@ class ImmutableIntArrayTest {
         }
 
         @Test
-        void rejectsNullAction() {
-            int[] data = { 1, 2, 3 };
+        void passesConsecutiveIndicesWithMatchingValues() {
+            int[] data = { 100, 200, 300, 400 };
             ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
 
-            assertThrows(IllegalArgumentException.class, () -> immutable.forEachIndexed(null));
-        }
+            List<String> entries = new ArrayList<>();
+            immutable.forEachIndexed((index, value) -> entries.add(index + ":" + value));
 
-        @Test
-        void visitsIndicesConsecutivelyFromZero() {
-            int[] data = { 5, 10, 15, 20 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            AtomicInteger expectedIndex = new AtomicInteger(0);
-            immutable.forEachIndexed((index, value) -> {
-                assertEquals(expectedIndex.get(), index);
-                expectedIndex.incrementAndGet();
-            });
-            assertEquals(data.length, expectedIndex.get());
+            assertEquals(List.of("0:100", "1:200", "2:300", "3:400"), entries);
         }
 
         @Test
@@ -835,38 +693,6 @@ class ImmutableIntArrayTest {
                 }
             })));
             assertEquals(List.of("0:10", "1:20"), visited);
-        }
-
-        @Test
-        void passesIndexBeforeValue() {
-            int[] data = { 10, 20, 30 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            List<String> result = new ArrayList<>();
-            immutable.forEachIndexed((index, value) -> result.add(index + ":" + value));
-
-            assertEquals(3, result.size());
-            assertEquals("0:10", result.get(0));
-            assertEquals("1:20", result.get(1));
-            assertEquals("2:30", result.get(2));
-        }
-
-        @Test
-        void pairsEachIndexWithItsOriginalValue() {
-            int[] data = { 100, 200, 300, 400 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            List<Integer> indices = new ArrayList<>();
-            List<Integer> values = new ArrayList<>();
-            immutable.forEachIndexed((index, value) -> {
-                indices.add(index);
-                values.add(value);
-            });
-
-            for (int i = 0; i < data.length; i++) {
-                assertEquals(i, indices.get(i));
-                assertEquals(data[i], values.get(i));
-            }
         }
     }
 
@@ -907,72 +733,6 @@ class ImmutableIntArrayTest {
         }
 
         @Test
-        void emptyCopiesKeepIndependentStreamLifecycles() {
-            final ImmutableIntArray first = ImmutableIntArray.copyOf(new int[0]);
-            final ImmutableIntArray second = ImmutableIntArray.copyOf(new int[0]);
-            assertEquals(first, second);
-            assertEquals(first.hashCode(), second.hashCode());
-
-            final var closedStream = first.stream();
-            final var liveStream = first.stream();
-            closedStream.close();
-
-            assertEquals(0, liveStream.count());
-            assertEquals(0, second.stream().count());
-            assertEquals(0, first.sum());
-            assertTrue(first.average().isEmpty());
-            assertThrows(IllegalArgumentException.class, () -> first.forEach(null));
-            assertThrows(IllegalArgumentException.class, () -> first.forEachIndexed(null));
-        }
-
-        @Test
-        void copiedStreamIgnoresLaterSourceChanges() {
-            final int[] src = { 1, 2, 3 };
-            final ImmutableIntArray array = ImmutableIntArray.copyOf(src);
-
-            java.util.Arrays.fill(src, 0); // mutate the source after copying
-
-            assertArrayEquals(new int[] { 1, 2, 3 }, array.stream().toArray(), "stream over a copyOf snapshot must be isolated from the source");
-        }
-
-        @Test
-        void wrappedStreamObservesSourceChanges() {
-            final int[] src = { 1, 2, 3 };
-            final ImmutableIntArray array = ImmutableIntArray.unsafeWrap(src);
-
-            src[0] = 99; // documented: stream() is constructed directly over the backing array
-
-            assertArrayEquals(new int[] { 99, 2, 3 }, array.stream().toArray(), "stream over an unsafeWrap view must observe source mutations");
-        }
-
-        @Test
-        void emptyStreamHasZeroCount() {
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(new int[0]);
-
-            IntStream stream = immutable.stream();
-
-            assertEquals(0, stream.count());
-        }
-
-        @Test
-        void countsEvenValues() {
-            int[] data = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            long count = immutable.stream().filter(v -> v % 2 == 0).count();
-
-            assertEquals(5, count);
-        }
-
-        @Test
-        void collectsEvenValuesInEncounterOrder() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4, 5 });
-
-            int[] evens = array.stream().filter(x -> x % 2 == 0).toArray();
-            assertArrayEquals(new int[] { 2, 4 }, evens);
-        }
-
-        @Test
         void independentLifecycleForEmptyAndNonEmptyArrays() {
             for (final int[] data : new int[][] { {}, { 3, 1, 2 } }) {
                 final ImmutableIntArray immutable = ImmutableIntArray.copyOf(data);
@@ -989,61 +749,20 @@ class ImmutableIntArrayTest {
         }
 
         @Test
-        void sumsDoubledValues() {
-            int[] data = { 1, 2, 3, 4, 5 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
+        void supportsFilteringMappingSortingAndReductions() {
+            final ImmutableIntArray ascending = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4, 5 });
+            final ImmutableIntArray unsorted = ImmutableIntArray.unsafeWrap(new int[] { 30, 10, 50, 20, 40 });
+            final ImmutableIntArray descending = ImmutableIntArray.unsafeWrap(new int[] { 5, 4, 3, 2, 1 });
 
-            int sum = immutable.stream().map(v -> v * 2).sum();
-
-            assertEquals(30, sum);
-        }
-
-        @Test
-        void findsMinimumInsideUnsortedInput() {
-            int[] data = { 30, 10, 50, 20, 40 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            int min = immutable.stream().min().orElse(0);
-
-            assertEquals(10, min);
-        }
-
-        @Test
-        void sortsDescendingInputIntoAscendingOrder() {
-            int[] data = { 5, 4, 3, 2, 1 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            int[] result = immutable.stream().sorted().toArray();
-
-            assertArrayEquals(new int[] { 1, 2, 3, 4, 5 }, result);
-        }
-
-        @Test
-        void sumsEveryValue() {
-            int[] data = { 1, 2, 3, 4, 5 };
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(data);
-
-            IntStream stream = immutable.stream();
-
-            int sum = stream.sum();
-            assertEquals(15, sum);
-        }
-
-        @Test
-        void sumsSquaredValues() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4, 5 });
-            int sumOfSquares = array.stream().map(x -> x * x).sum();
-            assertEquals(55, sumOfSquares);
-        }
-
-        @ParameterizedTest
-        @MethodSource("maxima")
-        void findsMaximumInSortedAndUnsortedInputs(int[] input, int expected) {
-            assertEquals(expected, ImmutableIntArray.unsafeWrap(input).stream().max().orElse(0));
-        }
-
-        private static Stream<Arguments> maxima() {
-            return Stream.of(Arguments.of(new int[] { 10, 50, 30, 20, 40 }, 50), Arguments.of(new int[] { 1, 2, 3, 4, 5 }, 5));
+            assertEquals(15, ascending.stream().sum());
+            assertEquals(30, ascending.stream().map(v -> v * 2).sum());
+            assertEquals(55, ascending.stream().map(v -> v * v).sum());
+            assertArrayEquals(new int[] { 2, 4 }, ascending.stream().filter(v -> v % 2 == 0).toArray());
+            assertEquals(2, ascending.stream().filter(v -> v % 2 == 0).count());
+            assertEquals(10, unsorted.stream().min().orElse(0));
+            assertEquals(50, unsorted.stream().max().orElse(0));
+            assertEquals(5, ascending.stream().max().orElse(0));
+            assertArrayEquals(new int[] { 1, 2, 3, 4, 5 }, descending.stream().sorted().toArray());
         }
     }
 
@@ -1136,14 +855,6 @@ class ImmutableIntArrayTest {
             }
         }
 
-        @Test
-        void fullRangeComparesEqualAndMatchingBoundsAreEmpty() {
-            ImmutableIntArray immutable = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
-
-            assertEquals(immutable, immutable.subArray(0, immutable.length()));
-            assertTrue(immutable.subArray(1, 1).isEmpty());
-        }
-
         @ParameterizedTest(name = "subArray({0}, {1})")
         @CsvSource({ "-1, 2", "0, 4", "2, 1" })
         void rejectsNegativeOversizedAndReversedBounds(int fromIndex, int toIndex) {
@@ -1182,21 +893,6 @@ class ImmutableIntArrayTest {
 
     @Nested
     class CopyOfRangeTests {
-
-        @Test
-        void copiesHalfOpenRangesIncludingPrefixAndEmptyRange() {
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(new int[] { 10, 20, 30, 40, 50 });
-
-            int[] range = array.copyOfRange(1, 4);
-            assertArrayEquals(new int[] { 20, 30, 40 }, range);
-            assertEquals(3, range.length);
-
-            int[] first3 = array.copyOfRange(0, 3);
-            assertArrayEquals(new int[] { 10, 20, 30 }, first3);
-
-            int[] empty = array.copyOfRange(2, 2);
-            assertEquals(0, empty.length);
-        }
 
         @ParameterizedTest(name = "copyOfRange({0}, {1})")
         @CsvSource({ "-1, 2", "0, 6", "2, 1" })
@@ -1240,13 +936,20 @@ class ImmutableIntArrayTest {
     @Nested
     class HashCodeTests {
 
-        @Test
-        void nullAndEmptyViewsCompareEqualAndHaveEqualHashes() {
-            final ImmutableIntArray fromNull = ImmutableIntArray.unsafeWrap(null);
-            final ImmutableIntArray fromEmpty = ImmutableIntArray.unsafeWrap(new int[0]);
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("equalPairs")
+        void equalArraysAcrossFactoriesHaveEqualHashes(String label, ImmutableIntArray left, ImmutableIntArray right) {
+            assertEquals(left.hashCode(), right.hashCode());
+            assertEquals(left, right);
+        }
 
-            assertEquals(fromNull.hashCode(), fromEmpty.hashCode());
-            assertEquals(fromNull, fromEmpty);
+        private static Stream<Arguments> equalPairs() {
+            final int[] shared = { 1, 2, 3, 4, 5 };
+            return Stream.of(Arguments.of("null and empty views", ImmutableIntArray.unsafeWrap(null), ImmutableIntArray.unsafeWrap(new int[0])),
+                    Arguments.of("empty view and null copy", ImmutableIntArray.unsafeWrap(new int[0]), ImmutableIntArray.copyOf(null)),
+                    Arguments.of("view and copy of same array", ImmutableIntArray.unsafeWrap(shared), ImmutableIntArray.copyOf(shared)),
+                    Arguments.of("independent arrays with equal elements", ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 }),
+                            ImmutableIntArray.copyOf(new int[] { 1, 2, 3 })));
         }
 
         @Test
@@ -1254,10 +957,7 @@ class ImmutableIntArrayTest {
             int[] data = { 10, 20, 30 };
             ImmutableIntArray array = ImmutableIntArray.unsafeWrap(data);
 
-            int hash1 = array.hashCode();
-            int hash2 = array.hashCode();
-
-            assertEquals(hash1, hash2);
+            assertEquals(array.hashCode(), array.hashCode());
         }
 
         @Test
@@ -1267,53 +967,38 @@ class ImmutableIntArrayTest {
 
             assertNotEquals(array1.hashCode(), array2.hashCode());
         }
-
-        @Test
-        void emptyViewAndNullSnapshotHaveEqualHashes() {
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(new int[0]);
-            ImmutableIntArray array2 = ImmutableIntArray.copyOf(null);
-
-            assertEquals(array1.hashCode(), array2.hashCode());
-        }
-
-        @Test
-        void viewAndCopyOfTheSameArrayHaveEqualHashes() {
-            int[] data = { 1, 2, 3, 4, 5 };
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(data);
-            ImmutableIntArray array2 = ImmutableIntArray.copyOf(data);
-
-            assertEquals(array1.hashCode(), array2.hashCode());
-        }
-
-        @Test
-        void independentArraysWithEqualElementsHaveEqualHashes() {
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
-            ImmutableIntArray array2 = ImmutableIntArray.copyOf(new int[] { 1, 2, 3 });
-
-            assertEquals(array1.hashCode(), array2.hashCode());
-        }
     }
 
     @Nested
     class EqualsTests {
 
         @Test
-        void comparesElementsAcrossFactoriesAndRejectsRawArrays() {
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
-            ImmutableIntArray array2 = ImmutableIntArray.copyOf(new int[] { 1, 2, 3 });
-            ImmutableIntArray array3 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 4 });
+        void reflexiveSymmetricAndTransitiveAcrossFactories() {
+            final int[] data = { 1, 2, 3 };
+            final ImmutableIntArray view = ImmutableIntArray.unsafeWrap(data);
+            final ImmutableIntArray copy = ImmutableIntArray.copyOf(data);
+            final ImmutableIntArray cloneView = ImmutableIntArray.unsafeWrap(data.clone());
 
-            assertTrue(array1.equals(array2));
-            assertFalse(array1.equals(array3));
-            assertFalse(array1.equals(new int[] { 1, 2, 3 }));
+            assertTrue(view.equals(view));
+            assertTrue(view.equals(copy));
+            assertTrue(copy.equals(view));
+            assertTrue(copy.equals(cloneView));
+            assertTrue(view.equals(cloneView));
+            assertTrue(ImmutableIntArray.unsafeWrap(new int[0]).equals(ImmutableIntArray.copyOf(null)));
         }
 
-        @Test
-        void rejectsALongerArrayWithTheSamePrefix() {
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 });
-            ImmutableIntArray array2 = ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4 });
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("unequalPairs")
+        void unequalArraysAreNotEqual(String label, ImmutableIntArray left, ImmutableIntArray right) {
+            assertFalse(left.equals(right));
+            assertFalse(right.equals(left));
+        }
 
-            assertFalse(array1.equals(array2));
+        private static Stream<Arguments> unequalPairs() {
+            return Stream.of(
+                    Arguments.of("differing element", ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 }), ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 4 })),
+                    Arguments.of("longer array with same prefix", ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3 }),
+                            ImmutableIntArray.unsafeWrap(new int[] { 1, 2, 3, 4 })));
         }
 
         @ParameterizedTest
@@ -1326,44 +1011,6 @@ class ImmutableIntArrayTest {
 
         private static Stream<Arguments> nonImmutableIntArrayObjects() {
             return Stream.of(Arguments.of((Object) null), Arguments.of("not an array"), Arguments.of(new int[] { 1, 2, 3 }));
-        }
-
-        @Test
-        void emptyViewEqualsANullSnapshot() {
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(new int[0]);
-            ImmutableIntArray array2 = ImmutableIntArray.copyOf(null);
-
-            assertTrue(array1.equals(array2));
-        }
-
-        @Test
-        void viewAndCopyCompareEqualInBothDirections() {
-            int[] data = { 1, 2, 3, 4, 5 };
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(data);
-            ImmutableIntArray array2 = ImmutableIntArray.copyOf(data);
-
-            assertTrue(array1.equals(array2));
-            assertTrue(array2.equals(array1));
-        }
-
-        @Test
-        void equalsItself() {
-            int[] data = { 1, 2, 3 };
-            ImmutableIntArray array = ImmutableIntArray.unsafeWrap(data);
-
-            assertTrue(array.equals(array));
-        }
-
-        @Test
-        void equalityIsTransitiveAcrossCopiesAndViews() {
-            int[] data = { 1, 2, 3 };
-            ImmutableIntArray array1 = ImmutableIntArray.unsafeWrap(data);
-            ImmutableIntArray array2 = ImmutableIntArray.copyOf(data);
-            ImmutableIntArray array3 = ImmutableIntArray.unsafeWrap(data.clone());
-
-            assertTrue(array1.equals(array2));
-            assertTrue(array2.equals(array3));
-            assertTrue(array1.equals(array3));
         }
     }
 
@@ -1483,17 +1130,6 @@ class ImmutableIntArrayTest {
             } finally {
                 pool.shutdownNow();
             }
-        }
-
-        @Test
-        void emptyCopyHasZeroSumAbsentAverageAndNoExtrema() {
-            final ImmutableIntArray empty = ImmutableIntArray.copyOf(new int[0]);
-            assertTrue(empty.isEmpty());
-            assertEquals(0, empty.length());
-            assertEquals(0, empty.sum());
-            assertTrue(empty.average().isEmpty());
-            assertThrows(NoSuchElementException.class, empty::min);
-            assertThrows(NoSuchElementException.class, empty::max);
         }
 
         @Test

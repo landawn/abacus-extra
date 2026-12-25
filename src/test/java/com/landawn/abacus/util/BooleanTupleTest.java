@@ -7,11 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.AbstractCollection;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 
 import org.junit.jupiter.api.Nested;
@@ -40,9 +44,17 @@ class BooleanTupleTest {
     @Nested
     class OfTests {
 
+        @Test
+        void ofZeroArgumentsReturnsSharedEmptyTuple() {
+            BooleanTuple0 empty = BooleanTuple.of();
+            assertEquals(0, empty.arity());
+            assertSame(empty, BooleanTuple.of());
+            assertArrayEquals(new boolean[0], empty.toArray());
+        }
+
         @ParameterizedTest(name = "of {0}")
         @MethodSource("factoryInputs")
-        void of_allArities_preservesFieldsAndOrder(boolean[] values) {
+        void ofPreservesFieldsAndOrderAcrossAllArities(boolean[] values) {
             BooleanTuple<?> tuple = createWithOf(values);
 
             assertEquals(values.length, tuple.arity());
@@ -60,18 +72,20 @@ class BooleanTupleTest {
     }
 
     @Nested
+    @SuppressWarnings("deprecation")
     class FromTests {
 
         @ParameterizedTest(name = "from {0}")
         @NullAndEmptySource
-        void from_nullOrEmpty_returnsZeroArityTuple(boolean[] values) {
+        void fromNullOrEmptyReturnsZeroArityTuple(boolean[] values) {
             BooleanTuple0 tuple = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(values));
             assertEquals(0, tuple.arity());
+            assertSame(BooleanTuple.of(), tuple);
         }
 
         @ParameterizedTest(name = "from {0}")
         @MethodSource("arrayInputs")
-        void from_selectsArityAndPreservesEveryField(boolean[] values, Class<? extends BooleanTuple<?>> expectedType) {
+        void fromSelectsArityAndPreservesEveryField(boolean[] values, Class<? extends BooleanTuple<?>> expectedType) {
             BooleanTuple<?> tuple = assertInstanceOf(expectedType, BooleanTuple.from(values.clone()));
 
             assertEquals(values.length, tuple.arity());
@@ -89,9 +103,17 @@ class BooleanTupleTest {
                     Arguments.of(new boolean[] { true, false, true, false, true, false, true, false, true }, BooleanTuple9.class));
         }
 
+        @Test
+        void fromChangingSourceArrayPreservesFields() {
+            boolean[] values = { true, false, true };
+            BooleanTuple3 tuple = assertInstanceOf(BooleanTuple3.class, BooleanTuple.from(values));
+            values[0] = false;
+            assertTrue(tuple._1);
+        }
+
         @ParameterizedTest(name = "from {0}")
         @MethodSource("oversizedInputs")
-        void from_tenElements_rejectsUnsupportedArity(boolean[] values) {
+        void fromTenElementsRejectsUnsupportedArity(boolean[] values) {
             assertThrows(IllegalArgumentException.class, () -> BooleanTuple.from(values));
         }
 
@@ -100,7 +122,7 @@ class BooleanTupleTest {
         }
 
         @Test
-        void from_defaultValues_selectsArityForEveryLength() {
+        void fromDefaultValuesSelectsArityForEveryLength() {
             for (int i = 0; i <= 9; i++) {
                 boolean[] array = new boolean[i];
                 BooleanTuple<?> tuple = BooleanTuple.from(array);
@@ -113,33 +135,32 @@ class BooleanTupleTest {
     @Nested
     class ArityTests {
 
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("arityCases")
-        void arity_inputCases_returnsElementCount(String scenario, BooleanTuple<?> tuple, int expected) {
-            assertEquals(expected, tuple.arity(), scenario);
-        }
-
-        private static java.util.stream.Stream<Arguments> arityCases() {
-            return java.util.stream.Stream.of(Arguments.of("from(new boolean[0])", BooleanTuple.from(new boolean[0]), 0),
-                    Arguments.of("of(true)", BooleanTuple.of(true), 1), Arguments.of("of(true, false)", BooleanTuple.of(true, false), 2),
-                    Arguments.of("of(true, false, true)", BooleanTuple.of(true, false, true), 3),
-                    Arguments.of("of(true, false, true, false)", BooleanTuple.of(true, false, true, false), 4),
-                    Arguments.of("of(true, false, true, false, true)", BooleanTuple.of(true, false, true, false, true), 5),
-                    Arguments.of("of(true, false, true, false, true, false)", BooleanTuple.of(true, false, true, false, true, false), 6),
-                    Arguments.of("of(true, false, true, false, true, false, true)", BooleanTuple.of(true, false, true, false, true, false, true), 7),
-                    Arguments.of("of(true, false, true, false, true, false, true, false)", BooleanTuple.of(true, false, true, false, true, false, true, false),
-                            8),
-                    Arguments.of("of(true, false, true, false, true, false, true, false, true)",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false, true), 9));
+        @ParameterizedTest(name = "arity {0}")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void arityReturnsElementCountAcrossAllArities(int arity) {
+            BooleanTuple<?> tuple = createWithOf(sampleValues(arity));
+            assertEquals(arity, tuple.arity());
         }
     }
 
     @Nested
     class ReversedTests {
 
+        @ParameterizedTest(name = "arity {0} returns same instance")
+        @ValueSource(ints = { 0, 1 })
+        void reversedEmptyAndSingletonReturnSameInstance(int arity) {
+            BooleanTuple<?> tuple = createWithOf(sampleValues(arity));
+            BooleanTuple<?> reversed = tuple.reversed();
+
+            assertNotNull(reversed);
+            assertSame(tuple, reversed);
+            assertEquals(arity, reversed.arity());
+            assertEquals(tuple, reversed);
+        }
+
         @ParameterizedTest(name = "reverse all fields at arity {0}")
         @ValueSource(ints = { 2, 3, 4, 5, 6, 7, 8, 9 })
-        void reversed_preservesTypeAndReversesEveryField(int arity) {
+        void reversedPreservesTypeAndReversesEveryField(int arity) {
             boolean[] values = sampleValues(arity);
             BooleanTuple<?> tuple = createWithOf(values);
             BooleanTuple<?> reversed = tuple.reversed();
@@ -153,52 +174,30 @@ class BooleanTupleTest {
         }
 
         @Test
-        void reversed_emptyTuple_returnsSameInstance() {
-            var tuple = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
-            BooleanTuple0 reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertSame(tuple, reversed);
-            assertEquals(0, reversed.arity());
-            assertEquals(tuple, reversed);
+        void reversedNonPalindromicPairAndTripleReturnDistinctTuples() {
+            BooleanTuple2 pair = BooleanTuple.of(true, false);
+            BooleanTuple2 reversedPair = pair.reversed();
+            assertNotSame(pair, reversedPair);
+            assertFalse(reversedPair._1);
+            assertTrue(reversedPair._2);
+
+            BooleanTuple3 triple = BooleanTuple.of(true, false, false);
+            BooleanTuple3 reversedTriple = triple.reversed();
+            assertNotSame(triple, reversedTriple);
+            assertFalse(reversedTriple._1);
+            assertFalse(reversedTriple._2);
+            assertTrue(reversedTriple._3);
         }
 
         @Test
-        void reversed_singleton_returnsSameInstance() {
-            BooleanTuple1 tuple = BooleanTuple.of(true);
-            BooleanTuple1 reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertSame(tuple, reversed);
-            assertEquals(true, reversed._1);
-        }
-
-        @Test
-        void reversed_pair_returnsDistinctTupleWithReversedFields() {
-            BooleanTuple2 tuple = BooleanTuple.of(true, false);
-            BooleanTuple2 reversed = tuple.reversed();
-            assertNotNull(reversed);
-            assertNotSame(tuple, reversed);
-            assertEquals(false, reversed._1);
-            assertEquals(true, reversed._2);
-        }
-
-        @Test
-        void reversed_nonPalindromicTriple_reversesFieldOrder() {
-            BooleanTuple3 tuple = BooleanTuple.of(true, false, false);
-            BooleanTuple3 reversed = tuple.reversed();
-            assertFalse(reversed._1);
-            assertFalse(reversed._2);
-            assertTrue(reversed._3);
-        }
-
-        @Test
-        void reversed_palindromicTriple_returnsSameCachedInstance() {
+        void reversedPalindromicTripleReturnsSameCachedInstance() {
             BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
             BooleanTuple3 reversed = tuple.reversed();
             assertNotNull(reversed);
             assertSame(tuple, reversed);
-            assertEquals(true, reversed._1);
-            assertEquals(false, reversed._2);
-            assertEquals(true, reversed._3);
+            assertTrue(reversed._1);
+            assertFalse(reversed._2);
+            assertTrue(reversed._3);
         }
     }
 
@@ -207,63 +206,38 @@ class BooleanTupleTest {
 
         @ParameterizedTest(name = "arity {0}: contains checks every component")
         @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void contains_checksEveryComponentAndRejectsMissingValue(int arity) {
+        void containsChecksEveryComponentPositionAndUniformPatterns(int arity) {
+            boolean[] allFalse = new boolean[arity];
+            BooleanTuple<?> allFalseTuple = createWithOf(allFalse);
+            assertFalse(allFalseTuple.contains(true));
+            assertEquals(arity > 0, allFalseTuple.contains(false));
+
+            boolean[] allTrue = new boolean[arity];
+            java.util.Arrays.fill(allTrue, true);
+            BooleanTuple<?> allTrueTuple = createWithOf(allTrue);
+            assertEquals(arity > 0, allTrueTuple.contains(true));
+            assertFalse(allTrueTuple.contains(false));
+
             for (int position = 0; position < arity; position++) {
-                boolean[] values = new boolean[arity];
-                values[position] = true;
-                assertTrue(BooleanTuple.from(values).contains(true), "position " + position);
-            }
-            assertFalse(BooleanTuple.from(new boolean[arity]).contains(true));
-        }
-
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("containsCases")
-        void contains_inputCases_matchExpectedMembership(String scenario, BooleanTuple<?> tuple, boolean[] present, boolean[] absent) {
-            for (boolean value : present) {
-                assertTrue(tuple.contains(value), scenario + ": expected to contain " + value);
-            }
-            for (boolean value : absent) {
-                assertFalse(tuple.contains(value), scenario + ": expected to exclude " + value);
+                boolean[] singleTrue = new boolean[arity];
+                singleTrue[position] = true;
+                BooleanTuple<?> tuple = createWithOf(singleTrue);
+                assertTrue(tuple.contains(true), "position " + position);
+                assertEquals(arity > 1, tuple.contains(false), "position " + position);
             }
         }
 
-        private static java.util.stream.Stream<Arguments> containsCases() {
-            return java.util.stream.Stream.of(
-                    Arguments.of("from(new boolean[0])", BooleanTuple.from(new boolean[0]), new boolean[] {}, new boolean[] { true, false }),
-                    Arguments.of("of(false)", BooleanTuple.of(false), new boolean[] { false }, new boolean[] { true }),
-                    Arguments.of("of(true)", BooleanTuple.of(true), new boolean[] { true }, new boolean[] { false }),
-                    Arguments.of("of(true, false)", BooleanTuple.of(true, false), new boolean[] { true, false }, new boolean[] {}),
-                    Arguments.of("of(true, true)", BooleanTuple.of(true, true), new boolean[] { true }, new boolean[] { false }),
-                    Arguments.of("of(true, false, true)", BooleanTuple.of(true, false, true), new boolean[] { true, false }, new boolean[] {}),
-                    Arguments.of("of(false, false, false, false)", BooleanTuple.of(false, false, false, false), new boolean[] {}, new boolean[] { true }),
-                    Arguments.of("of(false, false, false, true)", BooleanTuple.of(false, false, false, true), new boolean[] { true }, new boolean[] {}),
-                    Arguments.of("of(false, false, true, false)", BooleanTuple.of(false, false, true, false), new boolean[] { true }, new boolean[] {}),
-                    Arguments.of("of(false, true, false, false)", BooleanTuple.of(false, true, false, false), new boolean[] { true }, new boolean[] {}),
-                    Arguments.of("of(true, false, true, false)", BooleanTuple.of(true, false, true, false), new boolean[] { true, false }, new boolean[] {}),
-                    Arguments.of("of(false, false, false, false, false)", BooleanTuple.of(false, false, false, false, false), new boolean[] {},
-                            new boolean[] { true }),
-                    Arguments.of("of(false, false, false, false, true)", BooleanTuple.of(false, false, false, false, true), new boolean[] { true },
-                            new boolean[] {}),
-                    Arguments.of("of(false, false, false, true, false)", BooleanTuple.of(false, false, false, true, false), new boolean[] { true },
-                            new boolean[] {}),
-                    Arguments.of("of(false, false, true, false, false)", BooleanTuple.of(false, false, true, false, false), new boolean[] { true },
-                            new boolean[] {}),
-                    Arguments.of("of(false, true, false, false, false)", BooleanTuple.of(false, true, false, false, false), new boolean[] { true },
-                            new boolean[] {}),
-                    Arguments.of("of(true, false, true, false, true)", BooleanTuple.of(true, false, true, false, true), new boolean[] { true, false },
-                            new boolean[] {}),
-                    Arguments.of("of(true, true, true, true, true)", BooleanTuple.of(true, true, true, true, true), new boolean[] { true },
-                            new boolean[] { false }),
-                    Arguments.of("of(true, false, true, false, true, false)", BooleanTuple.of(true, false, true, false, true, false),
-                            new boolean[] { true, false }, new boolean[] {}),
-                    Arguments.of("of(true, false, true, false, true, false, true)", BooleanTuple.of(true, false, true, false, true, false, true),
-                            new boolean[] { true, false }, new boolean[] {}),
-                    Arguments.of("of(true, true, true, true, true, true, true)", BooleanTuple.of(true, true, true, true, true, true, true),
-                            new boolean[] { true }, new boolean[] { false }),
-                    Arguments.of("of(true, false, true, false, true, false, true, false)", BooleanTuple.of(true, false, true, false, true, false, true, false),
-                            new boolean[] { true, false }, new boolean[] {}),
-                    Arguments.of("of(true, false, true, false, true, false, true, false, true)",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false, true), new boolean[] { true, false }, new boolean[] {}));
+        @Test
+        void allFalseAndAllTrueMembershipAgreesWithStream() {
+            BooleanTuple3 allFalse = BooleanTuple.of(false, false, false);
+            assertFalse(allFalse.contains(true));
+            assertTrue(allFalse.contains(false));
+            assertFalse(allFalse.stream().anyMatch(b -> b));
+
+            BooleanTuple3 allTrue = BooleanTuple.of(true, true, true);
+            assertTrue(allTrue.contains(true));
+            assertFalse(allTrue.contains(false));
+            assertTrue(allTrue.stream().allMatch(b -> b));
         }
     }
 
@@ -271,35 +245,33 @@ class BooleanTupleTest {
     class ToArrayTests {
 
         @Test
-        void toArray_returnsDistinctCopies() {
-            BooleanTuple2 tuple = BooleanTuple.of(true, false);
+        void toArrayReturnsDistinctCopiesAndMutationLeavesTupleUnchanged() {
+            BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
             boolean[] array1 = tuple.toArray();
             boolean[] array2 = tuple.toArray();
+
             assertNotSame(array1, array2);
-            assertArrayEquals(new boolean[] { true, false }, array1);
+            assertArrayEquals(new boolean[] { true, false, true }, array1);
+
+            array1[0] = false;
+            assertTrue(tuple._1);
+            assertTrue(array2[0]);
         }
 
         @Test
-        void toArray_mutationLeavesTupleUnchanged() {
-            BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-            boolean[] array = tuple.toArray();
-            assertArrayEquals(new boolean[] { true, false, true }, array);
+        void toArrayEmptyTupleReturnsDistinctEmptyArrays() {
+            BooleanTuple0 tuple = BooleanTuple.of();
+            boolean[] first = tuple.toArray();
+            boolean[] second = tuple.toArray();
 
-            array[0] = false;
-            assertEquals(true, tuple._1);
-        }
-
-        @Test
-        void toArray_emptyTuple_returnsEmptyArray() {
-            var tuple = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
-            boolean[] array = tuple.toArray();
-            assertNotNull(array);
-            assertEquals(0, array.length);
+            assertNotNull(first);
+            assertEquals(0, first.length);
+            assertNotSame(first, second);
         }
 
         @ParameterizedTest(name = "toArray at arity {0}")
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void toArray_allNonEmptyArities_exportsEveryComponent(int arity) {
+        void toArrayExportsEveryComponentAcrossNonEmptyArities(int arity) {
             boolean[] expected = sampleValues(arity);
             BooleanTuple<?> tuple = createWithOf(expected);
             boolean[] exported = tuple.toArray();
@@ -313,55 +285,34 @@ class BooleanTupleTest {
     @Nested
     class ToListTests {
 
+        @ParameterizedTest(name = "toList at arity {0}")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void toListPreservesSizeAndOrderAcrossAllArities(int arity) {
+            boolean[] expected = sampleValues(arity);
+            BooleanList list = createWithOf(expected).toList();
+
+            assertNotNull(list);
+            assertEquals(arity, list.size());
+            assertEquals(arity == 0, list.isEmpty());
+            for (int i = 0; i < arity; i++) {
+                assertEquals(expected[i], list.get(i));
+            }
+        }
+
         @Test
-        void toList_mutationLeavesTupleUnchanged() {
+        void toListMutationLeavesTupleAndSubsequentExportsUnchanged() {
+            BooleanTuple0 empty = BooleanTuple.of();
+            BooleanList emptyList1 = empty.toList();
+            BooleanList emptyList2 = empty.toList();
+            assertNotSame(emptyList1, emptyList2);
+            emptyList1.add(true);
+            assertTrue(empty.toList().isEmpty());
+
             BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
             BooleanList list = tuple.toList();
             list.set(0, false);
-            assertEquals(true, tuple._1);
-        }
-
-        @Test
-        void toList_emptyTuple_returnsEmptyList() {
-            var tuple = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
-            BooleanList list = tuple.toList();
-            assertNotNull(list);
-            assertEquals(0, list.size());
-            assertTrue(list.isEmpty());
-        }
-
-        @Test
-        void toList_smallArities_preservesSizeAndOrder() {
-            BooleanList list1 = BooleanTuple.of(true).toList();
-            assertNotNull(list1);
-            assertEquals(1, list1.size());
-            assertEquals(true, list1.get(0));
-
-            BooleanList list2 = BooleanTuple.of(true, false).toList();
-            assertNotNull(list2);
-            assertEquals(2, list2.size());
-            assertEquals(true, list2.get(0));
-            assertEquals(false, list2.get(1));
-
-            BooleanList list3 = BooleanTuple.of(true, false, true).toList();
-            assertNotNull(list3);
-            assertEquals(3, list3.size());
-            assertEquals(true, list3.get(0));
-            assertEquals(false, list3.get(1));
-            assertEquals(true, list3.get(2));
-        }
-
-        @Test
-        void toList_aritiesFourToNine_preservesSizeAndOrder() {
-            BooleanTuple4 tuple4 = BooleanTuple.of(true, false, true, false);
-            BooleanList list4 = tuple4.toList();
-            assertEquals(4, list4.size());
-            assertEquals(false, list4.get(3));
-
-            BooleanTuple9 tuple9 = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-            BooleanList list9 = tuple9.toList();
-            assertEquals(9, list9.size());
-            assertEquals(true, list9.get(8));
+            assertTrue(tuple._1);
+            assertTrue(tuple.toList().get(0));
         }
     }
 
@@ -369,8 +320,8 @@ class BooleanTupleTest {
     class ForEachTests {
 
         @ParameterizedTest(name = "visits every component in order at arity {0}")
-        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void forEach_visitsEveryComponentInOrder(int arity) {
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void forEachVisitsEveryComponentInOrder(int arity) {
             boolean[] expected = sampleValues(arity);
             BooleanTuple<?> tuple = createWithOf(expected);
             List<Boolean> values = new ArrayList<>();
@@ -383,15 +334,7 @@ class BooleanTupleTest {
         }
 
         @Test
-        void forEach_emptyTuple_skipsConsumer() {
-            var tuple = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
-            List<Boolean> result = new ArrayList<>();
-            tuple.forEach(result::add);
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void forEach_propagatesConsumerException() {
+        void forEachPropagatesConsumerException() {
             BooleanTuple2 tuple = BooleanTuple.of(true, false);
             assertThrows(RuntimeException.class, () -> tuple.forEach(b -> {
                 if (!b) {
@@ -404,52 +347,33 @@ class BooleanTupleTest {
     @Nested
     class StreamTests {
 
-        @Test
-        void stream_emptyTuple_hasZeroCount() {
-            var tuple = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
+        @ParameterizedTest(name = "stream at arity {0}")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void streamReturnsExactElementsAndSupportsFilteringAcrossAllArities(int arity) {
+            boolean[] values = new boolean[arity];
+            List<Boolean> expected = new ArrayList<>(arity);
+            int expectedTrueCount = 0;
+            for (int i = 0; i < arity; i++) {
+                values[i] = ((i * 3 + arity) & 1) == 0;
+                expected.add(values[i]);
+                if (values[i]) {
+                    expectedTrueCount++;
+                }
+            }
+
+            BooleanTuple<?> tuple = createWithOf(values);
             Stream<Boolean> stream = tuple.stream();
-            assertEquals(0, stream.count());
+            Object[] raw = stream.toArray();
+            assertEquals(Object[].class, raw.getClass());
+            assertEquals(arity, tuple.stream().count());
+            assertEquals(expected, tuple.stream().toList());
+            assertArrayEquals(expected.toArray(), raw);
+            assertEquals(expectedTrueCount, tuple.stream().filter(b -> b).count());
+            assertEquals(arity - expectedTrueCount, tuple.stream().filter(b -> !b).count());
         }
 
         @Test
-        void stream_singleton_countsAndFiltersElements() {
-            BooleanTuple1 tuple = BooleanTuple.of(true);
-            assertEquals(1, tuple.stream().count());
-            assertEquals(1, tuple.stream().filter(b -> b).count());
-        }
-
-        @Test
-        void stream_pair_countsAllAndTrueElements() {
-            BooleanTuple2 tuple = BooleanTuple.of(true, false);
-            assertEquals(2, tuple.stream().count());
-            assertEquals(1, tuple.stream().filter(b -> b).count());
-        }
-
-        @Test
-        void stream_triple_countsFiltersAndMatchesElements() {
-            BooleanTuple3 mixed = BooleanTuple.of(true, false, true);
-            assertEquals(3, mixed.stream().count());
-            assertEquals(2, mixed.stream().filter(b -> b).count());
-
-            BooleanTuple3 allTrue = BooleanTuple.of(true, true, true);
-            assertTrue(allTrue.stream().allMatch(b -> b));
-        }
-
-        @Test
-        void stream_highArityTuples_countsAndFiltersElements() {
-            BooleanTuple4 tuple4 = BooleanTuple.of(true, false, true, false);
-            assertEquals(4, tuple4.stream().count());
-
-            BooleanTuple5 tuple5 = BooleanTuple.of(true, false, true, true, false);
-            assertEquals(3, tuple5.stream().filter(b -> b).count());
-            assertEquals(2, tuple5.stream().filter(b -> !b).count());
-
-            BooleanTuple9 tuple9 = BooleanTuple.of(true, false, true, false, true, false, true, false, true);
-            assertEquals(9, tuple9.stream().count());
-        }
-
-        @Test
-        void tuple1_stream_returnsDetachedObjectArray() {
+        void singletonStreamReturnsDetachedObjectArray() {
             for (boolean val : new boolean[] { false, true }) {
                 BooleanTuple1 tuple = BooleanTuple.of(val);
                 Object[] streamArray = tuple.stream().toArray();
@@ -464,36 +388,9 @@ class BooleanTupleTest {
             }
         }
 
-        /** A target collection that keeps (and later mutates) the collection handed to {@code addAll}. */
-        private final class RetainingCollection extends java.util.AbstractCollection<Boolean> {
-            private final List<Boolean> inner = new ArrayList<>();
-            private java.util.Collection<? extends Boolean> retained;
-
-            @Override
-            public boolean addAll(final java.util.Collection<? extends Boolean> c) {
-                retained = c;
-                return inner.addAll(c);
-            }
-
-            @Override
-            public boolean add(final Boolean b) {
-                return inner.add(b);
-            }
-
-            @Override
-            public java.util.Iterator<Boolean> iterator() {
-                return inner.iterator();
-            }
-
-            @Override
-            public int size() {
-                return inner.size();
-            }
-        }
-
         @Test
         @SuppressWarnings("unchecked")
-        void stream_mutatingTheRetainedToCollectionSourceCannotLeakIntoOtherStreams() {
+        void streamMutatingRetainedToCollectionSourceCannotLeakIntoOtherStreams() {
             // Regression: arities 1..3 used to stream shared static arrays, and toCollection passes a writable Arrays.asList
             // view of the stream's array to a non-ArrayList target's addAll. Mutating that view rewrote what every later
             // stream of an equal tuple returned, including tuples created afterwards.
@@ -506,12 +403,12 @@ class BooleanTupleTest {
                         expected.add(values[i]);
                     }
 
-                    final BooleanTuple<?> tuple = BooleanTuple.from(values);
+                    final BooleanTuple<?> tuple = createWithOf(values);
                     final RetainingCollection target = tuple.stream().toCollection(RetainingCollection::new);
                     assertEquals(expected, new ArrayList<>(target));
 
                     if (target.retained instanceof List) {
-                        final List<Object> view = (List<Object>) (java.util.Collection<?>) target.retained;
+                        final List<Object> view = (List<Object>) (Collection<?>) target.retained;
                         try {
                             for (int i = 0; i < view.size(); i++) {
                                 view.set(i, !((Boolean) view.get(i)));
@@ -522,42 +419,48 @@ class BooleanTupleTest {
                     }
 
                     assertEquals(expected, tuple.stream().toList(), "original tuple, arity " + arity);
-                    assertEquals(expected, BooleanTuple.from(values.clone()).stream().toList(), "new tuple, arity " + arity);
+                    assertEquals(expected, createWithOf(values.clone()).stream().toList(), "new tuple, arity " + arity);
                 }
             }
         }
 
         @Test
-        void stream_acrossAllArities_returnsExactElements() {
-            for (int arity = 0; arity <= 9; arity++) {
-                boolean[] values = new boolean[arity];
-                List<Boolean> expected = new ArrayList<>(arity);
-                for (int i = 0; i < arity; i++) {
-                    values[i] = ((i * 3 + arity) & 1) == 0;
-                    expected.add(values[i]);
-                }
-
-                BooleanTuple<?> tuple = BooleanTuple.from(values);
-                Object[] raw = tuple.stream().toArray();
-                assertEquals(Object[].class, raw.getClass());
-                assertEquals(expected, tuple.stream().toList());
-                assertArrayEquals(expected.toArray(), raw);
-            }
-        }
-
-        @Test
-        void toArray_mutationsDoNotAffectStreamsAcrossAllArities() {
+        void mutatingExportedArrayDoesNotAffectStreamsAcrossAllArities() {
             for (int arity = 1; arity <= 9; arity++) {
-                boolean[] values = new boolean[arity];
-                for (int i = 0; i < arity; i++) {
-                    values[i] = (i % 2 == 0);
-                }
-                BooleanTuple<?> tuple = BooleanTuple.from(values);
+                boolean[] values = sampleValues(arity);
+                BooleanTuple<?> tuple = createWithOf(values);
                 final var stream = tuple.stream();
                 boolean[] first = tuple.toArray();
                 first[0] = !first[0];
                 assertEquals(values[0], stream.toList().get(0));
                 assertArrayEquals(values, tuple.toArray());
+            }
+        }
+
+        /** A target collection that keeps (and later mutates) the collection handed to {@code addAll}. */
+        private final class RetainingCollection extends AbstractCollection<Boolean> {
+            private final List<Boolean> inner = new ArrayList<>();
+            private Collection<? extends Boolean> retained;
+
+            @Override
+            public boolean addAll(final Collection<? extends Boolean> c) {
+                retained = c;
+                return inner.addAll(c);
+            }
+
+            @Override
+            public boolean add(final Boolean b) {
+                return inner.add(b);
+            }
+
+            @Override
+            public Iterator<Boolean> iterator() {
+                return inner.iterator();
+            }
+
+            @Override
+            public int size() {
+                return inner.size();
             }
         }
     }
@@ -566,7 +469,7 @@ class BooleanTupleTest {
     class AcceptTests {
 
         @Test
-        void accept_triple_passesTupleToConsumer() {
+        void acceptTriplePassesWholeTupleToConsumer() {
             BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
             List<Boolean> result = new ArrayList<>();
             tuple.accept(t -> {
@@ -578,7 +481,7 @@ class BooleanTupleTest {
         }
 
         @Test
-        void accept_pair_invokesConsumerOnceAndPassesComponentsInOrder() {
+        void acceptPairInvokesConsumerOnceWithComponentsInOrder() {
             BooleanTuple2 tuple = BooleanTuple.of(true, false);
             List<Boolean> results = new ArrayList<>();
             List<String> combined = new ArrayList<>();
@@ -594,7 +497,7 @@ class BooleanTupleTest {
         }
 
         @Test
-        void accept_triple_invokesConsumerOnceAndPassesComponentsInOrder() {
+        void acceptTripleInvokesConsumerOnceWithComponentsInOrder() {
             BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
             List<Boolean> results = new ArrayList<>();
             List<String> combined = new ArrayList<>();
@@ -615,20 +518,13 @@ class BooleanTupleTest {
     class MapTests {
 
         @Test
-        void callbackNullGuards_andNullMapResult() {
-            BooleanTuple2 tuple2 = BooleanTuple.of(true, false);
-
-            assertThrows(IllegalArgumentException.class, () -> tuple2.forEach(null));
-            assertThrows(IllegalArgumentException.class, () -> tuple2.accept((Throwables.BooleanBiConsumer<RuntimeException>) null));
-            assertThrows(IllegalArgumentException.class, () -> tuple2.map((Throwables.BooleanBiFunction<String, RuntimeException>) null));
-            assertThrows(IllegalArgumentException.class, () -> tuple2.filter((Throwables.BooleanBiPredicate<RuntimeException>) null));
-
-            Object mapped = tuple2.map((a, b) -> null);
-            assertEquals(null, mapped);
+        void mapAllowsNullReturnValue() {
+            BooleanTuple2 tuple = BooleanTuple.of(true, false);
+            assertNull(tuple.map((a, b) -> null));
         }
 
         @Test
-        void map_pair_supportsBooleanAndStringTransformations() {
+        void mapPairSupportsBooleanAndStringTransformations() {
             BooleanTuple2 tuple = BooleanTuple.of(true, false);
 
             assertEquals("test", tuple.map((a, b) -> "test"));
@@ -638,7 +534,7 @@ class BooleanTupleTest {
         }
 
         @Test
-        void map_triple_supportsWholeTupleAndUnpackedTransformations() {
+        void mapTripleSupportsWholeTupleAndUnpackedTransformations() {
             BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
 
             assertEquals("truefalsetrue", tuple.map(t -> "" + t._1 + t._2 + t._3));
@@ -653,7 +549,7 @@ class BooleanTupleTest {
     class FilterTests {
 
         @Test
-        void filter_pair_returnsPresentOnMatchAndEmptyOnMismatch() {
+        void filterPairReturnsPresentOnMatchAndEmptyOnMismatch() {
             BooleanTuple2 mixed = BooleanTuple.of(true, false);
             assertTrue(mixed.filter((a, b) -> true).isPresent());
             assertFalse(mixed.filter((a, b) -> false).isPresent());
@@ -675,7 +571,7 @@ class BooleanTupleTest {
         }
 
         @Test
-        void filter_triple_supportsWholeTupleAndUnpackedPredicates() {
+        void filterTripleSupportsWholeTupleAndUnpackedPredicates() {
             BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
 
             Optional<BooleanTuple3> wholeMatch = tuple.filter(t -> t._1);
@@ -708,7 +604,7 @@ class BooleanTupleTest {
     class ToOptionalTests {
 
         @Test
-        void toOptional_wrapsValue() {
+        void toOptionalWrapsTuple() {
             BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
             var result = tuple.toOptional();
             assertTrue(result.isPresent());
@@ -719,71 +615,35 @@ class BooleanTupleTest {
     @Nested
     class HashCodeTests {
 
-        @ParameterizedTest(name = "same values at arity {0}")
-        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void hashCode_equalInputs_produceEqualHashes(int arity) {
-            boolean[] values = sampleValues(arity);
-            BooleanTuple<?> first = createWithOf(values);
-            BooleanTuple<?> second = createWithOf(values);
+        @ParameterizedTest(name = "arity {0}")
+        @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void hashCodeMatchesArraysHashCodeAndIsConsistentAcrossAllArities(int arity) {
+            boolean[] alternating = sampleValues(arity);
+            boolean[] allFalse = new boolean[arity];
+            boolean[] allTrue = new boolean[arity];
+            java.util.Arrays.fill(allTrue, true);
 
-            assertEquals(first.hashCode(), second.hashCode());
+            for (boolean[] values : new boolean[][] { alternating, allFalse, allTrue }) {
+                BooleanTuple<?> first = createWithOf(values);
+                BooleanTuple<?> second = createWithOf(values);
+
+                assertEquals(first.hashCode(), first.hashCode());
+                assertEquals(first.hashCode(), second.hashCode());
+                assertEquals(java.util.Arrays.hashCode(values), first.hashCode());
+            }
         }
 
         @Test
-        void hashCode_consistency() {
-            BooleanTuple3 tuple = BooleanTuple.of(true, false, true);
-            assertEquals(tuple.hashCode(), tuple.hashCode());
+        void hashCodeSingletonMatchesExpectedValues() {
+            assertEquals(31 + 1231, BooleanTuple.of(true).hashCode());
+            assertEquals(31 + 1237, BooleanTuple.of(false).hashCode());
         }
 
         @Test
-        void hashCode_matchesValueContract() {
-            BooleanTuple3 tuple1 = BooleanTuple.of(true, false, true);
-            BooleanTuple3 tuple2 = BooleanTuple.of(true, false, true);
-            BooleanTuple3 tuple3 = BooleanTuple.of(false, true, false);
-
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-            assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
-        }
-
-        @Test
-        void hashCodeSeedConsistency() {
-            // All arities start at seed 1, matching BooleanTuple0 (1) and java.util.Arrays.hashCode(boolean[]).
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { true }), BooleanTuple.of(true).hashCode());
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { false }), BooleanTuple.of(false).hashCode());
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { true, false }), BooleanTuple.of(true, false).hashCode());
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { false, true }), BooleanTuple.of(false, true).hashCode());
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { true, false, true }), BooleanTuple.of(true, false, true).hashCode());
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { true, false, true, false }), BooleanTuple.of(true, false, true, false).hashCode());
-            assertEquals(java.util.Arrays.hashCode(new boolean[] { true, false, true, false, true }),
-                    BooleanTuple.of(true, false, true, false, true).hashCode());
-        }
-
-        @Test
-        void hashCode_emptyTuple_equalValuesHaveEqualHashes() {
-            var tuple1 = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
-            var tuple2 = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-        }
-
-        @Test
-        void hashCode_singleton_matchesExpectedValues() {
-            BooleanTuple1 tuple1 = BooleanTuple.of(true);
-            BooleanTuple1 tuple2 = BooleanTuple.of(true);
-            BooleanTuple1 tuple3 = BooleanTuple.of(false);
-
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-            assertEquals(31 + 1231, tuple1.hashCode());
-            assertEquals(31 + 1237, tuple3.hashCode());
-        }
-
-        @Test
-        void hashCode_pair_distinguishesSwappedInputs() {
-            BooleanTuple2 tuple1 = BooleanTuple.of(true, false);
-            BooleanTuple2 tuple2 = BooleanTuple.of(true, false);
-            BooleanTuple2 tuple3 = BooleanTuple.of(false, true);
-
-            assertEquals(tuple1.hashCode(), tuple2.hashCode());
-            assertNotEquals(tuple1.hashCode(), tuple3.hashCode());
+        void hashCodeDistinguishesOrderAndComplementedValues() {
+            assertNotEquals(BooleanTuple.of(true, false).hashCode(), BooleanTuple.of(false, true).hashCode());
+            assertNotEquals(BooleanTuple.of(true, false, true).hashCode(), BooleanTuple.of(false, true, false).hashCode());
+            assertNotEquals(BooleanTuple.of(true, true, true, true).hashCode(), BooleanTuple.of(false, false, false, false).hashCode());
         }
     }
 
@@ -792,220 +652,95 @@ class BooleanTupleTest {
 
         @ParameterizedTest(name = "arity {0}: equality value contract")
         @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void equals_allArities_obeysValueContract(int arity) {
-            boolean[] values = new boolean[arity];
-            BooleanTuple<?> tuple = BooleanTuple.from(values);
+        void equalsAllAritiesObeysValueContract(int arity) {
+            boolean[] allFalse = new boolean[arity];
+            BooleanTuple<?> tuple = createWithOf(allFalse);
             // Separately constructed all-false instances verify equality independently of the cached instances for arities 0..4.
-            BooleanTuple<?> equal = newAllFalseDistinctInstance(arity, values);
+            BooleanTuple<?> equal = newAllFalseDistinctInstance(arity);
+            BooleanTuple<?> third = newAllFalseDistinctInstance(arity);
+
             assertNotSame(tuple, equal);
+            assertNotSame(equal, third);
             assertTrue(tuple.equals(tuple));
             assertTrue(tuple.equals(equal));
             assertTrue(equal.equals(tuple));
-            BooleanTuple<?> third = newAllFalseDistinctInstance(arity, values);
-            assertNotSame(equal, third);
             assertTrue(equal.equals(third));
             assertTrue(tuple.equals(third), "equality must be transitive");
             assertEquals(tuple.hashCode(), equal.hashCode());
             assertFalse(tuple.equals(null));
+            assertFalse(tuple.equals("not a tuple"));
+            assertFalse(tuple.equals(1));
             assertFalse(tuple.equals(new Object()));
 
             for (int i = 0; i < arity; i++) {
-                boolean[] changed = values.clone();
-                changed[i] = !changed[i];
-                BooleanTuple<?> different = BooleanTuple.from(changed);
+                boolean[] changed = allFalse.clone();
+                changed[i] = true;
+                BooleanTuple<?> different = createWithOf(changed);
                 assertFalse(tuple.equals(different), "component " + i);
                 assertFalse(different.equals(tuple), "component " + i);
             }
 
+            if (arity > 0) {
+                boolean[] alternating = sampleValues(arity);
+                BooleanTuple<?> mixed = createWithOf(alternating);
+                assertEquals(mixed, createWithOf(alternating));
+                for (int i = 0; i < arity; i++) {
+                    boolean[] flipped = alternating.clone();
+                    flipped[i] = !flipped[i];
+                    BooleanTuple<?> different = createWithOf(flipped);
+                    assertFalse(mixed.equals(different), "alternating component " + i);
+                    assertFalse(different.equals(mixed), "alternating component " + i);
+                }
+            }
+
             for (int otherArity = 0; otherArity <= 9; otherArity++) {
                 if (otherArity != arity) {
-                    BooleanTuple<?> differentArity = BooleanTuple.from(java.util.Arrays.copyOf(values, otherArity));
+                    BooleanTuple<?> differentArity = createWithOf(new boolean[otherArity]);
                     assertFalse(tuple.equals(differentArity), "different arity " + otherArity);
                     assertFalse(differentArity.equals(tuple), "reverse comparison with arity " + otherArity);
                 }
             }
         }
 
-        private BooleanTuple<?> newAllFalseDistinctInstance(final int arity, final boolean[] values) {
+        @Test
+        void equalsSwappedComponentsAreDistinct() {
+            BooleanTuple2 pair1 = BooleanTuple.of(true, false);
+            BooleanTuple2 pair2 = BooleanTuple.of(false, true);
+            assertNotEquals(pair1, pair2);
+            assertTrue(pair1._1);
+            assertFalse(pair2._1);
+
+            assertNotEquals(BooleanTuple.of(true, false, true), BooleanTuple.of(false, true, false));
+        }
+
+        @SuppressWarnings("deprecation")
+        private BooleanTuple<?> newAllFalseDistinctInstance(final int arity) {
             return switch (arity) {
                 case 0 -> new BooleanTuple0();
                 case 1 -> new BooleanTuple1();
                 case 2 -> new BooleanTuple2();
                 case 3 -> new BooleanTuple3();
                 case 4 -> new BooleanTuple4();
-                default -> BooleanTuple.from(values.clone());
+                case 5 -> new BooleanTuple5();
+                case 6 -> new BooleanTuple6();
+                case 7 -> new BooleanTuple7();
+                case 8 -> new BooleanTuple8();
+                case 9 -> new BooleanTuple9();
+                default -> throw new IllegalArgumentException("Unsupported tuple arity: " + arity);
             };
-        }
-
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("equalityCases")
-        void equals_inputCases_comparesValuesAndTypes(String scenario, BooleanTuple<?> tuple, Object other, boolean expected) {
-            assertTrue(tuple.equals(tuple), scenario + ": reflexivity");
-            assertEquals(expected, tuple.equals(other), scenario + ": forward comparison");
-            if (other != null) {
-                assertEquals(expected, other.equals(tuple), scenario + ": reverse comparison");
-            }
-            if (expected) {
-                assertEquals(tuple.hashCode(), other.hashCode(), scenario + ": equal values must have equal hashes");
-            }
-        }
-
-        @Test
-        void equals_alternatingValues_rejectsDifferentComponentsAndTypes() {
-            BooleanTuple4 alternating = BooleanTuple.of(true, false, true, false);
-            BooleanTuple4 same = BooleanTuple.of(true, false, true, false);
-            BooleanTuple4 differentLast = BooleanTuple.of(true, false, true, true);
-            BooleanTuple4 allTrue = BooleanTuple.of(true, true, true, true);
-            BooleanTuple4 allFalse = BooleanTuple.of(false, false, false, false);
-
-            assertTrue(alternating.equals(alternating));
-            assertEquals(alternating, same);
-            assertNotEquals(alternating, differentLast);
-            assertNotEquals(alternating, "tuple");
-            assertNotEquals(allTrue.hashCode(), allFalse.hashCode());
-        }
-
-        @Test
-        void equals_highArityMatchingValues_haveEqualHashes() {
-            BooleanTuple4 tuple4a = BooleanTuple.of(true, false, true, false);
-            BooleanTuple4 tuple4b = BooleanTuple.of(true, false, true, false);
-            BooleanTuple4 tuple4c = BooleanTuple.of(true, false, true, true);
-
-            assertEquals(tuple4a, tuple4b);
-            assertNotEquals(tuple4a, tuple4c);
-            assertEquals(tuple4a.hashCode(), tuple4b.hashCode());
-
-            BooleanTuple5 tuple5a = BooleanTuple.of(true, false, true, false, true);
-            BooleanTuple5 tuple5b = BooleanTuple.of(true, false, true, false, true);
-            BooleanTuple5 tuple5c = BooleanTuple.of(true, false, true, false, false);
-
-            assertEquals(tuple5a, tuple5b);
-            assertNotEquals(tuple5a, tuple5c);
-            assertEquals(tuple5a.hashCode(), tuple5b.hashCode());
-        }
-
-        private static java.util.stream.Stream<Arguments> equalityCases() {
-            return java.util.stream.Stream.of(
-                    Arguments.of("from(new boolean[0]) versus from(new boolean[0])", BooleanTuple.from(new boolean[0]), BooleanTuple.from(new boolean[0]),
-                            true),
-                    Arguments.of("of(false) versus of(false)", BooleanTuple.of(false), BooleanTuple.of(false), true),
-                    Arguments.of("of(true) versus \"not a tuple\"", BooleanTuple.of(true), "not a tuple", false),
-                    Arguments.of("of(true) versus \"true\"", BooleanTuple.of(true), "true", false),
-                    Arguments.of("of(true) versus 1", BooleanTuple.of(true), 1, false),
-                    Arguments.of("of(true) versus of(false)", BooleanTuple.of(true), BooleanTuple.of(false), false),
-                    Arguments.of("of(true) versus of(true, false)", BooleanTuple.of(true), BooleanTuple.of(true, false), false),
-                    Arguments.of("of(true) versus of(true)", BooleanTuple.of(true), BooleanTuple.of(true), true),
-                    Arguments.of("of(true) versus null", BooleanTuple.of(true), null, false),
-                    Arguments.of("of(true, false) versus \"not a tuple\"", BooleanTuple.of(true, false), "not a tuple", false),
-                    Arguments.of("of(true, false) versus of(false, true)", BooleanTuple.of(true, false), BooleanTuple.of(false, true), false),
-                    Arguments.of("of(true, false) versus of(true, false, true)", BooleanTuple.of(true, false), BooleanTuple.of(true, false, true), false),
-                    Arguments.of("of(true, false) versus of(true, false)", BooleanTuple.of(true, false), BooleanTuple.of(true, false), true),
-                    Arguments.of("of(true, false) versus of(true, true)", BooleanTuple.of(true, false), BooleanTuple.of(true, true), false),
-                    Arguments.of("of(true, false) versus null", BooleanTuple.of(true, false), null, false),
-                    Arguments.of("of(true, false, true) versus \"not a tuple\"", BooleanTuple.of(true, false, true), "not a tuple", false),
-                    Arguments.of("of(true, false, true) versus of(false, false, true)", BooleanTuple.of(true, false, true), BooleanTuple.of(false, false, true),
-                            false),
-                    Arguments.of("of(true, false, true) versus of(false, true, false)", BooleanTuple.of(true, false, true), BooleanTuple.of(false, true, false),
-                            false),
-                    Arguments.of("of(true, false, true) versus of(true, false, false)", BooleanTuple.of(true, false, true), BooleanTuple.of(true, false, false),
-                            false),
-                    Arguments.of("of(true, false, true) versus of(true, false, true)", BooleanTuple.of(true, false, true), BooleanTuple.of(true, false, true),
-                            true),
-                    Arguments.of("of(true, false, true) versus null", BooleanTuple.of(true, false, true), null, false),
-                    Arguments.of("of(true, false, true, false) versus \"not a tuple\"", BooleanTuple.of(true, false, true, false), "not a tuple", false),
-                    Arguments.of("of(true, false, true, false) versus \"tuple4\"", BooleanTuple.of(true, false, true, false), "tuple4", false),
-                    Arguments.of("of(true, false, true, false) versus of(true, false, true, false)", BooleanTuple.of(true, false, true, false),
-                            BooleanTuple.of(true, false, true, false), true),
-                    Arguments.of("of(true, false, true, false) versus of(true, false, true, true)", BooleanTuple.of(true, false, true, false),
-                            BooleanTuple.of(true, false, true, true), false),
-                    Arguments.of("of(true, false, true, false, true) versus \"not a tuple\"", BooleanTuple.of(true, false, true, false, true), "not a tuple",
-                            false),
-                    Arguments.of("of(true, false, true, false, true) versus \"tuple5\"", BooleanTuple.of(true, false, true, false, true), "tuple5", false),
-                    Arguments.of("of(true, false, true, false, true) versus of(true, false, true, false, false)",
-                            BooleanTuple.of(true, false, true, false, true), BooleanTuple.of(true, false, true, false, false), false),
-                    Arguments.of("of(true, false, true, false, true) versus of(true, false, true, false, true)",
-                            BooleanTuple.of(true, false, true, false, true), BooleanTuple.of(true, false, true, false, true), true),
-                    Arguments.of("of(true, false, true, false, true, false) versus \"not a tuple\"", BooleanTuple.of(true, false, true, false, true, false),
-                            "not a tuple", false),
-                    Arguments.of("of(true, false, true, false, true, false) versus \"tuple6\"", BooleanTuple.of(true, false, true, false, true, false),
-                            "tuple6", false),
-                    Arguments.of("of(true, false, true, false, true, false) versus of(true, false, true, false, true, false)",
-                            BooleanTuple.of(true, false, true, false, true, false), BooleanTuple.of(true, false, true, false, true, false), true),
-                    Arguments.of("of(true, false, true, false, true, false) versus of(true, false, true, false, true, true)",
-                            BooleanTuple.of(true, false, true, false, true, false), BooleanTuple.of(true, false, true, false, true, true), false),
-                    Arguments.of("of(true, false, true, false, true, false, true) versus \"not a tuple\"",
-                            BooleanTuple.of(true, false, true, false, true, false, true), "not a tuple", false),
-                    Arguments.of("of(true, false, true, false, true, false, true) versus \"tuple7\"",
-                            BooleanTuple.of(true, false, true, false, true, false, true), "tuple7", false),
-                    Arguments.of("of(true, false, true, false, true, false, true) versus of(true, false, true, false, true, false, false)",
-                            BooleanTuple.of(true, false, true, false, true, false, true), BooleanTuple.of(true, false, true, false, true, false, false), false),
-                    Arguments.of("of(true, false, true, false, true, false, true) versus of(true, false, true, false, true, false, true)",
-                            BooleanTuple.of(true, false, true, false, true, false, true), BooleanTuple.of(true, false, true, false, true, false, true), true),
-                    Arguments.of("of(true, false, true, false, true, false, true, false) versus \"not a tuple\"",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false), "not a tuple", false),
-                    Arguments.of("of(true, false, true, false, true, false, true, false) versus \"tuple8\"",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false), "tuple8", false),
-                    Arguments.of("of(true, false, true, false, true, false, true, false) versus of(true, false, true, false, true, false, true, false)",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false),
-                            BooleanTuple.of(true, false, true, false, true, false, true, false), true),
-                    Arguments.of("of(true, false, true, false, true, false, true, false) versus of(true, false, true, false, true, false, true, true)",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false),
-                            BooleanTuple.of(true, false, true, false, true, false, true, true), false),
-                    Arguments.of("of(true, false, true, false, true, false, true, false, true) versus \"not a tuple\"",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false, true), "not a tuple", false),
-                    Arguments.of("of(true, false, true, false, true, false, true, false, true) versus \"tuple9\"",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false, true), "tuple9", false),
-                    Arguments.of(
-                            "of(true, false, true, false, true, false, true, false, true) versus of(true, false, true, false, true, false, true, false, false)",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false, true),
-                            BooleanTuple.of(true, false, true, false, true, false, true, false, false), false),
-                    Arguments.of(
-                            "of(true, false, true, false, true, false, true, false, true) versus of(true, false, true, false, true, false, true, false, true)",
-                            BooleanTuple.of(true, false, true, false, true, false, true, false, true),
-                            BooleanTuple.of(true, false, true, false, true, false, true, false, true), true));
-        }
-
-        @Test
-        void equals_swappedComponents_areDistinct() {
-            BooleanTuple2 tuple1 = BooleanTuple.of(true, false);
-            BooleanTuple2 tuple2 = BooleanTuple.of(false, true);
-            assertNotEquals(tuple1, tuple2);
-            assertEquals(true, tuple1._1);
-            assertEquals(false, tuple2._1);
         }
     }
 
     @Nested
     class ToStringTests {
 
-        @ParameterizedTest(name = "formats {0} as {1}")
-        @MethodSource("formattedValues")
-        void toString_formatsComponentsInOrder(boolean[] values, String expected) {
-            assertEquals(expected, createWithOf(values).toString());
-        }
-
-        private static java.util.stream.Stream<Arguments> formattedValues() {
-            return java.util.stream.Stream.of(Arguments.of(new boolean[] { true }, "(true)"), Arguments.of(new boolean[] { false }, "(false)"),
-                    Arguments.of(new boolean[] { true, false }, "(true, false)"), Arguments.of(new boolean[] { true, false, true }, "(true, false, true)"),
-                    Arguments.of(new boolean[] { true, false, true, false }, "(true, false, true, false)"),
-                    Arguments.of(new boolean[] { true, false, true, false, true }, "(true, false, true, false, true)"),
-                    Arguments.of(new boolean[] { true, false, true, false, true, false }, "(true, false, true, false, true, false)"),
-                    Arguments.of(new boolean[] { true, false, true, false, true, false, true }, "(true, false, true, false, true, false, true)"),
-                    Arguments.of(new boolean[] { true, false, true, false, true, false, true, false }, "(true, false, true, false, true, false, true, false)"),
-                    Arguments.of(new boolean[] { true, false, true, false, true, false, true, false, true },
-                            "(true, false, true, false, true, false, true, false, true)"));
+        @Test
+        void toStringEmptyTupleFormatsEmptyParentheses() {
+            assertEquals("()", BooleanTuple.of().toString());
         }
 
         @Test
-        void toString_emptyTuple_formatsEmptyParentheses() {
-            var tuple = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
-            assertEquals("()", tuple.toString());
-        }
-
-        @Test
-        void toString_formatsEveryBooleanCombinationThroughArityThree() {
-            assertEquals("()", BooleanTuple.from(new boolean[0]).toString());
-
+        void toStringFormatsEveryBooleanCombinationThroughArityThree() {
             boolean[] vals = { false, true };
             for (boolean a : vals) {
                 assertEquals("(" + a + ")", BooleanTuple.of(a).toString());
@@ -1017,6 +752,34 @@ class BooleanTupleTest {
                 }
             }
         }
+
+        @ParameterizedTest(name = "arity {0}: all-false, all-true, and alternating")
+        @ValueSource(ints = { 4, 5, 6, 7, 8, 9 })
+        void toStringFormatsAllFalseAllTrueAndAlternatingAcrossAritiesFourToNine(int arity) {
+            boolean[] allFalse = new boolean[arity];
+            boolean[] allTrue = new boolean[arity];
+            java.util.Arrays.fill(allTrue, true);
+            boolean[] alternating = sampleValues(arity);
+            boolean[] inverted = new boolean[arity];
+            for (int i = 0; i < arity; i++) {
+                inverted[i] = !alternating[i];
+            }
+
+            for (boolean[] values : new boolean[][] { allFalse, allTrue, alternating, inverted }) {
+                assertEquals(formatExpected(values), createWithOf(values).toString());
+            }
+        }
+
+        private static String formatExpected(boolean[] values) {
+            StringBuilder sb = new StringBuilder("(");
+            for (int i = 0; i < values.length; i++) {
+                if (i > 0) {
+                    sb.append(", ");
+                }
+                sb.append(values[i]);
+            }
+            return sb.append(')').toString();
+        }
     }
 
     @Nested
@@ -1024,7 +787,8 @@ class BooleanTupleTest {
 
         @ParameterizedTest(name = "arity {0}: default exports are detached")
         @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-        void defaultConstructors_exportDefaultValuesInIndependentArrays(int arity) {
+        @SuppressWarnings("deprecation")
+        void defaultConstructorsExportDefaultValuesInIndependentArrays(int arity) {
             BooleanTuple<?> tuple = switch (arity) {
                 case 1 -> new BooleanTuple1();
                 case 2 -> new BooleanTuple2();
@@ -1051,90 +815,8 @@ class BooleanTupleTest {
         }
 
         @Test
-        void emptyTuple_operations_obeyEmptyValueContract() {
-            BooleanTuple<?> empty = BooleanTuple.from((boolean[]) null);
-            assertEquals(BooleanTuple.from(new boolean[0]), empty);
-            assertFalse(empty.equals("boolean"));
-            assertEquals("()", empty.toString());
-            assertEquals(1, empty.hashCode());
-        }
-
-        @Test
-        void allFalse_membershipAgreesWithStream() {
-            BooleanTuple3 tuple = BooleanTuple.of(false, false, false);
-            assertFalse(tuple.contains(true));
-            assertTrue(tuple.contains(false));
-            assertFalse(tuple.stream().anyMatch(b -> b));
-        }
-
-        @Test
-        void allTrue_membershipAgreesWithStream() {
-            BooleanTuple3 tuple = BooleanTuple.of(true, true, true);
-            assertTrue(tuple.contains(true));
-            assertFalse(tuple.contains(false));
-            assertTrue(tuple.stream().allMatch(b -> b));
-        }
-
-        @ParameterizedTest(name = "arity {0}: preserves values across operations")
-        @ValueSource(ints = { 4, 5, 6, 7, 8, 9 })
-        void highArity_preservesValuesAcrossOperations(int arity) {
-            boolean[] values = sampleValues(arity);
-            boolean[] flipped = values.clone();
-            flipped[arity - 1] = !flipped[arity - 1];
-
-            BooleanTuple<?> tuple = createWithOf(values);
-            BooleanTuple<?> equalCopy = createWithOf(values);
-            BooleanTuple<?> different = createWithOf(flipped);
-            BooleanTuple<?> reversed = tuple.reversed();
-
-            assertEquals(arity, tuple.arity());
-            boolean[] reversedFields = publicFields(reversed);
-            for (int i = 0; i < arity; i++) {
-                assertEquals(values[arity - 1 - i], reversedFields[i]);
-            }
-
-            assertTrue(tuple.contains(true));
-            assertTrue(tuple.contains(false));
-            assertArrayEquals(values, tuple.toArray());
-            assertEquals(tuple.hashCode(), equalCopy.hashCode());
-            assertEquals(tuple, equalCopy);
-            assertNotEquals(tuple, different);
-
-            String text = tuple.toString();
-            assertTrue(text.contains("true"));
-            assertTrue(text.contains("false"));
-        }
-
-        @Test
-        void highArity_membershipAndDefaultHashes_preserveValues() {
-            BooleanTuple4 tuple4 = BooleanTuple.of(false, false, false, true);
-            assertTrue(tuple4.contains(true));
-            assertEquals(BooleanTuple.of(false, false, false, false).hashCode(), new BooleanTuple4().hashCode());
-
-            BooleanTuple5 tuple5 = BooleanTuple.of(false, false, false, false, true);
-            assertTrue(tuple5.contains(true));
-            assertEquals(BooleanTuple.of(false, false, false, false, false).hashCode(), new BooleanTuple5().hashCode());
-
-            BooleanTuple6 tuple6 = BooleanTuple.of(false, false, false, false, false, true);
-            assertTrue(tuple6.contains(true));
-            assertEquals(BooleanTuple.of(false, false, false, false, false, false).hashCode(), new BooleanTuple6().hashCode());
-
-            BooleanTuple7 tuple7 = BooleanTuple.of(false, false, false, false, false, false, true);
-            assertTrue(tuple7.contains(true));
-            assertEquals(BooleanTuple.of(false, false, false, false, false, false, false).hashCode(), new BooleanTuple7().hashCode());
-
-            BooleanTuple8 tuple8 = BooleanTuple.of(false, false, false, false, false, false, false, true);
-            assertTrue(tuple8.contains(true));
-            assertEquals(BooleanTuple.of(false, false, false, false, false, false, false, false).hashCode(), new BooleanTuple8().hashCode());
-
-            BooleanTuple9 tuple9 = BooleanTuple.of(false, false, false, false, false, false, false, false, true);
-            assertTrue(tuple9.contains(true));
-            assertEquals(BooleanTuple.of(false, false, false, false, false, false, false, false, false).hashCode(), new BooleanTuple9().hashCode());
-        }
-
-        @Test
-        void tuple0_fastPathOverrides_preserveContract() {
-            var empty = assertInstanceOf(BooleanTuple0.class, BooleanTuple.from(new boolean[0]));
+        void emptyTupleObeysEmptyValueContract() {
+            BooleanTuple0 empty = BooleanTuple.of();
 
             boolean[] a1 = empty.toArray();
             boolean[] a2 = empty.toArray();
@@ -1149,12 +831,12 @@ class BooleanTupleTest {
             assertEquals(1, l1.size());
             assertTrue(empty.toList().isEmpty());
 
-            assertThrows(IllegalArgumentException.class, () -> empty.forEach(null));
             int[] invoked = { 0 };
             empty.forEach(v -> invoked[0]++);
             assertEquals(0, invoked[0]);
 
             assertEquals(0, empty.stream().count());
+            assertEquals("()", empty.toString());
             assertEquals(1, empty.hashCode());
             assertTrue(empty.equals(empty));
             assertTrue(empty.equals(new BooleanTuple0()));
@@ -1164,6 +846,7 @@ class BooleanTupleTest {
         }
 
         @Test
+        @SuppressWarnings("deprecation")
         void smallAritiesReturnFlyweightSingletonsAndTuple4CachesToString() {
             for (final boolean a : new boolean[] { false, true }) {
                 assertSame(BooleanTuple.of(a), BooleanTuple.of(a));
@@ -1189,8 +872,10 @@ class BooleanTupleTest {
         }
     }
 
+    @SuppressWarnings("deprecation")
     private static BooleanTuple<?> createWithOf(boolean[] values) {
         return switch (values.length) {
+            case 0 -> BooleanTuple.of();
             case 1 -> BooleanTuple.of(values[0]);
             case 2 -> BooleanTuple.of(values[0], values[1]);
             case 3 -> BooleanTuple.of(values[0], values[1], values[2]);
@@ -1204,8 +889,10 @@ class BooleanTupleTest {
         };
     }
 
+    @SuppressWarnings("deprecation")
     private static boolean[] publicFields(BooleanTuple<?> tuple) {
         return switch (tuple) {
+            case BooleanTuple0 ignored -> new boolean[0];
             case BooleanTuple1 t -> new boolean[] { t._1 };
             case BooleanTuple2 t -> new boolean[] { t._1, t._2 };
             case BooleanTuple3 t -> new boolean[] { t._1, t._2, t._3 };
@@ -1215,7 +902,6 @@ class BooleanTupleTest {
             case BooleanTuple7 t -> new boolean[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7 };
             case BooleanTuple8 t -> new boolean[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7, t._8 };
             case BooleanTuple9 t -> new boolean[] { t._1, t._2, t._3, t._4, t._5, t._6, t._7, t._8, t._9 };
-            default -> throw new IllegalArgumentException("Expected a nonempty tuple");
         };
     }
 

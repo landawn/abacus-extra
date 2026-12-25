@@ -27,7 +27,6 @@ import static com.landawn.abacus.util.ArrayTestSupport.randomIntArray;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -36,12 +35,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -54,30 +51,83 @@ class ArraysShapeTest {
     @Nested
     class ReshapeTests {
 
-        @Test
-        void reshapeObjectRowsHandleSingleColumnsAndPartialBlocksWithoutAliasing() {
-            final Object[] values = { "a", null, 3, 'd', 5L };
-            assertArrayEquals(new Object[0][], Arrays.ff.reshape(new Object[0], 2));
-            assertArrayEquals(new Object[0][][], Arrays.fff.reshape(new Object[0], 2, 1));
-            final Object[][] single = Arrays.ff.reshape(values, values.length);
-            assertNotSame(values, single[0]);
-            assertArrayEquals(values, single[0]);
-            assertArrayEquals(new Object[][] { { "a" }, { null }, { 3 }, { 'd' }, { 5L } }, Arrays.ff.reshape(values, 1));
-            assertArrayEquals(new Object[][] { { "a", null }, { 3, 'd' }, { 5L } }, Arrays.ff.reshape(values, 2));
-            assertArrayEquals(new Object[][] { { "a", null, 3 }, { 'd', 5L } }, Arrays.ff.reshape(values, 3));
+        @ParameterizedTest(name = "{0}: 2D and 3D exact and partial shapes")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void reshapePartitionsRowsAndPlanesForExactAndPartialShapes(final Class<?> type) throws Throwable {
+            final Method reshape2D = arrayMethod("reshape", type, 1, 2);
+            final Method reshape3D = arrayMethod("reshape", type, 1, 3);
 
-            final Object[][][] cube = Arrays.fff.reshape(values, 2, 1);
-            assertSame(Object[][][].class, cube.getClass());
-            assertArrayEquals(new Object[][][] { { { "a" }, { null } }, { { 3 }, { 'd' } }, { { 5L } } }, cube);
-            assertArrayEquals(new Object[][][] { { { "a", null }, { 3, 'd' } }, { { 5L } } }, Arrays.fff.reshape(values, 2, 2));
-            assertArrayEquals(new Object[][][] { single }, Arrays.fff.reshape(values, 2, Integer.MAX_VALUE));
-            assertArrayEquals(new Object[][][] { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7 } } }, Arrays.fff.reshape(new Object[] { 1, 2, 3, 4, 5, 6, 7 }, 2, 2));
-            cube[0][0][0] = 42;
-            assertEquals("a", values[0]);
+            // 2D exact division (3x2 and 2x3)
+            final Object six = primitiveArray(type, 1, 2, 3, 4, 5, 6);
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 2, primitiveArray(type, 1, 2), primitiveArray(type, 3, 4), primitiveArray(type, 5, 6)),
+                    invokeArrayMethod(reshape2D, six, 2)));
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 2, primitiveArray(type, 1, 2, 3), primitiveArray(type, 4, 5, 6)),
+                    invokeArrayMethod(reshape2D, six, 3)));
 
-            final String[][][] strings = Arrays.fff.reshape(new String[] { "a", null, "b", "c", "d" }, 2, 1);
-            assertSame(String[][][].class, strings.getClass());
-            assertArrayEquals(new String[][][] { { { "a" }, { null } }, { { "b" }, { "c" } }, { { "d" } } }, strings);
+            // 2D partial last row (5 with cols 2 and 3; 3 with cols 2)
+            final Object five = primitiveArray(type, 1, 2, 3, 4, 5);
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 2, primitiveArray(type, 1, 2), primitiveArray(type, 3, 4), primitiveArray(type, 5)),
+                    invokeArrayMethod(reshape2D, five, 2)));
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 2, primitiveArray(type, 1, 2, 3), primitiveArray(type, 4, 5)),
+                    invokeArrayMethod(reshape2D, five, 3)));
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 2, primitiveArray(type, 1, 2), primitiveArray(type, 3)),
+                    invokeArrayMethod(reshape2D, primitiveArray(type, 1, 2, 3), 2)));
+
+            // Single-element 2D and 3D (using value 0, which tests false for boolean)
+            final Object singleZero = primitiveArray(type, 0);
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 2, singleZero), invokeArrayMethod(reshape2D, singleZero, 1)));
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 2, singleZero), invokeArrayMethod(reshape2D, singleZero, 5)));
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 3, nestedArray(type, 2, singleZero)), invokeArrayMethod(reshape3D, singleZero, 1, 1)));
+
+            // 3D exact single plane (1x2x3) and exact two planes (2x2x2 and 2x2x3)
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 1, 2, 3), primitiveArray(type, 4, 5, 6))),
+                    invokeArrayMethod(reshape3D, six, 2, 3)));
+
+            final Object eight = primitiveArray(type, 1, 2, 3, 4, 5, 6, 7, 8);
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 1, 2), primitiveArray(type, 3, 4)),
+                    nestedArray(type, 2, primitiveArray(type, 5, 6), primitiveArray(type, 7, 8))), invokeArrayMethod(reshape3D, eight, 2, 2)));
+
+            final Object twelve = primitiveArray(type, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
+            assertTrue(java.util.Objects.deepEquals(
+                    nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 1, 2, 3), primitiveArray(type, 4, 5, 6)),
+                            nestedArray(type, 2, primitiveArray(type, 7, 8, 9), primitiveArray(type, 10, 11, 12))),
+                    invokeArrayMethod(reshape3D, twelve, 2, 3)));
+
+            // 3D partial last plane with full row (6 -> (2, 2)) and partial last plane with partial last row (7 -> (2, 2), 10 -> (2, 3))
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 1, 2), primitiveArray(type, 3, 4)),
+                    nestedArray(type, 2, primitiveArray(type, 5, 6))), invokeArrayMethod(reshape3D, six, 2, 2)));
+
+            final Object seven = primitiveArray(type, 1, 2, 3, 4, 5, 6, 7);
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 1, 2), primitiveArray(type, 3, 4)),
+                    nestedArray(type, 2, primitiveArray(type, 5, 6), primitiveArray(type, 7))), invokeArrayMethod(reshape3D, seven, 2, 2)));
+
+            final Object ten = primitiveArray(type, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+            assertTrue(java.util.Objects.deepEquals(nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 1, 2, 3), primitiveArray(type, 4, 5, 6)),
+                    nestedArray(type, 2, primitiveArray(type, 7, 8, 9), primitiveArray(type, 10))), invokeArrayMethod(reshape3D, ten, 2, 3)));
+
+            // 3D unit blocks (1, 1)
+            final Object four = primitiveArray(type, 1, 2, 3, 4);
+            assertTrue(java.util.Objects.deepEquals(
+                    nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 1)), nestedArray(type, 2, primitiveArray(type, 2)),
+                            nestedArray(type, 2, primitiveArray(type, 3)), nestedArray(type, 2, primitiveArray(type, 4))),
+                    invokeArrayMethod(reshape3D, four, 1, 1)));
+        }
+
+        @ParameterizedTest(name = "{0}: rejects non-positive 2D and 3D dimensions")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void reshapeRejectsNonPositiveDimensions(final Class<?> type) throws Throwable {
+            final Method reshape2D = arrayMethod("reshape", type, 1, 2);
+            final Method reshape3D = arrayMethod("reshape", type, 1, 3);
+            final Object input = primitiveArray(type, 1, 2);
+
+            for (final Object candidate : new Object[] { input, null }) {
+                for (final int invalid : new int[] { 0, -1, Integer.MIN_VALUE }) {
+                    assertThrows(IllegalArgumentException.class, () -> invokeArrayMethod(reshape2D, candidate, invalid));
+                    assertThrows(IllegalArgumentException.class, () -> invokeArrayMethod(reshape3D, candidate, invalid, 2));
+                    assertThrows(IllegalArgumentException.class, () -> invokeArrayMethod(reshape3D, candidate, 2, invalid));
+                    assertThrows(IllegalArgumentException.class, () -> invokeArrayMethod(reshape3D, candidate, invalid, invalid));
+                }
+            }
         }
 
         @ParameterizedTest
@@ -125,461 +175,15 @@ class ArraysShapeTest {
 
         @ParameterizedTest(name = "{0}: empty reshape")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
-        void reshape_nullOrEmptyVector_returnsEmptyArrayOfRequestedDimension(Class<?> elementType) throws Throwable {
-            for (Object input : new Object[] { null, primitiveArray(elementType) }) {
-                Object grid = invokeArrayMethod(arrayMethod("reshape", elementType, 1, 2), input, 2);
-                Object cube = invokeArrayMethod(arrayMethod("reshape", elementType, 1, 3), input, 2, 3);
+        void reshapeNullOrEmptyVectorReturnsEmptyArrayOfRequestedDimension(final Class<?> elementType) throws Throwable {
+            for (final Object input : new Object[] { null, primitiveArray(elementType) }) {
+                final Object grid = invokeArrayMethod(arrayMethod("reshape", elementType, 1, 2), input, 2);
+                final Object cube = invokeArrayMethod(arrayMethod("reshape", elementType, 1, 3), input, 2, 3);
                 assertEquals(arrayType(elementType, 2), grid.getClass());
                 assertEquals(arrayType(elementType, 3), cube.getClass());
                 assertEquals(0, java.lang.reflect.Array.getLength(grid));
                 assertEquals(0, java.lang.reflect.Array.getLength(cube));
             }
-        }
-
-        @Test
-        void booleanReshape2D_keepsAPartialLastRow() {
-            // reshape({true,false,true,false,true}, 2)
-            boolean[] arr = { true, false, true, false, true };
-            boolean[][] reshaped = Arrays.reshape(arr, 2);
-            assertEquals(3, reshaped.length);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[0]);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[1]);
-            assertArrayEquals(new boolean[] { true }, reshaped[2]);
-        }
-
-        @Test
-        void reshape_boolean_2D_fillsTwoRowsOfThree() {
-            boolean[] a = { true, false, true, false, true, false };
-            boolean[][] result = Arrays.reshape(a, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(3, result[0].length);
-            assertTrue(result[0][0]);
-            assertFalse(result[0][1]);
-            assertTrue(result[0][2]);
-            assertFalse(result[1][0]);
-        }
-
-        @Test
-        void reshape_boolean_2D_keepsPartialLastRowOfTwo() {
-            boolean[] a = { true, false, true, false, true };
-            boolean[][] b = Arrays.reshape(a, 3);
-
-            assertArrayEquals(new boolean[][] { { true, false, true }, { false, true } }, b);
-        }
-
-        @Test
-        void reshapeRejectsZeroAndNegativeColumnCounts() {
-            boolean[] arr = { true, false };
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(arr, 0));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(arr, -1));
-        }
-
-        @Test
-        void reshape_boolean_2D_fillsRowsExactly() {
-            boolean[] arr = { true, false, true, false, true, false };
-            boolean[][] result = Arrays.reshape(arr, 2);
-            assertEquals(3, result.length);
-            assertArrayEquals(new boolean[] { true, false }, result[0]);
-            assertArrayEquals(new boolean[] { true, false }, result[1]);
-            assertArrayEquals(new boolean[] { true, false }, result[2]);
-        }
-
-        @Test
-        void reshapeFourBooleansIntoASquareGrid() {
-            boolean[] arr = { true, false, true, false };
-            boolean[][] result = Arrays.reshape(arr, 2);
-
-            assertEquals(2, result.length);
-            assertArrayEquals(new boolean[] { true, false }, result[0]);
-            assertArrayEquals(new boolean[] { true, false }, result[1]);
-        }
-
-        @Test
-        void reshape_booleanArray_toCols() {
-            // Test normal reshape
-            boolean[] arr = { true, false, true, false, true };
-            boolean[][] reshaped = Arrays.reshape(arr, 2);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[0]);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[1]);
-            assertArrayEquals(new boolean[] { true }, reshaped[2]);
-
-            // Test perfect division
-            boolean[] perfectArr = { true, false, true, false };
-            boolean[][] perfectReshaped = Arrays.reshape(perfectArr, 2);
-            assertArrayEquals(new boolean[] { true, false }, perfectReshaped[0]);
-            assertArrayEquals(new boolean[] { true, false }, perfectReshaped[1]);
-
-            // Test with empty array
-            boolean[] emptyArr = {};
-            boolean[][] emptyReshaped = Arrays.reshape(emptyArr, 2);
-            assertEquals(0, emptyReshaped.length);
-
-            // Test with single column
-            boolean[] singleColArr = { true, false, true };
-            boolean[][] singleColReshaped = Arrays.reshape(singleColArr, 1);
-            assertEquals(3, singleColReshaped.length);
-            assertArrayEquals(new boolean[] { true }, singleColReshaped[0]);
-            assertArrayEquals(new boolean[] { false }, singleColReshaped[1]);
-            assertArrayEquals(new boolean[] { true }, singleColReshaped[2]);
-
-            // Test with more columns than elements
-            boolean[] smallArr = { true, false };
-            boolean[][] smallReshaped = Arrays.reshape(smallArr, 5);
-            assertEquals(1, smallReshaped.length);
-            assertArrayEquals(new boolean[] { true, false }, smallReshaped[0]);
-        }
-
-        @Test
-        void reshape_booleanArray_toRowsCols_invalidInput() {
-            boolean[] arr = { true, false };
-
-            // Test with zero rows
-            assertThrows(IllegalArgumentException.class, () -> {
-                Arrays.reshape(arr, 0, 2);
-            });
-
-            // Test with zero columns
-            assertThrows(IllegalArgumentException.class, () -> {
-                Arrays.reshape(arr, 2, 0);
-            });
-
-            // Test with negative rows
-            assertThrows(IllegalArgumentException.class, () -> {
-                Arrays.reshape(arr, -1, 2);
-            });
-
-            // Test with negative columns
-            assertThrows(IllegalArgumentException.class, () -> {
-                Arrays.reshape(arr, 2, -1);
-            });
-        }
-
-        @Test
-        void reshape_booleanArrayInvalidCols() {
-            boolean[] arr = { true, false, true };
-            // The reshape method allows non-evenly divisible arrays using CEILING rounding
-            boolean[][] result = Arrays.reshape(arr, 2);
-            assertEquals(2, result.length); // 2 rows with columnCount=2 each (last row has 1 element)
-            assertArrayEquals(new boolean[] { true, false }, result[0]);
-            assertArrayEquals(new boolean[] { true }, result[1]);
-        }
-
-        @Test
-        void reshapeBooleanVectorIntoASingleRowWithMaximumOrUnitWidth() {
-            // Test reshape with maximum integer values
-            boolean[] largeArr = new boolean[10];
-            boolean[][] largeReshaped = Arrays.reshape(largeArr, Integer.MAX_VALUE);
-            assertEquals(1, largeReshaped.length);
-            assertEquals(10, largeReshaped[0].length);
-
-            // Test with single element
-            boolean[] singleArr = { true };
-            boolean[][] singleReshaped = Arrays.reshape(singleArr, 1);
-            assertEquals(1, singleReshaped.length);
-            assertArrayEquals(new boolean[] { true }, singleReshaped[0]);
-        }
-
-        @Test
-        void booleanReshape3D_keepsAPartialLastPlane() {
-            // reshape({true,false,true,false,true,false}, 2, 2)
-            boolean[] arr = { true, false, true, false, true, false };
-            boolean[][][] reshaped = Arrays.reshape(arr, 2, 2);
-            assertEquals(2, reshaped.length);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[0][0]);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[0][1]);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[1][0]);
-        }
-
-        @Test
-        void reshape_3D_boolean_fillsCompleteRows() {
-            boolean[] arr = { true, false, true, false, true, false };
-            boolean[][][] result = Arrays.reshape(arr, 2, 3);
-            assertEquals(1, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-            assertTrue(result[0][0][0]);
-            assertFalse(result[0][0][1]);
-        }
-
-        @Test
-        void reshape_boolean_3D_fillsTwoPlanesOfTwoRows() {
-            boolean[] a = new boolean[12];
-            for (int i = 0; i < 12; i++) {
-                a[i] = (i % 2 == 0);
-            }
-            boolean[][][] result = Arrays.reshape(a, 2, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-        }
-
-        @Test
-        void reshape_boolean_3D_invalidDimensions() {
-            boolean[] arr = { true };
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(arr, 0, 1));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(arr, 1, 0));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(arr, -1, 1));
-        }
-
-        @Test
-        void reshape_boolean_3D_fillsCompleteRows() {
-            boolean[] arr = { true, false, true, false, true, false, true, false };
-            boolean[][][] result = Arrays.reshape(arr, 2, 2);
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertArrayEquals(new boolean[] { true, false }, result[0][0]);
-            assertArrayEquals(new boolean[] { true, false }, result[0][1]);
-            assertArrayEquals(new boolean[] { true, false }, result[1][0]);
-            assertArrayEquals(new boolean[] { true, false }, result[1][1]);
-        }
-
-        @Test
-        void reshape_booleanArray_toRowsCols() {
-            // Test normal reshape
-            boolean[] arr = { true, false, true, false, true, false };
-            boolean[][][] reshaped = Arrays.reshape(arr, 2, 2);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[0][0]);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[0][1]);
-            assertArrayEquals(new boolean[] { true, false }, reshaped[1][0]);
-
-            // Test with uneven division
-            boolean[] unevenArr = { true, false, true, false, true };
-            boolean[][][] unevenReshaped = Arrays.reshape(unevenArr, 2, 2);
-            assertArrayEquals(new boolean[] { true, false }, unevenReshaped[0][0]);
-            assertArrayEquals(new boolean[] { true, false }, unevenReshaped[0][1]);
-            assertArrayEquals(new boolean[] { true }, unevenReshaped[1][0]);
-
-            // Test with empty array
-            boolean[] emptyArr = {};
-            boolean[][][] emptyReshaped = Arrays.reshape(emptyArr, 2, 2);
-            assertEquals(0, emptyReshaped.length);
-
-            // Test with single element blocks
-            boolean[] singleArr = { true, false, true, false };
-            boolean[][][] singleReshaped = Arrays.reshape(singleArr, 1, 1);
-            assertEquals(4, singleReshaped.length);
-            assertArrayEquals(new boolean[] { true }, singleReshaped[0][0]);
-            assertArrayEquals(new boolean[] { false }, singleReshaped[1][0]);
-            assertArrayEquals(new boolean[] { true }, singleReshaped[2][0]);
-            assertArrayEquals(new boolean[] { false }, singleReshaped[3][0]);
-        }
-
-        @Test
-        void reshapeBooleansIntoASinglePlane() {
-            boolean[] arr = { true, false, true, false, true, false };
-            boolean[][][] result = Arrays.reshape(arr, 2, 3);
-
-            // With 6 elements and rows=2, columnCount=3 (2*3=6 per block), we get 1 block
-            assertEquals(1, result.length);
-            assertEquals(2, result[0].length); // 2 rows in the block
-            assertEquals(3, result[0][0].length); // 3 columns per row
-            assertArrayEquals(new boolean[] { true, false, true }, result[0][0]);
-            assertArrayEquals(new boolean[] { false, true, false }, result[0][1]);
-        }
-
-        @Test
-        void reshape_booleanArray3DBlockCapacityExceedsIntRange() {
-            // 46341 * 46341 overflows int. The block capacity is computed with long arithmetic,
-            // so this is accepted and yields a single partial block rather than throwing.
-            boolean[] arr = { true, false, true };
-            boolean[][][] result = Arrays.reshape(arr, 46341, 46341);
-
-            assertEquals(1, result.length);
-            assertEquals(1, result[0].length);
-            assertArrayEquals(new boolean[] { true, false, true }, result[0][0]);
-
-            // Non-positive dimensions are still rejected.
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(arr, 0, 2));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(arr, 2, 0));
-        }
-
-        @Test
-        void reshapePlacesFalseInASinglePlane() {
-            boolean[] arr = { false };
-            boolean[][][] result = Arrays.reshape(arr, 1, 1);
-            assertEquals(1, result.length);
-            assertEquals(1, result[0].length);
-            assertArrayEquals(new boolean[] { false }, result[0][0]);
-        }
-
-        @Test
-        void reshape_char_2D_fillsCompleteRows() {
-            char[] arr = { 'a', 'b', 'c', 'd', 'e', 'f' };
-            char[][] result = Arrays.reshape(arr, 3);
-            assertEquals(2, result.length);
-            assertArrayEquals(new char[] { 'a', 'b', 'c' }, result[0]);
-            assertArrayEquals(new char[] { 'd', 'e', 'f' }, result[1]);
-        }
-
-        @Test
-        void reshapeFourCharactersIntoASquareGrid() {
-            char[] arr = { 'a', 'b', 'c', 'd' };
-            char[][] result = Arrays.reshape(arr, 2);
-
-            assertEquals(2, result.length);
-            assertArrayEquals(new char[] { 'a', 'b' }, result[0]);
-            assertArrayEquals(new char[] { 'c', 'd' }, result[1]);
-        }
-
-        @Test
-        void reshape_3D_char_fillsCompleteRows() {
-            char[] arr = { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' };
-            char[][][] result = Arrays.reshape(arr, 2, 2);
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals('a', result[0][0][0]);
-            assertEquals('e', result[1][0][0]);
-        }
-
-        @Test
-        void reshape_char_3D_fillsTwoPlanesOfTwoRows() {
-            char[] a = "abcdefghijkl".toCharArray();
-            char[][][] result = Arrays.reshape(a, 2, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-            assertEquals('a', result[0][0][0]);
-        }
-
-        @Test
-        void reshape_char_3D_fillsCompleteRows() {
-            char[] arr = { 'a', 'b', 'c', 'd' };
-            char[][][] result = Arrays.reshape(arr, 1, 2);
-            assertEquals(2, result.length);
-            assertArrayEquals(new char[] { 'a', 'b' }, result[0][0]);
-            assertArrayEquals(new char[] { 'c', 'd' }, result[1][0]);
-        }
-
-        @Test
-        void reshape_2D_byte_fillsCompleteRows() {
-            byte[] arr = { 1, 2, 3, 4, 5, 6 };
-            byte[][] result = Arrays.reshape(arr, 2);
-            assertEquals(3, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(1, result[0][0]);
-            assertEquals(5, result[2][0]);
-        }
-
-        @Test
-        void reshape_2D_partialLastRow_byte() {
-            final byte[] arr = { 1, 2, 3, 4, 5 };
-            final byte[][] r = Arrays.reshape(arr, 2);
-            assertEquals(3, r.length);
-            assertArrayEquals(new byte[] { 1, 2 }, r[0]);
-            assertArrayEquals(new byte[] { 3, 4 }, r[1]);
-            assertArrayEquals(new byte[] { 5 }, r[2]);
-        }
-
-        @Test
-        void reshape_byte_2D_fillsTwoRowsOfThree() {
-            byte[] a = { 1, 2, 3, 4, 5, 6 };
-            byte[][] result = Arrays.reshape(a, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(3, result[0].length);
-            assertEquals(1, result[0][0]);
-            assertEquals(4, result[1][0]);
-        }
-
-        @Test
-        void byteReshape3D_keepsAPartialLastPlane() {
-            // reshape({1,2,3,4,5,6}, 2, 2) => {{{1,2},{3,4}},{{5,6}}}
-            byte[] arr = { 1, 2, 3, 4, 5, 6 };
-            byte[][][] reshaped = Arrays.reshape(arr, 2, 2);
-            assertEquals(2, reshaped.length);
-            assertArrayEquals(new byte[] { 1, 2 }, reshaped[0][0]);
-            assertArrayEquals(new byte[] { 3, 4 }, reshaped[0][1]);
-            assertArrayEquals(new byte[] { 5, 6 }, reshaped[1][0]);
-        }
-
-        @Test
-        void reshape_3D_byte_fillsCompleteRows() {
-            byte[] arr = { 1, 2, 3, 4, 5, 6, 7, 8 };
-            byte[][][] result = Arrays.reshape(arr, 2, 2);
-            assertEquals(2, result.length);
-            assertEquals(1, result[0][0][0]);
-            assertEquals(5, result[1][0][0]);
-        }
-
-        @Test
-        void reshape_byte_3D_fillsTwoPlanesOfTwoRows() {
-            byte[] a = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
-            byte[][][] result = Arrays.reshape(a, 2, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-        }
-
-        @Test
-        void reshape_2D_short_fillsCompleteRows() {
-            short[] arr = { 10, 20, 30, 40, 50, 60 };
-            short[][] result = Arrays.reshape(arr, 3);
-            assertEquals(2, result.length);
-            assertEquals(10, result[0][0]);
-            assertEquals(40, result[1][0]);
-        }
-
-        @Test
-        void reshape_short_2D_fillsTwoRowsOfThree() {
-            short[] a = { 1, 2, 3, 4, 5, 6 };
-            short[][] result = Arrays.reshape(a, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(3, result[0].length);
-            assertEquals(1, result[0][0]);
-            assertEquals(4, result[1][0]);
-        }
-
-        @Test
-        void shortReshape2D_keepsAPartialLastRow() {
-            // reshape({1,2,3,4,5}, 2) => {{1,2},{3,4},{5}}
-            short[] array = { 1, 2, 3, 4, 5 };
-            short[][] reshaped = Arrays.reshape(array, 2);
-            assertArrayEquals(new short[] { 1, 2 }, reshaped[0]);
-            assertArrayEquals(new short[] { 3, 4 }, reshaped[1]);
-            assertArrayEquals(new short[] { 5 }, reshaped[2]);
-        }
-
-        @Test
-        void reshape_3D_short_fillsCompleteRows() {
-            short[] arr = { 10, 20, 30, 40, 50, 60 };
-            short[][][] result = Arrays.reshape(arr, 2, 3);
-            assertEquals(1, result.length);
-            assertEquals(10, result[0][0][0]);
-        }
-
-        @Test
-        void reshape_short_3D_fillsTwoPlanesOfTwoRows() {
-            short[] a = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
-            short[][][] result = Arrays.reshape(a, 2, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-        }
-
-        @Test
-        void reshapeIntegersIntoTwoColumnRows() {
-            // reshape({1,2,3,4,5,6}, 2) => {{1,2},{3,4},{5,6}}
-            int[] linear = { 1, 2, 3, 4, 5, 6 };
-            int[][] reshaped2D = Arrays.reshape(linear, 2);
-            assertArrayEquals(new int[] { 1, 2 }, reshaped2D[0]);
-            assertArrayEquals(new int[] { 3, 4 }, reshaped2D[1]);
-            assertArrayEquals(new int[] { 5, 6 }, reshaped2D[2]);
-        }
-
-        @Test
-        void intReshape2D_keepsAPartialLastRow() {
-            // reshape({1,2,3,4,5,6,7}, 3) => {{1,2,3},{4,5,6},{7}}
-            int[] arr = { 1, 2, 3, 4, 5, 6, 7 };
-            int[][] result = Arrays.reshape(arr, 3);
-            assertArrayEquals(new int[] { 1, 2, 3 }, result[0]);
-            assertArrayEquals(new int[] { 4, 5, 6 }, result[1]);
-            assertArrayEquals(new int[] { 7 }, result[2]);
         }
 
         @Test
@@ -598,345 +202,9 @@ class ArraysShapeTest {
             assertArrayEquals(new int[][][] { { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 } } }, f);
         }
 
-        @Test
-        void reshape_2D_negativeColumns_throws() {
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(new int[] { 1, 2 }, -1));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(new double[] { 1.0 }, -5));
-        }
-
-        @Test
-        void reshape_2D_partialLastRow_int() {
-            final int[] arr = { 1, 2, 3, 4, 5 };
-            final int[][] r = Arrays.reshape(arr, 2);
-            assertEquals(3, r.length);
-            assertArrayEquals(new int[] { 1, 2 }, r[0]);
-            assertArrayEquals(new int[] { 3, 4 }, r[1]);
-            assertArrayEquals(new int[] { 5 }, r[2]);
-        }
-
-        @Test
-        void reshape_2D_singleElementWithBiggerCols() {
-            final int[][] r = Arrays.reshape(new int[] { 42 }, 5);
-            assertEquals(1, r.length);
-            assertArrayEquals(new int[] { 42 }, r[0]);
-        }
-
-        @Test
-        void reshape_2D_zeroColumns_throws() {
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(new int[] { 1, 2 }, 0));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(new boolean[] { true }, 0));
-        }
-
-        @Test
-        void reshape_int_2D_fillsTwoRowsOfThree() {
-            int[] a = { 1, 2, 3, 4, 5, 6 };
-            int[][] result = Arrays.reshape(a, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(3, result[0].length);
-            assertEquals(1, result[0][0]);
-            assertEquals(2, result[0][1]);
-            assertEquals(3, result[0][2]);
-            assertEquals(4, result[1][0]);
-            assertEquals(5, result[1][1]);
-            assertEquals(6, result[1][2]);
-        }
-
-        @Test
-        void reshape_int_2D_singleRow() {
-            int[] a = { 1, 2, 3 };
-            int[][] result = Arrays.reshape(a, 3);
-
-            assertEquals(1, result.length);
-            assertEquals(3, result[0].length);
-            assertArrayEquals(new int[] { 1, 2, 3 }, result[0]);
-        }
-
-        @Test
-        void reshapeIntegersIntoTwoSquarePlanes() {
-            // reshape({1,2,3,4,5,6,7,8}, 2, 2) => {{{1,2},{3,4}},{{5,6},{7,8}}}
-            int[] arr = { 1, 2, 3, 4, 5, 6, 7, 8 };
-            int[][][] reshaped3D = Arrays.reshape(arr, 2, 2);
-            assertEquals(2, reshaped3D.length);
-            assertEquals(2, reshaped3D[0].length);
-            assertArrayEquals(new int[] { 1, 2 }, reshaped3D[0][0]);
-            assertArrayEquals(new int[] { 3, 4 }, reshaped3D[0][1]);
-            assertArrayEquals(new int[] { 5, 6 }, reshaped3D[1][0]);
-            assertArrayEquals(new int[] { 7, 8 }, reshaped3D[1][1]);
-        }
-
-        @Test
-        void reshape_3D_evenBlocks_int() {
-            final int[] arr = { 1, 2, 3, 4, 5, 6 };
-            final int[][][] r = Arrays.reshape(arr, 2, 2);
-            // block-size = 4; len=6 -> 2 blocks. Block 0 has 2 rows, block 1 has 1 row of 2.
-            assertEquals(2, r.length);
-            assertEquals(2, r[0].length);
-            assertArrayEquals(new int[] { 1, 2 }, r[0][0]);
-            assertArrayEquals(new int[] { 3, 4 }, r[0][1]);
-            assertEquals(1, r[1].length);
-            assertArrayEquals(new int[] { 5, 6 }, r[1][0]);
-        }
-
-        @Test
-        void reshape_3D_partialLastBlockPartialLastRow_int() {
-            final int[] arr = { 1, 2, 3, 4, 5, 6, 7 };
-            final int[][][] r = Arrays.reshape(arr, 2, 2);
-            // block 0: {{1,2},{3,4}}; block 1 has 2 rows: {{5,6},{7}}
-            assertEquals(2, r.length);
-            assertEquals(2, r[0].length);
-            assertArrayEquals(new int[] { 1, 2 }, r[0][0]);
-            assertArrayEquals(new int[] { 3, 4 }, r[0][1]);
-            assertEquals(2, r[1].length);
-            assertArrayEquals(new int[] { 5, 6 }, r[1][0]);
-            assertArrayEquals(new int[] { 7 }, r[1][1]);
-        }
-
-        @Test
-        void reshape_3D_zeroOrNegative_throws() {
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(new int[] { 1 }, 0, 1));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(new int[] { 1 }, 1, 0));
-            assertThrows(IllegalArgumentException.class, () -> Arrays.reshape(new int[] { 1 }, -1, 1));
-        }
-
-        @Test
-        void reshape_int_3D_fillsTwoPlanesOfTwoRows() {
-            int[] a = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
-            int[][][] result = Arrays.reshape(a, 2, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-            assertEquals(1, result[0][0][0]);
-            assertEquals(12, result[1][1][2]);
-        }
-
-        @Test
-        void reshape_2D_long_fillsCompleteRows() {
-            long[] arr = { 100L, 200L, 300L, 400L };
-            long[][] result = Arrays.reshape(arr, 2);
-            assertEquals(2, result.length);
-            assertEquals(100L, result[0][0]);
-            assertEquals(300L, result[1][0]);
-        }
-
-        @Test
-        void reshape_long_2D_fillsTwoRowsOfThree() {
-            long[] a = { 1L, 2L, 3L, 4L, 5L, 6L };
-            long[][] result = Arrays.reshape(a, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(3, result[0].length);
-            assertEquals(1L, result[0][0]);
-            assertEquals(4L, result[1][0]);
-        }
-
-        @Test
-        void reshape_3D_long_fillsCompleteRows() {
-            long[] arr = { 1L, 2L, 3L, 4L, 5L, 6L };
-            long[][][] result = Arrays.reshape(arr, 2, 3);
-            assertEquals(1, result.length);
-            assertEquals(1L, result[0][0][0]);
-        }
-
-        @Test
-        void reshape_3D_partialLastBlockPartialLastRow_long() {
-            final long[] arr = { 1, 2, 3, 4, 5, 6, 7 };
-            final long[][][] r = Arrays.reshape(arr, 2, 2);
-            assertEquals(2, r.length);
-            assertEquals(2, r[0].length);
-            assertArrayEquals(new long[] { 1, 2 }, r[0][0]);
-            assertArrayEquals(new long[] { 3, 4 }, r[0][1]);
-            assertEquals(2, r[1].length);
-            assertArrayEquals(new long[] { 5, 6 }, r[1][0]);
-            assertArrayEquals(new long[] { 7 }, r[1][1]);
-        }
-
-        @Test
-        void reshape_long_3D_fillsTwoPlanesOfTwoRows() {
-            long[] a = { 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L };
-            long[][][] result = Arrays.reshape(a, 2, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-        }
-
-        @Test
-        void floatReshapeRetainsThePartialLastRowAcrossDimensions() {
-            float[] arr = { 1, 2, 3, 4, 5, 6, 7 };
-            float[][] grid = Arrays.reshape(arr, 3);
-            assertArrayEquals(new float[] { 1, 2, 3 }, grid[0], 0.0f);
-            assertArrayEquals(new float[] { 4, 5, 6 }, grid[1], 0.0f);
-            assertArrayEquals(new float[] { 7 }, grid[2], 0.0f);
-
-            float[][][] cube = Arrays.reshape(arr, 2, 2);
-            assertEquals(2, cube.length);
-            assertArrayEquals(new float[] { 1, 2 }, cube[0][0], 0.0f);
-            assertArrayEquals(new float[] { 3, 4 }, cube[0][1], 0.0f);
-            assertArrayEquals(new float[] { 5, 6 }, cube[1][0], 0.0f);
-            assertArrayEquals(new float[] { 7 }, cube[1][1], 0.0f);
-        }
-
-        @Test
-        void reshape_2D_float_fillsCompleteRows() {
-            float[] arr = { 1.1f, 2.2f, 3.3f, 4.4f };
-            float[][] result = Arrays.reshape(arr, 2);
-            assertEquals(2, result.length);
-            assertEquals(1.1f, result[0][0], 0.001f);
-            assertEquals(3.3f, result[1][0], 0.001f);
-        }
-
-        @Test
-        void reshape_float_2D_fillsTwoRowsOfThree() {
-            float[] a = { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f };
-            float[][] result = Arrays.reshape(a, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(3, result[0].length);
-            assertEquals(1.0f, result[0][0], 0.0001f);
-            assertEquals(4.0f, result[1][0], 0.0001f);
-        }
-
-        @Test
-        void reshape_3D_float_fillsCompleteRows() {
-            float[] arr = { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f };
-            float[][][] result = Arrays.reshape(arr, 2, 3);
-            assertEquals(1, result.length);
-            assertEquals(1.0f, result[0][0][0], 0.001f);
-        }
-
-        @Test
-        void reshape_float_3D_fillsTwoPlanesOfTwoRows() {
-            float[] a = { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f };
-            float[][][] result = Arrays.reshape(a, 2, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-        }
-
-        @Test
-        void reshape_2D_double_fillsCompleteRows() {
-            double[] arr = { 1.5, 2.5, 3.5, 4.5 };
-            double[][] result = Arrays.reshape(arr, 2);
-            assertEquals(2, result.length);
-            assertEquals(1.5, result[0][0], 0.001);
-            assertEquals(3.5, result[1][0], 0.001);
-        }
-
-        @Test
-        void reshape_double_2D_fillsTwoRowsOfThree() {
-            double[] a = { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 };
-            double[][] result = Arrays.reshape(a, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(3, result[0].length);
-            assertEquals(1.0, result[0][0], 0.0001);
-            assertEquals(4.0, result[1][0], 0.0001);
-        }
-
-        @Test
-        void doubleReshape3D_keepsAPartialLastPlane() {
-            double[] arr = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
-            double[][][] cube = Arrays.reshape(arr, 2, 3);
-            assertEquals(2, cube.length);
-            assertArrayEquals(new double[] { 1, 2, 3 }, cube[0][0], 0.0);
-            assertArrayEquals(new double[] { 4, 5, 6 }, cube[0][1], 0.0);
-            assertArrayEquals(new double[] { 7, 8, 9 }, cube[1][0], 0.0);
-            assertArrayEquals(new double[] { 10 }, cube[1][1], 0.0);
-        }
-
-        @Test
-        void reshape_3D_double_fillsCompleteRows() {
-            double[] arr = { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 };
-            double[][][] result = Arrays.reshape(arr, 2, 3);
-            assertEquals(1, result.length);
-            assertEquals(1.0, result[0][0][0], 0.001);
-        }
-
-        @Test
-        void reshape_double_3D_fillsTwoPlanesOfTwoRows() {
-            double[] a = { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0 };
-            double[][][] result = Arrays.reshape(a, 2, 3);
-
-            assertEquals(2, result.length);
-            assertEquals(2, result[0].length);
-            assertEquals(3, result[0][0].length);
-        }
-
-        @Test
-        void ff_reshape_keepsTheInputRuntimeComponentType() {
-            final Number[] src = new Integer[] { 1, 2, 3 };
-            final Number[][] resh = Arrays.ff.reshape(src, 2);
-
-            assertEquals(Integer.class, resh.getClass().getComponentType().getComponentType());
-            assertThrows(ArrayStoreException.class, () -> resh[0][0] = Double.valueOf(1.5));
-        }
-
-        @Test
-        void ff_reshape_fillsRowsExactly() {
-            Integer[] arr = { 1, 2, 3, 4, 5, 6 };
-            Integer[][] result = Arrays.ff.reshape(arr, 3);
-            assertEquals(2, result.length);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, result[0]);
-            assertArrayEquals(new Integer[] { 4, 5, 6 }, result[1]);
-        }
-
-        @Test
-        void ffReshapeRejectsNullInput() {
-            assertThrows(IllegalArgumentException.class, () -> ff.reshape((String[]) null, 2));
-        }
-
-        @Test
-        void reshapeObjectVectorsIntoRowsWithPartialTails() {
-            // Test normal reshape
-            Integer[] array = { 1, 2, 3, 4, 5, 6, 7 };
-            Integer[][] reshaped = ff.reshape(array, 3);
-            assertEquals(3, reshaped.length);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, reshaped[0]);
-            assertArrayEquals(new Integer[] { 4, 5, 6 }, reshaped[1]);
-            assertArrayEquals(new Integer[] { 7 }, reshaped[2]);
-
-            // Test exact division
-            Integer[] array2 = { 1, 2, 3, 4, 5, 6 };
-            Integer[][] reshaped2 = ff.reshape(array2, 2);
-            assertEquals(3, reshaped2.length);
-            assertArrayEquals(new Integer[] { 1, 2 }, reshaped2[0]);
-            assertArrayEquals(new Integer[] { 3, 4 }, reshaped2[1]);
-            assertArrayEquals(new Integer[] { 5, 6 }, reshaped2[2]);
-
-            // Test single column
-            Integer[] array3 = { 1, 2, 3 };
-            Integer[][] reshaped3 = ff.reshape(array3, 1);
-            assertEquals(3, reshaped3.length);
-            assertArrayEquals(new Integer[] { 1 }, reshaped3[0]);
-            assertArrayEquals(new Integer[] { 2 }, reshaped3[1]);
-            assertArrayEquals(new Integer[] { 3 }, reshaped3[2]);
-
-            // Test with columns equal to array length
-            Integer[] array4 = { 1, 2, 3 };
-            Integer[][] reshaped4 = ff.reshape(array4, 3);
-            assertEquals(1, reshaped4.length);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, reshaped4[0]);
-
-            // Test with empty array
-            Integer[] emptyArray = {};
-            assertEquals(0, ff.reshape(emptyArray, 1).length);
-            assertEquals(0, ff.reshape(emptyArray, 3).length);
-
-            // Test invalid columns
-            assertThrows(IllegalArgumentException.class, () -> {
-                ff.reshape(array, 0);
-            });
-            assertThrows(IllegalArgumentException.class, () -> {
-                ff.reshape(array, -1);
-            });
-        }
-
         @ParameterizedTest(name = "{0}: 3D reshape allows rowCount * columnCount > Integer.MAX_VALUE")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
-        void reshape_3D_dimensionProductMayExceedIntegerMaxValue(Class<?> type) throws Throwable {
+        void reshape3DDimensionProductMayExceedIntegerMaxValue(final Class<?> type) throws Throwable {
             final int rows = 50_000;
             final int columns = 50_000;
             final Object input = primitiveArray(type, 1);
@@ -947,58 +215,9 @@ class ArraysShapeTest {
             assertTrue(java.util.Objects.deepEquals(input, cube[0][0]));
         }
 
-        @Test
-        void fff_reshape_dimensionProductMayExceedIntegerMaxValue() {
-            final String[][][] objects = fff.reshape(new String[] { "value" }, 50_000, 50_000);
-            assertEquals(String[][][].class, objects.getClass());
-            assertEquals(1, objects.length);
-            assertEquals(1, objects[0].length);
-            assertArrayEquals(new String[] { "value" }, objects[0][0]);
-        }
-
-        @Test
-        void reshapeObjectVectorsIntoFullAndPartialPlanes() {
-            // Test basic reshape
-            Integer[] flat = { 1, 2, 3, 4, 5, 6, 7, 8 };
-            Integer[][][] reshaped = fff.reshape(flat, 2, 2);
-            assertEquals(2, reshaped.length);
-            assertEquals(2, reshaped[0].length);
-            assertEquals(2, reshaped[0][0].length);
-            assertEquals(1, reshaped[0][0][0]);
-            assertEquals(2, reshaped[0][0][1]);
-            assertEquals(3, reshaped[0][1][0]);
-            assertEquals(4, reshaped[0][1][1]);
-            assertEquals(5, reshaped[1][0][0]);
-            assertEquals(6, reshaped[1][0][1]);
-            assertEquals(7, reshaped[1][1][0]);
-            assertEquals(8, reshaped[1][1][1]);
-
-            // Test with uneven division
-            Integer[] flat2 = { 1, 2, 3, 4, 5 };
-            Integer[][][] reshaped2 = fff.reshape(flat2, 2, 2);
-            assertEquals(2, reshaped2.length);
-            assertEquals(2, reshaped2[0].length);
-            assertEquals(2, reshaped2[0][0].length);
-            assertEquals(1, reshaped2[1].length);
-            assertEquals(1, reshaped2[1][0].length);
-            assertEquals(5, reshaped2[1][0][0]);
-
-            // Test with empty array
-            Integer[] emptyFlat = new Integer[0];
-            assertEquals(0, fff.reshape(emptyFlat, 1, 1).length);
-            assertEquals(0, fff.reshape(emptyFlat, 2, 2).length);
-
-            // Test with invalid arguments
-            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, 0, 2));
-            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, 2, 0));
-            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, -1, 2));
-            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, 2, -1));
-            assertThrows(IllegalArgumentException.class, () -> fff.reshape(null, 2, 2));
-        }
-
         @ParameterizedTest(name = "{0}: 2D and 3D MAX_VALUE and boundary cases")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
-        void reshape_2DAnd3D_maxValueAndBoundaryCases(Class<?> type) throws Throwable {
+        void reshape2DAnd3DMaxValueAndBoundaryCases(final Class<?> type) throws Throwable {
             final Method reshape2D = arrayMethod("reshape", type, 1, 2);
             final Method reshape3D = arrayMethod("reshape", type, 1, 3);
 
@@ -1031,15 +250,134 @@ class ArraysShapeTest {
             assertEquals(1, unit3D.length);
             assertEquals(1, unit3D[0].length);
             assertTrue(java.util.Objects.deepEquals(singleValue, unit3D[0][0]));
-
-            // Null primitive array still validates non-positive dimensions first
-            assertThrows(IllegalArgumentException.class, () -> invokeArrayMethod(reshape2D, null, 0));
-            assertThrows(IllegalArgumentException.class, () -> invokeArrayMethod(reshape3D, null, 0, 1));
-            assertThrows(IllegalArgumentException.class, () -> invokeArrayMethod(reshape3D, null, 1, 0));
         }
 
         @Test
-        void reshape_2DAnd3D_maxValueAndBoundaryCases_objectsAndPartialBlocks() {
+        void reshapeObjectRowsHandleSingleColumnsAndPartialBlocksWithoutAliasing() {
+            final Object[] values = { "a", null, 3, 'd', 5L };
+            assertArrayEquals(new Object[0][], Arrays.ff.reshape(new Object[0], 2));
+            assertArrayEquals(new Object[0][][], Arrays.fff.reshape(new Object[0], 2, 1));
+            final Object[][] single = Arrays.ff.reshape(values, values.length);
+            assertNotSame(values, single[0]);
+            assertArrayEquals(values, single[0]);
+            assertArrayEquals(new Object[][] { { "a" }, { null }, { 3 }, { 'd' }, { 5L } }, Arrays.ff.reshape(values, 1));
+            assertArrayEquals(new Object[][] { { "a", null }, { 3, 'd' }, { 5L } }, Arrays.ff.reshape(values, 2));
+            assertArrayEquals(new Object[][] { { "a", null, 3 }, { 'd', 5L } }, Arrays.ff.reshape(values, 3));
+
+            final Object[][][] cube = Arrays.fff.reshape(values, 2, 1);
+            assertSame(Object[][][].class, cube.getClass());
+            assertArrayEquals(new Object[][][] { { { "a" }, { null } }, { { 3 }, { 'd' } }, { { 5L } } }, cube);
+            assertArrayEquals(new Object[][][] { { { "a", null }, { 3, 'd' } }, { { 5L } } }, Arrays.fff.reshape(values, 2, 2));
+            assertArrayEquals(new Object[][][] { single }, Arrays.fff.reshape(values, 2, Integer.MAX_VALUE));
+            assertArrayEquals(new Object[][][] { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7 } } }, Arrays.fff.reshape(new Object[] { 1, 2, 3, 4, 5, 6, 7 }, 2, 2));
+            cube[0][0][0] = 42;
+            assertEquals("a", values[0]);
+
+            final String[] stringValues = { "a", null, "b", "c", "d" };
+            assertArrayEquals(new String[0][], Arrays.ff.reshape(new String[0], 2));
+            final String[][] singleStringRow = Arrays.ff.reshape(stringValues, stringValues.length);
+            assertNotSame(stringValues, singleStringRow[0]);
+            assertArrayEquals(stringValues, singleStringRow[0]);
+            assertArrayEquals(new String[][] { { "a" }, { null }, { "b" }, { "c" }, { "d" } }, Arrays.ff.reshape(stringValues, 1));
+            assertArrayEquals(new String[][] { { "a", null }, { "b", "c" } }, Arrays.ff.reshape(new String[] { "a", null, "b", "c" }, 2));
+            assertArrayEquals(new String[][] { { "a", null }, { "b", "c" }, { "d" } }, Arrays.ff.reshape(stringValues, 2));
+            assertArrayEquals(new String[][] { { "a", null, "b" }, { "c", "d" } }, Arrays.ff.reshape(stringValues, 3));
+
+            final String[][][] strings = Arrays.fff.reshape(stringValues, 2, 1);
+            assertSame(String[][][].class, strings.getClass());
+            assertArrayEquals(new String[][][] { { { "a" }, { null } }, { { "b" }, { "c" } }, { { "d" } } }, strings);
+        }
+
+        @Test
+        void ffReshapeKeepsTheInputRuntimeComponentType() {
+            final Number[] src = new Integer[] { 1, 2, 3 };
+            final Number[][] resh = Arrays.ff.reshape(src, 2);
+
+            assertEquals(Integer.class, resh.getClass().getComponentType().getComponentType());
+            assertThrows(ArrayStoreException.class, () -> resh[0][0] = Double.valueOf(1.5));
+        }
+
+        @Test
+        void reshapeObjectVectorsIntoRowsWithPartialTails() {
+            // Test partial tail
+            final Integer[] array = { 1, 2, 3, 4, 5, 6, 7 };
+            final Integer[][] reshaped = ff.reshape(array, 3);
+            assertEquals(3, reshaped.length);
+            assertArrayEquals(new Integer[] { 1, 2, 3 }, reshaped[0]);
+            assertArrayEquals(new Integer[] { 4, 5, 6 }, reshaped[1]);
+            assertArrayEquals(new Integer[] { 7 }, reshaped[2]);
+
+            // Test exact division
+            final Integer[] array2 = { 1, 2, 3, 4, 5, 6 };
+            final Integer[][] reshaped2 = ff.reshape(array2, 2);
+            assertEquals(3, reshaped2.length);
+            assertArrayEquals(new Integer[] { 1, 2 }, reshaped2[0]);
+            assertArrayEquals(new Integer[] { 3, 4 }, reshaped2[1]);
+            assertArrayEquals(new Integer[] { 5, 6 }, reshaped2[2]);
+
+            // Test single column
+            final Integer[] array3 = { 1, 2, 3 };
+            final Integer[][] reshaped3 = ff.reshape(array3, 1);
+            assertEquals(3, reshaped3.length);
+            assertArrayEquals(new Integer[] { 1 }, reshaped3[0]);
+            assertArrayEquals(new Integer[] { 2 }, reshaped3[1]);
+            assertArrayEquals(new Integer[] { 3 }, reshaped3[2]);
+
+            // Test with columns equal to array length
+            final Integer[][] reshaped4 = ff.reshape(array3, 3);
+            assertEquals(1, reshaped4.length);
+            assertArrayEquals(new Integer[] { 1, 2, 3 }, reshaped4[0]);
+
+            // Test with empty array
+            final Integer[] emptyArray = {};
+            assertEquals(0, ff.reshape(emptyArray, 1).length);
+            assertEquals(0, ff.reshape(emptyArray, 3).length);
+
+            // Test invalid arguments
+            assertThrows(IllegalArgumentException.class, () -> ff.reshape(array, 0));
+            assertThrows(IllegalArgumentException.class, () -> ff.reshape(array, -1));
+            assertThrows(IllegalArgumentException.class, () -> ff.reshape(array, Integer.MIN_VALUE));
+            assertThrows(IllegalArgumentException.class, () -> ff.reshape((String[]) null, 2));
+        }
+
+        @Test
+        void fffReshapeDimensionProductMayExceedIntegerMaxValue() {
+            final String[][][] objects = fff.reshape(new String[] { "value" }, 50_000, 50_000);
+            assertEquals(String[][][].class, objects.getClass());
+            assertEquals(1, objects.length);
+            assertEquals(1, objects[0].length);
+            assertArrayEquals(new String[] { "value" }, objects[0][0]);
+        }
+
+        @Test
+        void reshapeObjectVectorsIntoFullAndPartialPlanes() {
+            // Test basic reshape
+            final Integer[] flat = { 1, 2, 3, 4, 5, 6, 7, 8 };
+            final Integer[][][] reshaped = fff.reshape(flat, 2, 2);
+            assertArrayEquals(new Integer[][][] { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7, 8 } } }, reshaped);
+
+            // Test with uneven division
+            final Integer[] flat2 = { 1, 2, 3, 4, 5 };
+            final Integer[][][] reshaped2 = fff.reshape(flat2, 2, 2);
+            assertArrayEquals(new Integer[][][] { { { 1, 2 }, { 3, 4 } }, { { 5 } } }, reshaped2);
+
+            // Test with empty array
+            final Integer[] emptyFlat = new Integer[0];
+            assertEquals(0, fff.reshape(emptyFlat, 1, 1).length);
+            assertEquals(0, fff.reshape(emptyFlat, 2, 2).length);
+
+            // Test with invalid arguments
+            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, 0, 2));
+            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, 2, 0));
+            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, -1, 2));
+            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, 2, -1));
+            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, Integer.MIN_VALUE, 2));
+            assertThrows(IllegalArgumentException.class, () -> fff.reshape(flat, 2, Integer.MIN_VALUE));
+            assertThrows(IllegalArgumentException.class, () -> fff.reshape(null, 2, 2));
+        }
+
+        @Test
+        void reshape2DAnd3DMaxValueAndBoundaryCasesForObjectsAndPartialBlocks() {
             assertArrayEquals(new String[][] { { "a", "b" } }, ff.reshape(new String[] { "a", "b" }, Integer.MAX_VALUE));
             assertEquals(0, ff.reshape(new String[0], Integer.MAX_VALUE).length);
 
@@ -1049,36 +387,53 @@ class ArraysShapeTest {
             assertArrayEquals(new String[][][] { { { "a", "b", "c" } } }, fff.reshape(new String[] { "a", "b", "c" }, Integer.MAX_VALUE, Integer.MAX_VALUE));
             assertEquals(0, fff.reshape(new String[0], Integer.MAX_VALUE, Integer.MAX_VALUE).length);
 
-            // Exact multiples vs partial last row/block
-            assertArrayEquals(new int[][][] { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7, 8 } } }, Arrays.reshape(new int[] { 1, 2, 3, 4, 5, 6, 7, 8 }, 2, 2));
-            assertArrayEquals(new int[][][] { { { 1, 2 }, { 3, 4 } }, { { 5, 6 } } }, Arrays.reshape(new int[] { 1, 2, 3, 4, 5, 6 }, 2, 2));
-            assertArrayEquals(new int[][][] { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7 } } }, Arrays.reshape(new int[] { 1, 2, 3, 4, 5, 6, 7 }, 2, 2));
             assertArrayEquals(new String[][][] { { { "1", "2" }, { "3", "4" } }, { { "5", "6" }, { "7" } } },
                     fff.reshape(new String[] { "1", "2", "3", "4", "5", "6", "7" }, 2, 2));
-        }
-
-        @Test
-        void reshapeWithMaximumRowsAndColumnsCopiesOnlyAvailableElements() {
-            // The source offset advances by the copied row length even with the largest column count.
-            assertArrayEquals(new int[][] { { 1, 2, 3 } }, Arrays.reshape(new int[] { 1, 2, 3 }, Integer.MAX_VALUE));
-            assertArrayEquals(new int[][][] { { { 1, 2, 3 } } }, Arrays.reshape(new int[] { 1, 2, 3 }, Integer.MAX_VALUE, Integer.MAX_VALUE));
-            assertArrayEquals(new String[][] { { "a", "b" } }, Arrays.ff.reshape(new String[] { "a", "b" }, Integer.MAX_VALUE));
-            assertArrayEquals(new String[][][] { { { "a", "b" } } }, Arrays.fff.reshape(new String[] { "a", "b" }, Integer.MAX_VALUE, Integer.MAX_VALUE));
         }
     }
 
     @Nested
     class FlattenTests {
 
-        @ParameterizedTest(name = "{0}: no elements in nonempty cube")
+        @ParameterizedTest(name = "{0}: 2D and 3D flatten in order")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
-        void flatten_nullEmptyAndMissingBranches_returnsEmptyVector(Class<?> elementType) throws Throwable {
-            Object rows = nestedArray(elementType, 2, null, primitiveArray(elementType));
-            Object cube = nestedArray(elementType, 3, null, nestedArray(elementType, 2), rows);
-            for (Object input : new Object[] { null, nestedArray(elementType, 3), cube }) {
-                Object flattened = invokeArrayMethod(arrayMethod("flatten", elementType, 3, 1), input);
-                assertEquals(arrayType(elementType, 1), flattened.getClass());
-                assertEquals(0, java.lang.reflect.Array.getLength(flattened));
+        void flattenConcatenatesRowsAndPlanesInOrder(final Class<?> type) throws Throwable {
+            final Method flatten2D = arrayMethod("flatten", type, 2, 1);
+            final Method flatten3D = arrayMethod("flatten", type, 3, 1);
+
+            // 2D ragged, mixed null/empty, single zero/false element, and empty/null cases
+            final Object ragged2D = nestedArray(type, 2, primitiveArray(type, 1, 2), primitiveArray(type, 3, 4, 5), primitiveArray(type, 6));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 2, 3, 4, 5, 6), invokeArrayMethod(flatten2D, ragged2D)));
+
+            final Object sparse2D = nestedArray(type, 2, primitiveArray(type, 1, 2), null, primitiveArray(type), primitiveArray(type, 3));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 2, 3), invokeArrayMethod(flatten2D, sparse2D)));
+
+            final Object single2D = nestedArray(type, 2, primitiveArray(type, 0));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 0), invokeArrayMethod(flatten2D, single2D)));
+
+            for (final Object empty2D : new Object[] { null, nestedArray(type, 2), nestedArray(type, 2, null, primitiveArray(type), null) }) {
+                final Object flat = invokeArrayMethod(flatten2D, empty2D);
+                assertEquals(arrayType(type, 1), flat.getClass());
+                assertEquals(0, java.lang.reflect.Array.getLength(flat));
+            }
+
+            // 3D ragged, mixed null/empty planes & rows, single zero/false element, and empty/null cases
+            final Object ragged3D = nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 1, 2), primitiveArray(type, 3)),
+                    nestedArray(type, 2, primitiveArray(type, 4, 5)));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 2, 3, 4, 5), invokeArrayMethod(flatten3D, ragged3D)));
+
+            final Object sparse3D = nestedArray(type, 3, nestedArray(type, 2, null, primitiveArray(type, 1)),
+                    nestedArray(type, 2, primitiveArray(type, 2), primitiveArray(type)), null, nestedArray(type, 2));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 2), invokeArrayMethod(flatten3D, sparse3D)));
+
+            final Object single3D = nestedArray(type, 3, nestedArray(type, 2, primitiveArray(type, 0)));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 0), invokeArrayMethod(flatten3D, single3D)));
+
+            final Object emptyRows = nestedArray(type, 2, null, primitiveArray(type));
+            for (final Object empty3D : new Object[] { null, nestedArray(type, 3), nestedArray(type, 3, null, nestedArray(type, 2), emptyRows) }) {
+                final Object flat = invokeArrayMethod(flatten3D, empty3D);
+                assertEquals(arrayType(type, 1), flat.getClass());
+                assertEquals(0, java.lang.reflect.Array.getLength(flat));
             }
         }
 
@@ -1167,11 +522,13 @@ class ArraysShapeTest {
             java.lang.reflect.Array.set(emptyMatrix, 2, row);
 
             for (final Object input : new Object[] { emptyMatrix, emptyCube }) {
-                final Object result = Arrays.class.getMethod("flatten", input.getClass()).invoke(null, input);
+                final Method flatten = Arrays.class.getMethod("flatten", input.getClass());
+                final Object result = flatten.invoke(null, input);
                 assertEquals(row.getClass(), result.getClass());
                 assertEquals(1, java.lang.reflect.Array.getLength(result));
                 assertEquals(java.lang.reflect.Array.get(row, 0), java.lang.reflect.Array.get(result, 0));
                 assertNotSame(row, result);
+                assertNotSame(result, flatten.invoke(null, input));
             }
         }
 
@@ -1208,278 +565,38 @@ class ArraysShapeTest {
         }
 
         private void assertFlattenOverflows(final Object array, final String description) throws Exception {
-            final java.lang.reflect.Method flatten = Arrays.class.getMethod("flatten", array.getClass());
+            final Method flatten = Arrays.class.getMethod("flatten", array.getClass());
             final java.lang.reflect.InvocationTargetException e = assertThrows(java.lang.reflect.InvocationTargetException.class,
                     () -> flatten.invoke(null, array), description);
             assertInstanceOf(ArithmeticException.class, e.getCause(), description);
         }
 
-        @ParameterizedTest(name = "boolean[][] {0} -> {1}")
-        @MethodSource("booleanRows")
-        void flattenConcatenatesBooleanRowsInOrder(boolean[][] input, boolean[] expected) {
-            final boolean[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-            if (input == null) {
-                assertArrayEquals(CommonUtil.EMPTY_BOOLEAN_ARRAY, actual);
-            }
-        }
-
-        private static Stream<Arguments> booleanRows() {
-            return Stream.of(Arguments.of(null, new boolean[0]),
-                    Arguments.of(new boolean[][] { { true, false }, { true }, { false, true } }, new boolean[] { true, false, true, false, true }),
-                    Arguments.of(new boolean[][] { { true, false }, { true, false } }, new boolean[] { true, false, true, false }),
-                    Arguments.of(new boolean[][] { { true, false }, null, {}, { true } }, new boolean[] { true, false, true }),
-                    Arguments.of(new boolean[][] { { true, false }, { true }, { false, true, false } },
-                            new boolean[] { true, false, true, false, true, false }),
-                    Arguments.of(new boolean[][] { { true }, null, { false } }, new boolean[] { true, false }),
-                    Arguments.of(new boolean[][] {}, new boolean[0]),
-                    Arguments.of(new boolean[][] { { true, false }, {}, { true } }, new boolean[] { true, false, true }),
-                    Arguments.of(new boolean[][] { {}, {}, {} }, new boolean[0]), Arguments.of(new boolean[][] { { true } }, new boolean[] { true }));
-        }
-
-        @ParameterizedTest(name = "boolean[][][] {0} -> {1}")
-        @MethodSource("booleanPlanes")
-        void flattenConcatenatesBooleanPlanesInOrder(boolean[][][] input, boolean[] expected) {
-            final boolean[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> booleanPlanes() {
-            return Stream.of(Arguments.of(null, new boolean[0]),
-                    Arguments.of(new boolean[][][] { { { true, false }, { true } }, { { false, true } } }, new boolean[] { true, false, true, false, true }),
-                    Arguments.of(new boolean[][][] { { { true, false }, { true } }, { { false } } }, new boolean[] { true, false, true, false }),
-                    Arguments.of(new boolean[][][] {}, new boolean[0]),
-                    Arguments.of(new boolean[][][] { { { true } }, { {} }, { { false, true } } }, new boolean[] { true, false, true }),
-                    Arguments.of(new boolean[][][] { { {}, {} }, { {} } }, new boolean[0]),
-                    Arguments.of(new boolean[][][] { { { true, false } } }, new boolean[] { true, false }),
-                    Arguments.of(new boolean[][][] { { { false } } }, new boolean[] { false }));
-        }
-
-        @ParameterizedTest(name = "char[][] {0} -> {1}")
-        @MethodSource("charRows")
-        void flattenConcatenatesCharRowsInOrder(char[][] input, char[] expected) {
-            final char[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> charRows() {
-            return Stream.of(Arguments.of(new char[][] { { 'a', 'b' }, { 'c', 'd' } }, new char[] { 'a', 'b', 'c', 'd' }),
-                    Arguments.of(new char[][] { { 'a', 'b' }, { 'c', 'd', 'e' } }, new char[] { 'a', 'b', 'c', 'd', 'e' }));
-        }
-
-        @ParameterizedTest(name = "char[][][] {0} -> {1}")
-        @MethodSource("charPlanes")
-        void flattenConcatenatesCharPlanesInOrder(char[][][] input, char[] expected) {
-            final char[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> charPlanes() {
-            return Stream.of(Arguments.of(new char[][][] { { { 'x', 'y' } }, { { 'z' } } }, new char[] { 'x', 'y', 'z' }),
-                    Arguments.of(new char[][][] { { { 'a', 'b' }, { 'c' } }, { { 'd' } } }, new char[] { 'a', 'b', 'c', 'd' }),
-                    Arguments.of(new char[][][] { { { 'x' }, { 'y', 'z' } } }, new char[] { 'x', 'y', 'z' }));
-        }
-
-        @ParameterizedTest(name = "byte[][] {0} -> {1}")
-        @MethodSource("byteRows")
-        void flattenConcatenatesByteRowsInOrder(byte[][] input, byte[] expected) {
-            final byte[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> byteRows() {
-            return Stream.of(Arguments.of(new byte[][] { { 1, 2 }, { 3 }, { 4, 5 } }, new byte[] { 1, 2, 3, 4, 5 }),
-                    Arguments.of(new byte[][] { { 1, 2, 3 }, { 4, 5 } }, new byte[] { 1, 2, 3, 4, 5 }),
-                    Arguments.of(new byte[][] { { 1, 2 }, { 3, 4 } }, new byte[] { 1, 2, 3, 4 }));
-        }
-
-        @ParameterizedTest(name = "byte[][][] {0} -> {1}")
-        @MethodSource("bytePlanes")
-        void flattenConcatenatesBytePlanesInOrder(byte[][][] input, byte[] expected) {
-            final byte[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> bytePlanes() {
-            return Stream.of(Arguments.of(new byte[][][] { { { 1, 2 } }, { { 3 } } }, new byte[] { 1, 2, 3 }),
-                    Arguments.of(new byte[][][] { { { 1, 2 }, { 3 } }, { { 4 } } }, new byte[] { 1, 2, 3, 4 }));
-        }
-
-        @ParameterizedTest(name = "short[][] {0} -> {1}")
-        @MethodSource("shortRows")
-        void flattenConcatenatesShortRowsInOrder(short[][] input, short[] expected) {
-            final short[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> shortRows() {
-            return Stream.of(Arguments.of(new short[][] { { 10, 20 }, { 30, 40 } }, new short[] { 10, 20, 30, 40 }),
-                    Arguments.of(new short[][] { { 1, 2 }, { 3, 4 } }, new short[] { 1, 2, 3, 4 }),
-                    Arguments.of(new short[][] { { 1, 2, 3 }, { 4, 5 } }, new short[] { 1, 2, 3, 4, 5 }));
-        }
-
-        @ParameterizedTest(name = "short[][][] {0} -> {1}")
-        @MethodSource("shortPlanes")
-        void flattenConcatenatesShortPlanesInOrder(short[][][] input, short[] expected) {
-            final short[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> shortPlanes() {
-            return Stream.of(Arguments.of(new short[][][] { { { 100, 200 } }, { { 300 } } }, new short[] { 100, 200, 300 }),
-                    Arguments.of(new short[][][] { { { 1, 2 }, { 3 } }, { { 4 } } }, new short[] { 1, 2, 3, 4 }));
-        }
-
-        @ParameterizedTest(name = "int[][] {0} -> {1}")
-        @MethodSource("intRows")
-        void flattenConcatenatesIntRowsInOrder(int[][] input, int[] expected) {
-            final int[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-            if (input == null) {
-                assertArrayEquals(CommonUtil.EMPTY_INT_ARRAY, actual);
-            }
-        }
-
-        private static Stream<Arguments> intRows() {
-            return Stream.of(Arguments.of(new int[][] {}, new int[0]), Arguments.of(null, new int[0]), Arguments.of(new int[][] { null, null }, new int[0]),
-                    Arguments.of(new int[][] { { 1, 2 }, { 3, 4, 5 }, { 6 } }, new int[] { 1, 2, 3, 4, 5, 6 }),
-                    Arguments.of(new int[][] { { 1, 2, 3 }, { 4, 5, 6 } }, new int[] { 1, 2, 3, 4, 5, 6 }),
-                    Arguments.of(new int[][] { { 1, 2 }, null, {}, { 3 } }, new int[] { 1, 2, 3 }),
-                    Arguments.of(new int[][] { { 1, 2, 3 }, { 4, 5 }, { 6, 7, 8 } }, new int[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
-        }
-
-        @ParameterizedTest(name = "int[][][] {0} -> {1}")
-        @MethodSource("intPlanes")
-        void flattenConcatenatesIntPlanesInOrder(int[][][] input, int[] expected) {
-            final int[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> intPlanes() {
-            return Stream.of(Arguments.of(new int[][][] { { { 1, 2 }, { 3 } }, { { 4, 5 } } }, new int[] { 1, 2, 3, 4, 5 }),
-                    Arguments.of(new int[][][] { { null, { 1 } }, { { 2 }, {} }, null }, new int[] { 1, 2 }),
-                    Arguments.of(new int[][][] { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7, 8 } } }, new int[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
-        }
-
-        @ParameterizedTest(name = "long[][] {0} -> {1}")
-        @MethodSource("longRows")
-        void flattenConcatenatesLongRowsInOrder(long[][] input, long[] expected) {
-            final long[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> longRows() {
-            return Stream.of(Arguments.of(new long[][] { { 100L, 200L }, { 300L, 400L } }, new long[] { 100L, 200L, 300L, 400L }),
-                    Arguments.of(new long[][] { { 1L, 2L }, { 3L, 4L } }, new long[] { 1L, 2L, 3L, 4L }));
-        }
-
-        @ParameterizedTest(name = "long[][][] {0} -> {1}")
-        @MethodSource("longPlanes")
-        void flattenConcatenatesLongPlanesInOrder(long[][][] input, long[] expected) {
-            final long[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> longPlanes() {
-            return Stream.of(Arguments.of(new long[][][] { { { 1000L, 2000L } }, { { 3000L } } }, new long[] { 1000L, 2000L, 3000L }),
-                    Arguments.of(new long[][][] { { null, { 1L } }, { { 2L }, {} }, null }, new long[] { 1L, 2L }),
-                    Arguments.of(new long[][][] { { { 1L, 2L }, { 3L } }, { { 4L } } }, new long[] { 1L, 2L, 3L, 4L }));
-        }
-
-        @ParameterizedTest(name = "float[][] {0} -> {1}")
-        @MethodSource("floatRows")
-        void flattenConcatenatesFloatRowsInOrder(float[][] input, float[] expected) {
-            final float[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> floatRows() {
-            return Stream.of(Arguments.of(new float[][] { { 1.1f, 2.2f }, { 3.3f, 4.4f } }, new float[] { 1.1f, 2.2f, 3.3f, 4.4f }),
-                    Arguments.of(new float[][] { { 1.0f, 2.0f }, { 3.0f, 4.0f } }, new float[] { 1.0f, 2.0f, 3.0f, 4.0f }));
-        }
-
-        @ParameterizedTest(name = "float[][][] {0} -> {1}")
-        @MethodSource("floatPlanes")
-        void flattenConcatenatesFloatPlanesInOrder(float[][][] input, float[] expected) {
-            final float[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> floatPlanes() {
-            return Stream.of(Arguments.of(new float[][][] { { { 1.0f, 2.0f } }, { { 3.0f } } }, new float[] { 1.0f, 2.0f, 3.0f }),
-                    Arguments.of(new float[][][] { { { 1.0f, 2.0f }, { 3.0f } }, { { 4.0f } } }, new float[] { 1.0f, 2.0f, 3.0f, 4.0f }));
-        }
-
-        @ParameterizedTest(name = "double[][] {0} -> {1}")
-        @MethodSource("doubleRows")
-        void flattenConcatenatesDoubleRowsInOrder(double[][] input, double[] expected) {
-            final double[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-            if (input == null) {
-                assertArrayEquals(CommonUtil.EMPTY_DOUBLE_ARRAY, actual, 0.001);
-            }
-        }
-
-        private static Stream<Arguments> doubleRows() {
-            return Stream.of(Arguments.of(new double[][] { { 1.5, 2.5 }, { 3.5, 4.5 } }, new double[] { 1.5, 2.5, 3.5, 4.5 }),
-                    Arguments.of(null, new double[0]), Arguments.of(new double[][] { { 1.5, 2.5 }, null, {}, { 3.5 } }, new double[] { 1.5, 2.5, 3.5 }),
-                    Arguments.of(new double[][] { { 1.0, 2.0 }, { 3.0, 4.0 } }, new double[] { 1.0, 2.0, 3.0, 4.0 }));
-        }
-
-        @ParameterizedTest(name = "double[][][] {0} -> {1}")
-        @MethodSource("doublePlanes")
-        void flattenConcatenatesDoublePlanesInOrder(double[][][] input, double[] expected) {
-            final double[] actual = Arrays.flatten(input);
-            assertArrayEquals(expected, actual);
-        }
-
-        private static Stream<Arguments> doublePlanes() {
-            return Stream.of(Arguments.of(new double[][][] {}, new double[0]), Arguments.of(null, new double[0]),
-                    Arguments.of(new double[][][] { { { 1.0 }, { 2.0, 3.0 } }, null, { { 4.0 } }, { null, {}, { 5.0 } } },
-                            new double[] { 1.0, 2.0, 3.0, 4.0, 5.0 }),
-                    Arguments.of(new double[][][] { { { 10.5, 20.5 } }, { { 30.5 } } }, new double[] { 10.5, 20.5, 30.5 }),
-                    Arguments.of(new double[][][] { { { 1.0, 2.0 }, { 3.0 } }, { { 4.0 } } }, new double[] { 1.0, 2.0, 3.0, 4.0 }));
-        }
-
         @Test
-        void flatten_primitiveReturnsSharedEmptyForAnyEmptyResult() {
-            assertSame(Arrays.flatten((boolean[][]) null), Arrays.flatten(new boolean[0][]));
-            assertSame(Arrays.flatten((char[][]) null), Arrays.flatten(new char[0][]));
-            assertSame(Arrays.flatten((byte[][]) null), Arrays.flatten(new byte[0][]));
-            assertSame(Arrays.flatten((short[][]) null), Arrays.flatten(new short[0][]));
-            assertSame(Arrays.flatten((int[][]) null), Arrays.flatten(new int[0][]));
-            assertSame(Arrays.flatten((long[][]) null), Arrays.flatten(new long[0][]));
-            assertSame(Arrays.flatten((float[][]) null), Arrays.flatten(new float[0][]));
-            assertSame(Arrays.flatten((double[][]) null), Arrays.flatten(new double[0][]));
-            assertSame(Arrays.flatten((int[][][]) null), Arrays.flatten(new int[0][][]));
+        void flattenRejectsOverflowForObjectGridsAndCubes() {
+            final String[] sharedObjRow = new String[1 << 16];
+            final String[][] aliasedObj2D = new String[(1 << 15) + 2][];
+            java.util.Arrays.fill(aliasedObj2D, sharedObjRow);
+            assertThrows(ArithmeticException.class, () -> Arrays.ff.flatten(aliasedObj2D));
 
-            // Zero-element results consistently reuse the shared empty primitive array across 2D and 3D inputs.
-            assertEquals(0, Arrays.flatten(new int[][] { null, {} }).length);
-            assertSame(Arrays.flatten((int[][]) null), Arrays.flatten(new int[][] { null, {} }));
-            assertSame(Arrays.flatten((int[][][]) null), Arrays.flatten(new int[][][] { null, { null, {} } }));
-            final int[][] rows = { { 1, 2 }, { 3 } };
-            assertNotSame(Arrays.flatten(rows), Arrays.flatten(rows));
+            final String[][][] aliasedObj3D = { aliasedObj2D };
+            assertThrows(ArithmeticException.class, () -> Arrays.fff.flatten(aliasedObj3D));
+
+            // 3D object arrays: two planes that each fit below Integer.MAX_VALUE but exceed it together (catches a per-plane counter).
+            final String[][] halfObjPlane = new String[(1 << 14) + 1][];
+            java.util.Arrays.fill(halfObjPlane, sharedObjRow);
+            assertThrows(ArithmeticException.class, () -> Arrays.fff.flatten(new String[][][] { halfObjPlane, halfObjPlane }));
         }
 
         @Test
         void flattenCountsAllEntriesInABooleanCheckerboard() {
-            boolean[][] largeNested = new boolean[100][100];
+            final boolean[][] largeNested = new boolean[100][100];
             for (int i = 0; i < 100; i++) {
                 for (int j = 0; j < 100; j++) {
                     largeNested[i][j] = (i + j) % 2 == 0;
                 }
             }
-            boolean[] largeFlattened = Arrays.flatten(largeNested);
+            final boolean[] largeFlattened = Arrays.flatten(largeNested);
             assertEquals(10000, largeFlattened.length);
-        }
-
-        @Test
-        void flattenSkipsNullAndEmptyNestedCharArrays() {
-            char[][] emptyRows = { null, new char[0], { 'a', 'b' }, { 'c' } };
-            char[][][] nested = { null, new char[0][], { null, new char[0], { 'x', 'y' } }, { { 'z' }, null } };
-
-            assertArrayEquals(new char[] { 'a', 'b', 'c' }, Arrays.flatten(emptyRows));
-            assertArrayEquals(new char[] { 'x', 'y', 'z' }, Arrays.flatten(nested));
         }
 
         @ParameterizedTest
@@ -1568,7 +685,7 @@ class ArraysShapeTest {
         }
 
         @Test
-        void property_flattenReturnsIndependentCopy() {
+        void flattenReturnsIndependentCopy() {
             final int[][] a = { { 1, 2, 3 }, { 4, 5 }, { 6 } };
             final int[] flat = Arrays.flatten(a);
             java.util.Arrays.fill(flat, 999);
@@ -1579,18 +696,25 @@ class ArraysShapeTest {
         }
 
         @Test
-        void floatFlatten_preservesNaN() {
-            float[][] grid = { { 1.0f, Float.NaN }, { 3.0f, 4.0f } };
-            float[] flat = Arrays.flatten(grid);
-            assertEquals(4, flat.length);
-            assertEquals(1.0f, flat[0], 0.0f);
-            assertTrue(Float.isNaN(flat[1]));
-            assertEquals(3.0f, flat[2], 0.0f);
-            assertEquals(4.0f, flat[3], 0.0f);
+        void floatingPointFlattenPreservesNaNAndSignedZero() {
+            final float[][] floatGrid = { { 1.0f, Float.NaN }, { -0.0f, 4.0f } };
+            final float[] flatFloat = Arrays.flatten(floatGrid);
+            assertEquals(4, flatFloat.length);
+            assertEquals(1.0f, flatFloat[0], 0.0f);
+            assertTrue(Float.isNaN(flatFloat[1]));
+            assertEquals(Float.floatToRawIntBits(-0.0f), Float.floatToRawIntBits(flatFloat[2]));
+            assertEquals(4.0f, flatFloat[3], 0.0f);
+
+            final double[][][] doubleCube = { { { Double.NaN, -0.0d } }, { { 2.5d } } };
+            final double[] flatDouble = Arrays.flatten(doubleCube);
+            assertEquals(3, flatDouble.length);
+            assertTrue(Double.isNaN(flatDouble[0]));
+            assertEquals(Double.doubleToRawLongBits(-0.0d), Double.doubleToRawLongBits(flatDouble[1]));
+            assertEquals(2.5d, flatDouble[2], 0.0d);
         }
 
         @Test
-        void aWideInputKeepsTheWideComponentType() {
+        void wideInputKeepsTheWideComponentType() {
             final Object[][] wide = new Object[][] { { 1 }, { 2 } };
             final Object[] flat = Arrays.ff.flatten(wide);
 
@@ -1599,82 +723,32 @@ class ArraysShapeTest {
         }
 
         @Test
-        void ff_flatten_2D_mixedNullsAndEmpties() {
-            final Integer[][] a = new Integer[][] { { 1, 2 }, null, {}, { 3 } };
-            final Integer[] r = ff.flatten(a);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, r);
-        }
-
-        @Test
-        void ff_flatten_jaggedWithNullAndEmpty() {
-            Integer[][] arr = { { 1, 2 }, null, {}, { 3, 4, 5 } };
-            Integer[] result = ff.flatten(arr);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5 }, result);
-        }
-
-        @Test
-        void ff_flatten_keepsTheInputRuntimeComponentType() {
+        void ffFlattenKeepsTheInputRuntimeComponentType() {
             final Number[][] grid = new Integer[][] { { 1 }, { 2 } };
             final Number[] flat = Arrays.ff.flatten(grid);
 
             assertEquals(Integer.class, flat.getClass().getComponentType(), "narrower than the declared Number[]");
+            assertArrayEquals(new Integer[] { 1, 2 }, flat);
             assertThrows(ArrayStoreException.class, () -> flat[0] = Double.valueOf(1.5));
-        }
-
-        @Test
-        void ff_flatten_preservesComponentType() {
-            Integer[][] arr = { { 1, 2 }, { 3 } };
-            Integer[] flat = ff.flatten(arr);
-            // Component type must be Integer, not Object
-            assertEquals(Integer.class, flat.getClass().getComponentType());
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, flat);
-        }
-
-        @Test
-        void ff_flatten_skipsNullAndEmptySubArrays() {
-            Integer[][] arr = { { 1, 2 }, null, { 3, 4, 5 }, {}, { 6 } };
-            Integer[] flat = ff.flatten(arr);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5, 6 }, flat);
-        }
-
-        @Test
-        void ff_flatten_withNullSubArrays() {
-            Integer[][] arr = { { 1, 2 }, null, { 3 } };
-            Integer[] result = Arrays.ff.flatten(arr);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, result);
         }
 
         @Test
         void flattenObjectRowsSkipsNullAndEmptyRows() {
             // Test normal flatten
-            Integer[][] array = { { 1, 2 }, { 3, 4, 5 }, { 6 } };
-            Integer[] flattened = ff.flatten(array);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5, 6 }, flattened);
+            final Integer[][] array = { { 1, 2 }, { 3, 4, 5 }, { 6 } };
+            assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5, 6 }, ff.flatten(array));
 
-            // Test with null sub-arrays
-            Integer[][] arrayWithNulls = { { 1, 2 }, null, { 3, 4 } };
-            Integer[] flattened2 = ff.flatten(arrayWithNulls);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4 }, flattened2);
+            // Test mixed null and empty sub-arrays
+            final Integer[][] mixed = { { 1, 2 }, null, {}, { 3, 4, 5 }, { 6 } };
+            assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5, 6 }, ff.flatten(mixed));
 
-            // Test with empty sub-arrays
-            Integer[][] arrayWithEmpty = { { 1, 2 }, {}, { 3, 4 } };
-            Integer[] flattened3 = ff.flatten(arrayWithEmpty);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4 }, flattened3);
+            // Test empty and all-null arrays
+            assertArrayEquals(new Integer[] {}, ff.flatten(new Integer[][] {}));
+            assertArrayEquals(new Integer[] {}, ff.flatten(new Integer[][] { null, null, null }));
 
-            // Test with empty array
-            Integer[][] emptyArray = {};
-            Integer[] flattened4 = ff.flatten(emptyArray);
-            assertArrayEquals(new Integer[] {}, flattened4);
-
-            // Test with all null sub-arrays
-            Integer[][] isAllNulls = { null, null, null };
-            Integer[] flattened5 = ff.flatten(isAllNulls);
-            assertArrayEquals(new Integer[] {}, flattened5);
-
-            // Test with String array
-            String[][] stringArray = { { "a", "b" }, { "c", "d", "e" } };
-            String[] flattenedStrings = ff.flatten(stringArray);
-            assertArrayEquals(new String[] { "a", "b", "c", "d", "e" }, flattenedStrings);
+            // Test String array
+            final String[][] stringArray = { { "a", "b" }, { "c", "d", "e" } };
+            assertArrayEquals(new String[] { "a", "b", "c", "d", "e" }, ff.flatten(stringArray));
         }
 
         @Test
@@ -1718,86 +792,26 @@ class ArraysShapeTest {
         }
 
         @Test
-        void flattenFailsFastWithArithmeticExceptionWhenAliasedCountExceedsMaxInt() {
-            final int[] sharedIntRow = new int[1 << 16];
-            final int[][] aliasedInt2D = new int[(1 << 15) + 2][];
-            java.util.Arrays.fill(aliasedInt2D, sharedIntRow);
-            assertThrows(ArithmeticException.class, () -> Arrays.flatten(aliasedInt2D));
-
-            final int[][][] aliasedInt3D = { aliasedInt2D };
-            assertThrows(ArithmeticException.class, () -> Arrays.flatten(aliasedInt3D));
-
-            final String[] sharedObjRow = new String[1 << 16];
-            final String[][] aliasedObj2D = new String[(1 << 15) + 2][];
-            java.util.Arrays.fill(aliasedObj2D, sharedObjRow);
-            assertThrows(ArithmeticException.class, () -> Arrays.ff.flatten(aliasedObj2D));
-
-            final String[][][] aliasedObj3D = { aliasedObj2D };
-            assertThrows(ArithmeticException.class, () -> Arrays.fff.flatten(aliasedObj3D));
-
-            // 3D object arrays: two planes that each fit below Integer.MAX_VALUE but exceed it together (catches a per-plane counter).
-            final String[][] halfObjPlane = new String[(1 << 14) + 1][];
-            java.util.Arrays.fill(halfObjPlane, sharedObjRow);
-            assertThrows(ArithmeticException.class, () -> Arrays.fff.flatten(new String[][][] { halfObjPlane, halfObjPlane }));
-        }
-
-        @Test
-        void fff_flatten_samePlaneTwice_fillsBothHalves() {
+        void fffFlattenSamePlaneTwiceFillsBothHalves() {
             final Integer[][] plane = { { 1, 2 }, null, { 3 } };
             assertArrayEquals(new Integer[] { 1, 2, 3, 1, 2, 3 }, Arrays.fff.flatten(new Integer[][][] { plane, plane }));
         }
 
         @Test
-        void fff_flatten_jaggedWithNullAndEmpty() {
-            Integer[][][] arr = { { { 1, 2 }, null, { 3 } }, null, { {}, { 4, 5 } } };
-            Integer[] result = fff.flatten(arr);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5 }, result);
-        }
-
-        @Test
-        void fff_flatten_skipsNullsAtAllLevels() {
-            Integer[][][] arr = { { { 1, 2 }, null, { 3 } }, null, { { 4, 5, 6 } } };
-            Integer[] flat = fff.flatten(arr);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5, 6 }, flat);
-            assertEquals(Integer.class, flat.getClass().getComponentType());
-        }
-
-        @Test
-        void fff_flatten_withNullSubArrays() {
-            Integer[][][] arr = { { { 1, 2 }, null }, null, { { 3 } } };
-            Integer[] result = Arrays.fff.flatten(arr);
-            assertArrayEquals(new Integer[] { 1, 2, 3 }, result);
-        }
-
-        @Test
         void flattenObjectCubesInPlaneAndRowOrder() {
             // Test basic flatten
-            Integer[][][] cube = { { { 1, 2 } }, { { 3 } }, { { 4, 5, 6 } } };
-            Integer[] flat = fff.flatten(cube);
-            assertEquals(6, flat.length);
+            final Integer[][][] cube = { { { 1, 2 } }, { { 3 } }, { { 4, 5, 6 } } };
+            final Integer[] flat = fff.flatten(cube);
+            assertEquals(Integer.class, flat.getClass().getComponentType());
             assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5, 6 }, flat);
 
-            // Test with empty sub-arrays
-            Integer[][][] cube2 = { { { 1, 2 } }, {}, { { 3, 4 } } };
-            Integer[] flat2 = fff.flatten(cube2);
-            assertEquals(4, flat2.length);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4 }, flat2);
+            // Test jagged cube with nulls and empty sub-arrays at all levels
+            final Integer[][][] jagged = { { { 1, 2 }, null, { 3 } }, null, {}, { {}, { 4, 5 } } };
+            assertArrayEquals(new Integer[] { 1, 2, 3, 4, 5 }, fff.flatten(jagged));
 
-            // Test with null sub-arrays
-            Integer[][][] cube3 = { { { 1, 2 } }, null, { { 3, 4 } } };
-            Integer[] flat3 = fff.flatten(cube3);
-            assertEquals(4, flat3.length);
-            assertArrayEquals(new Integer[] { 1, 2, 3, 4 }, flat3);
-
-            // Test with empty array
-            Integer[][][] emptyCube = new Integer[0][][];
-            Integer[] emptyFlat = fff.flatten(emptyCube);
-            assertEquals(0, emptyFlat.length);
-
-            // Test with all null/empty elements
-            Integer[][][] nullCube = { null, { null, {} }, { {} } };
-            Integer[] nullFlat = fff.flatten(nullCube);
-            assertEquals(0, nullFlat.length);
+            // Test empty and all null/empty cubes
+            assertEquals(0, fff.flatten(new Integer[0][][]).length);
+            assertEquals(0, fff.flatten(new Integer[][][] { null, { null, {} }, { {} } }).length);
         }
 
         @Test
@@ -1887,15 +901,15 @@ class ArraysShapeTest {
 
         @Test
         void flattenRecoversTheOriginalBooleanVectorAfterReshape() {
-            boolean[] original = { true, false, true, false, true, false };
-            boolean[][] reshaped = Arrays.reshape(original, 3);
-            boolean[] flattened = Arrays.flatten(reshaped);
+            final boolean[] original = { true, false, true, false, true, false };
+            final boolean[][] reshaped = Arrays.reshape(original, 3);
+            final boolean[] flattened = Arrays.flatten(reshaped);
 
             assertArrayEquals(original, flattened);
         }
 
         @Test
-        void fff_flattenAndReshape_keepTheInputRuntimeComponentType() {
+        void fffFlattenAndReshapeKeepTheInputRuntimeComponentType() {
             final Number[][][] cube = new Integer[][][] { { { 1 } } };
             assertEquals(Integer.class, Arrays.fff.flatten(cube).getClass().getComponentType());
 
@@ -1905,7 +919,7 @@ class ArraysShapeTest {
         }
 
         @Test
-        void property_flattenReshape2D_roundTrips() {
+        void flattenReshape2DRoundTrips() {
             final java.util.Random r = new java.util.Random(20260516L);
 
             for (int it = 0; it < ITERATIONS; it++) {
@@ -1934,7 +948,7 @@ class ArraysShapeTest {
         }
 
         @Test
-        void property_flattenReshape3D_roundTrips() {
+        void flattenReshape3DRoundTrips() {
             final java.util.Random r = new java.util.Random(987654321L);
 
             for (int it = 0; it < ITERATIONS; it++) {
@@ -1958,6 +972,32 @@ class ArraysShapeTest {
                 }
                 assertEquals(len, total, "reshaped element count");
             }
+        }
+
+        @Test
+        void countFlattenAndMapPreserveTheOrderOfADenseCube() {
+            int size = 10;
+            Integer[][][] largeArr = new Integer[size][][];
+            for (int i = 0; i < size; i++) {
+                largeArr[i] = new Integer[size][];
+                for (int j = 0; j < size; j++) {
+                    largeArr[i][j] = new Integer[size];
+                    for (int k = 0; k < size; k++) {
+                        largeArr[i][j][k] = i * 100 + j * 10 + k;
+                    }
+                }
+            }
+
+            assertEquals(1000, fff.totalElementCount(largeArr));
+
+            Integer[] flattened = fff.flatten(largeArr);
+            assertEquals(1000, flattened.length);
+            assertEquals(0, flattened[0]);
+            assertEquals(999, flattened[999]);
+
+            Integer[][][] doubled = fff.map(largeArr, n -> n * 2);
+            assertEquals(0, doubled[0][0][0]);
+            assertEquals(1998, doubled[9][9][9]);
         }
     }
 }

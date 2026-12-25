@@ -26,6 +26,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Runtime component types and array stores for explicit and inferred mapping and zip results. */
 class ArraysResultTypeContractTest {
@@ -73,6 +75,131 @@ class ArraysResultTypeContractTest {
             final IllegalArgumentException error = assertThrows(IllegalArgumentException.class, call);
             assertEquals("'targetElementType' cannot be null", error.getMessage());
         }
+    }
+
+    @ParameterizedTest(name = "reject primitive target {0}")
+    @ValueSource(classes = { boolean.class, char.class, byte.class, short.class, int.class, long.class, float.class, double.class, void.class })
+    @SuppressWarnings("unchecked")
+    void explicitTargetOperationsRejectPrimitiveTargetTypesBeforeCallingCallbacks(final Class<?> rawTargetType) {
+        final Class<Object> targetElementType = (Class<Object>) rawTargetType;
+        final String[] a1 = { "a" };
+        final String[][] a2 = { a1 };
+        final String[][][] a3 = { a2 };
+        final int[] calls = { 0 };
+        final List<Executable> operations = List.of(//
+                () -> Arrays.mapToObj(new boolean[] { true }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new boolean[][] { { true } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new boolean[][][] { { { true } } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new char[] { 'a' }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new char[][] { { 'a' } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new char[][][] { { { 'a' } } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new byte[] { 1 }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new byte[][] { { 1 } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new byte[][][] { { { 1 } } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new short[] { 1 }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new short[][] { { 1 } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new short[][][] { { { 1 } } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new int[] { 1 }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new int[][] { { 1 } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new int[][][] { { { 1 } } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new long[] { 1L }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new long[][] { { 1L } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new long[][][] { { { 1L } } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new float[] { 1f }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new float[][] { { 1f } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new float[][][] { { { 1f } } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new double[] { 1d }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new double[][] { { 1d } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.mapToObj(new double[][][] { { { 1d } } }, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.f.map(a1, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.ff.map(a2, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.ff.zip(a2, a2, (left, right) -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.ff.zip(a2, a2, "", "", (left, right) -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.ff.zip(a2, a2, a2, (first, second, third) -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.ff.zip(a2, a2, a2, "", "", "", (first, second, third) -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.fff.map(a3, ignored -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.fff.zip(a3, a3, (left, right) -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.fff.zip(a3, a3, "", "", (left, right) -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.fff.zip(a3, a3, a3, (first, second, third) -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType), () -> Arrays.fff.zip(a3, a3, a3, "", "", "", (first, second, third) -> {
+                    calls[0]++;
+                    return "";
+                }, targetElementType));
+
+        assertEquals(35, operations.size());
+        for (final Executable operation : operations) {
+            final IllegalArgumentException error = assertThrows(IllegalArgumentException.class, operation);
+            assertTrue(error.getMessage().contains("reference type"), error.getMessage());
+        }
+        assertEquals(0, calls[0]);
     }
 
     @Test
@@ -204,6 +331,28 @@ class ArraysResultTypeContractTest {
             return value;
         }));
         assertEquals(ArrayStoreException.class, nestedStorageFailure.getClass());
+    }
+
+    @Test
+    void inferredGenericDefaultZipWithNullFirstArrayPropagatesCallbackArrayStoreException() {
+        final Integer[][] b2 = { { 2 } };
+        final Integer[][] c2 = { { 3 } };
+        final Integer[][][] b3 = { b2 };
+        final Integer[][][] c3 = { c2 };
+        final ArrayStoreException failure = new ArrayStoreException("callback failure with null first input");
+
+        assertSame(failure, assertThrows(ArrayStoreException.class, () -> Arrays.ff.zip((Integer[][]) null, b2, 0, 0, (left, right) -> {
+            throw failure;
+        })));
+        assertSame(failure, assertThrows(ArrayStoreException.class, () -> Arrays.ff.zip((Integer[][]) null, b2, c2, 0, 0, 0, (first, second, third) -> {
+            throw failure;
+        })));
+        assertSame(failure, assertThrows(ArrayStoreException.class, () -> Arrays.fff.zip((Integer[][][]) null, b3, 0, 0, (left, right) -> {
+            throw failure;
+        })));
+        assertSame(failure, assertThrows(ArrayStoreException.class, () -> Arrays.fff.zip((Integer[][][]) null, b3, c3, 0, 0, 0, (first, second, third) -> {
+            throw failure;
+        })));
     }
 
     @Test
