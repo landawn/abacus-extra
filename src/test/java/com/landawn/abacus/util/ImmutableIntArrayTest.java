@@ -823,7 +823,7 @@ class ImmutableIntArrayTest {
             for (final int[] input : new int[][] { null, {}, { 7 }, { Integer.MIN_VALUE, 0, Integer.MAX_VALUE, -1 } }) {
                 final int[] expected = input == null ? new int[0] : input;
 
-                for (final ImmutableIntArray array : new ImmutableIntArray[] { new ImmutableIntArray(input), ImmutableIntArray.unsafeWrap(input),
+                for (final ImmutableIntArray array : new ImmutableIntArray[] { ImmutableIntArray.of(input), ImmutableIntArray.unsafeWrap(input),
                         ImmutableIntArray.copyOf(input) }) {
                     assertEquals(expected.length, array.length());
                     assertEquals(expected.length == 0, array.isEmpty());

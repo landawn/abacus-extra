@@ -26379,13 +26379,13 @@ public sealed class Arrays permits Arrays.f {
     }
 
     @FunctionalInterface
-    interface PlaneCopier<R> {
+    private interface PlaneCopier<R> {
         int copy(R[] plane, R flat, int offset);
     }
 
     // The planes before startIndex are already counted, and count is their total. The result
     // still contains every plane.
-    static <R> R flattenPlanesFrom(final R[][] planes, final java.util.function.ToIntFunction<R[]> countPlane, final ObjIntFunction<R[][], R> factory,
+    private static <R> R flattenPlanesFrom(final R[][] planes, final java.util.function.ToIntFunction<R[]> countPlane, final ObjIntFunction<R[][], R> factory,
             final PlaneCopier<R> copier, final int startIndex, int count) {
         // Check the running total before counting further rows or allocating the result.
         final int minRows = minCachedPlaneRows(planes);
@@ -26565,7 +26565,8 @@ public sealed class Arrays permits Arrays.f {
     // copyBackRows directly once sparseRows is active, so copier must be semantically equivalent to Arrays::copyBackRows.
     // The planes before startIndex are already written and used the first offset elements of flat.
     // primitiveLength is the length of flat, or -1 if flat is a reference array.
-    static <R> void copyBackPlanes(final R[][] planes, final R flat, final PlaneCopier<R> copier, final int primitiveLength, final int startIndex, int offset) {
+    private static <R> void copyBackPlanes(final R[][] planes, final R flat, final PlaneCopier<R> copier, final int primitiveLength, final int startIndex,
+            int offset) {
         final int minRows = minCachedPlaneRows(planes);
         boolean mayAliasPlanes = false;
         SparseRows<R> sparseRows = null;

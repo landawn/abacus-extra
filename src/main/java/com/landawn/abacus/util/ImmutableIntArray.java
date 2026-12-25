@@ -54,14 +54,8 @@ public final class ImmutableIntArray implements Immutable {
      */
     private final int[] elements;
 
-    /**
-     * Package-private constructor that retains the provided array as the backing storage
-     * without copying. If {@code array} is {@code null} or empty, an empty backing array is used instead.
-     *
-     * @param array the array to wrap, or {@code null} or empty for an empty backing array
-     */
-    ImmutableIntArray(final int[] array) {
-        elements = array == null || array.length == 0 ? N.EMPTY_INT_ARRAY : array;
+    private ImmutableIntArray(final int[] array) {
+        elements = array;
     }
 
     /**
