@@ -92,6 +92,14 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends PrimitiveTuple<TP>
         permits IntTuple0, IntTuple1, IntTuple2, IntTuple3, IntTuple4, IntTuple5, IntTuple6, IntTuple7, IntTuple8, IntTuple9 {
 
+    private static final int P1 = 31;
+    private static final int P2 = P1 * 31;
+    private static final int P3 = P2 * 31;
+    private static final int P4 = P3 * 31;
+    private static final int P5 = P4 * 31;
+    private static final int P6 = P5 * 31;
+    private static final int P7 = P6 * 31;
+
     /**
      * Initializes the base class of the nested {@code int} tuple types.
      */
@@ -334,8 +342,11 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      */
     @Deprecated
     public static IntTuple<?> from(final int[] values) throws IllegalArgumentException {
-        return switch (values == null ? 0 : values.length) {
-            case 0 -> of();
+        if (values == null || values.length == 0) {
+            return IntTuple0.EMPTY;
+        }
+
+        return switch (values.length) {
             case 1 -> of(values[0]);
             case 2 -> of(values[0], values[1]);
             case 3 -> of(values[0], values[1], values[2]);
@@ -345,8 +356,12 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
             case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+            default -> throwTooManyElements(values.length);
         };
+    }
+
+    private static IntTuple<?> throwTooManyElements(final int length) {
+        throw new IllegalArgumentException("Too many elements (" + length + "). Maximum: 9");
     }
 
     /**
@@ -675,7 +690,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      *
      * @see IntTuple#of()
      */
-    public static final class IntTuple0 extends IntTuple<IntTuple0> {
+    public static final class IntTuple0 extends IntTuple<IntTuple0> implements EmptyTuple {
 
         /** The shared empty {@code int} tuple. */
         private static final IntTuple0 EMPTY = new IntTuple0();
@@ -1210,6 +1225,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         public int[] toArray() {
             return new int[] { _1 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1 });
+        }
     }
 
     /**
@@ -1370,7 +1401,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public double median() {
-            return sumToLong() / 2d;
+            return sumToLong() * 0.5d;
         }
 
         /**
@@ -1553,7 +1584,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            return 31 * (31 + _1) + _2;
+            return P1 * _1 + (P2 + _2);
         }
 
         /**
@@ -1603,6 +1634,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1, _2 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1, _2 });
         }
     }
 
@@ -1953,8 +2000,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            return 31 * result + _3;
+            return (P2 * _1 + P1 * _2) + (P3 + _3);
         }
 
         /**
@@ -2004,6 +2050,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1, _2, _3 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1, _2, _3 });
         }
     }
 
@@ -2136,7 +2198,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public long sumToLong() {
-            return (long) _1 + _2 + _3 + _4;
+            return ((long) _1 + _2) + ((long) _3 + _4);
         }
 
         /**
@@ -2154,7 +2216,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sumToLong() / 4d);
+            return OptionalDouble.of(sumToLong() * 0.25d);
         }
 
         /**
@@ -2267,9 +2329,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            return 31 * result + _4;
+            return (P3 * _1 + P2 * _2) + (P1 * _3 + (P4 + _4));
         }
 
         /**
@@ -2319,6 +2379,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1, _2, _3, _4 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1, _2, _3, _4 });
         }
     }
 
@@ -2455,7 +2531,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public long sumToLong() {
-            return (long) _1 + _2 + _3 + _4 + _5;
+            return (((long) _1 + _2) + ((long) _3 + _4)) + _5;
         }
 
         /**
@@ -2587,10 +2663,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            return 31 * result + _5;
+            return ((P4 * _1 + P3 * _2) + (P2 * _3 + P1 * _4)) + (P5 + _5);
         }
 
         /**
@@ -2640,6 +2713,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1, _2, _3, _4, _5 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1, _2, _3, _4, _5 });
         }
     }
 
@@ -2780,7 +2869,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public long sumToLong() {
-            return (long) _1 + _2 + _3 + _4 + _5 + _6;
+            return (((long) _1 + _2) + ((long) _3 + _4)) + ((long) _5 + _6);
         }
 
         /**
@@ -2913,11 +3002,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            return 31 * result + _6;
+            return ((P5 * _1 + P4 * _2) + (P3 * _3 + P2 * _4)) + (P1 * _5 + (P6 + _6));
         }
 
         /**
@@ -2967,6 +3052,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1, _2, _3, _4, _5, _6 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1, _2, _3, _4, _5, _6 });
         }
     }
 
@@ -3111,7 +3212,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public long sumToLong() {
-            return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7;
+            return (((long) _1 + _2) + ((long) _3 + _4)) + (((long) _5 + _6) + _7);
         }
 
         /**
@@ -3245,12 +3346,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            result = 31 * result + _6;
-            return 31 * result + _7;
+            return ((P6 * _1 + P5 * _2) + (P4 * _3 + P3 * _4)) + ((P2 * _5 + P1 * _6) + (P7 + _7));
         }
 
         /**
@@ -3300,6 +3396,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1, _2, _3, _4, _5, _6, _7 });
         }
     }
 
@@ -3450,7 +3562,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public long sumToLong() {
-            return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8;
+            return (((long) _1 + _2) + ((long) _3 + _4)) + (((long) _5 + _6) + ((long) _7 + _8));
         }
 
         /**
@@ -3468,7 +3580,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sumToLong() / 8d);
+            return OptionalDouble.of(sumToLong() * 0.125d);
         }
 
         /**
@@ -3643,6 +3755,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7, _8 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
     }
 
     /**
@@ -3796,7 +3924,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public long sumToLong() {
-            return (long) _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9;
+            return ((((long) _1 + _2) + ((long) _3 + _4)) + (((long) _5 + _6) + ((long) _7 + _8))) + _9;
         }
 
         /**
@@ -3990,6 +4118,22 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntList toList() {
+            return IntList.of(new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public IntStream stream() {
+            return IntStream.of(new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
     }
 

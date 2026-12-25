@@ -30,10 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Nested;
@@ -1814,6 +1812,36 @@ class ArraysMutationTest {
 
         @ParameterizedTest
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void largePlaneAfterSmallOnesReadsItsOwnValues(final Class<?> type) throws Throwable {
+            // The first plane with 64 or more rows hands the rest of the cube to the shared
+            // copy-back code, which must continue after the values used by the small planes.
+            final Object first = primitiveArray(type, 0, 0);
+            final Object second = primitiveArray(type, 0);
+            final Object head = primitiveArray(type, 0, 0);
+            final Object tail = primitiveArray(type, 0, 0);
+            final Object last = primitiveArray(type, 1);
+            final Object[] large = (Object[]) nestedArray(type, 2, new Object[64]);
+            large[0] = head;
+            large[63] = tail;
+            final Object cube = nestedArray(type, 3, nestedArray(type, 2, first, second), null, large, nestedArray(type, 2, last));
+            final var method = arrayMethod("mutateViaFlatArray", type, 3, 2);
+            final Object action = callback(method.getParameterTypes()[1], args -> {
+                // Even and odd values also tell the small and large planes apart for boolean.
+                System.arraycopy(primitiveArray(type, 2, 4, 6, 1, 3, 5, 7, 8), 0, args[0], 0, 8);
+                return null;
+            });
+
+            invokeArrayMethod(method, cube, action);
+
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 2, 4), first));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 6), second));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 3), head));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 5, 7), tail));
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 8), last));
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
         void repeatedPrimitivePlanePreservesTheLastCompleteCopyBeforeAPartialFailure(final Class<?> type) {
             final Object tail = primitiveArray(type, 0, 0);
             final Object[] plane = (Object[]) nestedArray(type, 2, null, tail);
@@ -2541,16 +2569,7 @@ class ArraysMutationTest {
         void consecutivePlaneCopyBackFitsInABoundedHeap() throws IOException, InterruptedException {
             // Isolate the heap limit from the test runner. The inputs and flat array fit in 110 MiB,
             // but an extra array of eight million row references would exhaust the heap during write-back.
-            final String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-            final String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-            final Process child = new ProcessBuilder(java, "-Xmx110m", "-cp", classPath, RepeatedPlaneCopy.class.getName()).inheritIO().start();
-
-            try {
-                assertTrue(child.waitFor(60, TimeUnit.SECONDS), "Timed out copying repeated planes");
-                assertEquals(0, child.exitValue(), "Repeated plane copy-back failed in the bounded heap");
-            } finally {
-                child.destroyForcibly();
-            }
+            ArrayTestSupport.runWithHeapLimit(RepeatedPlaneCopy.class, 110);
         }
 
         private static final class RepeatedPlaneCopy {

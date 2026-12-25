@@ -16,13 +16,19 @@ package com.landawn.abacus.util;
 
 /**
  * Selects middle values of small floating-point tuples without sorting a temporary array.
- * Widening a float preserves its order under {@link Double#compare(double, double)}, including
- * signed zeros and the placement of all NaNs after positive infinity.
+ * Dedicated 32-bit {@code int} keys are used for {@code float} inputs (avoiding widening to
+ * {@code double} and 64-bit arithmetic), and 64-bit {@code long} keys are used for {@code double}
+ * inputs. Both preserve {@link Float#compare(float, float)} / {@link Double#compare(double, double)}
+ * total order, including signed zeros and placement of all NaNs after positive infinity.
  */
 final class FloatingMedian {
+    private static final int NEGATIVE_FLOAT_NAN_COUNT = (1 << (Float.PRECISION - 1)) - 1;
     private static final long NEGATIVE_NAN_COUNT = (1L << (Double.PRECISION - 1)) - 1;
 
     // Selection compares integral keys. Average the two original values only after selection.
+    // Two finite floats summed in double can never overflow, and signed zeros / infinities / NaNs
+    // follow exact IEEE-754 rules without an overflow check.
+    private static final IntegralMedian.IntMidpoint FLOAT_KEY_MIDPOINT = (first, second) -> ((double) floatValue(first) + (double) floatValue(second)) * 0.5d;
     private static final IntegralMedian.Midpoint KEY_MIDPOINT = (first, second) -> midpoint(value(first), value(second));
 
     private FloatingMedian() {
@@ -33,7 +39,19 @@ final class FloatingMedian {
 
         // Halve first only for an infinite sum. This recovers finite overflow and
         // leaves actual infinities unchanged. Adding first preserves tiny operands.
-        return Double.isInfinite(sum) ? first / 2d + second / 2d : sum / 2d;
+        return Double.isInfinite(sum) ? first * 0.5d + second * 0.5d : sum * 0.5d;
+    }
+
+    private static int floatKey(final float value) {
+        return reverseNegativeMagnitude(Float.floatToRawIntBits(value)) - NEGATIVE_FLOAT_NAN_COUNT;
+    }
+
+    private static float floatValue(final int key) {
+        return Float.intBitsToFloat(reverseNegativeMagnitude(key + NEGATIVE_FLOAT_NAN_COUNT));
+    }
+
+    private static int reverseNegativeMagnitude(final int bits) {
+        return bits ^ ((bits >> 31) >>> 1);
     }
 
     // Reversing the magnitude bits of negatives puts -0 just before +0 in signed long
@@ -49,8 +67,55 @@ final class FloatingMedian {
     }
 
     private static long reverseNegativeMagnitude(final long bits) {
-        return bits ^ ((bits >> 63) & Long.MAX_VALUE);
+        return bits ^ ((bits >> 63) >>> 1);
     }
+
+    // ---- 32-bit float overloads ----
+
+    static float of(final float _1, final float _2, final float _3) {
+        return floatValue(IntegralMedian.of(floatKey(_1), floatKey(_2), floatKey(_3)));
+    }
+
+    static double of(final float _1, final float _2, final float _3, final float _4) {
+        return IntegralMedian.middle(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4), FLOAT_KEY_MIDPOINT);
+    }
+
+    static float lower(final float _1, final float _2, final float _3, final float _4) {
+        return floatValue(IntegralMedian.lower(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4)));
+    }
+
+    static float of(final float _1, final float _2, final float _3, final float _4, final float _5) {
+        return floatValue(IntegralMedian.of(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4), floatKey(_5)));
+    }
+
+    static double of(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6) {
+        return IntegralMedian.middle(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4), floatKey(_5), floatKey(_6), FLOAT_KEY_MIDPOINT);
+    }
+
+    static float lower(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6) {
+        return floatValue(IntegralMedian.lower(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4), floatKey(_5), floatKey(_6)));
+    }
+
+    static float of(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7) {
+        return floatValue(IntegralMedian.of(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4), floatKey(_5), floatKey(_6), floatKey(_7)));
+    }
+
+    static double of(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7, final float _8) {
+        return IntegralMedian.middle(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4), floatKey(_5), floatKey(_6), floatKey(_7), floatKey(_8),
+                FLOAT_KEY_MIDPOINT);
+    }
+
+    static float lower(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7, final float _8) {
+        return floatValue(IntegralMedian.lower(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4), floatKey(_5), floatKey(_6), floatKey(_7), floatKey(_8)));
+    }
+
+    static float of(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7, final float _8,
+            final float _9) {
+        return floatValue(IntegralMedian.of(floatKey(_1), floatKey(_2), floatKey(_3), floatKey(_4), floatKey(_5), floatKey(_6), floatKey(_7), floatKey(_8),
+                floatKey(_9)));
+    }
+
+    // ---- 64-bit double overloads ----
 
     static double of(final double _1, final double _2, final double _3) {
         return value(IntegralMedian.of(key(_1), key(_2), key(_3)));

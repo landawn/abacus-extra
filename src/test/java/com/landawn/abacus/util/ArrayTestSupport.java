@@ -13,13 +13,19 @@
  */
 package com.landawn.abacus.util;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -34,6 +40,19 @@ final class ArrayTestSupport {
     static final int ITERATIONS = 500;
 
     static final class Value {
+    }
+
+    static void runWithHeapLimit(final Class<?> mainClass, final int heapMiB) throws IOException, InterruptedException {
+        final String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        final String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        final Process child = new ProcessBuilder(java, "-Xmx" + heapMiB + "m", "-cp", classPath, mainClass.getName()).inheritIO().start();
+
+        try {
+            assertTrue(child.waitFor(60, TimeUnit.SECONDS), "Timed out running " + mainClass.getName());
+            assertEquals(0, child.exitValue(), mainClass.getName() + " failed with a " + heapMiB + " MiB heap");
+        } finally {
+            child.destroyForcibly();
+        }
     }
 
     // Callers hold the JUnit SYSTEM_OUT resource lock for the duration of the capture.

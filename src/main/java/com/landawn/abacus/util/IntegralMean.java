@@ -28,13 +28,16 @@ final class IntegralMean {
      * @return the nearest {@code double} to {@code total / count}, with ties rounded to even
      */
     static double of(final long total, final int count) {
-        // Long.MIN_VALUE is exactly representable, but its magnitude does not fit in a signed long.
-        // Division by a power of two changes only the exponent, so the conversion
-        // rounds just once even if the total itself is outside the exact integer range.
-        if ((count & (count - 1)) == 0 || total == Long.MIN_VALUE || (total >= -(1L << 53) && total <= (1L << 53))) {
+        // Test the exact-integer range [-2^53, 2^53] first via a single unsigned check, then
+        // power-of-two counts (exponent-only scaling) and Long.MIN_VALUE (exact power of two).
+        if (Long.compareUnsigned(total + (1L << 53), 1L << 54) <= 0 || (count & (count - 1)) == 0 || total == Long.MIN_VALUE) {
             return (double) total / count;
         }
 
+        return ofLarge(total, count);
+    }
+
+    private static double ofLarge(final long total, final int count) {
         // Converting a larger total to double before division can round twice. Keep two bits
         // beyond the significand so the low bit can distinguish a tie from a larger fraction.
         final long magnitude = Math.abs(total);
@@ -50,8 +53,9 @@ final class IntegralMean {
             return total < 0 ? -significand : significand;
         }
 
-        // The magnitude of the mean exceeds 2^22 because count < 2^31. Thus shift <= 32, and even the
-        // largest possible remainder (< 2^31) fits in a signed long after scaling.
+        // The magnitude of the mean exceeds 2^22 because count < 2^31. Thus shift is in [1, 32],
+        // even the largest possible remainder (< 2^31) fits in a signed long after scaling, and
+        // 2^-shift is an exact normal double with no rounding error.
         final long fraction = remainder << shift;
         long scaled = (whole << shift) + fraction / count;
 
@@ -59,7 +63,7 @@ final class IntegralMean {
             scaled |= 1L; // Sticky bit for all remaining nonzero fractional digits.
         }
 
-        return Math.scalb((double) (total < 0 ? -scaled : scaled), -shift);
+        return (total < 0 ? -scaled : scaled) * Double.longBitsToDouble((1023L - shift) << 52);
     }
 
     /**
@@ -81,6 +85,10 @@ final class IntegralMean {
             return of(wrapped, count);
         }
 
+        return ofTupleOverflow(wrapped, high, carry, count);
+    }
+
+    private static double ofTupleOverflow(final long wrapped, final long high, final long carry, final int count) {
         // The exact total is outside the long range, so even after scaling by 1/16
         // the mean has magnitude >= 2^63 / (9 * 16) > 2^55. Bit 0 is below the rounding
         // bit. Fold any fractional part into it so the conversion rounds only once.

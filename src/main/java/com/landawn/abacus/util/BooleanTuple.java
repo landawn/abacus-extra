@@ -81,6 +81,28 @@ import com.landawn.abacus.util.stream.Stream;
 public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends PrimitiveTuple<TP> permits BooleanTuple0, BooleanTuple1, BooleanTuple2,
         BooleanTuple3, BooleanTuple4, BooleanTuple5, BooleanTuple6, BooleanTuple7, BooleanTuple8, BooleanTuple9 {
 
+    // Precomputed constants for multiplication-free hashCode() matching Arrays.hashCode(boolean[]).
+    // Boolean.hashCode(false) = 1237, Boolean.hashCode(true) = 1231 (delta = -6).
+    private static final int HASH_DELTA_0 = -6;
+    private static final int HASH_DELTA_1 = HASH_DELTA_0 * 31;
+    private static final int HASH_DELTA_2 = HASH_DELTA_1 * 31;
+    private static final int HASH_DELTA_3 = HASH_DELTA_2 * 31;
+    private static final int HASH_DELTA_4 = HASH_DELTA_3 * 31;
+    private static final int HASH_DELTA_5 = HASH_DELTA_4 * 31;
+    private static final int HASH_DELTA_6 = HASH_DELTA_5 * 31;
+    private static final int HASH_DELTA_7 = HASH_DELTA_6 * 31;
+    private static final int HASH_DELTA_8 = HASH_DELTA_7 * 31;
+
+    private static final int BASE_HASH_1 = 31 + 1237;
+    private static final int BASE_HASH_2 = 31 * BASE_HASH_1 + 1237;
+    private static final int BASE_HASH_3 = 31 * BASE_HASH_2 + 1237;
+    private static final int BASE_HASH_4 = 31 * BASE_HASH_3 + 1237;
+    private static final int BASE_HASH_5 = 31 * BASE_HASH_4 + 1237;
+    private static final int BASE_HASH_6 = 31 * BASE_HASH_5 + 1237;
+    private static final int BASE_HASH_7 = 31 * BASE_HASH_6 + 1237;
+    private static final int BASE_HASH_8 = 31 * BASE_HASH_7 + 1237;
+    private static final int BASE_HASH_9 = 31 * BASE_HASH_8 + 1237;
+
     /**
      * Initializes the base class of the nested {@code boolean} tuple types.
      */
@@ -540,7 +562,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      *
      * @see BooleanTuple#of()
      */
-    public static final class BooleanTuple0 extends BooleanTuple<BooleanTuple0> {
+    public static final class BooleanTuple0 extends BooleanTuple<BooleanTuple0> implements EmptyTuple {
         /** The shared empty {@code boolean} tuple. */
         private static final BooleanTuple0 EMPTY = new BooleanTuple0();
 
@@ -759,7 +781,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            return 31 + Boolean.hashCode(_1);
+            return _1 ? 1262 : 1268;
         }
 
         /**
@@ -809,6 +831,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1 });
         }
 
         /**
@@ -1072,7 +1102,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            return 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
+            return (_1 ? BASE_HASH_2 + HASH_DELTA_1 : BASE_HASH_2) + (_2 ? HASH_DELTA_0 : 0);
         }
 
         /**
@@ -1122,6 +1152,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1, _2 });
         }
 
         /**
@@ -1368,8 +1406,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            final int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
-            return 31 * result + Boolean.hashCode(_3);
+            return (_1 ? BASE_HASH_3 + HASH_DELTA_2 : BASE_HASH_3) + ((_2 ? HASH_DELTA_1 : 0) + (_3 ? HASH_DELTA_0 : 0));
         }
 
         /**
@@ -1419,6 +1456,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1, _2, _3 });
         }
 
         /**
@@ -1586,9 +1631,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
-            result = 31 * result + Boolean.hashCode(_3);
-            return 31 * result + Boolean.hashCode(_4);
+            return ((_1 ? BASE_HASH_4 + HASH_DELTA_3 : BASE_HASH_4) + (_2 ? HASH_DELTA_2 : 0)) + ((_3 ? HASH_DELTA_1 : 0) + (_4 ? HASH_DELTA_0 : 0));
         }
 
         /**
@@ -1644,6 +1687,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * {@inheritDoc}
          */
         @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1, _2, _3, _4 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
         public Stream<Boolean> stream() {
             return boxedStream(_1, _2, _3, _4);
         }
@@ -1667,6 +1718,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple5 extends BooleanTuple<BooleanTuple5> {
+
+        private static final class ToStringCache {
+            static final String[] CACHE = new String[32];
+
+            static {
+                for (int bits = 0; bits < CACHE.length; bits++) {
+                    CACHE[bits] = "(" + ((bits & 16) != 0) + ", " + ((bits & 8) != 0) + ", " + ((bits & 4) != 0) + ", " + ((bits & 2) != 0) + ", "
+                            + ((bits & 1) != 0) + ")";
+                }
+            }
+        }
 
         /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
@@ -1795,10 +1857,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
-            result = 31 * result + Boolean.hashCode(_3);
-            result = 31 * result + Boolean.hashCode(_4);
-            return 31 * result + Boolean.hashCode(_5);
+            return (((_1 ? BASE_HASH_5 + HASH_DELTA_4 : BASE_HASH_5) + (_2 ? HASH_DELTA_3 : 0)) + ((_3 ? HASH_DELTA_2 : 0) + (_4 ? HASH_DELTA_1 : 0)))
+                    + (_5 ? HASH_DELTA_0 : 0);
         }
 
         /**
@@ -1839,7 +1899,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ")";
+            return ToStringCache.CACHE[(_1 ? 16 : 0) | (_2 ? 8 : 0) | (_3 ? 4 : 0) | (_4 ? 2 : 0) | (_5 ? 1 : 0)];
         }
 
         /**
@@ -1848,6 +1908,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5 });
         }
 
         /**
@@ -1877,6 +1945,17 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
      * @see BooleanTuple#of(boolean, boolean, boolean, boolean, boolean, boolean)
      */
     public static final class BooleanTuple6 extends BooleanTuple<BooleanTuple6> {
+
+        private static final class ToStringCache {
+            static final String[] CACHE = new String[64];
+
+            static {
+                for (int bits = 0; bits < CACHE.length; bits++) {
+                    CACHE[bits] = "(" + ((bits & 32) != 0) + ", " + ((bits & 16) != 0) + ", " + ((bits & 8) != 0) + ", " + ((bits & 4) != 0) + ", "
+                            + ((bits & 2) != 0) + ", " + ((bits & 1) != 0) + ")";
+                }
+            }
+        }
 
         /** The first {@code boolean} value in this tuple. */
         public final boolean _1;
@@ -2010,11 +2089,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
-            result = 31 * result + Boolean.hashCode(_3);
-            result = 31 * result + Boolean.hashCode(_4);
-            result = 31 * result + Boolean.hashCode(_5);
-            return 31 * result + Boolean.hashCode(_6);
+            return (((_1 ? BASE_HASH_6 + HASH_DELTA_5 : BASE_HASH_6) + (_2 ? HASH_DELTA_4 : 0)) + ((_3 ? HASH_DELTA_3 : 0) + (_4 ? HASH_DELTA_2 : 0)))
+                    + ((_5 ? HASH_DELTA_1 : 0) + (_6 ? HASH_DELTA_0 : 0));
         }
 
         /**
@@ -2056,7 +2132,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public String toString() {
-            return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ")";
+            return ToStringCache.CACHE[(_1 ? 32 : 0) | (_2 ? 16 : 0) | (_3 ? 8 : 0) | (_4 ? 4 : 0) | (_5 ? 2 : 0) | (_6 ? 1 : 0)];
         }
 
         /**
@@ -2065,6 +2141,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5, _6 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5, _6 });
         }
 
         /**
@@ -2232,12 +2316,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
-            result = 31 * result + Boolean.hashCode(_3);
-            result = 31 * result + Boolean.hashCode(_4);
-            result = 31 * result + Boolean.hashCode(_5);
-            result = 31 * result + Boolean.hashCode(_6);
-            return 31 * result + Boolean.hashCode(_7);
+            return (((_1 ? BASE_HASH_7 + HASH_DELTA_6 : BASE_HASH_7) + (_2 ? HASH_DELTA_5 : 0)) + ((_3 ? HASH_DELTA_4 : 0) + (_4 ? HASH_DELTA_3 : 0)))
+                    + (((_5 ? HASH_DELTA_2 : 0) + (_6 ? HASH_DELTA_1 : 0)) + (_7 ? HASH_DELTA_0 : 0));
         }
 
         /**
@@ -2288,6 +2368,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5, _6, _7 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5, _6, _7 });
         }
 
         /**
@@ -2463,13 +2551,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
-            result = 31 * result + Boolean.hashCode(_3);
-            result = 31 * result + Boolean.hashCode(_4);
-            result = 31 * result + Boolean.hashCode(_5);
-            result = 31 * result + Boolean.hashCode(_6);
-            result = 31 * result + Boolean.hashCode(_7);
-            return 31 * result + Boolean.hashCode(_8);
+            return (((_1 ? BASE_HASH_8 + HASH_DELTA_7 : BASE_HASH_8) + (_2 ? HASH_DELTA_6 : 0)) + ((_3 ? HASH_DELTA_5 : 0) + (_4 ? HASH_DELTA_4 : 0)))
+                    + (((_5 ? HASH_DELTA_3 : 0) + (_6 ? HASH_DELTA_2 : 0)) + ((_7 ? HASH_DELTA_1 : 0) + (_8 ? HASH_DELTA_0 : 0)));
         }
 
         /**
@@ -2521,6 +2604,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8 });
         }
 
         /**
@@ -2701,14 +2792,8 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + Boolean.hashCode(_1)) + Boolean.hashCode(_2);
-            result = 31 * result + Boolean.hashCode(_3);
-            result = 31 * result + Boolean.hashCode(_4);
-            result = 31 * result + Boolean.hashCode(_5);
-            result = 31 * result + Boolean.hashCode(_6);
-            result = 31 * result + Boolean.hashCode(_7);
-            result = 31 * result + Boolean.hashCode(_8);
-            return 31 * result + Boolean.hashCode(_9);
+            return ((((_1 ? BASE_HASH_9 + HASH_DELTA_8 : BASE_HASH_9) + (_2 ? HASH_DELTA_7 : 0)) + ((_3 ? HASH_DELTA_6 : 0) + (_4 ? HASH_DELTA_5 : 0)))
+                    + (((_5 ? HASH_DELTA_4 : 0) + (_6 ? HASH_DELTA_3 : 0)) + ((_7 ? HASH_DELTA_2 : 0) + (_8 ? HASH_DELTA_1 : 0)))) + (_9 ? HASH_DELTA_0 : 0);
         }
 
         /**
@@ -2760,6 +2845,14 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public BooleanList toList() {
+            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
 
         /**

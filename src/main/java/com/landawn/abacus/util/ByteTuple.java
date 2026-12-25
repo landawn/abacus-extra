@@ -90,6 +90,17 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends PrimitiveTuple<TP>
         permits ByteTuple0, ByteTuple1, ByteTuple2, ByteTuple3, ByteTuple4, ByteTuple5, ByteTuple6, ByteTuple7, ByteTuple8, ByteTuple9 {
 
+    // Precomputed powers of 31 for parallel hashCode() matching Arrays.hashCode(byte[]).
+    private static final int P1 = 31;
+    private static final int P2 = P1 * 31;
+    private static final int P3 = P2 * 31;
+    private static final int P4 = P3 * 31;
+    private static final int P5 = P4 * 31;
+    private static final int P6 = P5 * 31;
+    private static final int P7 = P6 * 31;
+    private static final int P8 = P7 * 31;
+    private static final int P9 = P8 * 31;
+
     /**
      * Initializes the base class of the nested {@code byte} tuple types.
      */
@@ -648,7 +659,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      *
      * @see ByteTuple#of()
      */
-    public static final class ByteTuple0 extends ByteTuple<ByteTuple0> {
+    public static final class ByteTuple0 extends ByteTuple<ByteTuple0> implements EmptyTuple {
 
         /** The shared empty {@code byte} tuple. */
         private static final ByteTuple0 EMPTY = new ByteTuple0();
@@ -889,6 +900,16 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
      */
     public static final class ByteTuple1 extends ByteTuple<ByteTuple1> {
 
+        private static final class ToStringCache {
+            static final String[] CACHE = new String[256];
+
+            static {
+                for (int i = 0; i < CACHE.length; i++) {
+                    CACHE[i] = "(" + (byte) i + ")";
+                }
+            }
+        }
+
         /** The only {@code byte} value in this tuple. */
         public final byte _1;
 
@@ -1108,7 +1129,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public String toString() {
-            return "(" + _1 + ")";
+            return ToStringCache.CACHE[_1 & 0xFF];
         }
 
         /**
@@ -1117,6 +1138,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1 });
         }
 
         /**
@@ -1267,7 +1304,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(median());
+            return OptionalDouble.of(sum() * 0.5d);
         }
 
         /**
@@ -1283,7 +1320,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return sum() / 2d;
+            return sum() * 0.5d;
         }
 
         /**
@@ -1466,7 +1503,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return 31 * (31 + _1) + _2;
+            return (P2 + _2) + P1 * _1;
         }
 
         /**
@@ -1516,6 +1553,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1, _2 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1, _2 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1, _2 });
         }
     }
 
@@ -1660,7 +1713,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return IntegralMedian.of(_1, _2, _3);
         }
 
         /**
@@ -1844,8 +1897,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            return 31 * result + _3;
+            return (P3 + _3) + (P2 * _1 + P1 * _2);
         }
 
         /**
@@ -1895,6 +1947,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1, _2, _3 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1, _2, _3 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1, _2, _3 });
         }
     }
 
@@ -2008,7 +2076,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4;
+            return (_1 + _2) + (_3 + _4);
         }
 
         /**
@@ -2024,7 +2092,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sum() / 4d);
+            return OptionalDouble.of(sum() * 0.25d);
         }
 
         /**
@@ -2091,7 +2159,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final byte value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value);
         }
 
         /**
@@ -2137,9 +2205,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            return 31 * result + _4;
+            return ((P4 + _4) + P1 * _3) + (P3 * _1 + P2 * _2);
         }
 
         /**
@@ -2189,6 +2255,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1, _2, _3, _4 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1, _2, _3, _4 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1, _2, _3, _4 });
         }
     }
 
@@ -2306,7 +2388,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5;
+            return ((_1 + _2) + (_3 + _4)) + _5;
         }
 
         /**
@@ -2338,7 +2420,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return IntegralMedian.of(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -2389,7 +2471,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final byte value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value);
         }
 
         /**
@@ -2436,10 +2518,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            return 31 * result + _5;
+            return (((P5 + _5) + P1 * _4) + P2 * _3) + (P4 * _1 + P3 * _2);
         }
 
         /**
@@ -2489,6 +2568,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1, _2, _3, _4, _5 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1, _2, _3, _4, _5 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1, _2, _3, _4, _5 });
         }
     }
 
@@ -2610,7 +2705,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6;
+            return ((_1 + _2) + (_3 + _4)) + (_5 + _6);
         }
 
         /**
@@ -2694,7 +2789,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final byte value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value);
         }
 
         /**
@@ -2742,11 +2837,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            return 31 * result + _6;
+            return ((P5 * _1 + P4 * _2) + (P3 * _3 + P2 * _4)) + (P1 * _5 + (P6 + _6));
         }
 
         /**
@@ -2797,6 +2888,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1, _2, _3, _4, _5, _6 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1, _2, _3, _4, _5, _6 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1, _2, _3, _4, _5, _6 });
         }
     }
 
@@ -2922,7 +3029,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7;
+            return ((_1 + _2) + (_3 + _4)) + ((_5 + _6) + _7);
         }
 
         /**
@@ -2955,7 +3062,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -3006,7 +3113,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final byte value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value) | (_7 == value);
         }
 
         /**
@@ -3055,12 +3162,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            result = 31 * result + _6;
-            return 31 * result + _7;
+            return ((P6 * _1 + P5 * _2) + (P4 * _3 + P3 * _4)) + ((P2 * _5 + P1 * _6) + (P7 + _7));
         }
 
         /**
@@ -3111,6 +3213,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1, _2, _3, _4, _5, _6, _7 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1, _2, _3, _4, _5, _6, _7 });
         }
     }
 
@@ -3242,7 +3360,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8;
+            return ((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8));
         }
 
         /**
@@ -3259,7 +3377,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sum() / 8d);
+            return OptionalDouble.of(sum() * 0.125d);
         }
 
         /**
@@ -3326,7 +3444,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final byte value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value) | (_7 == value) | (_8 == value);
         }
 
         /**
@@ -3376,13 +3494,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            result = 31 * result + _6;
-            result = 31 * result + _7;
-            return 31 * result + _8;
+            return ((P7 * _1 + P6 * _2) + (P5 * _3 + P4 * _4)) + ((P3 * _5 + P2 * _6) + (P1 * _7 + (P8 + _8)));
         }
 
         /**
@@ -3434,6 +3546,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1, _2, _3, _4, _5, _6, _7, _8 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1, _2, _3, _4, _5, _6, _7, _8 });
         }
     }
 
@@ -3569,7 +3697,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9;
+            return (((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8))) + _9;
         }
 
         /**
@@ -3602,7 +3730,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -3653,7 +3781,8 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final byte value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value || _9 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value) | (_7 == value) | (_8 == value)
+                    | (_9 == value);
         }
 
         /**
@@ -3704,14 +3833,7 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            result = 31 * result + _6;
-            result = 31 * result + _7;
-            result = 31 * result + _8;
-            return 31 * result + _9;
+            return ((P8 * _1 + P7 * _2) + (P6 * _3 + P5 * _4)) + ((P4 * _5 + P3 * _6) + (P2 * _7 + (P1 * _8 + (P9 + _9))));
         }
 
         /**
@@ -3763,6 +3885,22 @@ public abstract sealed class ByteTuple<TP extends ByteTuple<TP>> extends Primiti
         @Override
         public byte[] toArray() {
             return new byte[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteList toList() {
+            return ByteList.of(new byte[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public ByteStream stream() {
+            return ByteStream.of(new byte[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
     }
 

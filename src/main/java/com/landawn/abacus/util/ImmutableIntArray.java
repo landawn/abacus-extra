@@ -44,7 +44,7 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public final class ImmutableIntArray implements Immutable {
     private static final ImmutableIntArray EMPTY = new ImmutableIntArray(N.EMPTY_INT_ARRAY);
 
-    // For longer scans, reduce four elements independently of the running extremum.
+    // For longer scans, min() and max() keep eight independent running values.
     // Short scans cost less with the simple loop alone.
     private static final int GROUPED_EXTREMA_THRESHOLD = 64;
 
@@ -207,11 +207,15 @@ public final class ImmutableIntArray implements Immutable {
     public static ImmutableIntArray copyOf(final int[] array, final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
         N.checkFromToIndex(fromIndex, toIndex, N.len(array));
 
-        if (fromIndex == toIndex) {
+        final int len = toIndex - fromIndex;
+
+        if (len == 0) {
             return EMPTY;
         }
 
-        return new ImmutableIntArray(java.util.Arrays.copyOfRange(array, fromIndex, toIndex));
+        final int[] copy = new int[len];
+        System.arraycopy(array, fromIndex, copy, 0, len);
+        return new ImmutableIntArray(copy);
     }
 
     /**
@@ -287,8 +291,10 @@ public final class ImmutableIntArray implements Immutable {
      * @see #contains(int)
      */
     public int indexOf(final int value) {
-        for (int i = 0; i < elements.length; i++) {
-            if (elements[i] == value) {
+        final int[] a = elements;
+
+        for (int i = 0, len = a.length; i < len; i++) {
+            if (a[i] == value) {
                 return i;
             }
         }
@@ -314,8 +320,10 @@ public final class ImmutableIntArray implements Immutable {
      * @see #contains(int)
      */
     public int lastIndexOf(final int value) {
-        for (int i = elements.length - 1; i >= 0; i--) {
-            if (elements[i] == value) {
+        final int[] a = elements;
+
+        for (int i = a.length - 1; i >= 0; i--) {
+            if (a[i] == value) {
                 return i;
             }
         }
@@ -354,23 +362,47 @@ public final class ImmutableIntArray implements Immutable {
      */
     public int min() throws NoSuchElementException {
         final int[] a = elements;
+        final int len = a.length;
 
-        if (a.length == 0) {
+        if (len == 0) {
             throw new NoSuchElementException("ImmutableIntArray is empty");
         }
 
-        int min = a[0];
-        int i = 1;
+        if (len >= GROUPED_EXTREMA_THRESHOLD) {
+            int m0 = a[0];
+            int m1 = a[1];
+            int m2 = a[2];
+            int m3 = a[3];
+            int m4 = a[4];
+            int m5 = a[5];
+            int m6 = a[6];
+            int m7 = a[7];
+            int i = 8;
+            final int limit = len - 7;
 
-        if (a.length >= GROUPED_EXTREMA_THRESHOLD) {
-            for (; i <= a.length - 4; i += 4) {
-                final int left = Math.min(a[i], a[i + 1]);
-                final int right = Math.min(a[i + 2], a[i + 3]);
-                min = Math.min(min, Math.min(left, right));
+            for (; i < limit; i += 8) {
+                m0 = Math.min(m0, a[i]);
+                m1 = Math.min(m1, a[i + 1]);
+                m2 = Math.min(m2, a[i + 2]);
+                m3 = Math.min(m3, a[i + 3]);
+                m4 = Math.min(m4, a[i + 4]);
+                m5 = Math.min(m5, a[i + 5]);
+                m6 = Math.min(m6, a[i + 6]);
+                m7 = Math.min(m7, a[i + 7]);
             }
+
+            int min = Math.min(Math.min(Math.min(m0, m1), Math.min(m2, m3)), Math.min(Math.min(m4, m5), Math.min(m6, m7)));
+
+            for (; i < len; i++) {
+                min = Math.min(min, a[i]);
+            }
+
+            return min;
         }
 
-        for (; i < a.length; i++) {
+        int min = a[0];
+
+        for (int i = 1; i < len; i++) {
             min = Math.min(min, a[i]);
         }
 
@@ -408,23 +440,47 @@ public final class ImmutableIntArray implements Immutable {
      */
     public int max() throws NoSuchElementException {
         final int[] a = elements;
+        final int len = a.length;
 
-        if (a.length == 0) {
+        if (len == 0) {
             throw new NoSuchElementException("ImmutableIntArray is empty");
         }
 
-        int max = a[0];
-        int i = 1;
+        if (len >= GROUPED_EXTREMA_THRESHOLD) {
+            int m0 = a[0];
+            int m1 = a[1];
+            int m2 = a[2];
+            int m3 = a[3];
+            int m4 = a[4];
+            int m5 = a[5];
+            int m6 = a[6];
+            int m7 = a[7];
+            int i = 8;
+            final int limit = len - 7;
 
-        if (a.length >= GROUPED_EXTREMA_THRESHOLD) {
-            for (; i <= a.length - 4; i += 4) {
-                final int left = Math.max(a[i], a[i + 1]);
-                final int right = Math.max(a[i + 2], a[i + 3]);
-                max = Math.max(max, Math.max(left, right));
+            for (; i < limit; i += 8) {
+                m0 = Math.max(m0, a[i]);
+                m1 = Math.max(m1, a[i + 1]);
+                m2 = Math.max(m2, a[i + 2]);
+                m3 = Math.max(m3, a[i + 3]);
+                m4 = Math.max(m4, a[i + 4]);
+                m5 = Math.max(m5, a[i + 5]);
+                m6 = Math.max(m6, a[i + 6]);
+                m7 = Math.max(m7, a[i + 7]);
             }
+
+            int max = Math.max(Math.max(Math.max(m0, m1), Math.max(m2, m3)), Math.max(Math.max(m4, m5), Math.max(m6, m7)));
+
+            for (; i < len; i++) {
+                max = Math.max(max, a[i]);
+            }
+
+            return max;
         }
 
-        for (; i < a.length; i++) {
+        int max = a[0];
+
+        for (int i = 1; i < len; i++) {
             max = Math.max(max, a[i]);
         }
 
@@ -545,7 +601,9 @@ public final class ImmutableIntArray implements Immutable {
             return OptionalDouble.empty();
         }
 
-        return OptionalDouble.of(IntegralMean.of(sumToLong(), len));
+        final long total = sumToLong();
+        // When len <= 2^22, |total| <= 2^22 * 2^31 = 2^53, so both total and len convert exactly to double.
+        return OptionalDouble.of(len <= (1 << 22) ? (double) total / len : IntegralMean.of(total, len));
     }
 
     /**
@@ -690,8 +748,10 @@ public final class ImmutableIntArray implements Immutable {
     public <E extends Exception> void forEachIndexed(final Throwables.IntIntConsumer<E> action) throws IllegalArgumentException, E {
         N.checkArgNotNull(action, cs.action);
 
-        for (int i = 0; i < elements.length; i++) {
-            action.accept(i, elements[i]);
+        final int[] a = elements;
+
+        for (int i = 0, len = a.length; i < len; i++) {
+            action.accept(i, a[i]);
         }
     }
 
@@ -798,8 +858,18 @@ public final class ImmutableIntArray implements Immutable {
      * @see #copyOfRange(int, int)
      */
     public ImmutableIntArray subArray(final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
+        N.checkFromToIndex(fromIndex, toIndex, elements.length);
+
+        final int len = toIndex - fromIndex;
+
+        if (len == 0) {
+            return EMPTY;
+        }
+
         // Even a full-range snapshot must detach from arrays retained by unsafeWrap.
-        return copyOf(elements, fromIndex, toIndex);
+        final int[] copy = new int[len];
+        System.arraycopy(elements, fromIndex, copy, 0, len);
+        return new ImmutableIntArray(copy);
     }
 
     /**
@@ -827,7 +897,16 @@ public final class ImmutableIntArray implements Immutable {
      */
     public int[] copyOfRange(final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
         N.checkFromToIndex(fromIndex, toIndex, elements.length);
-        return java.util.Arrays.copyOfRange(elements, fromIndex, toIndex);
+
+        final int len = toIndex - fromIndex;
+
+        if (len == 0) {
+            return new int[0];
+        }
+
+        final int[] copy = new int[len];
+        System.arraycopy(elements, fromIndex, copy, 0, len);
+        return copy;
     }
 
     /**
@@ -919,6 +998,10 @@ public final class ImmutableIntArray implements Immutable {
      * consistent with {@link java.util.Arrays#toString(int[])} and provides a human-readable
      * representation of the array contents.</p>
      *
+     * <p>If another thread changes an array shared through {@link #unsafeWrap(int[])}, the
+     * result may contain values observed at different times. Use {@link #copyOf(int[])} before
+     * sharing the array when the representation must remain stable.</p>
+     *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
      * // Basic: multi-element array
@@ -942,30 +1025,6 @@ public final class ImmutableIntArray implements Immutable {
      */
     @Override
     public String toString() {
-        final int[] a = elements;
-
-        // Fixed-size concatenation writes small results directly into their final storage.
-        return switch (a.length) {
-            case 0 -> "[]";
-            case 1 -> "[" + a[0] + "]";
-            case 2 -> "[" + a[0] + ", " + a[1] + "]";
-            case 3 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + "]";
-            case 4 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + ", " + a[3] + "]";
-            case 5 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + ", " + a[3] + ", " + a[4] + "]";
-            default -> {
-                // Estimate the width from the middle element, including the two separator characters.
-                // Bound the initial reservation so even very large inputs cannot overflow the estimate.
-                final int sample = a[a.length >>> 1];
-                final int width = sample >= -999 && sample <= 9999 ? 6 : 13;
-                final StringBuilder sb = new StringBuilder(Math.min(a.length, 1 << 20) * width);
-                sb.append('[').append(a[0]);
-
-                for (int i = 1; i < a.length; i++) {
-                    sb.append(", ").append(a[i]);
-                }
-
-                yield sb.append(']').toString();
-            }
-        };
+        return ArrayPrinter.formatInts(elements);
     }
 }

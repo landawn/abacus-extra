@@ -102,8 +102,7 @@ class FloatingMedianTest {
     @ParameterizedTest(name = "arity {0}")
     @ValueSource(ints = { 4, 6, 8 })
     void lowerMedianDistinguishesNegativeInfinityFromTheNextValue(int size) {
-        // Negative infinity has the same key as the extra minimum used for even sizes.
-        // It must count exactly once per occurrence in the input.
+        // One more negative infinity moves the lower middle from -Double.MAX_VALUE to negative infinity.
         final double[] values = new double[size];
         java.util.Arrays.fill(values, -Double.MAX_VALUE);
         java.util.Arrays.fill(values, 0, size / 2 - 1, Double.NEGATIVE_INFINITY);
@@ -141,6 +140,30 @@ class FloatingMedianTest {
             assertEquals(bits, Double.doubleToRawLongBits(FloatingMedian.of(nan, Double.POSITIVE_INFINITY, nan)));
             assertEquals(bits, Double.doubleToRawLongBits(FloatingMedian.lower(nan, nan, 0d, nan)));
         }
+    }
+
+    @Test
+    void floatSelectionRestoresQuietNaNPayloadsForEveryArity() {
+        // Both signs of NaN must sort after positive infinity and survive the 32-bit key round trip.
+        for (final int bits : new int[] { 0xffc0_0123, 0x7fc0_0456 }) {
+            final float nan = Float.intBitsToFloat(bits);
+            final float inf = Float.POSITIVE_INFINITY;
+            assertEquals(bits, Float.floatToRawIntBits(FloatingMedian.of(nan, inf, nan)));
+            assertEquals(bits, Float.floatToRawIntBits(FloatingMedian.lower(nan, nan, inf, nan)));
+            assertEquals(bits, Float.floatToRawIntBits(FloatingMedian.of(nan, inf, nan, inf, nan)));
+            assertEquals(bits, Float.floatToRawIntBits(FloatingMedian.lower(nan, nan, inf, nan, inf, nan)));
+            assertEquals(bits, Float.floatToRawIntBits(FloatingMedian.of(nan, inf, nan, inf, nan, inf, nan)));
+            assertEquals(bits, Float.floatToRawIntBits(FloatingMedian.lower(nan, nan, inf, nan, inf, nan, inf, nan)));
+            assertEquals(bits, Float.floatToRawIntBits(FloatingMedian.of(nan, inf, nan, inf, nan, inf, nan, inf, nan)));
+        }
+    }
+
+    @Test
+    void floatMidpointsWidenBeforeAdditionAndKeepSignedZero() {
+        final float max = Float.MAX_VALUE;
+        assertExactDouble(max, FloatingMedian.of(max, max, max, max));
+        assertExactDouble(-0d, FloatingMedian.of(-max, -0f, -0f, 0f, max, -max));
+        assertExactDouble((double) Float.MIN_VALUE / 2, FloatingMedian.of(-max, -1f, -0f, 0f, Float.MIN_VALUE, 1f, max, Float.NaN));
     }
 
     private static void checkAllPermutations(final double[] values) {

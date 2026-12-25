@@ -80,6 +80,11 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
     // but must stay: KryoParser needs one to create a tuple before setting its fields, and
     // N.newInstance(Class) uses it too.
 
+    // Package-private marker implemented by the eight empty tuple classes (XxxTuple0) so isEmpty()
+    // resolves via a single type check instead of a megamorphic virtual call to arity().
+    interface EmptyTuple {
+    }
+
     /**
      * Initializes the base class of a primitive tuple family.
      */
@@ -113,7 +118,9 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
      * @see #arity()
      */
     public boolean isEmpty() {
-        return arity() == 0;
+        // Widen to Object so Eclipse JDT does not reject instanceof across the two-level sealed hierarchy.
+        final Object self = this;
+        return self instanceof EmptyTuple;
     }
 
     /**

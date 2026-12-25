@@ -66,10 +66,10 @@ import com.landawn.abacus.annotation.MayReturnNull;
  * <p>Object payloads use their own {@code equals} and {@code hashCode} methods. Arrays therefore
  * compare by identity. If a payload uses its contents for equality, keep those contents stable
  * while the point is a map key or set member. Use the point itself as the key. Two unequal
- * points can have the same hash code. The hash mixes each axis separately to reduce collisions
- * on regularly spaced grids with a constant payload. For both coordinates and payloads,
- * primitive {@code long} and {@code double} values are mixed before folding them into
- * 32 bits. This also helps distribute different measurements at the same location.
+ * points can have the same hash code. The hash mixes all coordinates and the payload together
+ * to reduce collisions on regularly spaced grids and between different measurements at the
+ * same location. Primitive {@code long} and {@code double} values are mixed before folding
+ * them into 32 bits.
  * Hash codes are intended for in-memory lookups and may change between library versions.</p>
  *
  * <pre>{@code
@@ -86,82 +86,117 @@ import com.landawn.abacus.annotation.MayReturnNull;
 public final class Points {
 
     // With a constant payload, 31 * x + y gives (x, y) and (x + 1, y - 31) the same hash.
-    // Use a different large odd prime for each axis to break up those systematic collisions.
-    private static final int X_PRIME = 0x9e3779b1;
-    private static final int Y_PRIME = 0x85ebca77;
-    private static final int Z_PRIME = 0xc2b2ae3d;
+    // Pack small coordinates into one term without overlap. When a hash adds several terms,
+    // multiply each by a different large odd prime to break up systematic collisions.
+    private static final long X_PRIME = 0x9e3779b185ebca87L;
+    private static final long Y_PRIME = 0xc2b2ae3d27d4eb4fL;
+    private static final long Z_PRIME = 0x165667b19e3779f9L;
+    private static final long V_PRIME = 0x85ebca77c2b2ae63L;
 
     /** Prevents instantiation of this namespace class. */
     private Points() {
         // utility class.
     }
 
-    // Folding high bits down distinguishes strides such as 2^24. Mix first so matching
-    // halves (e.g. a stride of 0x01000100) cannot cancel and leave just 256 grid hashes.
-    private static int spread(final int coordinate) {
-        final int mixed = coordinate * 0x85ebca6b;
-        return mixed ^ (mixed >>> 16);
+    // Equivalent to Double.compare(a, b) == 0 (+0.0 != -0.0, all NaN bit patterns equal)
+    // while keeping the common bit-equal path to a single raw-bit comparison.
+    private static boolean doubleEquals(final double a, final double b) {
+        return Double.doubleToRawLongBits(a) == Double.doubleToRawLongBits(b) || (Double.isNaN(a) && Double.isNaN(b));
     }
 
-    private static int pointHash(final int x, final int y, final int valueHash) {
-        return combine(spread(x), spread(y), valueHash);
+    // Adapt the MurmurHash3 finalizer to end with a 15-bit shift. A 16-bit shift would be
+    // undone by HashMap's spread step, clustering packed points with varying y and value.
+    private static int mix32(int h) {
+        h = (h ^ (h >>> 16)) * 0x85ebca6b;
+        h = (h ^ (h >>> 13)) * 0xc2b2ae35;
+        return h ^ (h >>> 15);
+    }
+
+    // MurmurHash3 64-bit finalizer returning the mixed upper 32 bits.
+    private static int mix64(long h) {
+        h = (h ^ (h >>> 33)) * 0xff51afd7ed558ccdL;
+        h = (h ^ (h >>> 33)) * 0xc4ceb9fe1a85ec53L;
+        return (int) (h >>> 32);
+    }
+
+    // Shared 1-multiply 64-bit finalizer for terms already mixed with distinct primes and rotations.
+    private static int finishHash64(long h) {
+        h = (h ^ (h >>> 33)) * 0xff51afd7ed558ccdL;
+        return (int) (h >>> 32);
+    }
+
+    private static int pointHash(final byte x, final byte y, final byte value) {
+        return mix32((x & 0xFF) | ((y & 0xFF) << 8) | ((value & 0xFF) << 16));
+    }
+
+    private static int pointHash(final byte x, final byte y, final byte z, final byte value) {
+        return mix32((x & 0xFF) | ((y & 0xFF) << 8) | ((z & 0xFF) << 16) | (value << 24));
+    }
+
+    private static int pointHash(final byte x, final byte y, final int valueHash) {
+        return mix64((x & 0xFFL) | ((y & 0xFFL) << 8) | ((long) valueHash << 32));
+    }
+
+    private static int pointHash(final byte x, final byte y, final byte z, final int valueHash) {
+        return mix64((x & 0xFFL) | ((y & 0xFFL) << 8) | ((z & 0xFFL) << 16) | ((long) valueHash << 32));
+    }
+
+    private static int pointHash(final byte x, final byte y, final long value) {
+        final long coords = (x & 0xFFL) | ((y & 0xFFL) << 8);
+        return finishHash64(coords * X_PRIME + Long.rotateRight(value * V_PRIME, 49));
+    }
+
+    private static int pointHash(final byte x, final byte y, final byte z, final long value) {
+        final long coords = (x & 0xFFL) | ((y & 0xFFL) << 8) | ((z & 0xFFL) << 16);
+        return finishHash64(coords * X_PRIME + Long.rotateRight(value * V_PRIME, 49));
+    }
+
+    private static int pointHash(final int x, final int y, final long value) {
+        final long xy = (x & 0xFFFF_FFFFL) | ((long) y << 32);
+        return finishHash64(xy * X_PRIME + Long.rotateRight(value * V_PRIME, 49));
     }
 
     private static int pointHash(final int x, final int y, final int z, final int valueHash) {
-        return combine(spread(x), spread(y), spread(z), valueHash);
+        final long xy = (x & 0xFFFF_FFFFL) | ((long) y << 32);
+        final long zv = (z & 0xFFFF_FFFFL) | ((long) valueHash << 32);
+        return finishHash64(xy * X_PRIME + Long.rotateRight(zv * Y_PRIME, 17));
     }
 
-    private static int combine(final int xHash, final int yHash, final int valueHash) {
-        return finishHash(X_PRIME * xHash + Y_PRIME * yHash + valueHash);
+    private static int pointHash(final int x, final int y, final int z, final long value) {
+        final long xy = (x & 0xFFFF_FFFFL) | ((long) y << 32);
+        return finishHash64(xy * X_PRIME + Long.rotateRight(z * Z_PRIME, 17) + Long.rotateRight(value * V_PRIME, 49));
     }
 
-    private static int combine(final int xHash, final int yHash, final int zHash, final int valueHash) {
-        return finishHash(X_PRIME * xHash + Y_PRIME * yHash + Z_PRIME * zHash + valueHash);
+    private static int pointHash(final long x, final long y, final long value) {
+        return finishHash64(x * X_PRIME + Long.rotateRight(y * Y_PRIME, 17) + Long.rotateRight(value * V_PRIME, 49));
     }
 
-    // Power-of-two strides can still leave up to 15 low bits fixed after the axis mix.
-    // A 16-bit fold here would cancel HashMap's own fold and restore that clustering.
-    private static int finishHash(final int hash) {
-        return hash ^ (hash >>> 15);
+    private static int pointHash(final long x, final long y, final long z, final long value) {
+        return finishHash64(x * X_PRIME + Long.rotateRight(y * Y_PRIME, 17) + Long.rotateRight(z * Z_PRIME, 34) + Long.rotateRight(value * V_PRIME, 49));
     }
 
-    private static int componentHash(final long bits) {
-        // Folding first loses repeated 32-bit halves entirely and maps -1 and 0 to the same hash.
-        // The first XOR can itself cancel fields spaced 33 bits apart. Use both multiplications
-        // from MurmurHash3's finalizer before folding, so payloads get the same mixing as axes.
-        final long mixed = (bits ^ (bits >>> 33)) * 0xff51afd7ed558ccdL;
-        return Long.hashCode((mixed ^ (mixed >>> 33)) * 0xc4ceb9fe1a85ec53L);
-    }
-
-    private static int componentHash(final double value) {
+    private static int pointHash(final double x, final double y, final long value) {
         // Canonicalize NaNs for hashing while preserving the distinction between signed zeros.
-        return componentHash(Double.doubleToLongBits(value));
+        return pointHash(Double.doubleToLongBits(x), Double.doubleToLongBits(y), value);
     }
 
-    private static int pointHash(final long x, final long y, final int valueHash) {
-        return combine(componentHash(x), componentHash(y), valueHash);
+    private static int pointHash(final double x, final double y, final double z, final long value) {
+        // Canonicalize NaNs for hashing while preserving the distinction between signed zeros.
+        return pointHash(Double.doubleToLongBits(x), Double.doubleToLongBits(y), Double.doubleToLongBits(z), value);
     }
 
-    private static int pointHash(final long x, final long y, final long z, final int valueHash) {
-        return combine(componentHash(x), componentHash(y), componentHash(z), valueHash);
+    // Match record formatting even when a non-null payload's toString() returns null.
+    private static String payloadText(final Object value) {
+        return Objects.requireNonNullElse(String.valueOf(value), "null");
     }
 
-    private static int pointHash(final double x, final double y, final int valueHash) {
-        return combine(componentHash(x), componentHash(y), valueHash);
+    // Appending directly avoids a temporary String per double.
+    private static StringBuilder pointText(final int capacity, final String prefix, final double x, final double y) {
+        return new StringBuilder(capacity).append(prefix).append(x).append(", y=").append(y).append(", value=");
     }
 
-    private static int pointHash(final double x, final double y, final double z, final int valueHash) {
-        return combine(componentHash(x), componentHash(y), componentHash(z), valueHash);
-    }
-
-    // Appending directly avoids a temporary String per double. Size for the longest
-    // primitive variant (DoubleDoublePoint), with up to 24 characters per double.
-    private static StringBuilder pointText(final String prefix, final double x, final double y) {
-        return new StringBuilder(33 + 3 * 24).append(prefix).append(x).append(", y=").append(y).append(", value=");
-    }
-
-    private static StringBuilder pointText(final String prefix, final double x, final double y, final double z) {
-        return new StringBuilder(37 + 4 * 24).append(prefix).append(x).append(", y=").append(y).append(", z=").append(z).append(", value=");
+    private static StringBuilder pointText(final int capacity, final String prefix, final double x, final double y, final double z) {
+        return new StringBuilder(capacity).append(prefix).append(x).append(", y=").append(y).append(", z=").append(z).append(", value=");
     }
 
     /**
@@ -361,7 +396,7 @@ public final class Points {
 
             @Override
             public int hashCode() {
-                return pointHash(x, y, componentHash(value));
+                return pointHash(x, y, value);
             }
         }
 
@@ -425,8 +460,17 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof ByteDoublePoint other && x == other.x && y == other.y && doubleEquals(value, other.value);
+            }
+
+            @Override
             public int hashCode() {
-                return pointHash(x, y, componentHash(value));
+                return pointHash(x, y, Double.doubleToLongBits(value));
             }
         }
 
@@ -672,7 +716,7 @@ public final class Points {
 
             @Override
             public int hashCode() {
-                return pointHash(x, y, componentHash(value));
+                return pointHash(x, y, value);
             }
         }
 
@@ -736,8 +780,17 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof IntDoublePoint other && x == other.x && y == other.y && doubleEquals(value, other.value);
+            }
+
+            @Override
             public int hashCode() {
-                return pointHash(x, y, componentHash(value));
+                return pointHash(x, y, Double.doubleToLongBits(value));
             }
         }
 
@@ -983,7 +1036,7 @@ public final class Points {
 
             @Override
             public int hashCode() {
-                return pointHash(x, y, componentHash(value));
+                return pointHash(x, y, value);
             }
         }
 
@@ -1047,8 +1100,17 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof LongDoublePoint other && x == other.x && y == other.y && doubleEquals(value, other.value);
+            }
+
+            @Override
             public int hashCode() {
-                return pointHash(x, y, componentHash(value));
+                return pointHash(x, y, Double.doubleToLongBits(value));
             }
         }
 
@@ -1173,13 +1235,22 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleBytePoint other && value == other.value && doubleEquals(x, other.x) && doubleEquals(y, other.y);
+            }
+
+            @Override
             public int hashCode() {
                 return pointHash(x, y, value);
             }
 
             @Override
-            public final String toString() {
-                return pointText("DoubleBytePoint[x=", x, y).append(value).append(']').toString();
+            public String toString() {
+                return pointText(83, "DoubleBytePoint[x=", x, y).append(value).append(']').toString();
             }
         }
 
@@ -1243,13 +1314,22 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleIntPoint other && value == other.value && doubleEquals(x, other.x) && doubleEquals(y, other.y);
+            }
+
+            @Override
             public int hashCode() {
                 return pointHash(x, y, value);
             }
 
             @Override
-            public final String toString() {
-                return pointText("DoubleIntPoint[x=", x, y).append(value).append(']').toString();
+            public String toString() {
+                return pointText(89, "DoubleIntPoint[x=", x, y).append(value).append(']').toString();
             }
         }
 
@@ -1313,13 +1393,22 @@ public final class Points {
             }
 
             @Override
-            public int hashCode() {
-                return pointHash(x, y, componentHash(value));
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleLongPoint other && value == other.value && doubleEquals(x, other.x) && doubleEquals(y, other.y);
             }
 
             @Override
-            public final String toString() {
-                return pointText("DoubleLongPoint[x=", x, y).append(value).append(']').toString();
+            public int hashCode() {
+                return pointHash(x, y, value);
+            }
+
+            @Override
+            public String toString() {
+                return pointText(99, "DoubleLongPoint[x=", x, y).append(value).append(']').toString();
             }
         }
 
@@ -1382,13 +1471,22 @@ public final class Points {
             }
 
             @Override
-            public int hashCode() {
-                return pointHash(x, y, componentHash(value));
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleDoublePoint other && doubleEquals(x, other.x) && doubleEquals(y, other.y) && doubleEquals(value, other.value);
             }
 
             @Override
-            public final String toString() {
-                return pointText("DoubleDoublePoint[x=", x, y).append(value).append(']').toString();
+            public int hashCode() {
+                return pointHash(x, y, Double.doubleToLongBits(value));
+            }
+
+            @Override
+            public String toString() {
+                return pointText(105, "DoubleDoublePoint[x=", x, y).append(value).append(']').toString();
             }
         }
 
@@ -1452,8 +1550,23 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleObjPoint<?> other && doubleEquals(x, other.x) && doubleEquals(y, other.y) && Objects.equals(value, other.value);
+            }
+
+            @Override
             public int hashCode() {
                 return pointHash(x, y, Objects.hashCode(value));
+            }
+
+            @Override
+            public String toString() {
+                final String valueText = payloadText(value);
+                return pointText(78 + valueText.length(), "DoubleObjPoint[x=", x, y).append(valueText).append(']').toString();
             }
         }
     }
@@ -1661,7 +1774,7 @@ public final class Points {
 
             @Override
             public int hashCode() {
-                return pointHash(x, y, z, componentHash(value));
+                return pointHash(x, y, z, value);
             }
         }
 
@@ -1726,8 +1839,17 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof ByteDoublePoint other && x == other.x && y == other.y && z == other.z && doubleEquals(value, other.value);
+            }
+
+            @Override
             public int hashCode() {
-                return pointHash(x, y, z, componentHash(value));
+                return pointHash(x, y, z, Double.doubleToLongBits(value));
             }
         }
 
@@ -1983,7 +2105,7 @@ public final class Points {
 
             @Override
             public int hashCode() {
-                return pointHash(x, y, z, componentHash(value));
+                return pointHash(x, y, z, value);
             }
         }
 
@@ -2048,8 +2170,17 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof IntDoublePoint other && x == other.x && y == other.y && z == other.z && doubleEquals(value, other.value);
+            }
+
+            @Override
             public int hashCode() {
-                return pointHash(x, y, z, componentHash(value));
+                return pointHash(x, y, z, Double.doubleToLongBits(value));
             }
         }
 
@@ -2304,7 +2435,7 @@ public final class Points {
 
             @Override
             public int hashCode() {
-                return pointHash(x, y, z, componentHash(value));
+                return pointHash(x, y, z, value);
             }
         }
 
@@ -2369,8 +2500,17 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof LongDoublePoint other && x == other.x && y == other.y && z == other.z && doubleEquals(value, other.value);
+            }
+
+            @Override
             public int hashCode() {
-                return pointHash(x, y, z, componentHash(value));
+                return pointHash(x, y, z, Double.doubleToLongBits(value));
             }
         }
 
@@ -2497,13 +2637,23 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleBytePoint other && value == other.value && doubleEquals(x, other.x) && doubleEquals(y, other.y)
+                        && doubleEquals(z, other.z);
+            }
+
+            @Override
             public int hashCode() {
                 return pointHash(x, y, z, value);
             }
 
             @Override
-            public final String toString() {
-                return pointText("DoubleBytePoint[x=", x, y, z).append(value).append(']').toString();
+            public String toString() {
+                return pointText(111, "DoubleBytePoint[x=", x, y, z).append(value).append(']').toString();
             }
         }
 
@@ -2569,13 +2719,23 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleIntPoint other && value == other.value && doubleEquals(x, other.x) && doubleEquals(y, other.y)
+                        && doubleEquals(z, other.z);
+            }
+
+            @Override
             public int hashCode() {
                 return pointHash(x, y, z, value);
             }
 
             @Override
-            public final String toString() {
-                return pointText("DoubleIntPoint[x=", x, y, z).append(value).append(']').toString();
+            public String toString() {
+                return pointText(117, "DoubleIntPoint[x=", x, y, z).append(value).append(']').toString();
             }
         }
 
@@ -2641,13 +2801,23 @@ public final class Points {
             }
 
             @Override
-            public int hashCode() {
-                return pointHash(x, y, z, componentHash(value));
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleLongPoint other && value == other.value && doubleEquals(x, other.x) && doubleEquals(y, other.y)
+                        && doubleEquals(z, other.z);
             }
 
             @Override
-            public final String toString() {
-                return pointText("DoubleLongPoint[x=", x, y, z).append(value).append(']').toString();
+            public int hashCode() {
+                return pointHash(x, y, z, value);
+            }
+
+            @Override
+            public String toString() {
+                return pointText(127, "DoubleLongPoint[x=", x, y, z).append(value).append(']').toString();
             }
         }
 
@@ -2712,13 +2882,23 @@ public final class Points {
             }
 
             @Override
-            public int hashCode() {
-                return pointHash(x, y, z, componentHash(value));
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleDoublePoint other && doubleEquals(x, other.x) && doubleEquals(y, other.y) && doubleEquals(z, other.z)
+                        && doubleEquals(value, other.value);
             }
 
             @Override
-            public final String toString() {
-                return pointText("DoubleDoublePoint[x=", x, y, z).append(value).append(']').toString();
+            public int hashCode() {
+                return pointHash(x, y, z, Double.doubleToLongBits(value));
+            }
+
+            @Override
+            public String toString() {
+                return pointText(133, "DoubleDoublePoint[x=", x, y, z).append(value).append(']').toString();
             }
         }
 
@@ -2781,8 +2961,24 @@ public final class Points {
             }
 
             @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof DoubleObjPoint<?> other && doubleEquals(x, other.x) && doubleEquals(y, other.y) && doubleEquals(z, other.z)
+                        && Objects.equals(value, other.value);
+            }
+
+            @Override
             public int hashCode() {
                 return pointHash(x, y, z, Objects.hashCode(value));
+            }
+
+            @Override
+            public String toString() {
+                final String valueText = payloadText(value);
+                return pointText(106 + valueText.length(), "DoubleObjPoint[x=", x, y, z).append(valueText).append(']').toString();
             }
         }
     }

@@ -100,9 +100,9 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends PrimitiveTuple<TP>
         permits DoubleTuple0, DoubleTuple1, DoubleTuple2, DoubleTuple3, DoubleTuple4, DoubleTuple5, DoubleTuple6, DoubleTuple7, DoubleTuple8, DoubleTuple9 {
 
-    // Append primitives directly to avoid a temporary String per element. Reserve up to 24
-    // characters per double, plus two for its share of the parentheses and separators.
-    private static final int CHARS_PER_ELEMENT = 24 + 2;
+    // StringBuilder can reserve 24 characters before formatting even a short double.
+    // Include two more per element for the parentheses and separators to avoid growing the buffer.
+    private static final int CHARS_PER_ELEMENT = 26;
 
     /**
      * Initializes the base class of the nested {@code double} tuple types.
@@ -697,32 +697,50 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     @Override
     public abstract String toString();
 
-    // Match N.sum and N.average. A NaN sentinel selects the fallback for huge or non-finite
-    // inputs. Only a huge total or value in an all-finite tuple needs a temporary array.
-    private static final long EXP_MASK = 0x7ff0000000000000L;
-    private static final long EXACT_THRESHOLD_EXP = 0x7bf0000000000000L; // raw exponent bits of 2^960
+    // Match N.sum and N.average. When the triangle-inequality sum of magnitudes is below 2^959,
+    // no element or partial sum (for arity <= 9) can reach 2^960, infinity, or NaN. Only the cold
+    // path checks non-finite inputs (via a single-pass 1/16-scaled sum with zero allocation) and
+    // preserves the exact 2^960 threshold before falling back to exactFiniteResult.
+    private static final double EXACT_THRESHOLD = 0x1p960;
+    private static final double FAST_SUM_LIMIT = 0x1p959;
+    private static final double NON_FINITE_SCALE = 0.0625d;
 
     private static boolean needsExactSum(final double value) {
-        return (Double.doubleToRawLongBits(value) & EXP_MASK) >= EXACT_THRESHOLD_EXP;
+        return !(Math.abs(value) < EXACT_THRESHOLD);
     }
 
-    private static double exceptionalResult(final DoubleTuple<?> tuple, final boolean average) {
-        // With any non-finite input, sum and mean depend only on the NaNs and infinities.
-        // Check the fields directly so a finite prefix overflowing to the opposite sign
-        // cannot mask a single infinity, and no array is needed for these cases.
-        if (tuple.contains(Double.NaN)) {
-            return Double.NaN;
+    private static double exceptionalResult(final DoubleTuple<?> tuple, final double scaledSum, final boolean average) {
+        // For <= 9 finite doubles, |sum(_i * 0.0625d)| <= (9/16) * Double.MAX_VALUE < Double.MAX_VALUE,
+        // so scaledSum cannot overflow for finite inputs. Any non-finite scaledSum is therefore the
+        // exact sum and mean (NaN for any NaN or opposite infinities, else the lone infinity) with
+        // zero array allocation and zero polymorphic scans.
+        if (!Double.isFinite(scaledSum)) {
+            return scaledSum;
         }
 
-        if (tuple.contains(Double.POSITIVE_INFINITY)) {
-            return tuple.contains(Double.NEGATIVE_INFINITY) ? Double.NaN : Double.POSITIVE_INFINITY;
+        // All elements are finite with sum(|_i|) >= 2^959. Re-run compensated summation with the
+        // exact 2^960 per-step boundary check so cancellation in [2^959, 2^960) still matches N.sum.
+        final double[] values = tuple.toArray();
+        double sum = 0d;
+        double c = 0d;
+
+        for (final double value : values) {
+            if (needsExactSum(value)) {
+                return exactFiniteResult(values, average ? values.length : 1);
+            }
+
+            final double next = sum + value;
+
+            if (needsExactSum(next)) {
+                return exactFiniteResult(values, average ? values.length : 1);
+            }
+
+            c += roundoff(sum, value, next);
+            sum = next;
         }
 
-        if (tuple.contains(Double.NEGATIVE_INFINITY)) {
-            return Double.NEGATIVE_INFINITY;
-        }
-
-        return exactFiniteResult(tuple.toArray(), average ? tuple.arity() : 1);
+        final double total = sum + c;
+        return average ? total / values.length : total;
     }
 
     private static double exactFiniteResult(final double[] values, final int divisor) {
@@ -823,89 +841,129 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         return Double.doubleToRawLongBits(a) == Double.doubleToRawLongBits(b) || (Double.isNaN(a) && Double.isNaN(b));
     }
 
-    // Recover the part lost when rounding sum + value to next (package-private for reuse by FloatTuple).
-    // Subtracting next from the larger-magnitude operand first keeps the subtraction exact for finite sums;
-    // callers must ensure next is finite or discard the correction when non-finite.
+    // Recover the part lost when rounding sum + value to next via Neumaier's formula (package-private
+    // for reuse by FloatTuple). Subtracting next from the larger-magnitude operand first keeps the
+    // subtraction exact for finite sums (callers must ensure next is finite or discard the correction
+    // when non-finite), and Neumaier's 2-FP-add critical path is faster than Knuth 2Sum under HotSpot C2.
     static double roundoff(final double sum, final double value, final double next) {
         return Math.abs(sum) >= Math.abs(value) ? (sum - next) + value : (value - next) + sum;
     }
 
-    // Carry the Neumaier correction through successively shorter overloads. Keeping both running
-    // values in primitive arguments avoids a varargs array or a mutable accumulator per tuple.
-    // Start with 0d + _1 so an all-negative-zero input sums to +0.0, as in N.sum.
-    private static double fastCompensatedSum(final double sum, final double correction, final double first, final double last) {
-        final double next = sum + first;
-        final double total = next + last;
+    // Flat unrolled compensated sums for the fast path (all magnitudes and partial sums < 2^960).
+    // Start at 0d + _1 so an all-negative-zero input sums to +0.0, matching N.sum bit-for-bit.
+    private static double compensatedSum(final double _1, final double _2, final double _3) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += roundoff(s2, _3, s3);
 
-        if (needsExactSum(sum) || needsExactSum(first) || needsExactSum(next) || needsExactSum(last) || needsExactSum(total)) {
-            return Double.NaN;
-        }
-
-        return total - (correction - roundoff(sum, first, next) - roundoff(next, last, total));
+        return s3 + c;
     }
 
-    private static double fastCompensatedSum(final double sum, final double correction, final double value, final double _2, final double _3) {
-        if (needsExactSum(sum) || needsExactSum(value)) {
-            return Double.NaN;
-        }
+    private static double compensatedSum(final double _1, final double _2, final double _3, final double _4) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += roundoff(s3, _4, s4);
 
-        final double next = sum + value;
-
-        return fastCompensatedSum(next, correction - roundoff(sum, value, next), _2, _3);
+        return s4 + c;
     }
 
-    private static double fastCompensatedSum(final double sum, final double correction, final double value, final double _2, final double _3, final double _4) {
-        if (needsExactSum(sum) || needsExactSum(value)) {
-            return Double.NaN;
-        }
+    private static double compensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += roundoff(s4, _5, s5);
 
-        final double next = sum + value;
-
-        return fastCompensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4);
+        return s5 + c;
     }
 
-    private static double fastCompensatedSum(final double sum, final double correction, final double value, final double _2, final double _3, final double _4,
-            final double _5) {
-        if (needsExactSum(sum) || needsExactSum(value)) {
-            return Double.NaN;
-        }
+    private static double compensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += roundoff(s4, _5, s5);
+        final double s6 = s5 + _6;
+        c += roundoff(s5, _6, s6);
 
-        final double next = sum + value;
-
-        return fastCompensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4, _5);
+        return s6 + c;
     }
 
-    private static double fastCompensatedSum(final double sum, final double correction, final double value, final double _2, final double _3, final double _4,
-            final double _5, final double _6) {
-        if (needsExactSum(sum) || needsExactSum(value)) {
-            return Double.NaN;
-        }
+    private static double compensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6,
+            final double _7) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += roundoff(s4, _5, s5);
+        final double s6 = s5 + _6;
+        c += roundoff(s5, _6, s6);
+        final double s7 = s6 + _7;
+        c += roundoff(s6, _7, s7);
 
-        final double next = sum + value;
-
-        return fastCompensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4, _5, _6);
+        return s7 + c;
     }
 
-    private static double fastCompensatedSum(final double sum, final double correction, final double value, final double _2, final double _3, final double _4,
-            final double _5, final double _6, final double _7) {
-        if (needsExactSum(sum) || needsExactSum(value)) {
-            return Double.NaN;
-        }
+    private static double compensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6, final double _7,
+            final double _8) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += roundoff(s4, _5, s5);
+        final double s6 = s5 + _6;
+        c += roundoff(s5, _6, s6);
+        final double s7 = s6 + _7;
+        c += roundoff(s6, _7, s7);
+        final double s8 = s7 + _8;
+        c += roundoff(s7, _8, s8);
 
-        final double next = sum + value;
-
-        return fastCompensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4, _5, _6, _7);
+        return s8 + c;
     }
 
-    private static double fastCompensatedSum(final double sum, final double correction, final double value, final double _2, final double _3, final double _4,
-            final double _5, final double _6, final double _7, final double _8) {
-        if (needsExactSum(sum) || needsExactSum(value)) {
-            return Double.NaN;
-        }
+    private static double compensatedSum(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6, final double _7,
+            final double _8, final double _9) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += roundoff(s4, _5, s5);
+        final double s6 = s5 + _6;
+        c += roundoff(s5, _6, s6);
+        final double s7 = s6 + _7;
+        c += roundoff(s6, _7, s7);
+        final double s8 = s7 + _8;
+        c += roundoff(s7, _8, s8);
+        final double s9 = s8 + _9;
+        c += roundoff(s8, _9, s9);
 
-        final double next = sum + value;
-
-        return fastCompensatedSum(next, correction - roundoff(sum, value, next), _2, _3, _4, _5, _6, _7, _8);
+        return s9 + c;
     }
 
     /**
@@ -931,7 +989,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
      *
      * @see DoubleTuple#of()
      */
-    public static final class DoubleTuple0 extends DoubleTuple<DoubleTuple0> {
+    public static final class DoubleTuple0 extends DoubleTuple<DoubleTuple0> implements EmptyTuple {
 
         /** The shared empty {@code double} tuple. */
         private static final DoubleTuple0 EMPTY = new DoubleTuple0();
@@ -1424,7 +1482,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public String toString() {
-            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(').append(_1).append(')').toString();
+            return new StringBuilder(CHARS_PER_ELEMENT).append('(').append(_1).append(')').toString();
         }
 
         /**
@@ -1433,6 +1491,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         @Override
         public double[] toArray() {
             return new double[] { _1 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1 });
         }
 
     }
@@ -1605,7 +1679,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double lowerMedian() {
-            return Double.compare(_1, _2) <= 0 ? _1 : _2;
+            final double min = Math.min(_1, _2);
+            return Double.isNaN(min) ? (Double.isNaN(_2) ? _1 : _2) : min;
         }
 
         /**
@@ -1833,6 +1908,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return new double[] { _1, _2 };
         }
 
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1, _2 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1, _2 });
+        }
+
     }
 
     /**
@@ -1948,14 +2039,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double fast = fastSum();
+            if ((Math.abs(_1) + Math.abs(_2)) + Math.abs(_3) < FAST_SUM_LIMIT) {
+                return compensatedSum(_1, _2, _3);
+            }
 
-            return Double.isNaN(fast) ? exceptionalResult(this, false) : fast;
+            return exceptionalResult(this, scaledSum(), false);
         }
 
-        // Returns NaN as a sentinel when non-finite or high-magnitude values require exact fallback.
-        private double fastSum() {
-            return fastCompensatedSum(0d + _1, 0d, _2, _3);
+        private double scaledSum() {
+            return (_1 * NON_FINITE_SCALE + _2 * NON_FINITE_SCALE) + _3 * NON_FINITE_SCALE;
         }
 
         /**
@@ -1973,9 +2065,10 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double fast = fastSum();
+            final double mean = (Math.abs(_1) + Math.abs(_2)) + Math.abs(_3) < FAST_SUM_LIMIT ? compensatedSum(_1, _2, _3) / 3d
+                    : exceptionalResult(this, scaledSum(), true);
 
-            return OptionalDouble.of(Double.isNaN(fast) ? exceptionalResult(this, true) : fast / 3d);
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -2239,6 +2332,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return new double[] { _1, _2, _3 };
         }
 
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1, _2, _3 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1, _2, _3 });
+        }
+
     }
 
     /**
@@ -2354,14 +2463,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double fast = fastSum();
+            if ((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)) < FAST_SUM_LIMIT) {
+                return compensatedSum(_1, _2, _3, _4);
+            }
 
-            return Double.isNaN(fast) ? exceptionalResult(this, false) : fast;
+            return exceptionalResult(this, scaledSum(), false);
         }
 
-        // Returns NaN as a sentinel when non-finite or high-magnitude values require exact fallback.
-        private double fastSum() {
-            return fastCompensatedSum(0d + _1, 0d, _2, _3, _4);
+        private double scaledSum() {
+            return (_1 * NON_FINITE_SCALE + _2 * NON_FINITE_SCALE) + (_3 * NON_FINITE_SCALE + _4 * NON_FINITE_SCALE);
         }
 
         /**
@@ -2379,9 +2489,10 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double fast = fastSum();
+            final double mean = (Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)) < FAST_SUM_LIMIT ? compensatedSum(_1, _2, _3, _4) * 0.25d
+                    : exceptionalResult(this, scaledSum(), true);
 
-            return OptionalDouble.of(Double.isNaN(fast) ? exceptionalResult(this, true) : fast / 4d);
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -2570,6 +2681,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return new double[] { _1, _2, _3, _4 };
         }
 
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1, _2, _3, _4 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1, _2, _3, _4 });
+        }
+
     }
 
     /**
@@ -2689,14 +2816,15 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double fast = fastSum();
+            if (((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4))) + Math.abs(_5) < FAST_SUM_LIMIT) {
+                return compensatedSum(_1, _2, _3, _4, _5);
+            }
 
-            return Double.isNaN(fast) ? exceptionalResult(this, false) : fast;
+            return exceptionalResult(this, scaledSum(), false);
         }
 
-        // Returns NaN as a sentinel when non-finite or high-magnitude values require exact fallback.
-        private double fastSum() {
-            return fastCompensatedSum(0d + _1, 0d, _2, _3, _4, _5);
+        private double scaledSum() {
+            return ((_1 * NON_FINITE_SCALE + _2 * NON_FINITE_SCALE) + (_3 * NON_FINITE_SCALE + _4 * NON_FINITE_SCALE)) + _5 * NON_FINITE_SCALE;
         }
 
         /**
@@ -2714,9 +2842,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double fast = fastSum();
+            final double mean = ((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4))) + Math.abs(_5) < FAST_SUM_LIMIT
+                    ? compensatedSum(_1, _2, _3, _4, _5) / 5d
+                    : exceptionalResult(this, scaledSum(), true);
 
-            return OptionalDouble.of(Double.isNaN(fast) ? exceptionalResult(this, true) : fast / 5d);
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -2908,6 +3038,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return new double[] { _1, _2, _3, _4, _5 };
         }
 
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1, _2, _3, _4, _5 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5 });
+        }
+
     }
 
     /**
@@ -3031,14 +3177,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double fast = fastSum();
+            if (((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4))) + (Math.abs(_5) + Math.abs(_6)) < FAST_SUM_LIMIT) {
+                return compensatedSum(_1, _2, _3, _4, _5, _6);
+            }
 
-            return Double.isNaN(fast) ? exceptionalResult(this, false) : fast;
+            return exceptionalResult(this, scaledSum(), false);
         }
 
-        // Returns NaN as a sentinel when non-finite or high-magnitude values require exact fallback.
-        private double fastSum() {
-            return fastCompensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6);
+        private double scaledSum() {
+            return ((_1 * NON_FINITE_SCALE + _2 * NON_FINITE_SCALE) + (_3 * NON_FINITE_SCALE + _4 * NON_FINITE_SCALE))
+                    + (_5 * NON_FINITE_SCALE + _6 * NON_FINITE_SCALE);
         }
 
         /**
@@ -3056,9 +3204,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double fast = fastSum();
+            final double mean = ((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4))) + (Math.abs(_5) + Math.abs(_6)) < FAST_SUM_LIMIT
+                    ? compensatedSum(_1, _2, _3, _4, _5, _6) / 6d
+                    : exceptionalResult(this, scaledSum(), true);
 
-            return OptionalDouble.of(Double.isNaN(fast) ? exceptionalResult(this, true) : fast / 6d);
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -3255,6 +3405,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return new double[] { _1, _2, _3, _4, _5, _6 };
         }
 
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1, _2, _3, _4, _5, _6 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5, _6 });
+        }
+
     }
 
     /**
@@ -3382,14 +3548,16 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double fast = fastSum();
+            if (((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4))) + ((Math.abs(_5) + Math.abs(_6)) + Math.abs(_7)) < FAST_SUM_LIMIT) {
+                return compensatedSum(_1, _2, _3, _4, _5, _6, _7);
+            }
 
-            return Double.isNaN(fast) ? exceptionalResult(this, false) : fast;
+            return exceptionalResult(this, scaledSum(), false);
         }
 
-        // Returns NaN as a sentinel when non-finite or high-magnitude values require exact fallback.
-        private double fastSum() {
-            return fastCompensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7);
+        private double scaledSum() {
+            return ((_1 * NON_FINITE_SCALE + _2 * NON_FINITE_SCALE) + (_3 * NON_FINITE_SCALE + _4 * NON_FINITE_SCALE))
+                    + ((_5 * NON_FINITE_SCALE + _6 * NON_FINITE_SCALE) + _7 * NON_FINITE_SCALE);
         }
 
         /**
@@ -3407,9 +3575,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double fast = fastSum();
+            final double mean = ((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)))
+                    + ((Math.abs(_5) + Math.abs(_6)) + Math.abs(_7)) < FAST_SUM_LIMIT ? compensatedSum(_1, _2, _3, _4, _5, _6, _7) / 7d
+                            : exceptionalResult(this, scaledSum(), true);
 
-            return OptionalDouble.of(Double.isNaN(fast) ? exceptionalResult(this, true) : fast / 7d);
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -3612,6 +3782,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return new double[] { _1, _2, _3, _4, _5, _6, _7 };
         }
 
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
+
     }
 
     /**
@@ -3745,14 +3931,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double fast = fastSum();
+            if (((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)))
+                    + ((Math.abs(_5) + Math.abs(_6)) + (Math.abs(_7) + Math.abs(_8))) < FAST_SUM_LIMIT) {
+                return compensatedSum(_1, _2, _3, _4, _5, _6, _7, _8);
+            }
 
-            return Double.isNaN(fast) ? exceptionalResult(this, false) : fast;
+            return exceptionalResult(this, scaledSum(), false);
         }
 
-        // Returns NaN as a sentinel when non-finite or high-magnitude values require exact fallback.
-        private double fastSum() {
-            return fastCompensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7, _8);
+        private double scaledSum() {
+            return ((_1 * NON_FINITE_SCALE + _2 * NON_FINITE_SCALE) + (_3 * NON_FINITE_SCALE + _4 * NON_FINITE_SCALE))
+                    + ((_5 * NON_FINITE_SCALE + _6 * NON_FINITE_SCALE) + (_7 * NON_FINITE_SCALE + _8 * NON_FINITE_SCALE));
         }
 
         /**
@@ -3770,9 +3959,11 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double fast = fastSum();
+            final double mean = ((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)))
+                    + ((Math.abs(_5) + Math.abs(_6)) + (Math.abs(_7) + Math.abs(_8))) < FAST_SUM_LIMIT ? compensatedSum(_1, _2, _3, _4, _5, _6, _7, _8) * 0.125d
+                            : exceptionalResult(this, scaledSum(), true);
 
-            return OptionalDouble.of(Double.isNaN(fast) ? exceptionalResult(this, true) : fast / 8d);
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -3981,6 +4172,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return new double[] { _1, _2, _3, _4, _5, _6, _7, _8 };
         }
 
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
+
     }
 
     /**
@@ -4119,14 +4326,17 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public double sum() {
-            final double fast = fastSum();
+            if ((((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4))) + ((Math.abs(_5) + Math.abs(_6)) + (Math.abs(_7) + Math.abs(_8))))
+                    + Math.abs(_9) < FAST_SUM_LIMIT) {
+                return compensatedSum(_1, _2, _3, _4, _5, _6, _7, _8, _9);
+            }
 
-            return Double.isNaN(fast) ? exceptionalResult(this, false) : fast;
+            return exceptionalResult(this, scaledSum(), false);
         }
 
-        // Returns NaN as a sentinel when non-finite or high-magnitude values require exact fallback.
-        private double fastSum() {
-            return fastCompensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7, _8, _9);
+        private double scaledSum() {
+            return (((_1 * NON_FINITE_SCALE + _2 * NON_FINITE_SCALE) + (_3 * NON_FINITE_SCALE + _4 * NON_FINITE_SCALE))
+                    + ((_5 * NON_FINITE_SCALE + _6 * NON_FINITE_SCALE) + (_7 * NON_FINITE_SCALE + _8 * NON_FINITE_SCALE))) + _9 * NON_FINITE_SCALE;
         }
 
         /**
@@ -4144,9 +4354,12 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public OptionalDouble average() {
-            final double fast = fastSum();
+            final double mean = (((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)))
+                    + ((Math.abs(_5) + Math.abs(_6)) + (Math.abs(_7) + Math.abs(_8)))) + Math.abs(_9) < FAST_SUM_LIMIT
+                            ? compensatedSum(_1, _2, _3, _4, _5, _6, _7, _8, _9) / 9d
+                            : exceptionalResult(this, scaledSum(), true);
 
-            return OptionalDouble.of(Double.isNaN(fast) ? exceptionalResult(this, true) : fast / 9d);
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -4356,6 +4569,22 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         @Override
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleList toList() {
+            return DoubleList.of(new double[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public DoubleStream stream() {
+            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
 
     }

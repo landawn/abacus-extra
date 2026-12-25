@@ -201,14 +201,23 @@ class ArraysStructureTest {
             assertEquals(24, totalElements);
         }
 
-        @Test
-        void totalElementCount_3D_rejectsLongOverflow() {
-            // Real rows would need billions of visits to reach the limit, so supply the plane counts.
-            final int[][][] cube = { {}, null, { {} } };
-            final long half = 1L << 62;
+        @ParameterizedTest(name = "{0}: total above Long.MAX_VALUE")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#printableTypes")
+        void totalElementCountRejectsLongOverflowAcrossRepeatedPlanes(final Class<?> type) throws Throwable {
+            // Sharing one row and one plane gives 2^21 planes of 2^42 elements in a few arrays.
+            final int size = 1 << 21;
+            final Object row = newArray(type, size);
+            final Object[] plane = (Object[]) newArray(row.getClass(), size);
+            java.util.Arrays.fill(plane, row);
+            final Object[] cube = (Object[]) newArray(plane.getClass(), size);
+            java.util.Arrays.fill(cube, 1, size, plane);
+            final Method count = type == Object.class ? fff.class.getMethod("totalElementCount", Object[][][].class)
+                    : arrayMethod("totalElementCount", type, 3, 1);
 
-            assertEquals(Long.MAX_VALUE, Arrays.countPlanes(cube, plane -> plane == null ? 0 : half - plane.length));
-            assertThrows(ArithmeticException.class, () -> Arrays.countPlanes(cube, plane -> plane == null ? 0 : half));
+            // The largest total below the limit is 2^63 - 2^42. Filling the empty slot reaches 2^63.
+            assertEquals(Long.MAX_VALUE - (1L << 42) + 1, invokeArrayMethod(count, (Object) cube));
+            cube[0] = plane;
+            assertThrows(ArithmeticException.class, () -> invokeArrayMethod(count, (Object) cube));
         }
 
         @ParameterizedTest(name = "int[][][] {0} gives {1}")

@@ -22,6 +22,7 @@ import static com.landawn.abacus.util.ArrayTestSupport.invokeArrayMethod;
 import static com.landawn.abacus.util.ArrayTestSupport.nestedArray;
 import static com.landawn.abacus.util.ArrayTestSupport.newArray;
 import static com.landawn.abacus.util.ArrayTestSupport.primitiveArray;
+import static com.landawn.abacus.util.ArrayTestSupport.primitiveValue;
 import static com.landawn.abacus.util.ArrayTestSupport.randomIntArray;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -53,6 +54,32 @@ class ArraysShapeTest {
     @Nested
     class ReshapeTests {
 
+        @Test
+        void reshapeObjectRowsHandleSingleColumnsAndPartialBlocksWithoutAliasing() {
+            final Object[] values = { "a", null, 3, 'd', 5L };
+            assertArrayEquals(new Object[0][], Arrays.ff.reshape(new Object[0], 2));
+            assertArrayEquals(new Object[0][][], Arrays.fff.reshape(new Object[0], 2, 1));
+            final Object[][] single = Arrays.ff.reshape(values, values.length);
+            assertNotSame(values, single[0]);
+            assertArrayEquals(values, single[0]);
+            assertArrayEquals(new Object[][] { { "a" }, { null }, { 3 }, { 'd' }, { 5L } }, Arrays.ff.reshape(values, 1));
+            assertArrayEquals(new Object[][] { { "a", null }, { 3, 'd' }, { 5L } }, Arrays.ff.reshape(values, 2));
+            assertArrayEquals(new Object[][] { { "a", null, 3 }, { 'd', 5L } }, Arrays.ff.reshape(values, 3));
+
+            final Object[][][] cube = Arrays.fff.reshape(values, 2, 1);
+            assertSame(Object[][][].class, cube.getClass());
+            assertArrayEquals(new Object[][][] { { { "a" }, { null } }, { { 3 }, { 'd' } }, { { 5L } } }, cube);
+            assertArrayEquals(new Object[][][] { { { "a", null }, { 3, 'd' } }, { { 5L } } }, Arrays.fff.reshape(values, 2, 2));
+            assertArrayEquals(new Object[][][] { single }, Arrays.fff.reshape(values, 2, Integer.MAX_VALUE));
+            assertArrayEquals(new Object[][][] { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7 } } }, Arrays.fff.reshape(new Object[] { 1, 2, 3, 4, 5, 6, 7 }, 2, 2));
+            cube[0][0][0] = 42;
+            assertEquals("a", values[0]);
+
+            final String[][][] strings = Arrays.fff.reshape(new String[] { "a", null, "b", "c", "d" }, 2, 1);
+            assertSame(String[][][].class, strings.getClass());
+            assertArrayEquals(new String[][][] { { { "a" }, { null } }, { { "b" }, { "c" } }, { { "d" } } }, strings);
+        }
+
         @ParameterizedTest
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
         void oneColumnReshapeAllocatesIndependentRowsAcrossPlaneBoundaries(final Class<?> type) throws Throwable {
@@ -72,6 +99,27 @@ class ArraysShapeTest {
                 final Object expected = java.lang.reflect.Array.get(input, i);
                 assertEquals(expected, java.lang.reflect.Array.get(rows[i], 0));
                 assertEquals(expected, java.lang.reflect.Array.get(row, 0));
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void reshapeCopiesInputThatFitsInOneRow(final Class<?> type) throws Throwable {
+            for (final int columns : new int[] { 3, 4 }) {
+                final Object input = primitiveArray(type, 1, 2, 3);
+                final Object[] rows = (Object[]) invokeArrayMethod(arrayMethod("reshape", type, 1, 2), input, columns);
+                final Object[][] planes = (Object[][]) invokeArrayMethod(arrayMethod("reshape", type, 1, 3), input, 2, columns);
+
+                assertEquals(1, rows.length);
+                assertEquals(1, planes.length);
+                assertEquals(1, planes[0].length);
+
+                for (final Object row : new Object[] { rows[0], planes[0][0] }) {
+                    assertTrue(java.util.Objects.deepEquals(input, row));
+                    assertNotSame(input, row);
+                    java.lang.reflect.Array.set(row, 0, primitiveValue(type, 2));
+                    assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 2, 3), input));
+                }
             }
         }
 
@@ -1049,6 +1097,54 @@ class ArraysShapeTest {
 
         @ParameterizedTest
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void flattenFillsBothHalvesWhenACubeHoldsTheSamePlaneTwice(final Class<?> type) throws Throwable {
+            final Object plane = nestedArray(type, 2, primitiveArray(type, 1, 2), null, primitiveArray(type, 3));
+            final Object result = invokeArrayMethod(arrayMethod("flatten", type, 3, 1), nestedArray(type, 3, plane, plane));
+
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 2, 3, 1, 2, 3), result));
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void flattenRepeatsSmallPlanesForEveryRunLength(final Class<?> type) throws Throwable {
+            final Object plane = nestedArray(type, 2, primitiveArray(type, 1, 2), null, primitiveArray(type, 3));
+            final Object other = nestedArray(type, 2, primitiveArray(type, 4));
+
+            // A run is filled by copying a growing part of the output, so include lengths
+            // that end with a full copy and lengths that end with a partial one.
+            for (int run = 1; run <= 9; run++) {
+                final Object[] planes = new Object[run + 2];
+                java.util.Arrays.fill(planes, plane);
+                planes[0] = other;
+                planes[run + 1] = other;
+
+                final int[] expected = new int[3 * run + 2];
+                java.util.Arrays.setAll(expected, i -> (i + 2) % 3 + 1);
+                expected[0] = 4;
+                expected[expected.length - 1] = 4;
+
+                final Object result = invokeArrayMethod(arrayMethod("flatten", type, 3, 1), nestedArray(type, 3, planes));
+                assertTrue(java.util.Objects.deepEquals(primitiveArray(type, expected), result), type + " run of " + run);
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void flattenCountsSmallPlanesBeforeTheFirstLargeOne(final Class<?> type) throws Throwable {
+            // The first plane with 64 or more rows hands the rest of the cube to the shared
+            // flatten code, which must add to the count already taken from the small planes.
+            final Object small = nestedArray(type, 2, primitiveArray(type, 1, 2), null, primitiveArray(type, 4));
+            final Object[] large = (Object[]) nestedArray(type, 2, new Object[64]);
+            large[0] = primitiveArray(type, 3);
+            large[63] = primitiveArray(type, 5, 6);
+            final Object cube = nestedArray(type, 3, small, null, large, large, small);
+            final Object result = invokeArrayMethod(arrayMethod("flatten", type, 3, 1), cube);
+
+            assertTrue(java.util.Objects.deepEquals(primitiveArray(type, 1, 2, 4, 3, 5, 6, 3, 5, 6, 1, 2, 4), result));
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
         void primitiveFlattenPreservesEmptyResultIdentityAndSparseShapes(final Class<?> type) throws Exception {
             final Object emptyRow = newArray(type, 0);
             final Object emptyMatrix = newArray(emptyRow.getClass(), 3);
@@ -1096,6 +1192,19 @@ class ArraysShapeTest {
             split3D[0] = halfPlane;
             split3D[1] = halfPlane;
             assertFlattenOverflows(split3D, componentType + "[][][]");
+        }
+
+        @ParameterizedTest(name = "{0} overflow across many small planes")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void flattenRejectsOverflowAcrossManySmallPlanes(final Class<?> componentType) throws Exception {
+            final Object sharedRow = newArray(componentType, 1 << 16);
+            final Object[] plane = (Object[]) newArray(sharedRow.getClass(), 63);
+            java.util.Arrays.fill(plane, sharedRow);
+
+            // 521 planes of 63 * 2^16 elements hold 2,151,088,128 elements. One plane fewer would still fit in an int.
+            final Object[] cube = (Object[]) newArray(plane.getClass(), 521);
+            java.util.Arrays.fill(cube, plane);
+            assertFlattenOverflows(cube, componentType + "[][][]");
         }
 
         private void assertFlattenOverflows(final Object array, final String description) throws Exception {
@@ -1630,6 +1739,12 @@ class ArraysShapeTest {
             final String[][] halfObjPlane = new String[(1 << 14) + 1][];
             java.util.Arrays.fill(halfObjPlane, sharedObjRow);
             assertThrows(ArithmeticException.class, () -> Arrays.fff.flatten(new String[][][] { halfObjPlane, halfObjPlane }));
+        }
+
+        @Test
+        void fff_flatten_samePlaneTwice_fillsBothHalves() {
+            final Integer[][] plane = { { 1, 2 }, null, { 3 } };
+            assertArrayEquals(new Integer[] { 1, 2, 3, 1, 2, 3 }, Arrays.fff.flatten(new Integer[][][] { plane, plane }));
         }
 
         @Test

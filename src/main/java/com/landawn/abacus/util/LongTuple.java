@@ -335,8 +335,11 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      */
     @Deprecated
     public static LongTuple<?> from(final long[] values) throws IllegalArgumentException {
-        return switch (values == null ? 0 : values.length) {
-            case 0 -> of();
+        if (values == null || values.length == 0) {
+            return LongTuple0.EMPTY;
+        }
+
+        return switch (values.length) {
             case 1 -> of(values[0]);
             case 2 -> of(values[0], values[1]);
             case 3 -> of(values[0], values[1], values[2]);
@@ -346,8 +349,12 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
             case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
             case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+            default -> throwTooManyElements(values.length);
         };
+    }
+
+    private static LongTuple<?> throwTooManyElements(final int length) {
+        throw new IllegalArgumentException("Too many elements (" + length + "). Maximum: 9");
     }
 
     /**
@@ -663,7 +670,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      *
      * @see LongTuple#of()
      */
-    public static final class LongTuple0 extends LongTuple<LongTuple0> {
+    public static final class LongTuple0 extends LongTuple<LongTuple0> implements EmptyTuple {
 
         /** The shared empty {@code long} tuple. */
         private static final LongTuple0 EMPTY = new LongTuple0();
@@ -1160,6 +1167,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1 });
+        }
     }
 
     /**
@@ -1539,6 +1562,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1, _2 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1, _2 });
+        }
     }
 
     /**
@@ -1668,8 +1707,9 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            // For arities 3 through 9 the high parts let IntegralMean recover any overflow in sum().
-            final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4);
+            // For arities 3, 5, 6, 7 and 9 the high parts let IntegralMean recover any overflow in sum().
+            // Arities 4 and 8 do the same inline because dividing by those counts is a shift.
+            final long high = ((_1 >> 4) + (_2 >> 4)) + (_3 >> 4);
             return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 3));
         }
 
@@ -1923,6 +1963,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1, _2, _3 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1, _2, _3 });
+        }
     }
 
     /**
@@ -2035,7 +2091,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public long sum() {
-            return _1 + _2 + _3 + _4;
+            return (_1 + _2) + (_3 + _4);
         }
 
         /**
@@ -2053,8 +2109,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4);
-            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 4));
+            final long sum = sum();
+            final long high = ((_1 >> 2) + (_2 >> 2)) + ((_3 >> 2) + (_4 >> 2));
+            final long carry = (sum >> 2) - high;
+            final double mean;
+
+            if ((carry & ~3L) == 0) {
+                mean = sum * 0.25d;
+            } else {
+                final long scaled = high + (carry & 3L);
+                mean = (sum & 3L) == 0 ? scaled : (scaled | 1L);
+            }
+
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -2221,6 +2288,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1, _2, _3, _4 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1, _2, _3, _4 });
+        }
     }
 
     /**
@@ -2337,7 +2420,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public long sum() {
-            return _1 + _2 + _3 + _4 + _5;
+            return ((_1 + _2) + (_3 + _4)) + _5;
         }
 
         /**
@@ -2355,7 +2438,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4);
+            final long high = (((_1 >> 4) + (_2 >> 4)) + ((_3 >> 4) + (_4 >> 4))) + (_5 >> 4);
             return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 5));
         }
 
@@ -2525,6 +2608,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1, _2, _3, _4, _5 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1, _2, _3, _4, _5 });
+        }
     }
 
     /**
@@ -2645,7 +2744,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public long sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6;
+            return ((_1 + _2) + (_3 + _4)) + (_5 + _6);
         }
 
         /**
@@ -2663,7 +2762,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4) + (_6 >> 4);
+            final long high = (((_1 >> 4) + (_2 >> 4)) + ((_3 >> 4) + (_4 >> 4))) + ((_5 >> 4) + (_6 >> 4));
             return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 6));
         }
 
@@ -2835,6 +2934,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1, _2, _3, _4, _5, _6 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1, _2, _3, _4, _5, _6 });
+        }
     }
 
     /**
@@ -2959,7 +3074,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public long sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7;
+            return ((_1 + _2) + (_3 + _4)) + ((_5 + _6) + _7);
         }
 
         /**
@@ -2977,7 +3092,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4) + (_6 >> 4) + (_7 >> 4);
+            final long high = (((_1 >> 4) + (_2 >> 4)) + ((_3 >> 4) + (_4 >> 4))) + (((_5 >> 4) + (_6 >> 4)) + (_7 >> 4));
             return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 7));
         }
 
@@ -3151,6 +3266,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6, _7 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
     }
 
     /**
@@ -3281,7 +3412,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public long sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8;
+            return ((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8));
         }
 
         /**
@@ -3299,8 +3430,19 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4) + (_6 >> 4) + (_7 >> 4) + (_8 >> 4);
-            return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 8));
+            final long sum = sum();
+            final long high = (((_1 >> 3) + (_2 >> 3)) + ((_3 >> 3) + (_4 >> 3))) + (((_5 >> 3) + (_6 >> 3)) + ((_7 >> 3) + (_8 >> 3)));
+            final long carry = (sum >> 3) - high;
+            final double mean;
+
+            if ((carry & ~7L) == 0) {
+                mean = sum * 0.125d;
+            } else {
+                final long scaled = high + (carry & 7L);
+                mean = (sum & 7L) == 0 ? scaled : (scaled | 1L);
+            }
+
+            return OptionalDouble.of(mean);
         }
 
         /**
@@ -3476,6 +3618,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6, _7, _8 };
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
     }
 
     /**
@@ -3610,7 +3768,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public long sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9;
+            return (((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8))) + _9;
         }
 
         /**
@@ -3628,7 +3786,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            final long high = (_1 >> 4) + (_2 >> 4) + (_3 >> 4) + (_4 >> 4) + (_5 >> 4) + (_6 >> 4) + (_7 >> 4) + (_8 >> 4) + (_9 >> 4);
+            final long high = ((((_1 >> 4) + (_2 >> 4)) + ((_3 >> 4) + (_4 >> 4))) + (((_5 >> 4) + (_6 >> 4)) + ((_7 >> 4) + (_8 >> 4)))) + (_9 >> 4);
             return OptionalDouble.of(IntegralMean.ofTuple(sum(), high, 9));
         }
 
@@ -3806,6 +3964,22 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongList toList() {
+            return LongList.of(new long[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public LongStream stream() {
+            return LongStream.of(new long[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
     }
 

@@ -514,7 +514,7 @@ class ImmutableIntArrayTest {
     class ExtremaTests {
 
         @ParameterizedTest
-        @ValueSource(ints = { 63, 64, 65, 66, 67, 68 })
+        @ValueSource(ints = { 63, 64, 65, 66, 67, 68, 69, 70, 71, 72 })
         void minAndMaxFindExtremaAtEveryPosition(final int length) {
             final int[] data = new int[length];
             final ImmutableIntArray view = ImmutableIntArray.unsafeWrap(data);

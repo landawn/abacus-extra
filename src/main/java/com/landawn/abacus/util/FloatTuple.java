@@ -101,9 +101,20 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends PrimitiveTuple<TP>
         permits FloatTuple0, FloatTuple1, FloatTuple2, FloatTuple3, FloatTuple4, FloatTuple5, FloatTuple6, FloatTuple7, FloatTuple8, FloatTuple9 {
 
-    // Append primitives directly to avoid a temporary String per element. Reserve up to 15
-    // characters per float, plus two for its share of the parentheses and separators.
-    private static final int CHARS_PER_ELEMENT = 15 + 2;
+    // StringBuilder can reserve 15 characters before formatting even a short float.
+    // Include two more per element for the parentheses and separators to avoid growing the buffer.
+    private static final int CHARS_PER_ELEMENT = 17;
+
+    // Powers of 31 (mod 2^32) for parallel polynomial hashCode evaluation.
+    private static final int P1 = 31;
+    private static final int P2 = P1 * 31;
+    private static final int P3 = P2 * 31;
+    private static final int P4 = P3 * 31;
+    private static final int P5 = P4 * 31;
+    private static final int P6 = P5 * 31;
+    private static final int P7 = P6 * 31;
+    private static final int P8 = P7 * 31;
+    private static final int P9 = P8 * 31;
 
     /**
      * Initializes the base class of the nested {@code float} tuple types.
@@ -737,63 +748,122 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         return Float.floatToRawIntBits(a) == Float.floatToRawIntBits(b) || (Float.isNaN(a) && Float.isNaN(b));
     }
 
-    // Carry the Neumaier correction through successively shorter overloads so compensated summation matches
-    // N.sumToDouble(float...) without allocating a varargs array or mutable accumulator. Callers start at
-    // (0d + _1, 0d) to normalize all-negative-zero sums to +0.0. The omitted first roundoff is zero
-    // for finite _1 and NaN otherwise. Any non-finite input keeps the running total non-finite, so
-    // the two-value base case returns it without using the correction. Left-associative subtraction
-    // in the base case preserves the exact loop order of N.compensatedSum.
-    private static double compensatedSum(final double sum, final double correction, final float first, final float last) {
-        final double next = sum + first;
-        final double total = next + last;
+    // Flat unrolled compensated sums matching N.sumToDouble(float...) without varargs or recursion.
+    // Start at 0d + _1 to normalize all-negative-zero sums to +0.0. Nine finite floats fit comfortably
+    // in a double; any non-finite input yields a non-finite sN, which must be returned directly since
+    // infinity minus infinity in the compensation term would turn a single infinity into NaN.
+    private static double compensatedSum(final float _1, final float _2, final float _3) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = DoubleTuple.roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += DoubleTuple.roundoff(s2, _3, s3);
 
-        // Nine finite floats fit in a double. A non-finite total must be returned directly since
-        // infinity minus infinity in the correction would turn a single infinity into NaN.
-        if (!Double.isFinite(total)) {
-            return total;
-        }
-
-        return total - (correction - DoubleTuple.roundoff(sum, first, next) - DoubleTuple.roundoff(next, last, total));
+        return Double.isFinite(s3) ? s3 + c : s3;
     }
 
-    private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3) {
-        final double next = sum + value;
+    private static double compensatedSum(final float _1, final float _2, final float _3, final float _4) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = DoubleTuple.roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += DoubleTuple.roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += DoubleTuple.roundoff(s3, _4, s4);
 
-        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3);
+        return Double.isFinite(s4) ? s4 + c : s4;
     }
 
-    private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4) {
-        final double next = sum + value;
+    private static double compensatedSum(final float _1, final float _2, final float _3, final float _4, final float _5) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = DoubleTuple.roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += DoubleTuple.roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += DoubleTuple.roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += DoubleTuple.roundoff(s4, _5, s5);
 
-        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4);
+        return Double.isFinite(s5) ? s5 + c : s5;
     }
 
-    private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4,
-            final float _5) {
-        final double next = sum + value;
+    private static double compensatedSum(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = DoubleTuple.roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += DoubleTuple.roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += DoubleTuple.roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += DoubleTuple.roundoff(s4, _5, s5);
+        final double s6 = s5 + _6;
+        c += DoubleTuple.roundoff(s5, _6, s6);
 
-        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4, _5);
+        return Double.isFinite(s6) ? s6 + c : s6;
     }
 
-    private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4,
-            final float _5, final float _6) {
-        final double next = sum + value;
+    private static double compensatedSum(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = DoubleTuple.roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += DoubleTuple.roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += DoubleTuple.roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += DoubleTuple.roundoff(s4, _5, s5);
+        final double s6 = s5 + _6;
+        c += DoubleTuple.roundoff(s5, _6, s6);
+        final double s7 = s6 + _7;
+        c += DoubleTuple.roundoff(s6, _7, s7);
 
-        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4, _5, _6);
+        return Double.isFinite(s7) ? s7 + c : s7;
     }
 
-    private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4,
-            final float _5, final float _6, final float _7) {
-        final double next = sum + value;
+    private static double compensatedSum(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7,
+            final float _8) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = DoubleTuple.roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += DoubleTuple.roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += DoubleTuple.roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += DoubleTuple.roundoff(s4, _5, s5);
+        final double s6 = s5 + _6;
+        c += DoubleTuple.roundoff(s5, _6, s6);
+        final double s7 = s6 + _7;
+        c += DoubleTuple.roundoff(s6, _7, s7);
+        final double s8 = s7 + _8;
+        c += DoubleTuple.roundoff(s7, _8, s8);
 
-        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4, _5, _6, _7);
+        return Double.isFinite(s8) ? s8 + c : s8;
     }
 
-    private static double compensatedSum(final double sum, final double correction, final float value, final float _2, final float _3, final float _4,
-            final float _5, final float _6, final float _7, final float _8) {
-        final double next = sum + value;
+    private static double compensatedSum(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7,
+            final float _8, final float _9) {
+        final double s1 = 0d + _1;
+        final double s2 = s1 + _2;
+        double c = DoubleTuple.roundoff(s1, _2, s2);
+        final double s3 = s2 + _3;
+        c += DoubleTuple.roundoff(s2, _3, s3);
+        final double s4 = s3 + _4;
+        c += DoubleTuple.roundoff(s3, _4, s4);
+        final double s5 = s4 + _5;
+        c += DoubleTuple.roundoff(s4, _5, s5);
+        final double s6 = s5 + _6;
+        c += DoubleTuple.roundoff(s5, _6, s6);
+        final double s7 = s6 + _7;
+        c += DoubleTuple.roundoff(s6, _7, s7);
+        final double s8 = s7 + _8;
+        c += DoubleTuple.roundoff(s7, _8, s8);
+        final double s9 = s8 + _9;
+        c += DoubleTuple.roundoff(s8, _9, s9);
 
-        return compensatedSum(next, correction - DoubleTuple.roundoff(sum, value, next), _2, _3, _4, _5, _6, _7, _8);
+        return Double.isFinite(s9) ? s9 + c : s9;
     }
 
     /**
@@ -820,7 +890,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
      *
      * @see FloatTuple#of()
      */
-    public static final class FloatTuple0 extends FloatTuple<FloatTuple0> {
+    public static final class FloatTuple0 extends FloatTuple<FloatTuple0> implements EmptyTuple {
 
         /** The shared empty {@code float} tuple. */
         private static final FloatTuple0 EMPTY = new FloatTuple0();
@@ -1354,7 +1424,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public String toString() {
-            return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(').append(_1).append(')').toString();
+            return new StringBuilder(CHARS_PER_ELEMENT).append('(').append(_1).append(')').toString();
         }
 
         /**
@@ -1363,6 +1433,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1 });
         }
 
     }
@@ -1520,7 +1606,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sumToDouble() / 2d);
+            return OptionalDouble.of(sumToDouble() * 0.5d);
         }
 
         /**
@@ -1539,7 +1625,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            return ((double) _1 + (double) _2) / 2d;
+            return ((double) _1 + (double) _2) * 0.5d;
         }
 
         /**
@@ -1556,7 +1642,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return Float.compare(_1, _2) <= 0 ? _1 : _2;
+            final float min = Math.min(_1, _2);
+            return Float.isNaN(min) ? (Float.isNaN(_2) ? _1 : _2) : min;
         }
 
         /**
@@ -1731,7 +1818,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            return 31 * (31 + elementHash(_1)) + elementHash(_2);
+            return P1 * elementHash(_1) + (P2 + elementHash(_2));
         }
 
         /**
@@ -1782,6 +1869,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1, _2 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1, _2 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1, _2 });
         }
 
     }
@@ -1919,7 +2022,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double sumToDouble() {
-            return compensatedSum(0d + _1, 0d, _2, _3);
+            return compensatedSum(_1, _2, _3);
         }
 
         /**
@@ -1955,7 +2058,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double median() {
-            // FloatingMedian already returns the selected value as a double. Narrow only in lowerMedian().
             return FloatingMedian.of(_1, _2, _3);
         }
 
@@ -1973,7 +2075,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) median();
+            return FloatingMedian.of(_1, _2, _3);
         }
 
         /**
@@ -2149,8 +2251,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            final int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
-            return 31 * result + elementHash(_3);
+            return (P2 * elementHash(_1) + P1 * elementHash(_2)) + (P3 + elementHash(_3));
         }
 
         /**
@@ -2201,6 +2302,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1, _2, _3 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1, _2, _3 });
         }
 
     }
@@ -2338,7 +2455,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double sumToDouble() {
-            return compensatedSum(0d + _1, 0d, _2, _3, _4);
+            return compensatedSum(_1, _2, _3, _4);
         }
 
         /**
@@ -2357,7 +2474,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sumToDouble() / 4d);
+            return OptionalDouble.of(sumToDouble() * 0.25d);
         }
 
         /**
@@ -2392,7 +2509,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) FloatingMedian.lower(_1, _2, _3, _4);
+            return FloatingMedian.lower(_1, _2, _3, _4);
         }
 
         /**
@@ -2482,9 +2599,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
-            result = 31 * result + elementHash(_3);
-            return 31 * result + elementHash(_4);
+            return (P3 * elementHash(_1) + P2 * elementHash(_2)) + (P1 * elementHash(_3) + (P4 + elementHash(_4)));
         }
 
         /**
@@ -2544,6 +2659,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1, _2, _3, _4 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1, _2, _3, _4 });
         }
 
     }
@@ -2685,7 +2816,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double sumToDouble() {
-            return compensatedSum(0d + _1, 0d, _2, _3, _4, _5);
+            return compensatedSum(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -2738,7 +2869,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) median();
+            return FloatingMedian.of(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -2829,10 +2960,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
-            result = 31 * result + elementHash(_3);
-            result = 31 * result + elementHash(_4);
-            return 31 * result + elementHash(_5);
+            return ((P4 * elementHash(_1) + P3 * elementHash(_2)) + (P2 * elementHash(_3) + P1 * elementHash(_4))) + (P5 + elementHash(_5));
         }
 
         /**
@@ -2894,6 +3022,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1, _2, _3, _4, _5 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1, _2, _3, _4, _5 });
         }
 
     }
@@ -3039,7 +3183,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double sumToDouble() {
-            return compensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6);
+            return compensatedSum(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3093,7 +3237,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) FloatingMedian.lower(_1, _2, _3, _4, _5, _6);
+            return FloatingMedian.lower(_1, _2, _3, _4, _5, _6);
         }
 
         /**
@@ -3185,11 +3329,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
-            result = 31 * result + elementHash(_3);
-            result = 31 * result + elementHash(_4);
-            result = 31 * result + elementHash(_5);
-            return 31 * result + elementHash(_6);
+            return ((P5 * elementHash(_1) + P4 * elementHash(_2)) + (P3 * elementHash(_3) + P2 * elementHash(_4)))
+                    + (P1 * elementHash(_5) + (P6 + elementHash(_6)));
         }
 
         /**
@@ -3253,6 +3394,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1, _2, _3, _4, _5, _6 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1, _2, _3, _4, _5, _6 });
         }
 
     }
@@ -3402,7 +3559,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double sumToDouble() {
-            return compensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7);
+            return compensatedSum(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -3455,7 +3612,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) median();
+            return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -3549,12 +3706,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
-            result = 31 * result + elementHash(_3);
-            result = 31 * result + elementHash(_4);
-            result = 31 * result + elementHash(_5);
-            result = 31 * result + elementHash(_6);
-            return 31 * result + elementHash(_7);
+            return ((P6 * elementHash(_1) + P5 * elementHash(_2)) + (P4 * elementHash(_3) + P3 * elementHash(_4)))
+                    + ((P2 * elementHash(_5) + P1 * elementHash(_6)) + (P7 + elementHash(_7)));
         }
 
         /**
@@ -3622,6 +3775,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6, _7 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1, _2, _3, _4, _5, _6, _7 });
         }
 
     }
@@ -3777,7 +3946,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double sumToDouble() {
-            return compensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7, _8);
+            return compensatedSum(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -3796,7 +3965,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sumToDouble() / 8d);
+            return OptionalDouble.of(sumToDouble() * 0.125d);
         }
 
         /**
@@ -3831,7 +4000,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) FloatingMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
+            return FloatingMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
         }
 
         /**
@@ -3927,13 +4096,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
-            result = 31 * result + elementHash(_3);
-            result = 31 * result + elementHash(_4);
-            result = 31 * result + elementHash(_5);
-            result = 31 * result + elementHash(_6);
-            result = 31 * result + elementHash(_7);
-            return 31 * result + elementHash(_8);
+            return ((P7 * elementHash(_1) + P6 * elementHash(_2)) + (P5 * elementHash(_3) + P4 * elementHash(_4)))
+                    + ((P3 * elementHash(_5) + P2 * elementHash(_6)) + (P1 * elementHash(_7) + (P8 + elementHash(_8))));
         }
 
         /**
@@ -4003,6 +4167,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6, _7, _8 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1, _2, _3, _4, _5, _6, _7, _8 });
         }
 
     }
@@ -4163,7 +4343,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public double sumToDouble() {
-            return compensatedSum(0d + _1, 0d, _2, _3, _4, _5, _6, _7, _8, _9);
+            return compensatedSum(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -4217,7 +4397,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public float lowerMedian() {
-            return (float) median();
+            return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -4314,14 +4494,9 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
-            result = 31 * result + elementHash(_3);
-            result = 31 * result + elementHash(_4);
-            result = 31 * result + elementHash(_5);
-            result = 31 * result + elementHash(_6);
-            result = 31 * result + elementHash(_7);
-            result = 31 * result + elementHash(_8);
-            return 31 * result + elementHash(_9);
+            final int lo = (P8 * elementHash(_1) + P7 * elementHash(_2)) + (P6 * elementHash(_3) + P5 * elementHash(_4));
+            final int hi = (P4 * elementHash(_5) + P3 * elementHash(_6)) + (P2 * elementHash(_7) + P1 * elementHash(_8));
+            return (lo + hi) + (P9 + elementHash(_9));
         }
 
         /**
@@ -4393,6 +4568,22 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatList toList() {
+            return FloatList.of(new float[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public FloatStream stream() {
+            return FloatStream.of(new float[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
 
     }

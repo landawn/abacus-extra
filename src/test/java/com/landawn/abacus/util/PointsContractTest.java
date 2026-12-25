@@ -142,6 +142,13 @@ class PointsContractTest {
     class HashDistributionTests {
 
         @Test
+        void packedBytesSpreadAfterHashMapMixesTheHighBitsBackIn() {
+            // Hold x and z fixed and vary both high bytes independently, then correlate y with the payload.
+            assertGridDistribution(32, 1, (y, value, z) -> D3.ByteBytePoint.of((byte) 0, (byte) (y + 16), (byte) 0, (byte) (value + 16)));
+            assertGridDistribution(32, 1, (x, y, z) -> D3.ByteBytePoint.of((byte) x, (byte) y, (byte) 0, (byte) y));
+        }
+
+        @Test
         void signedGridsWithConstantPayloadsSpreadAcrossHashes() {
             assertGridDistribution(64, 1, (x, y, z) -> D2.ByteBytePoint.of((byte) x, (byte) y, (byte) 7));
             assertGridDistribution(64, 1, (x, y, z) -> D2.IntIntPoint.of(x, y, 7));
@@ -345,6 +352,21 @@ class PointsContractTest {
 
     @Nested
     class ObjectPayloadTests {
+
+        @Test
+        void doubleCoordinatesKeepRecordFormattingWhenPayloadTextIsNull() {
+            final Object payload = new Object() {
+                @Override
+                public String toString() {
+                    return null;
+                }
+            };
+
+            for (final Object value : new Object[] { null, payload }) {
+                assertEquals("DoubleObjPoint[x=1.0, y=2.0, value=null]", D2.DoubleObjPoint.of(1, 2, value).toString());
+                assertEquals("DoubleObjPoint[x=1.0, y=2.0, z=3.0, value=null]", D3.DoubleObjPoint.of(1, 2, 3, value).toString());
+            }
+        }
 
         @Test
         void primitivePointRecordsImplementImmutableAndObjectPointAccessorsCarryMayReturnNull() throws NoSuchMethodException {

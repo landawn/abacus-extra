@@ -2737,6 +2737,64 @@ class ArraysZipTest {
     class ObjectGridTests {
 
         @Test
+        void objectZipsUseDefaultsForExtraRightRowsAndPlanes() {
+            final Integer[][] empty = {};
+            final Integer[][] rows = { null, { 2, 3 } };
+            final Object[][] expected = { {}, { 12, 13 } };
+            assertArrayEquals(expected, Arrays.ff.zip(empty, rows, 10, 20, Integer::sum, Object.class));
+            assertArrayEquals(new Object[][] { {}, { 22, 23 } }, Arrays.ff.zip(rows, empty, 10, 20, Integer::sum, Object.class));
+            assertArrayEquals(new Object[][][] { {}, expected },
+                    Arrays.fff.zip(new Integer[0][][], new Integer[][][] { null, rows }, 10, 20, Integer::sum, Object.class));
+
+            assertEquals(0, Arrays.ff.zip(rows, empty, Integer::sum, Object.class).length);
+            assertEquals(0, Arrays.ff.zip(empty, empty, 10, 20, Integer::sum, Object.class).length);
+            assertEquals(0, Arrays.ff.zip(rows, empty, rows, (x, y, z) -> x, Object.class).length);
+            assertEquals(0, Arrays.ff.zip(empty, empty, empty, 10, 20, 30, (x, y, z) -> x, Object.class).length);
+        }
+
+        @Test
+        void objectTargetsPreserveArgumentOrderAcrossAllRowLengthOrderings() {
+            // Include ties and absent rows as well as each ordering of the short, middle and long rows.
+            final String[][] rows = { null, {}, { "a" }, { "a", null }, { "a", "b", "c" } };
+
+            for (final String[] a : rows) {
+                final String[][] left = { a };
+                final int na = a == null ? 0 : a.length;
+
+                for (final String[] b : rows) {
+                    final String[][] right = { b };
+                    final int nb = b == null ? 0 : b.length;
+                    final Object[] pair = new Object[Math.max(na, nb)];
+
+                    for (int i = 0; i < pair.length; i++) {
+                        pair[i] = (i < na ? a[i] : "X") + "/" + (i < nb ? b[i] : "Y");
+                    }
+
+                    final Object[][] padded = Arrays.ff.zip(left, right, "X", "Y", (x, y) -> x + "/" + y, Object.class);
+                    assertSame(Object[][].class, padded.getClass());
+                    assertArrayEquals(new Object[][] { pair }, padded);
+                    assertArrayEquals(new Object[][] { java.util.Arrays.copyOf(pair, Math.min(na, nb)) },
+                            Arrays.ff.zip(left, right, (x, y) -> x + "/" + y, Object.class));
+
+                    for (final String[] c : rows) {
+                        final String[][] third = { c };
+                        final int nc = c == null ? 0 : c.length;
+                        final Object[] triple = new Object[Math.max(pair.length, nc)];
+
+                        for (int i = 0; i < triple.length; i++) {
+                            triple[i] = (i < pair.length ? pair[i] : "X/Y") + "/" + (i < nc ? c[i] : "Z");
+                        }
+
+                        assertArrayEquals(new Object[][] { triple },
+                                Arrays.ff.zip(left, right, third, "X", "Y", "Z", (x, y, z) -> x + "/" + y + "/" + z, Object.class));
+                        assertArrayEquals(new Object[][] { java.util.Arrays.copyOf(triple, Math.min(Math.min(na, nb), nc)) },
+                                Arrays.ff.zip(left, right, third, (x, y, z) -> x + "/" + y + "/" + z, Object.class));
+                    }
+                }
+            }
+        }
+
+        @Test
         void sumsOnlyTheCommonRowsAndColumns() throws Exception {
             Integer[][] a = { { 1, 2, 3 }, { 4, 5 } };
             Integer[][] b = { { 10, 20 }, { 30, 40, 50 }, { 60 } };
@@ -3121,6 +3179,27 @@ class ArraysZipTest {
 
     @Nested
     class ObjectCubeTests {
+
+        @Test
+        void objectTargetsZipMissingPlanesRowsAndElementsWithAndWithoutDefaults() {
+            final Integer[][][] a = { null, { { 1, 2 }, null }, { { 3 } } };
+            final Integer[][][] b = { {}, { { 4 }, { 5 } } };
+            final Integer[][][] c = { null, { { 6, 7, 8 } }, null, { { 9 } } };
+
+            final Object[][][] pairs = Arrays.fff.zip(a, b, (x, y) -> 10 * x + y, Object.class);
+            assertSame(Object[][][].class, pairs.getClass());
+            assertArrayEquals(new Object[][][] { {}, { { 14 }, {} } }, pairs);
+            assertArrayEquals(new Object[][][] { {}, { { 14, 20 }, { 5 } }, { { 30 } } }, Arrays.fff.zip(a, b, 0, 0, (x, y) -> 10 * x + y, Object.class));
+            assertArrayEquals(new Object[][][] { {}, { { 146 } } }, Arrays.fff.zip(a, b, c, (x, y, z) -> 100 * x + 10 * y + z, Object.class));
+            assertArrayEquals(new Object[][][] { {}, { { 146, 207, 8 }, { 50 } }, { { 300 } }, { { 9 } } },
+                    Arrays.fff.zip(a, b, c, 0, 0, 0, (x, y, z) -> 100 * x + 10 * y + z, Object.class));
+
+            final Integer[][][] empty = {};
+            assertEquals(0, Arrays.fff.zip(a, empty, Integer::sum, Object.class).length);
+            assertEquals(0, Arrays.fff.zip(empty, empty, 0, 0, Integer::sum, Object.class).length);
+            assertEquals(0, Arrays.fff.zip(a, b, empty, (x, y, z) -> x, Object.class).length);
+            assertEquals(0, Arrays.fff.zip(empty, empty, empty, 0, 0, 0, (x, y, z) -> x, Object.class).length);
+        }
 
         @Test
         void sumsMatchingCellsInASinglePlane() {

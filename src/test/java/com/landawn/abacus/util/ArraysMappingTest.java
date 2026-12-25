@@ -48,6 +48,24 @@ class ArraysMappingTest {
     @Nested
     class MapToObjTests {
 
+        @Test
+        void primitiveGridsMappedToObjectKeepMixedResultsAndNormalizeEmptyRows() {
+            final Object[][][] grids = { Arrays.mapToObj(new boolean[][] { null, {}, { true, false } }, v -> v ? "yes" : 0, Object.class),
+                    Arrays.mapToObj(new byte[][] { null, {}, { 1, 0 } }, v -> v == 1 ? "yes" : 0, Object.class),
+                    Arrays.mapToObj(new char[][] { null, {}, { 1, 0 } }, v -> v == 1 ? "yes" : 0, Object.class),
+                    Arrays.mapToObj(new short[][] { null, {}, { 1, 0 } }, v -> v == 1 ? "yes" : 0, Object.class),
+                    Arrays.mapToObj(new int[][] { null, {}, { 1, 0 } }, v -> v == 1 ? "yes" : 0, Object.class),
+                    Arrays.mapToObj(new long[][] { null, {}, { 1, 0 } }, v -> v == 1 ? "yes" : 0, Object.class),
+                    Arrays.mapToObj(new float[][] { null, {}, { 1, 0 } }, v -> v == 1 ? "yes" : 0, Object.class),
+                    Arrays.mapToObj(new double[][] { null, {}, { 1, 0 } }, v -> v == 1 ? "yes" : 0, Object.class) };
+
+            for (final Object[][] grid : grids) {
+                assertSame(Object[][].class, grid.getClass());
+                assertSame(grid[0], grid[1]);
+                assertArrayEquals(new Object[][] { {}, {}, { "yes", 0 } }, grid);
+            }
+        }
+
         @ParameterizedTest(name = "reject primitive target {0}")
         @ValueSource(classes = { boolean.class, char.class, byte.class, short.class, int.class, long.class, float.class, double.class, void.class })
         void mapToObjRejectsPrimitiveTargetTypesBeforeCallingMapper(Class<?> targetType) {
@@ -1027,6 +1045,53 @@ class ArraysMappingTest {
 
     @Nested
     class MapTests {
+
+        @Test
+        void objectArrayResultsKeepTheRequestedElementType() {
+            final Integer[] row = { 1, null };
+            // Results of different array types must all fit, so the target cannot narrow to one of them.
+            final Object[][] expected = { { "one" }, new Integer[] { 2 } };
+            final Object[][] mapped = Arrays.f.map(row, value -> value == null ? new Integer[] { 2 } : new Object[] { "one" }, Object[].class);
+            assertSame(Object[][].class, mapped.getClass());
+            assertArrayEquals(expected, mapped);
+
+            final Object[][][] grid = Arrays.ff.map(new Integer[][] { null, row }, value -> value == null ? new Integer[] { 2 } : new Object[] { "one" },
+                    Object[].class);
+            assertSame(Object[][][].class, grid.getClass());
+            assertSame(Object[][].class, grid[1].getClass());
+            assertArrayEquals(new Object[][][] { {}, expected }, grid);
+        }
+
+        @Test
+        void objectResultsKeepMixedValuesAndNormalizeEmptyRowsAndPlanes() {
+            final Integer[] row = { 1, null, 3 };
+            final Object[] expected = { 1, "missing", 3 };
+            final Object[] mapped = Arrays.f.map(row, value -> value == null ? "missing" : value, Object.class);
+            assertSame(Object[].class, mapped.getClass());
+            assertArrayEquals(expected, mapped);
+
+            final Integer[][][] source = { null, {}, { null, {}, row } };
+            final Object[][][] cube = Arrays.fff.map(source, value -> value == null ? "missing" : value, Object.class);
+            assertSame(Object[][][].class, cube.getClass());
+            assertArrayEquals(new Object[][][] { {}, {}, { {}, {}, expected } }, cube);
+            assertSame(cube[0], cube[1]);
+            assertSame(cube[2][0], cube[2][1]);
+            assertArrayEquals(cube, Arrays.fff.map(cube, value -> value));
+            assertSame(cube[0], Arrays.ff.map((Integer[][]) null, value -> value, Object.class));
+            assertEquals(0, Arrays.fff.map((Integer[][][]) null, value -> value, Object.class).length);
+        }
+
+        @Test
+        void rowMappingKeepsMapperExceptionsSeparateFromInferredStoreFailures() {
+            final Number[][] input = new Integer[][] { {}, { 1, 2 } };
+            final ArrayStoreException failure = new ArrayStoreException("from mapper");
+            assertSame(failure, assertThrows(ArrayStoreException.class, () -> Arrays.ff.map(input, n -> {
+                throw failure;
+            })));
+            assertThrows(IllegalArgumentException.class, () -> Arrays.ff.map(input, n -> 0.5d));
+            assertArrayEquals(new String[][] { {}, { "1", "2" } }, Arrays.ff.map(input, Object::toString, String.class));
+            assertArrayEquals(new Number[][] { {}, { 2, 3 } }, Arrays.ff.map(input, n -> n.intValue() + 1, Number.class));
+        }
 
         @ParameterizedTest(name = "String[] {0} gives an empty Integer[]")
         @NullAndEmptySource

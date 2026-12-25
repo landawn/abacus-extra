@@ -90,6 +90,16 @@ import com.landawn.abacus.util.u.OptionalDouble;
 public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends PrimitiveTuple<TP>
         permits CharTuple0, CharTuple1, CharTuple2, CharTuple3, CharTuple4, CharTuple5, CharTuple6, CharTuple7, CharTuple8, CharTuple9 {
 
+    private static final int P1 = 31;
+    private static final int P2 = P1 * 31;
+    private static final int P3 = P2 * 31;
+    private static final int P4 = P3 * 31;
+    private static final int P5 = P4 * 31;
+    private static final int P6 = P5 * 31;
+    private static final int P7 = P6 * 31;
+    private static final int P8 = P7 * 31;
+    private static final int P9 = P8 * 31;
+
     /**
      * Initializes the base class of the nested {@code char} tuple types.
      */
@@ -333,8 +343,11 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      */
     @Deprecated
     public static CharTuple<?> from(final char[] values) throws IllegalArgumentException {
-        return switch (values == null ? 0 : values.length) {
-            case 0 -> of();
+        if (values == null || values.length == 0) {
+            return CharTuple0.EMPTY;
+        }
+
+        return switch (values.length) {
             case 1 -> of(values[0]);
             case 2 -> of(values[0], values[1]);
             case 3 -> of(values[0], values[1], values[2]);
@@ -344,8 +357,12 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
             case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
             case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+            default -> throw tooManyElements(values.length);
         };
+    }
+
+    private static IllegalArgumentException tooManyElements(final int length) {
+        return new IllegalArgumentException("Too many elements (" + length + "). Maximum: 9");
     }
 
     /**
@@ -658,7 +675,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      *
      * @see CharTuple#of()
      */
-    public static final class CharTuple0 extends CharTuple<CharTuple0> {
+    public static final class CharTuple0 extends CharTuple<CharTuple0> implements EmptyTuple {
 
         /** The shared empty {@code char} tuple. */
         private static final CharTuple0 EMPTY = new CharTuple0();
@@ -1131,6 +1148,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1 });
+        }
+
+        /**
          * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
          * If the action throws, the exception propagates immediately.
          *
@@ -1297,7 +1330,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return sum() / 2d;
+            return sum() * 0.5d;
         }
 
         /**
@@ -1481,7 +1514,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            return 31 * (31 + _1) + _2;
+            return (P2 + _2) + 31 * _1;
         }
 
         /**
@@ -1531,6 +1564,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1, _2 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1, _2 });
         }
     }
 
@@ -1679,7 +1728,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return IntegralMedian.of(_1, _2, _3);
         }
 
         /**
@@ -1864,8 +1913,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            return 31 * result + _3;
+            return (P3 + _3) + (P2 * _1 + 31 * _2);
         }
 
         /**
@@ -1915,6 +1963,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1, _2, _3 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1, _2, _3 });
         }
     }
 
@@ -2030,7 +2094,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4;
+            return (_1 + _2) + (_3 + _4);
         }
 
         /**
@@ -2047,7 +2111,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sum() / 4d);
+            return OptionalDouble.of(sum() * 0.25d);
         }
 
         /**
@@ -2116,7 +2180,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final char value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value);
         }
 
         /**
@@ -2162,9 +2226,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            return 31 * result + _4;
+            return ((P4 + _4) + 31 * _3) + (P3 * _1 + P2 * _2);
         }
 
         /**
@@ -2214,6 +2276,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1, _2, _3, _4 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1, _2, _3, _4 });
         }
     }
 
@@ -2333,7 +2411,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5;
+            return ((_1 + _2) + (_3 + _4)) + _5;
         }
 
         /**
@@ -2367,7 +2445,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return IntegralMedian.of(_1, _2, _3, _4, _5);
         }
 
         /**
@@ -2419,7 +2497,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final char value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value);
         }
 
         /**
@@ -2466,10 +2544,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            return 31 * result + _5;
+            return ((P5 + _5) + (P4 * _1 + P3 * _2)) + (P2 * _3 + 31 * _4);
         }
 
         /**
@@ -2519,6 +2594,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1, _2, _3, _4, _5 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1, _2, _3, _4, _5 });
         }
     }
 
@@ -2642,7 +2733,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6;
+            return ((_1 + _2) + (_3 + _4)) + (_5 + _6);
         }
 
         /**
@@ -2728,7 +2819,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final char value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value);
         }
 
         /**
@@ -2776,11 +2867,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            return 31 * result + _6;
+            return ((P6 + _6) + (P5 * _1 + P4 * _2)) + ((P3 * _3 + P2 * _4) + 31 * _5);
         }
 
         /**
@@ -2830,6 +2917,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1, _2, _3, _4, _5, _6 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1, _2, _3, _4, _5, _6 });
         }
     }
 
@@ -2957,7 +3060,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7;
+            return ((_1 + _2) + (_3 + _4)) + ((_5 + _6) + _7);
         }
 
         /**
@@ -2991,7 +3094,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7);
         }
 
         /**
@@ -3043,7 +3146,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final char value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value) | (_7 == value);
         }
 
         /**
@@ -3092,12 +3195,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            result = 31 * result + _6;
-            return 31 * result + _7;
+            return ((P7 + _7) + (P6 * _1 + P5 * _2)) + ((P4 * _3 + P3 * _4) + (P2 * _5 + 31 * _6));
         }
 
         /**
@@ -3147,6 +3245,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1, _2, _3, _4, _5, _6, _7 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1, _2, _3, _4, _5, _6, _7 });
         }
     }
 
@@ -3280,7 +3394,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8;
+            return ((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8));
         }
 
         /**
@@ -3297,7 +3411,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public OptionalDouble average() {
-            return OptionalDouble.of(sum() / 8d);
+            return OptionalDouble.of(sum() * 0.125d);
         }
 
         /**
@@ -3366,7 +3480,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final char value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value) | (_7 == value) | (_8 == value);
         }
 
         /**
@@ -3416,13 +3530,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            result = 31 * result + _6;
-            result = 31 * result + _7;
-            return 31 * result + _8;
+            return (((P8 + _8) + (P7 * _1 + P6 * _2)) + (P5 * _3 + P4 * _4)) + ((P3 * _5 + P2 * _6) + 31 * _7);
         }
 
         /**
@@ -3473,6 +3581,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7, _8 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1, _2, _3, _4, _5, _6, _7, _8 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1, _2, _3, _4, _5, _6, _7, _8 });
         }
     }
 
@@ -3610,7 +3734,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int sum() {
-            return _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9;
+            return (((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8))) + _9;
         }
 
         /**
@@ -3644,7 +3768,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public double median() {
-            return lowerMedian();
+            return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
         }
 
         /**
@@ -3696,7 +3820,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public boolean contains(final char value) {
-            return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value || _9 == value;
+            return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value) | (_7 == value) | (_8 == value)
+                    | (_9 == value);
         }
 
         /**
@@ -3747,14 +3872,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public int hashCode() {
-            int result = 31 * (31 + _1) + _2;
-            result = 31 * result + _3;
-            result = 31 * result + _4;
-            result = 31 * result + _5;
-            result = 31 * result + _6;
-            result = 31 * result + _7;
-            result = 31 * result + _8;
-            return 31 * result + _9;
+            return (((P9 + _9) + (P8 * _1 + P7 * _2)) + (P6 * _3 + P5 * _4)) + ((P4 * _5 + P3 * _6) + (P2 * _7 + 31 * _8));
         }
 
         /**
@@ -3806,6 +3924,22 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharList toList() {
+            return CharList.of(new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public CharStream stream() {
+            return CharStream.of(new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
     }
 

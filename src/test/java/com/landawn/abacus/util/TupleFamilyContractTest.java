@@ -596,6 +596,39 @@ class TupleFamilyContractTest {
     @Nested
     class ExportAndEqualityTests {
 
+        @ParameterizedTest
+        @ValueSource(ints = { 2, 3, 4, 5, 6, 7, 8, 9 })
+        void equalityChecksEveryPositionEvenWhenThePrefixMatches(int arity) {
+            final boolean[] flags = new boolean[arity];
+            final byte[] bytes = new byte[arity];
+            final char[] chars = new char[arity];
+            final int[] ints = new int[arity];
+            final BooleanTuple<?> allFalse = BooleanTuple.from(flags);
+            final ByteTuple<?> zeroBytes = ByteTuple.from(bytes);
+            final CharTuple<?> zeroChars = CharTuple.from(chars);
+            final IntTuple<?> zeroInts = IntTuple.from(ints);
+
+            for (int i = 0; i < arity; i++) {
+                flags[i] = true;
+                bytes[i] = Byte.MIN_VALUE;
+                chars[i] = Character.MAX_VALUE;
+                ints[i] = Integer.MIN_VALUE;
+                assertNotEquals(allFalse, BooleanTuple.from(flags));
+                assertNotEquals(zeroBytes, ByteTuple.from(bytes));
+                assertNotEquals(zeroChars, CharTuple.from(chars));
+                assertNotEquals(zeroInts, IntTuple.from(ints));
+                flags[i] = false;
+                bytes[i] = 0;
+                chars[i] = 0;
+                ints[i] = 0;
+            }
+
+            assertEquals(allFalse, BooleanTuple.from(flags));
+            assertEquals(zeroBytes, ByteTuple.from(bytes));
+            assertEquals(zeroChars, CharTuple.from(chars));
+            assertEquals(zeroInts, IntTuple.from(ints));
+        }
+
         @Test
         void booleanExportsAreDetachedAndEqualityIncludesEveryField() {
             BooleanTuple<?> empty = BooleanTuple.of();
@@ -785,11 +818,24 @@ class TupleFamilyContractTest {
             assertEquals(expected, tuple.toString());
         }
 
+        @ParameterizedTest
+        @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+        void floatingTupleTextPreservesFullWidthValues(int arity) {
+            final double[] doubles = new double[arity];
+            final float[] floats = new float[arity];
+            java.util.Arrays.fill(doubles, -1.2345678901234567E-100);
+            java.util.Arrays.fill(floats, -1.00000075E-36f);
+
+            assertEquals("(" + String.join(", ", java.util.Collections.nCopies(arity, Double.toString(doubles[0]))) + ")",
+                    DoubleTuple.from(doubles).toString());
+            assertEquals("(" + String.join(", ", java.util.Collections.nCopies(arity, Float.toString(floats[0]))) + ")", FloatTuple.from(floats).toString());
+        }
+
         static Stream<Arguments> formattedTuples() {
             return Stream.of(Arguments.of(BooleanTuple.of(), "()"), Arguments.of(BooleanTuple.of(true), "(true)"),
                     Arguments.of(BooleanTuple.of(true, false, true), "(true, false, true)"), Arguments.of(ByteTuple.of(), "()"),
-                    Arguments.of(ByteTuple.of((byte) 1, (byte) -2, (byte) 3), "(1, -2, 3)"), Arguments.of(CharTuple.of(), "()"),
-                    Arguments.of(CharTuple.of('A', 'Z'), "(A, Z)"), Arguments.of(ShortTuple.of(), "()"),
+                    Arguments.of(ByteTuple.of(Byte.MIN_VALUE), "(-128)"), Arguments.of(ByteTuple.of((byte) 1, (byte) -2, (byte) 3), "(1, -2, 3)"),
+                    Arguments.of(CharTuple.of(), "()"), Arguments.of(CharTuple.of('A', 'Z'), "(A, Z)"), Arguments.of(ShortTuple.of(), "()"),
                     Arguments.of(ShortTuple.of((short) -5, (short) 9), "(-5, 9)"), Arguments.of(IntTuple.of(), "()"),
                     Arguments.of(IntTuple.of(10, 20, 30), "(10, 20, 30)"), Arguments.of(LongTuple.of(), "()"),
                     Arguments.of(LongTuple.of(Long.MIN_VALUE, Long.MAX_VALUE), "(" + Long.MIN_VALUE + ", " + Long.MAX_VALUE + ")"),

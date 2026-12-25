@@ -15,7 +15,12 @@ package com.landawn.abacus.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -24,6 +29,49 @@ import com.landawn.abacus.util.Arrays.fff;
 
 /** Empty reference and primitive storage is shared across array operations. */
 class ArraysEmptyResultContractTest {
+
+    @Test
+    void bootstrapComponentTypesDoNotRetainTheLibraryLoader() throws IOException, InterruptedException {
+        // Isolate class unloading from the test runner's own class references and GC settings.
+        ArrayTestSupport.runWithHeapLimit(CacheUnloading.class, 64);
+    }
+
+    private static final class CacheUnloading {
+        public static void main(final String[] args) throws Exception {
+            final WeakReference<ClassLoader> reference = populateCache();
+
+            for (int attempt = 0; attempt < 50 && !reference.refersTo(null); attempt++) {
+                System.gc();
+                Thread.sleep(20);
+            }
+
+            assertTrue(reference.refersTo(null), "The bootstrap component's cache entry retained the library loader");
+        }
+
+        private static WeakReference<ClassLoader> populateCache() throws Exception {
+            // Load only Arrays and its nested classes in the disposable loader. Keep abacus-common
+            // and its logging infrastructure in the parent, as in a container with shared dependencies.
+            final String arrays = Arrays.class.getName();
+            final ClassLoader parent = new ClassLoader(Arrays.class.getClassLoader()) {
+                @Override
+                protected Class<?> loadClass(final String name, final boolean resolve) throws ClassNotFoundException {
+                    if (name.equals(arrays) || name.startsWith(arrays + "$")) {
+                        throw new ClassNotFoundException(name);
+                    }
+                    return super.loadClass(name, resolve);
+                }
+            };
+
+            final URL location = Arrays.class.getProtectionDomain().getCodeSource().getLocation();
+            try (URLClassLoader loader = new URLClassLoader(new URL[] { location }, parent)) {
+                final Class<?> ff = Class.forName(Arrays.ff.class.getName(), true, loader);
+                assertSame(loader, ff.getClassLoader());
+                final Object matrix = ff.getMethod("reshape", Object[].class, int.class).invoke(null, new Integer[0], 1);
+                assertSame(Integer[][].class, matrix.getClass());
+                return new WeakReference<>(loader);
+            }
+        }
+    }
 
     @Test
     void emptyReferenceResultsReuseStorageByRuntimeArrayClass() {
