@@ -563,6 +563,33 @@ class PointsContractTest {
     @Nested
     class ObjectPayloadTests {
 
+        @Test
+        void differentCoordinatesSkipPayloadComparison() {
+            // A point can reject a different location without traversing an expensive payload.
+            class Payload {
+                @Override
+                public boolean equals(final Object obj) {
+                    throw new AssertionError("Unexpected payload comparison");
+                }
+
+                @Override
+                public int hashCode() {
+                    return 0;
+                }
+            }
+
+            final Payload first = new Payload();
+            final Payload second = new Payload();
+            assertNotEquals(D2.ByteObjPoint.of((byte) 1, (byte) 2, first), D2.ByteObjPoint.of((byte) 1, (byte) 3, second));
+            assertNotEquals(D2.IntObjPoint.of(1, 2, first), D2.IntObjPoint.of(1, 3, second));
+            assertNotEquals(D2.LongObjPoint.of(1, 2, first), D2.LongObjPoint.of(1, 3, second));
+            assertNotEquals(D2.DoubleObjPoint.of(1, -0.0, first), D2.DoubleObjPoint.of(1, 0.0, second));
+            assertNotEquals(D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, first), D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 4, second));
+            assertNotEquals(D3.IntObjPoint.of(1, 2, 3, first), D3.IntObjPoint.of(1, 2, 4, second));
+            assertNotEquals(D3.LongObjPoint.of(1, 2, 3, first), D3.LongObjPoint.of(1, 2, 4, second));
+            assertNotEquals(D3.DoubleObjPoint.of(1, 2, -0.0, first), D3.DoubleObjPoint.of(1, 2, 0.0, second));
+        }
+
         private record ObjectPointFactory(String name, Function<String, Record> create) {
             @Override
             public String toString() {

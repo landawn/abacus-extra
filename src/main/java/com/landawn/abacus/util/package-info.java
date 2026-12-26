@@ -52,6 +52,19 @@
  *       or {@link com.landawn.abacus.util.FloatTuple#sumToDouble() FloatTuple.sumToDouble()}.</li>
  * </ul>
  *
+ * <h2>Ragged arrays and shared storage</h2>
+ * <p>Array operations visit each occurrence of a row or plane in index order. A null row
+ * contributes no elements, while a null entry in an object row occupies a slot. For example,
+ * a shared row occurs twice in this grid, so both of its slots appear twice in the result.</p>
+ * <pre>{@code
+ * String[] row = { "a", null };
+ * String[][] grid = { row, null, row };
+ * long count = Arrays.ff.totalElementCount(grid);  // 4
+ * String[] flat = Arrays.ff.flatten(grid);         // ["a", null, "a", null]
+ * }</pre>
+ * <p>Counting uses a {@code long}. Flattening and mutation via a flat array require the
+ * count to fit in an {@code int} and the temporary or result array to fit in the JVM.</p>
+ *
  * <h2>Mutation and ownership</h2>
  * <ul>
  *   <li>Array operations named {@code map}, {@code mapToXxx}, {@code reshape}, {@code flatten},
@@ -78,9 +91,10 @@
  *       returns the shared empty instance.
  *       {@link com.landawn.abacus.util.ImmutableIntArray#unsafeWrap(int[]) ImmutableIntArray.unsafeWrap}
  *       retains a nonempty source array. External changes can affect traversal, equality and hashing.</li>
- *   <li>Primitive tuples are immutable. Modifying the result of {@code toArray()} leaves the tuple
- *       unchanged. Point records retain their object payloads by reference. A mutable payload
- *       can change the point's equality and hash code.</li>
+ *   <li>Primitive tuples are immutable. Modifying the result of {@code toArray()} or {@code toList()}
+ *       leaves the tuple unchanged. Use {@code forEach} to visit values without creating an array.</li>
+ *   <li>Point records retain their object payloads by reference. A mutable payload can change the
+ *       point's equality and hash code. Keep those values stable while using a point as a map key.</li>
  *   <li>Null, empty-input, range, overflow, and ragged-array behavior is method-specific; consult
  *       the selected method's contract rather than assuming a package-wide policy.</li>
  * </ul>

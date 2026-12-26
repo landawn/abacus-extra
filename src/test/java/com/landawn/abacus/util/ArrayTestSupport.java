@@ -42,10 +42,12 @@ final class ArrayTestSupport {
     static final class Value {
     }
 
-    static void runWithHeapLimit(final Class<?> mainClass, final int heapMiB) throws IOException, InterruptedException {
+    static void assertRunsWithHeapLimit(final Class<?> mainClass, final int heapMiB) throws IOException, InterruptedException {
         final String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         final String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-        final Process child = new ProcessBuilder(java, "-Xmx" + heapMiB + "m", "-cp", classPath, mainClass.getName()).inheritIO().start();
+        // Pin the collector. The JVM picks SerialGC on a machine with one CPU or little memory, and its
+        // fixed generations leave less room for large arrays than G1 does with the same heap limit.
+        final Process child = new ProcessBuilder(java, "-XX:+UseG1GC", "-Xmx" + heapMiB + "m", "-cp", classPath, mainClass.getName()).inheritIO().start();
 
         try {
             assertTrue(child.waitFor(60, TimeUnit.SECONDS), "Timed out running " + mainClass.getName());

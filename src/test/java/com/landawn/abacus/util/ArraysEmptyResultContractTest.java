@@ -33,7 +33,7 @@ class ArraysEmptyResultContractTest {
     @Test
     void bootstrapComponentTypesDoNotRetainTheLibraryLoader() throws IOException, InterruptedException {
         // Isolate class unloading from the test runner's own class references and GC settings.
-        ArrayTestSupport.runWithHeapLimit(CacheUnloading.class, 64);
+        ArrayTestSupport.assertRunsWithHeapLimit(CacheUnloading.class, 64);
     }
 
     private static final class CacheUnloading {

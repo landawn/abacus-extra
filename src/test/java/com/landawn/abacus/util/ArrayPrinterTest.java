@@ -326,6 +326,24 @@ class ArrayPrinterTest {
             assertEquals("[[" + text + "],\n null]", ArrayPrinter.format3D(new boolean[][][] { { row }, null }));
         }
 
+        @ParameterizedTest
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#primitiveTypes")
+        void typedRowsPreserveRaggedLayoutAcrossTheBufferLimit(final Class<?> type) {
+            final int length = Objectory.BUFFER_SIZE / 3 + 1;
+            final Object row = java.lang.reflect.Array.newInstance(type, length);
+            final Object empty = java.lang.reflect.Array.newInstance(type, 0);
+            for (int i = 0; i < length; i++) {
+                java.lang.reflect.Array.set(row, i, ArrayTestSupport.primitiveValue(type, i - length / 2));
+            }
+
+            final Object[] matrix = (Object[]) ArrayTestSupport.nestedArray(type, 2, null, empty, row);
+            final Object[][] cube = (Object[][]) ArrayTestSupport.nestedArray(type, 3, null, ArrayTestSupport.nestedArray(type, 2), matrix);
+            final String rowText = java.util.Arrays.deepToString(new Object[] { row });
+            final String text = rowText.substring(1, rowText.length() - 1);
+            assertEquals("[null,\n [],\n " + text + "]", ArrayPrinter.format2D(matrix));
+            assertEquals("[null,\n [],\n [null,\n  [],\n  " + text + "]]", ArrayPrinter.format3D(cube));
+        }
+
         @Test
         void format3DIndentsPopulatedRowsAfterAnEmptyOrNullFirstPlane() {
             final int[][] plane = { { 1 }, { 2, 3 } };
@@ -442,12 +460,31 @@ class ArrayPrinterTest {
         @Test
         void floatingRowsStayCompactAfterUnicodeBuilderReuse() throws IOException, InterruptedException {
             // Use a fresh pool so both measurements borrow the same builder, independent of test order.
-            ArrayTestSupport.runWithHeapLimit(UnicodeBuilderReuse.class, 64);
+            ArrayTestSupport.assertRunsWithHeapLimit(UnicodeBuilderReuse.class, 64);
         }
 
         @Test
         void largeFloatingRowsFitInABoundedHeap() throws IOException, InterruptedException {
-            ArrayTestSupport.runWithHeapLimit(LargeFloatingRows.class, 64);
+            ArrayTestSupport.assertRunsWithHeapLimit(LargeFloatingRows.class, 64);
+        }
+
+        @Test
+        void largeMatricesAndCubesFitInABoundedHeap() throws IOException, InterruptedException {
+            ArrayTestSupport.assertRunsWithHeapLimit(LargeTypedRows.class, 64);
+        }
+    }
+
+    private static final class LargeTypedRows {
+        public static void main(final String[] args) {
+            // The input, result and one correctly sized builder fit. A doubled builder does not.
+            checkWideIntegers();
+            assertEquals(16_000_004, ArrayPrinter.format3D(new float[1][1][3_200_000]).length());
+        }
+
+        private static void checkWideIntegers() {
+            final int[][] matrix = new int[1][1_500_000];
+            java.util.Arrays.fill(matrix[0], Integer.MIN_VALUE);
+            assertEquals(19_500_002, ArrayPrinter.format2D(matrix).length());
         }
     }
 

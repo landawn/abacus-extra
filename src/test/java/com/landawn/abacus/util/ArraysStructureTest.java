@@ -109,6 +109,39 @@ class ArraysStructureTest {
             assertEquals(2 * (smallCount + (1L << 31)), Arrays.totalElementCount(cube));
         }
 
+        @Test
+        void interleavedPlanesRetainLongCountsThroughOverflow() {
+            // Two distinct planes of 2^43 elements share a single row. Interleave the last
+            // pair so the overflowing addition uses a cached count even after a long run.
+            final byte[][] first = new byte[1 << 20][];
+            java.util.Arrays.fill(first, new byte[1 << 23]);
+            final byte[][] second = first.clone();
+            final byte[][][] cube = new byte[1 << 20][][];
+            java.util.Arrays.fill(cube, 0, cube.length / 2 - 1, first);
+            java.util.Arrays.fill(cube, cube.length / 2 - 1, cube.length, second);
+            cube[cube.length - 2] = first;
+
+            second[0] = null;
+            assertEquals(Long.MAX_VALUE - (1L << 42) + 1, Arrays.totalElementCount(cube));
+            second[0] = first[0];
+            assertThrows(ArithmeticException.class, () -> Arrays.totalElementCount(cube));
+        }
+
+        @Test
+        void interleavedObjectPlanesCountEmptyAndCovariantRowsAfterReplacement() {
+            final Number[][] first = new Integer[128][];
+            final Number[][] second = new Double[128][];
+            final Number[][][] cube = new Number[120][][];
+            java.util.Arrays.setAll(cube, i -> i % 3 == 0 ? first : second);
+
+            first[127] = new Integer[] { 1, null };
+            assertEquals(80L, fff.totalElementCount(cube));
+            second[0] = new Double[] { 2.0, null, 3.0 };
+            assertEquals(320L, fff.totalElementCount(cube));
+            first[127] = null;
+            assertEquals(240L, fff.totalElementCount(cube));
+        }
+
         @ParameterizedTest(name = "{0}: total above Long.MAX_VALUE")
         @MethodSource("com.landawn.abacus.util.ArrayTestSupport#printableTypes")
         void totalElementCountRejectsLongOverflowAcrossRepeatedPlanes(final Class<?> type) throws Throwable {

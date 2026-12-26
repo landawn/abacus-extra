@@ -26,7 +26,9 @@ import com.landawn.abacus.util.u.Optional;
  * {@link IntTuple.IntTuple2#_1 _1} and {@link IntTuple.IntTuple2#_2 _2}.</p>
  *
  * <p>The array factories named {@code from} are deprecated. Prefer {@code of(...)} when
- * the number of elements is known. The eight- and nine-element types and their factories
+ * the number of elements is known. In every family, {@code from} treats a {@code null}
+ * array as empty and rejects arrays of more than nine elements.
+ * The eight- and nine-element types and their factories
  * are also deprecated in favor of records or classes with named components.</p>
  *
  * <p>Use {@code PrimitiveTuple<?>} to work with tuples from different families.
@@ -89,6 +91,10 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
      * Initializes the base class of a primitive tuple family.
      */
     PrimitiveTuple() {
+    }
+
+    static IllegalArgumentException tooManyElements(final int length) {
+        return new IllegalArgumentException("Too many elements (" + length + "). Maximum: 9");
     }
 
     /**

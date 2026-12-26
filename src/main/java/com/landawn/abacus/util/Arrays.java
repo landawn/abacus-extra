@@ -4589,24 +4589,12 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane == previous) {
                 if (length != 0) {
-                    final int start = offset - length;
-
                     if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                        final int first = i;
-                        i += 2;
-                        while (i + 1 < len && a[i + 1] == plane) {
-                            i++;
-                        }
-
-                        int remaining = (i - first + 1) * length;
-                        while (remaining > 0) {
-                            final int n = Math.min(remaining, offset - start);
-                            System.arraycopy(result, start, result, offset, n);
-                            offset += n;
-                            remaining -= n;
-                        }
+                        final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                        offset += (last - i + 1) * length;
+                        i = last;
                     } else {
-                        System.arraycopy(result, start, result, offset, length);
+                        System.arraycopy(result, offset - length, result, offset, length);
                         offset += length;
                     }
                 }
@@ -5871,8 +5859,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Calculates the total count of elements in a three-dimensional boolean array.
-     * Counts all elements across all sub-arrays at all levels, handling null arrays gracefully.
+     * Counts the elements in a three-dimensional {@code boolean} array. Shared rows and planes
+     * are counted once per occurrence. Null arrays at any level contribute zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -5901,28 +5889,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(boolean[][])
      */
     public static long totalElementCount(final boolean[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long total = 0;
-        boolean[][] previous = null;
-        long prevCount = 0;
-
-        for (final boolean[][] plane : a) {
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                prevCount = totalElementCount(plane);
-                previous = plane;
-            }
-
-            total = Math.addExact(total, prevCount);
-        }
-
-        return total;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -6862,24 +6829,12 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane == previous) {
                 if (length != 0) {
-                    final int start = offset - length;
-
                     if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                        final int first = i;
-                        i += 2;
-                        while (i + 1 < len && a[i + 1] == plane) {
-                            i++;
-                        }
-
-                        int remaining = (i - first + 1) * length;
-                        while (remaining > 0) {
-                            final int n = Math.min(remaining, offset - start);
-                            System.arraycopy(result, start, result, offset, n);
-                            offset += n;
-                            remaining -= n;
-                        }
+                        final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                        offset += (last - i + 1) * length;
+                        i = last;
                     } else {
-                        System.arraycopy(result, start, result, offset, length);
+                        System.arraycopy(result, offset - length, result, offset, length);
                         offset += length;
                     }
                 }
@@ -8132,8 +8087,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Calculates the total number of characters in a three-dimensional character array.
-     * It safely handles null or empty sub-arrays at any level.
+     * Counts the elements in a three-dimensional {@code char} array. Shared rows and planes
+     * are counted once per occurrence. Null arrays at any level contribute zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -8163,28 +8118,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(char[][])
      */
     public static long totalElementCount(final char[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long total = 0;
-        char[][] previous = null;
-        long prevCount = 0;
-
-        for (final char[][] plane : a) {
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                prevCount = totalElementCount(plane);
-                previous = plane;
-            }
-
-            total = Math.addExact(total, prevCount);
-        }
-
-        return total;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -9160,24 +9094,12 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane == previous) {
                 if (length != 0) {
-                    final int start = offset - length;
-
                     if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                        final int first = i;
-                        i += 2;
-                        while (i + 1 < len && a[i + 1] == plane) {
-                            i++;
-                        }
-
-                        int remaining = (i - first + 1) * length;
-                        while (remaining > 0) {
-                            final int n = Math.min(remaining, offset - start);
-                            System.arraycopy(result, start, result, offset, n);
-                            offset += n;
-                            remaining -= n;
-                        }
+                        final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                        offset += (last - i + 1) * length;
+                        i = last;
                     } else {
-                        System.arraycopy(result, start, result, offset, length);
+                        System.arraycopy(result, offset - length, result, offset, length);
                         offset += length;
                     }
                 }
@@ -10358,8 +10280,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Calculates the total count of elements in a three-dimensional byte array.
-     * Empty or null sub-arrays at any level are skipped.
+     * Counts the elements in a three-dimensional {@code byte} array. Shared rows and planes
+     * are counted once per occurrence. Null arrays at any level contribute zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -10384,28 +10306,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(byte[][])
      */
     public static long totalElementCount(final byte[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long total = 0;
-        byte[][] previous = null;
-        long prevCount = 0;
-
-        for (final byte[][] plane : a) {
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                prevCount = totalElementCount(plane);
-                previous = plane;
-            }
-
-            total = Math.addExact(total, prevCount);
-        }
-
-        return total;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -11344,24 +11245,12 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane == previous) {
                 if (length != 0) {
-                    final int start = offset - length;
-
                     if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                        final int first = i;
-                        i += 2;
-                        while (i + 1 < len && a[i + 1] == plane) {
-                            i++;
-                        }
-
-                        int remaining = (i - first + 1) * length;
-                        while (remaining > 0) {
-                            final int n = Math.min(remaining, offset - start);
-                            System.arraycopy(result, start, result, offset, n);
-                            offset += n;
-                            remaining -= n;
-                        }
+                        final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                        offset += (last - i + 1) * length;
+                        i = last;
                     } else {
-                        System.arraycopy(result, start, result, offset, length);
+                        System.arraycopy(result, offset - length, result, offset, length);
                         offset += length;
                     }
                 }
@@ -12558,8 +12447,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Calculates the total count of elements in a three-dimensional short array.
-     * Empty or null sub-arrays at any level are skipped.
+     * Counts the elements in a three-dimensional {@code short} array. Shared rows and planes
+     * are counted once per occurrence. Null arrays at any level contribute zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -12588,28 +12477,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(short[][])
      */
     public static long totalElementCount(final short[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long total = 0;
-        short[][] previous = null;
-        long prevCount = 0;
-
-        for (final short[][] plane : a) {
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                prevCount = totalElementCount(plane);
-                previous = plane;
-            }
-
-            total = Math.addExact(total, prevCount);
-        }
-
-        return total;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -13614,24 +13482,12 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane == previous) {
                 if (length != 0) {
-                    final int start = offset - length;
-
                     if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                        final int first = i;
-                        i += 2;
-                        while (i + 1 < len && a[i + 1] == plane) {
-                            i++;
-                        }
-
-                        int remaining = (i - first + 1) * length;
-                        while (remaining > 0) {
-                            final int n = Math.min(remaining, offset - start);
-                            System.arraycopy(result, start, result, offset, n);
-                            offset += n;
-                            remaining -= n;
-                        }
+                        final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                        offset += (last - i + 1) * length;
+                        i = last;
                     } else {
-                        System.arraycopy(result, start, result, offset, length);
+                        System.arraycopy(result, offset - length, result, offset, length);
                         offset += length;
                     }
                 }
@@ -14822,8 +14678,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Calculates the total number of integer elements in a three-dimensional array.
-     * It safely handles null or empty sub-arrays at any depth.
+     * Counts the elements in a three-dimensional {@code int} array. Shared rows and planes
+     * are counted once per occurrence. Null arrays at any level contribute zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -14856,28 +14712,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(int[][])
      */
     public static long totalElementCount(final int[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long total = 0;
-        int[][] previous = null;
-        long prevCount = 0;
-
-        for (final int[][] plane : a) {
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                prevCount = totalElementCount(plane);
-                previous = plane;
-            }
-
-            total = Math.addExact(total, prevCount);
-        }
-
-        return total;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -15796,24 +15631,12 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane == previous) {
                 if (length != 0) {
-                    final int start = offset - length;
-
                     if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                        final int first = i;
-                        i += 2;
-                        while (i + 1 < len && a[i + 1] == plane) {
-                            i++;
-                        }
-
-                        int remaining = (i - first + 1) * length;
-                        while (remaining > 0) {
-                            final int n = Math.min(remaining, offset - start);
-                            System.arraycopy(result, start, result, offset, n);
-                            offset += n;
-                            remaining -= n;
-                        }
+                        final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                        offset += (last - i + 1) * length;
+                        i = last;
                     } else {
-                        System.arraycopy(result, start, result, offset, length);
+                        System.arraycopy(result, offset - length, result, offset, length);
                         offset += length;
                     }
                 }
@@ -16964,8 +16787,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Calculates the total number of long elements in a three-dimensional array.
-     * Empty or null sub-arrays at any level are skipped.
+     * Counts the elements in a three-dimensional {@code long} array. Shared rows and planes
+     * are counted once per occurrence. Null arrays at any level contribute zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -16992,28 +16815,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(long[][])
      */
     public static long totalElementCount(final long[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long total = 0;
-        long[][] previous = null;
-        long prevCount = 0;
-
-        for (final long[][] plane : a) {
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                prevCount = totalElementCount(plane);
-                previous = plane;
-            }
-
-            total = Math.addExact(total, prevCount);
-        }
-
-        return total;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -17961,24 +17763,12 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane == previous) {
                 if (length != 0) {
-                    final int start = offset - length;
-
                     if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                        final int first = i;
-                        i += 2;
-                        while (i + 1 < len && a[i + 1] == plane) {
-                            i++;
-                        }
-
-                        int remaining = (i - first + 1) * length;
-                        while (remaining > 0) {
-                            final int n = Math.min(remaining, offset - start);
-                            System.arraycopy(result, start, result, offset, n);
-                            offset += n;
-                            remaining -= n;
-                        }
+                        final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                        offset += (last - i + 1) * length;
+                        i = last;
                     } else {
-                        System.arraycopy(result, start, result, offset, length);
+                        System.arraycopy(result, offset - length, result, offset, length);
                         offset += length;
                     }
                 }
@@ -19175,8 +18965,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Calculates the total number of elements in a three-dimensional float array.
-     * Empty or null sub-arrays at any level are skipped.
+     * Counts the elements in a three-dimensional {@code float} array. Shared rows and planes
+     * are counted once per occurrence. Null arrays at any level contribute zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -19206,28 +18996,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(float[][])
      */
     public static long totalElementCount(final float[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long total = 0;
-        float[][] previous = null;
-        long prevCount = 0;
-
-        for (final float[][] plane : a) {
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                prevCount = totalElementCount(plane);
-                previous = plane;
-            }
-
-            total = Math.addExact(total, prevCount);
-        }
-
-        return total;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -20185,24 +19954,12 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane == previous) {
                 if (length != 0) {
-                    final int start = offset - length;
-
                     if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                        final int first = i;
-                        i += 2;
-                        while (i + 1 < len && a[i + 1] == plane) {
-                            i++;
-                        }
-
-                        int remaining = (i - first + 1) * length;
-                        while (remaining > 0) {
-                            final int n = Math.min(remaining, offset - start);
-                            System.arraycopy(result, start, result, offset, n);
-                            offset += n;
-                            remaining -= n;
-                        }
+                        final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                        offset += (last - i + 1) * length;
+                        i = last;
                     } else {
-                        System.arraycopy(result, start, result, offset, length);
+                        System.arraycopy(result, offset - length, result, offset, length);
                         offset += length;
                     }
                 }
@@ -21377,8 +21134,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     /**
-     * Calculates the total number of elements in a three-dimensional double array.
-     * Empty or null sub-arrays at any level are skipped.
+     * Counts the elements in a three-dimensional {@code double} array. Shared rows and planes
+     * are counted once per occurrence. Null arrays at any level contribute zero.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -21408,28 +21165,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(double[][])
      */
     public static long totalElementCount(final double[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return 0;
-        }
-
-        long total = 0;
-        double[][] previous = null;
-        long prevCount = 0;
-
-        for (final double[][] plane : a) {
-            if (plane == null || plane.length == 0) {
-                continue;
-            }
-
-            if (plane != previous) {
-                prevCount = totalElementCount(plane);
-                previous = plane;
-            }
-
-            total = Math.addExact(total, prevCount);
-        }
-
-        return total;
+        return countPlanes(a, Arrays::totalElementCount);
     }
 
     /**
@@ -25561,19 +25297,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final boolean[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final boolean[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(totalElementCount(a));
     }
 
     private static int copyBackRows(final boolean[][] plane, final boolean[] source, int offset) {
@@ -25624,19 +25348,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final char[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final char[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(totalElementCount(a));
     }
 
     private static int copyBackRows(final char[][] plane, final char[] source, int offset) {
@@ -25687,19 +25399,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final byte[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final byte[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(totalElementCount(a));
     }
 
     private static int copyBackRows(final byte[][] plane, final byte[] source, int offset) {
@@ -25750,19 +25450,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final short[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final short[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(totalElementCount(a));
     }
 
     private static int copyBackRows(final short[][] plane, final short[] source, int offset) {
@@ -25813,19 +25501,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final int[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final int[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(totalElementCount(a));
     }
 
     private static int copyBackRows(final int[][] plane, final int[] source, int offset) {
@@ -25876,19 +25552,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final long[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final long[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(totalElementCount(a));
     }
 
     private static int copyBackRows(final long[][] plane, final long[] source, int offset) {
@@ -25939,19 +25603,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final float[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final float[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(totalElementCount(a));
     }
 
     private static int copyBackRows(final float[][] plane, final float[] source, int offset) {
@@ -26002,19 +25654,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final double[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final double[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(totalElementCount(a));
     }
 
     private static int copyBackRows(final double[][] plane, final double[] source, int offset) {
@@ -26065,19 +25705,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static int flatElementCount(final Object[][] a) throws ArithmeticException {
-        long count = 0;
-
-        for (final Object[] row : a) {
-            if (row != null) {
-                count += row.length;
-            }
-        }
-
-        if (count > Integer.MAX_VALUE) {
-            throw new ArithmeticException("integer overflow");
-        }
-
-        return (int) count;
+        return Math.toIntExact(ff.totalElementCount(a));
     }
 
     private static int copyBackRows(final Object[][] plane, final Object[] source, int offset) {
@@ -26256,8 +25884,12 @@ public sealed class Arrays permits Arrays.f {
         }
 
         static boolean repeatsSoon(final Object[] plane, final Object[][] planes, final int index) {
+            return repeatsSoon(plane, planes, index, MAX_PLANES);
+        }
+
+        static boolean repeatsSoon(final Object[] plane, final Object[][] planes, final int index, final int lookahead) {
             final int from = index + 1;
-            final int end = from + Math.min(MAX_PLANES, planes.length - from);
+            final int end = from + Math.min(lookahead, planes.length - from);
             for (int i = from; i < end; i++) {
                 if (planes[i] == plane) {
                     return true;
@@ -26315,7 +25947,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static final class PlaneRange {
-        int length;
+        // A shared row can make a plane too large to flatten but still valid to count.
+        long length;
         int start;
     }
 
@@ -26378,6 +26011,49 @@ public sealed class Arrays permits Arrays.f {
         }
     }
 
+    private static <R> long countPlanes(final R[][] planes, final java.util.function.ToLongFunction<R[]> countPlane) {
+        if (N.isEmpty(planes)) {
+            return 0;
+        }
+
+        long total = 0;
+        long length = 0;
+        R[] previous = null;
+        PlaneIndex counts = null;
+
+        for (int i = 0; i < planes.length; i++) {
+            final R[] plane = planes[i];
+            if (plane == null || plane.length == 0) {
+                continue;
+            }
+
+            if (plane != previous) {
+                // Adjacent repeats need only the local count. Allocate the bounded index only on
+                // evidence of reuse across a gap, probing a fraction of the rows a scan would cost.
+                if (counts == null && previous != null && previous.length >= MIN_CACHED_PLANE_ROWS
+                        && PlaneCache.repeatsSoon(previous, planes, i, Math.min(PlaneCache.MAX_PLANES, previous.length / 8))) {
+                    counts = new PlaneIndex(MIN_CACHED_PLANE_ROWS);
+                    counts.add(previous).length = length;
+                }
+
+                final PlaneRange range = PlaneIndex.lookup(counts, plane, planes, i);
+                if (range != null && range.length >= 0) {
+                    length = range.length;
+                } else {
+                    length = countPlane.applyAsLong(plane);
+                    if (range != null) {
+                        range.length = length;
+                    }
+                }
+                previous = plane;
+            }
+
+            total = Math.addExact(total, length);
+        }
+
+        return total;
+    }
+
     @FunctionalInterface
     private interface PlaneCopier<R> {
         int copy(R[] plane, R flat, int offset);
@@ -26414,7 +26090,7 @@ public sealed class Arrays permits Arrays.f {
                         }
                     }
 
-                    length = range.length;
+                    length = Math.toIntExact(range.length);
                 } else {
                     length = countPlane.applyAsInt(plane);
                 }
@@ -26450,23 +26126,10 @@ public sealed class Arrays permits Arrays.f {
                 // Null and empty planes leave no gap. Consecutive repeats need no lookup.
                 start = offset - length;
 
-                // With at least three repeats left, copy from the growing output prefix. Each
-                // copy can double the number of complete planes, even for a short final batch.
                 if (i < planes.length - 2 && planes[i + 1] == plane && planes[i + 2] == plane) {
-                    final int first = i;
-                    i += 2;
-                    while (i + 1 < planes.length && planes[i + 1] == plane) {
-                        i++;
-                    }
-
-                    // The sizing pass has already checked the entire result for overflow.
-                    int remaining = (i - first + 1) * length;
-                    while (remaining > 0) {
-                        final int n = Math.min(remaining, offset - start);
-                        System.arraycopy(flat, start, flat, offset, n);
-                        offset += n;
-                        remaining -= n;
-                    }
+                    final int last = copyRepeatedPlanes(planes, i, flat, offset, length);
+                    offset += (last - i + 1) * length;
+                    i = last;
                     continue;
                 }
             } else {
@@ -26487,7 +26150,7 @@ public sealed class Arrays permits Arrays.f {
                 }
 
                 start = range.start;
-                length = range.length;
+                length = Math.toIntExact(range.length);
             }
 
             if (length != 0) {
@@ -26495,6 +26158,25 @@ public sealed class Arrays permits Arrays.f {
                 offset += length;
             }
         }
+    }
+
+    // At least three identical planes remain. Double the completed prefix with each copy,
+    // using a shorter final batch if needed. The sizing pass already checked the total length.
+    private static int copyRepeatedPlanes(final Object[][] planes, final int first, final Object flat, int offset, final int length) {
+        final Object[] plane = planes[first];
+        int last = first + 2;
+        while (last + 1 < planes.length && planes[last + 1] == plane) {
+            last++;
+        }
+
+        final int start = offset - length;
+        final int end = offset + (last - first + 1) * length;
+        while (offset < end) {
+            final int n = Math.min(end - offset, offset - start);
+            System.arraycopy(flat, start, flat, offset, n);
+            offset += n;
+        }
+        return last;
     }
 
     private static final class RowPlan<R> {
@@ -29141,10 +28823,6 @@ public sealed class Arrays permits Arrays.f {
                     final int minLen = Math.min(N.len(aa), N.len(bb));
 
                     if (minLen == 0) {
-                        if (emptyRow == null) {
-                            emptyRow = emptyArray(targetElementType);
-                        }
-
                         result[i] = emptyRow;
                         continue;
                     }
@@ -29661,10 +29339,6 @@ public sealed class Arrays permits Arrays.f {
                     final int minLen = Math.min(Math.min(N.len(aa), N.len(bb)), N.len(cc));
 
                     if (minLen == 0) {
-                        if (emptyRow == null) {
-                            emptyRow = emptyArray(targetElementType);
-                        }
-
                         result[i] = emptyRow;
                         continue;
                     }
@@ -30061,46 +29735,10 @@ public sealed class Arrays permits Arrays.f {
 
             if (minLen < maxLen) {
                 final int midLen = Math.min(maxAB, Math.max(minAB, lenC));
-                zipTailObject(a, lenA, b, lenB, c, lenC, defaultValueA, defaultValueB, defaultValueC, minLen, midLen, maxLen, result, zipFunction);
+                zipTailDirect(a, lenA, b, lenB, c, lenC, defaultValueA, defaultValueB, defaultValueC, minLen, midLen, maxLen, result, zipFunction);
             }
 
             return result;
-        }
-
-        private static <A, B, C, E extends Exception> void zipTailObject(final A[] a, final int lenA, final B[] b, final int lenB, final C[] c, final int lenC,
-                final A defaultValueA, final B defaultValueB, final C defaultValueC, final int minLen, final int midLen, final int maxLen,
-                final Object[] result, final Throwables.TriFunction<? super A, ? super B, ? super C, ?, E> zipFunction) throws E {
-            if (minLen < midLen) {
-                if (lenA == minLen) {
-                    for (int i = minLen; i < midLen; i++) {
-                        result[i] = zipFunction.apply(defaultValueA, b[i], c[i]);
-                    }
-                } else if (lenB == minLen) {
-                    for (int i = minLen; i < midLen; i++) {
-                        result[i] = zipFunction.apply(a[i], defaultValueB, c[i]);
-                    }
-                } else {
-                    for (int i = minLen; i < midLen; i++) {
-                        result[i] = zipFunction.apply(a[i], b[i], defaultValueC);
-                    }
-                }
-            }
-
-            if (midLen < maxLen) {
-                if (lenA == maxLen) {
-                    for (int i = midLen; i < lenA; i++) {
-                        result[i] = zipFunction.apply(a[i], defaultValueB, defaultValueC);
-                    }
-                } else if (lenB == maxLen) {
-                    for (int i = midLen; i < lenB; i++) {
-                        result[i] = zipFunction.apply(defaultValueA, b[i], defaultValueC);
-                    }
-                } else {
-                    for (int i = midLen; i < lenC; i++) {
-                        result[i] = zipFunction.apply(defaultValueA, defaultValueB, c[i]);
-                    }
-                }
-            }
         }
 
         private static <A, B, C, R, E extends Exception> R[] zipNonEmpty(final A[] a, final B[] b, final C[] c, final A defaultValueA, final B defaultValueB,
@@ -30952,24 +30590,12 @@ public sealed class Arrays permits Arrays.f {
 
                 if (plane == previous) {
                     if (length != 0) {
-                        final int start = offset - length;
-
                         if (i < len - 2 && a[i + 1] == plane && a[i + 2] == plane) {
-                            final int first = i;
-                            i += 2;
-                            while (i + 1 < len && a[i + 1] == plane) {
-                                i++;
-                            }
-
-                            int remaining = (i - first + 1) * length;
-                            while (remaining > 0) {
-                                final int n = Math.min(remaining, offset - start);
-                                System.arraycopy(result, start, result, offset, n);
-                                offset += n;
-                                remaining -= n;
-                            }
+                            final int last = copyRepeatedPlanes(a, i, result, offset, length);
+                            offset += (last - i + 1) * length;
+                            i = last;
                         } else {
-                            System.arraycopy(result, start, result, offset, length);
+                            System.arraycopy(result, offset - length, result, offset, length);
                             offset += length;
                         }
                     }
@@ -32644,13 +32270,9 @@ public sealed class Arrays permits Arrays.f {
         }
 
         /**
-         * Calculates the total number of element slots in a three-dimensional array.
-         * This method correctly handles jagged arrays (arrays with varying dimensions)
-         * and null sub-arrays at any level.
-         *
-         * <p>The count excludes null references to sub-arrays but includes all slots in
-         * non-null innermost arrays (including slots that contain null values). Empty
-         * sub-arrays contribute zero to the count.</p>
+         * Counts the element slots in a three-dimensional array, including slots holding null.
+         * Each occurrence of a shared plane or row contributes its full count. A null outer
+         * array, plane, or row contributes zero.
          *
          * <p><b>Usage Examples:</b></p>
          * <pre>{@code
@@ -32679,28 +32301,7 @@ public sealed class Arrays permits Arrays.f {
          * @see Arrays.ff#totalElementCount(Object[][])
          */
         public static long totalElementCount(final Object[][][] a) throws ArithmeticException {
-            if (N.isEmpty(a)) {
-                return 0;
-            }
-
-            long total = 0;
-            Object[][] previous = null;
-            long prevCount = 0;
-
-            for (final Object[][] plane : a) {
-                if (plane == null || plane.length == 0) {
-                    continue;
-                }
-
-                if (plane != previous) {
-                    prevCount = ff.totalElementCount(plane);
-                    previous = plane;
-                }
-
-                total = Math.addExact(total, prevCount);
-            }
-
-            return total;
+            return countPlanes(a, ff::totalElementCount);
         }
 
     }

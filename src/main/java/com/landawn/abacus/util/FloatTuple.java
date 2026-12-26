@@ -371,7 +371,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
             case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
             case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+            default -> throw tooManyElements(values.length);
         };
     }
 
@@ -657,7 +657,8 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
 
     /**
      * Returns a sequential {@link FloatStream} in tuple order.
-     * Each call returns an independent stream.
+     * Each nonempty stream reads from its own array. To visit the values directly
+     * without creating an array, use {@link #forEach(Throwables.FloatConsumer) forEach}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1434,23 +1435,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1 });
-        }
-
     }
 
     /**
@@ -1870,23 +1854,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1, _2 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1, _2 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1, _2 });
-        }
-
     }
 
     /**
@@ -2303,23 +2270,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1, _2, _3 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1, _2, _3 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1, _2, _3 });
-        }
-
     }
 
     /**
@@ -2660,23 +2610,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1, _2, _3, _4 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1, _2, _3, _4 });
-        }
-
     }
 
     /**
@@ -3023,23 +2956,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1, _2, _3, _4, _5 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1, _2, _3, _4, _5 });
-        }
-
     }
 
     /**
@@ -3395,23 +3311,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1, _2, _3, _4, _5, _6 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1, _2, _3, _4, _5, _6 });
-        }
-
     }
 
     /**
@@ -3776,23 +3675,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6, _7 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1, _2, _3, _4, _5, _6, _7 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1, _2, _3, _4, _5, _6, _7 });
-        }
-
     }
 
     /**
@@ -4168,23 +4050,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6, _7, _8 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
-
     }
 
     /**
@@ -4569,23 +4434,6 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatList toList() {
-            return FloatList.of(new float[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public FloatStream stream() {
-            return FloatStream.of(new float[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
-        }
-
     }
 
 }

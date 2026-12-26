@@ -63,14 +63,17 @@ import com.landawn.abacus.annotation.MayReturnNull;
  * {@code IntObjPoint<Integer>} in {@link D2} are equal when they have the same coordinates and
  * both hold the integer {@code 7}. The corresponding {@link D2.IntIntPoint} is a different class.</p>
  *
- * <p>Object payloads use their own {@code equals} and {@code hashCode} methods. Arrays therefore
- * compare by identity. If a payload uses its contents for equality, keep those contents stable
- * while the point is a map key or set member. Use the point itself as the key. Two unequal
- * points can have the same hash code. The hash mixes all coordinates and the payload together
- * to reduce collisions on regularly spaced grids and between different measurements at the
- * same location. Primitive {@code long} and {@code double} values are mixed before folding
- * them into 32 bits.
- * Hash codes are intended for in-memory lookups and may change between library versions.</p>
+ * <p>Object-valued points compare coordinates before comparing payloads. Distinct coordinates
+ * therefore skip a potentially expensive payload comparison. Matching coordinates use
+ * {@link Objects#equals(Object, Object)} for payloads, so arrays compare by identity.
+ * If a payload uses its contents for equality, keep those contents stable while the point is
+ * a map key or set member.</p>
+ *
+ * <p>Use the point itself as the key. Two unequal points can have the same hash code.
+ * The hash mixes all coordinates and the payload to reduce collisions on regularly spaced
+ * grids and between measurements at the same location. Primitive {@code long} and {@code double}
+ * values are mixed before folding them into 32 bits. Hash codes are intended for in-memory
+ * lookups and may change between library versions.</p>
  *
  * <pre>{@code
  * int[] samples = {1, 2};
@@ -231,34 +234,15 @@ public final class Points {
         public record ByteBytePoint(byte x, byte y, byte value) implements Immutable {
 
             /**
-             * Creates a new ByteBytePoint with the specified coordinates and value.
-             * This factory method constructs a two-dimensional point whose coordinates and value use the byte range.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical positive coordinates and value
-             * Points.D2.ByteBytePoint p1 = Points.D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 5);
-             * p1.x();     // returns (byte) 10
-             * p1.y();     // returns (byte) 20
-             * p1.value(); // returns (byte) 5
+             * var point = Points.D2.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 5);
+             * assert point.x() == 10 && point.y() == 20 && point.value() == 5;
              *
-             * // Basic: zero coordinates and value
-             * Points.D2.ByteBytePoint p2 = Points.D2.ByteBytePoint.of((byte) 0, (byte) 0, (byte) 0);
-             * p2.x();     // returns (byte) 0
-             * p2.y();     // returns (byte) 0
-             * p2.value(); // returns (byte) 0
-             *
-             * // Edge: minimum boundary values (Byte.MIN_VALUE = -128)
-             * Points.D2.ByteBytePoint p3 = Points.D2.ByteBytePoint.of((byte) -128, (byte) -128, (byte) -128);
-             * p3.x();     // returns (byte) -128
-             * p3.y();     // returns (byte) -128
-             * p3.value(); // returns (byte) -128
-             *
-             * // Edge: maximum boundary values (Byte.MAX_VALUE = 127)
-             * Points.D2.ByteBytePoint p4 = Points.D2.ByteBytePoint.of((byte) 127, (byte) 127, (byte) 127);
-             * p4.x();     // returns (byte) 127
-             * p4.y();     // returns (byte) 127
-             * p4.value(); // returns (byte) 127
+             * var edge = Points.D2.ByteBytePoint.of((byte) -128, (byte) -128, (byte) -128);
+             * assert edge.x() == -128 && edge.value() == -128;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -292,35 +276,15 @@ public final class Points {
         public record ByteIntPoint(byte x, byte y, int value) implements Immutable {
 
             /**
-             * Creates a new ByteIntPoint with the specified coordinates and value.
-             * This factory method is ideal when working with small-range coordinates but requiring
-             * a full integer range for the associated value, such as counting or indexing operations.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical byte coordinates with a large integer value
-             * Points.D2.ByteIntPoint p1 = Points.D2.ByteIntPoint.of((byte) 5, (byte) 10, 1000);
-             * p1.x();     // returns (byte) 5
-             * p1.y();     // returns (byte) 10
-             * p1.value(); // returns 1000
+             * var point = Points.D2.ByteIntPoint.of((byte) 5, (byte) 10, 1000);
+             * assert point.x() == 5 && point.y() == 10 && point.value() == 1000;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.ByteIntPoint p2 = Points.D2.ByteIntPoint.of((byte) 0, (byte) 0, 0);
-             * p2.x();     // returns (byte) 0
-             * p2.y();     // returns (byte) 0
-             * p2.value(); // returns 0
-             *
-             * // Edge: Byte.MIN_VALUE x, Byte.MAX_VALUE y, Integer.MIN_VALUE
-             * Points.D2.ByteIntPoint p3 = Points.D2.ByteIntPoint.of((byte) -128, (byte) 127, Integer.MIN_VALUE);
-             * p3.x();     // returns (byte) -128
-             * p3.y();     // returns (byte) 127
-             * p3.value(); // returns Integer.MIN_VALUE (-2147483648)
-             *
-             * // Edge: negative byte coords with Integer.MAX_VALUE
-             * Points.D2.ByteIntPoint p4 = Points.D2.ByteIntPoint.of((byte) -1, (byte) -1, Integer.MAX_VALUE);
-             * p4.x();     // returns (byte) -1
-             * p4.y();     // returns (byte) -1
-             * p4.value(); // returns Integer.MAX_VALUE (2147483647)
+             * var edge = Points.D2.ByteIntPoint.of((byte) -128, (byte) 127, Integer.MIN_VALUE);
+             * assert edge.x() == -128 && edge.value() == Integer.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -354,35 +318,15 @@ public final class Points {
         public record ByteLongPoint(byte x, byte y, long value) implements Immutable {
 
             /**
-             * Creates a new ByteLongPoint with the specified coordinates and value.
-             * This factory method is ideal when working with small-range coordinates but requiring
-             * a full long integer range for the associated value, such as timestamps or large counts.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical byte coordinates with a large long value
-             * Points.D2.ByteLongPoint p1 = Points.D2.ByteLongPoint.of((byte) 3, (byte) 7, 1_000_000_000L);
-             * p1.x();     // returns (byte) 3
-             * p1.y();     // returns (byte) 7
-             * p1.value(); // returns 1000000000L
+             * var point = Points.D2.ByteLongPoint.of((byte) 3, (byte) 7, 1_000_000_000L);
+             * assert point.x() == 3 && point.y() == 7 && point.value() == 1_000_000_000L;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.ByteLongPoint p2 = Points.D2.ByteLongPoint.of((byte) 0, (byte) 0, 0L);
-             * p2.x();     // returns (byte) 0
-             * p2.y();     // returns (byte) 0
-             * p2.value(); // returns 0L
-             *
-             * // Edge: Byte.MIN_VALUE coords, Long.MIN_VALUE
-             * Points.D2.ByteLongPoint p3 = Points.D2.ByteLongPoint.of((byte) -128, (byte) -128, Long.MIN_VALUE);
-             * p3.x();     // returns (byte) -128
-             * p3.y();     // returns (byte) -128
-             * p3.value(); // returns Long.MIN_VALUE (-9223372036854775808L)
-             *
-             * // Edge: Byte.MAX_VALUE coords, Long.MAX_VALUE
-             * Points.D2.ByteLongPoint p4 = Points.D2.ByteLongPoint.of((byte) 127, (byte) 127, Long.MAX_VALUE);
-             * p4.x();     // returns (byte) 127
-             * p4.y();     // returns (byte) 127
-             * p4.value(); // returns Long.MAX_VALUE (9223372036854775807L)
+             * var edge = Points.D2.ByteLongPoint.of((byte) -128, (byte) -128, Long.MIN_VALUE);
+             * assert edge.x() == -128 && edge.value() == Long.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -419,35 +363,16 @@ public final class Points {
         public record ByteDoublePoint(byte x, byte y, double value) implements Immutable {
 
             /**
-             * Creates a new ByteDoublePoint with the specified coordinates and value.
-             * This factory method is ideal when working with small-range coordinates but requiring
-             * floating-point precision for the associated value, such as probabilities, weights, or measurements.
+             * Creates a point at {@code (x, y)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical byte coordinates with a floating-point value
-             * Points.D2.ByteDoublePoint p1 = Points.D2.ByteDoublePoint.of((byte) 2, (byte) 4, 3.14159);
-             * p1.x();     // returns (byte) 2
-             * p1.y();     // returns (byte) 4
-             * p1.value(); // returns 3.14159
+             * var point = Points.D2.ByteDoublePoint.of((byte) 2, (byte) 4, 3.14159);
+             * assert point.x() == 2 && point.y() == 4 && point.value() == 3.14159;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.ByteDoublePoint p2 = Points.D2.ByteDoublePoint.of((byte) 0, (byte) 0, 0.0);
-             * p2.x();     // returns (byte) 0
-             * p2.y();     // returns (byte) 0
-             * p2.value(); // returns 0.0
-             *
-             * // Edge: Byte.MIN_VALUE and Byte.MAX_VALUE coords, Double.NaN value
-             * Points.D2.ByteDoublePoint p3 = Points.D2.ByteDoublePoint.of((byte) -128, (byte) 127, Double.NaN);
-             * p3.x();                   // returns (byte) -128
-             * p3.y();                   // returns (byte) 127
-             * Double.isNaN(p3.value()); // returns true
-             *
-             * // Edge: negative byte coords, Double.POSITIVE_INFINITY value
-             * Points.D2.ByteDoublePoint p4 = Points.D2.ByteDoublePoint.of((byte) -1, (byte) -1, Double.POSITIVE_INFINITY);
-             * p4.x();     // returns (byte) -1
-             * p4.y();     // returns (byte) -1
-             * p4.value(); // returns Double.POSITIVE_INFINITY
+             * var edge = Points.D2.ByteDoublePoint.of((byte) -128, (byte) 127, Double.NaN);
+             * assert edge.x() == -128 && Double.isNaN(edge.value());
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -490,34 +415,16 @@ public final class Points {
         public record ByteObjPoint<T>(byte x, byte y, @MayReturnNull T value) {
 
             /**
-             * Creates a new ByteObjPoint with the specified coordinates and value reference.
+             * Creates a point at {@code (x, y)} that retains the supplied value reference.
              * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: byte coordinates with a String value
-             * Points.D2.ByteObjPoint<String> p1 = Points.D2.ByteObjPoint.of((byte) 1, (byte) 2, "label");
-             * p1.x();     // returns (byte) 1
-             * p1.y();     // returns (byte) 2
-             * p1.value(); // returns "label"
+             * Points.D2.ByteObjPoint<String> point = Points.D2.ByteObjPoint.of((byte) 1, (byte) 2, "label");
+             * assert point.x() == 1 && point.y() == 2 && point.value().equals("label");
              *
-             * // Basic: byte coordinates with an Integer value
-             * Points.D2.ByteObjPoint<Integer> p2 = Points.D2.ByteObjPoint.of((byte) 10, (byte) 20, 42);
-             * p2.x();     // returns (byte) 10
-             * p2.y();     // returns (byte) 20
-             * p2.value(); // returns 42
-             *
-             * // Edge: Byte.MIN_VALUE / Byte.MAX_VALUE coords, null value (records permit null components)
-             * Points.D2.ByteObjPoint<String> p3 = Points.D2.ByteObjPoint.of((byte) -128, (byte) 127, null);
-             * p3.x();     // returns (byte) -128
-             * p3.y();     // returns (byte) 127
-             * p3.value(); // returns null
-             *
-             * // Edge: negative byte coords, arbitrary object value
-             * Points.D2.ByteObjPoint<int[]> p4 = Points.D2.ByteObjPoint.of((byte) -1, (byte) -1, new int[]{1, 2, 3});
-             * p4.x();            // returns (byte) -1
-             * p4.y();            // returns (byte) -1
-             * assert p4.value().length == 3;
+             * Points.D2.ByteObjPoint<String> edge = Points.D2.ByteObjPoint.of((byte) -128, (byte) 127, null);
+             * assert edge.value() == null;
              * }</pre>
              *
              * @param <T> the type of the value associated with the point
@@ -528,6 +435,15 @@ public final class Points {
              */
             public static <T> ByteObjPoint<T> of(final byte x, final byte y, final T value) {
                 return new ByteObjPoint<>(x, y, value);
+            }
+
+            @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof ByteObjPoint<?> other && x == other.x && y == other.y && Objects.equals(value, other.value);
             }
 
             @Override
@@ -552,34 +468,15 @@ public final class Points {
         public record IntBytePoint(int x, int y, byte value) implements Immutable {
 
             /**
-             * Creates a new IntBytePoint with the specified coordinates and value.
-             * The coordinates use the integer range, while the associated value uses the byte range.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical integer coordinates with a byte value
-             * Points.D2.IntBytePoint p1 = Points.D2.IntBytePoint.of(100, 200, (byte) 10);
-             * p1.x();     // returns 100
-             * p1.y();     // returns 200
-             * p1.value(); // returns (byte) 10
+             * var point = Points.D2.IntBytePoint.of(100, 200, (byte) 10);
+             * assert point.x() == 100 && point.y() == 200 && point.value() == 10;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.IntBytePoint p2 = Points.D2.IntBytePoint.of(0, 0, (byte) 0);
-             * p2.x();     // returns 0
-             * p2.y();     // returns 0
-             * p2.value(); // returns (byte) 0
-             *
-             * // Edge: Integer.MIN_VALUE x, Integer.MAX_VALUE y, Byte.MIN_VALUE value
-             * Points.D2.IntBytePoint p3 = Points.D2.IntBytePoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, (byte) -128);
-             * p3.x();     // returns Integer.MIN_VALUE (-2147483648)
-             * p3.y();     // returns Integer.MAX_VALUE (2147483647)
-             * p3.value(); // returns (byte) -128
-             *
-             * // Edge: negative integer coords with Byte.MAX_VALUE
-             * Points.D2.IntBytePoint p4 = Points.D2.IntBytePoint.of(-1, -1, (byte) 127);
-             * p4.x();     // returns -1
-             * p4.y();     // returns -1
-             * p4.value(); // returns (byte) 127
+             * var edge = Points.D2.IntBytePoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, (byte) -128);
+             * assert edge.x() == Integer.MIN_VALUE && edge.value() == -128;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -613,34 +510,15 @@ public final class Points {
         public record IntIntPoint(int x, int y, int value) implements Immutable {
 
             /**
-             * Creates a new IntIntPoint with the specified coordinates and value.
-             * Provides full integer range for both coordinates and the associated value.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical positive coordinates and value
-             * Points.D2.IntIntPoint p1 = Points.D2.IntIntPoint.of(100, 200, 300);
-             * p1.x();     // returns 100
-             * p1.y();     // returns 200
-             * p1.value(); // returns 300
+             * var point = Points.D2.IntIntPoint.of(100, 200, 300);
+             * assert point.x() == 100 && point.y() == 200 && point.value() == 300;
              *
-             * // Basic: zero coordinates and value
-             * Points.D2.IntIntPoint p2 = Points.D2.IntIntPoint.of(0, 0, 0);
-             * p2.x();     // returns 0
-             * p2.y();     // returns 0
-             * p2.value(); // returns 0
-             *
-             * // Edge: Integer.MIN_VALUE for all fields
-             * Points.D2.IntIntPoint p3 = Points.D2.IntIntPoint.of(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
-             * p3.x();     // returns Integer.MIN_VALUE (-2147483648)
-             * p3.y();     // returns Integer.MIN_VALUE (-2147483648)
-             * p3.value(); // returns Integer.MIN_VALUE (-2147483648)
-             *
-             * // Edge: Integer.MAX_VALUE for all fields
-             * Points.D2.IntIntPoint p4 = Points.D2.IntIntPoint.of(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
-             * p4.x();     // returns Integer.MAX_VALUE (2147483647)
-             * p4.y();     // returns Integer.MAX_VALUE (2147483647)
-             * p4.value(); // returns Integer.MAX_VALUE (2147483647)
+             * var edge = Points.D2.IntIntPoint.of(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
+             * assert edge.x() == Integer.MIN_VALUE && edge.value() == Integer.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -674,35 +552,15 @@ public final class Points {
         public record IntLongPoint(int x, int y, long value) implements Immutable {
 
             /**
-             * Creates a new IntLongPoint with the specified coordinates and value.
-             * This factory method is ideal when working with standard integer coordinates but requiring
-             * a long value for timestamps, large counts, or identifiers that exceed the integer range.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical integer coordinates with a large long value
-             * Points.D2.IntLongPoint p1 = Points.D2.IntLongPoint.of(50, 75, 10_000_000_000L);
-             * p1.x();     // returns 50
-             * p1.y();     // returns 75
-             * p1.value(); // returns 10000000000L
+             * var point = Points.D2.IntLongPoint.of(50, 75, 10_000_000_000L);
+             * assert point.x() == 50 && point.y() == 75 && point.value() == 10_000_000_000L;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.IntLongPoint p2 = Points.D2.IntLongPoint.of(0, 0, 0L);
-             * p2.x();     // returns 0
-             * p2.y();     // returns 0
-             * p2.value(); // returns 0L
-             *
-             * // Edge: Integer.MIN_VALUE x, Integer.MAX_VALUE y, Long.MIN_VALUE
-             * Points.D2.IntLongPoint p3 = Points.D2.IntLongPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, Long.MIN_VALUE);
-             * p3.x();     // returns Integer.MIN_VALUE (-2147483648)
-             * p3.y();     // returns Integer.MAX_VALUE (2147483647)
-             * p3.value(); // returns Long.MIN_VALUE (-9223372036854775808L)
-             *
-             * // Edge: negative integer coords with Long.MAX_VALUE
-             * Points.D2.IntLongPoint p4 = Points.D2.IntLongPoint.of(-1, -1, Long.MAX_VALUE);
-             * p4.x();     // returns -1
-             * p4.y();     // returns -1
-             * p4.value(); // returns Long.MAX_VALUE (9223372036854775807L)
+             * var edge = Points.D2.IntLongPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, Long.MIN_VALUE);
+             * assert edge.x() == Integer.MIN_VALUE && edge.value() == Long.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -739,35 +597,16 @@ public final class Points {
         public record IntDoublePoint(int x, int y, double value) implements Immutable {
 
             /**
-             * Creates a new IntDoublePoint with the specified coordinates and value.
-             * This factory method is ideal when working with standard integer grid coordinates but requiring
-             * floating-point precision for the associated value, such as weights, distances, or probabilities.
+             * Creates a point at {@code (x, y)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical integer coordinates with a double value
-             * Points.D2.IntDoublePoint p1 = Points.D2.IntDoublePoint.of(10, 20, 3.14159);
-             * p1.x();     // returns 10
-             * p1.y();     // returns 20
-             * p1.value(); // returns 3.14159
+             * var point = Points.D2.IntDoublePoint.of(10, 20, 3.14159);
+             * assert point.x() == 10 && point.y() == 20 && point.value() == 3.14159;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.IntDoublePoint p2 = Points.D2.IntDoublePoint.of(0, 0, 0.0);
-             * p2.x();     // returns 0
-             * p2.y();     // returns 0
-             * p2.value(); // returns 0.0
-             *
-             * // Edge: Integer extremes, Double.NaN value
-             * Points.D2.IntDoublePoint p3 = Points.D2.IntDoublePoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, Double.NaN);
-             * p3.x();                   // returns Integer.MIN_VALUE (-2147483648)
-             * p3.y();                   // returns Integer.MAX_VALUE (2147483647)
-             * Double.isNaN(p3.value()); // returns true
-             *
-             * // Edge: negative integer coords with Double.NEGATIVE_INFINITY
-             * Points.D2.IntDoublePoint p4 = Points.D2.IntDoublePoint.of(-1, -1, Double.NEGATIVE_INFINITY);
-             * p4.x();     // returns -1
-             * p4.y();     // returns -1
-             * p4.value(); // returns Double.NEGATIVE_INFINITY
+             * var edge = Points.D2.IntDoublePoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, Double.NaN);
+             * assert edge.x() == Integer.MIN_VALUE && Double.isNaN(edge.value());
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -810,34 +649,16 @@ public final class Points {
         public record IntObjPoint<T>(int x, int y, @MayReturnNull T value) {
 
             /**
-             * Creates a new IntObjPoint with the specified coordinates and value reference.
+             * Creates a point at {@code (x, y)} that retains the supplied value reference.
              * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: integer coordinates with a String value
-             * Points.D2.IntObjPoint<String> p1 = Points.D2.IntObjPoint.of(10, 20, "label");
-             * p1.x();     // returns 10
-             * p1.y();     // returns 20
-             * p1.value(); // returns "label"
+             * Points.D2.IntObjPoint<String> point = Points.D2.IntObjPoint.of(10, 20, "label");
+             * assert point.x() == 10 && point.y() == 20 && point.value().equals("label");
              *
-             * // Basic: integer coordinates with an Integer value
-             * Points.D2.IntObjPoint<Integer> p2 = Points.D2.IntObjPoint.of(5, 8, 99);
-             * p2.x();     // returns 5
-             * p2.y();     // returns 8
-             * p2.value(); // returns 99
-             *
-             * // Edge: Integer extremes, null value (records permit null components)
-             * Points.D2.IntObjPoint<String> p3 = Points.D2.IntObjPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, null);
-             * p3.x();     // returns Integer.MIN_VALUE (-2147483648)
-             * p3.y();     // returns Integer.MAX_VALUE (2147483647)
-             * p3.value(); // returns null
-             *
-             * // Edge: zero coords, array as value
-             * Points.D2.IntObjPoint<int[]> p4 = Points.D2.IntObjPoint.of(0, 0, new int[]{1, 2, 3});
-             * p4.x();            // returns 0
-             * p4.y();            // returns 0
-             * assert p4.value().length == 3;
+             * Points.D2.IntObjPoint<String> edge = Points.D2.IntObjPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, null);
+             * assert edge.value() == null;
              * }</pre>
              *
              * @param <T> the type of the value associated with the point
@@ -848,6 +669,15 @@ public final class Points {
              */
             public static <T> IntObjPoint<T> of(final int x, final int y, final T value) {
                 return new IntObjPoint<>(x, y, value);
+            }
+
+            @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof IntObjPoint<?> other && x == other.x && y == other.y && Objects.equals(value, other.value);
             }
 
             @Override
@@ -872,34 +702,15 @@ public final class Points {
         public record LongBytePoint(long x, long y, byte value) implements Immutable {
 
             /**
-             * Creates a new LongBytePoint with the specified coordinates and value.
-             * The coordinates use the long range, while the associated value uses the byte range.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical large long coordinates with a byte value
-             * Points.D2.LongBytePoint p1 = Points.D2.LongBytePoint.of(1_000_000L, 2_000_000L, (byte) 5);
-             * p1.x();     // returns 1000000L
-             * p1.y();     // returns 2000000L
-             * p1.value(); // returns (byte) 5
+             * var point = Points.D2.LongBytePoint.of(1_000_000L, 2_000_000L, (byte) 5);
+             * assert point.x() == 1_000_000L && point.y() == 2_000_000L && point.value() == 5;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.LongBytePoint p2 = Points.D2.LongBytePoint.of(0L, 0L, (byte) 0);
-             * p2.x();     // returns 0L
-             * p2.y();     // returns 0L
-             * p2.value(); // returns (byte) 0
-             *
-             * // Edge: Long.MIN_VALUE x, Long.MAX_VALUE y, Byte.MIN_VALUE
-             * Points.D2.LongBytePoint p3 = Points.D2.LongBytePoint.of(Long.MIN_VALUE, Long.MAX_VALUE, (byte) -128);
-             * p3.x();     // returns Long.MIN_VALUE (-9223372036854775808L)
-             * p3.y();     // returns Long.MAX_VALUE (9223372036854775807L)
-             * p3.value(); // returns (byte) -128
-             *
-             * // Edge: negative long coords with Byte.MAX_VALUE
-             * Points.D2.LongBytePoint p4 = Points.D2.LongBytePoint.of(-1L, -1L, (byte) 127);
-             * p4.x();     // returns -1L
-             * p4.y();     // returns -1L
-             * p4.value(); // returns (byte) 127
+             * var edge = Points.D2.LongBytePoint.of(Long.MIN_VALUE, Long.MAX_VALUE, (byte) -128);
+             * assert edge.x() == Long.MIN_VALUE && edge.value() == -128;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -933,35 +744,15 @@ public final class Points {
         public record LongIntPoint(long x, long y, int value) implements Immutable {
 
             /**
-             * Creates a new LongIntPoint with the specified coordinates and value.
-             * This factory method is ideal when working with very large coordinate spaces requiring
-             * long values but the associated value fits within the integer range.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical large long coordinates with an integer value
-             * Points.D2.LongIntPoint p1 = Points.D2.LongIntPoint.of(1_000_000L, 2_000_000L, 500);
-             * p1.x();     // returns 1000000L
-             * p1.y();     // returns 2000000L
-             * p1.value(); // returns 500
+             * var point = Points.D2.LongIntPoint.of(1_000_000L, 2_000_000L, 500);
+             * assert point.x() == 1_000_000L && point.y() == 2_000_000L && point.value() == 500;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.LongIntPoint p2 = Points.D2.LongIntPoint.of(0L, 0L, 0);
-             * p2.x();     // returns 0L
-             * p2.y();     // returns 0L
-             * p2.value(); // returns 0
-             *
-             * // Edge: Long.MIN_VALUE x, Long.MAX_VALUE y, Integer.MIN_VALUE
-             * Points.D2.LongIntPoint p3 = Points.D2.LongIntPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, Integer.MIN_VALUE);
-             * p3.x();     // returns Long.MIN_VALUE (-9223372036854775808L)
-             * p3.y();     // returns Long.MAX_VALUE (9223372036854775807L)
-             * p3.value(); // returns Integer.MIN_VALUE (-2147483648)
-             *
-             * // Edge: negative long coords with Integer.MAX_VALUE
-             * Points.D2.LongIntPoint p4 = Points.D2.LongIntPoint.of(-1L, -1L, Integer.MAX_VALUE);
-             * p4.x();     // returns -1L
-             * p4.y();     // returns -1L
-             * p4.value(); // returns Integer.MAX_VALUE (2147483647)
+             * var edge = Points.D2.LongIntPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, Integer.MIN_VALUE);
+             * assert edge.x() == Long.MIN_VALUE && edge.value() == Integer.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -994,35 +785,15 @@ public final class Points {
         public record LongLongPoint(long x, long y, long value) implements Immutable {
 
             /**
-             * Creates a new LongLongPoint with the specified coordinates and value.
-             * This factory method provides the full long range for coordinates and value,
-             * suitable for very large coordinate spaces with large identifiers or timestamps.
+             * Creates a point at {@code (x, y)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical large long coordinates and long value
-             * Points.D2.LongLongPoint p1 = Points.D2.LongLongPoint.of(1_000_000L, 2_000_000L, 3_000_000_000L);
-             * p1.x();     // returns 1000000L
-             * p1.y();     // returns 2000000L
-             * p1.value(); // returns 3000000000L
+             * var point = Points.D2.LongLongPoint.of(1_000_000L, 2_000_000L, 3_000_000_000L);
+             * assert point.x() == 1_000_000L && point.y() == 2_000_000L && point.value() == 3_000_000_000L;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.LongLongPoint p2 = Points.D2.LongLongPoint.of(0L, 0L, 0L);
-             * p2.x();     // returns 0L
-             * p2.y();     // returns 0L
-             * p2.value(); // returns 0L
-             *
-             * // Edge: Long.MIN_VALUE for all fields
-             * Points.D2.LongLongPoint p3 = Points.D2.LongLongPoint.of(Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE);
-             * p3.x();     // returns Long.MIN_VALUE (-9223372036854775808L)
-             * p3.y();     // returns Long.MIN_VALUE (-9223372036854775808L)
-             * p3.value(); // returns Long.MIN_VALUE (-9223372036854775808L)
-             *
-             * // Edge: Long.MAX_VALUE for all fields
-             * Points.D2.LongLongPoint p4 = Points.D2.LongLongPoint.of(Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE);
-             * p4.x();     // returns Long.MAX_VALUE (9223372036854775807L)
-             * p4.y();     // returns Long.MAX_VALUE (9223372036854775807L)
-             * p4.value(); // returns Long.MAX_VALUE (9223372036854775807L)
+             * var edge = Points.D2.LongLongPoint.of(Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE);
+             * assert edge.x() == Long.MIN_VALUE && edge.value() == Long.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1059,35 +830,16 @@ public final class Points {
         public record LongDoublePoint(long x, long y, double value) implements Immutable {
 
             /**
-             * Creates a new LongDoublePoint with the specified coordinates and value.
-             * This factory method is ideal when working with very large coordinate spaces requiring
-             * long values but needing floating-point precision for the associated value.
+             * Creates a point at {@code (x, y)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical large long coordinates with a double value
-             * Points.D2.LongDoublePoint p1 = Points.D2.LongDoublePoint.of(1_000_000L, 2_000_000L, 3.14159);
-             * p1.x();     // returns 1000000L
-             * p1.y();     // returns 2000000L
-             * p1.value(); // returns 3.14159
+             * var point = Points.D2.LongDoublePoint.of(1_000_000L, 2_000_000L, 3.14159);
+             * assert point.x() == 1_000_000L && point.y() == 2_000_000L && point.value() == 3.14159;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.LongDoublePoint p2 = Points.D2.LongDoublePoint.of(0L, 0L, 0.0);
-             * p2.x();     // returns 0L
-             * p2.y();     // returns 0L
-             * p2.value(); // returns 0.0
-             *
-             * // Edge: Long.MIN_VALUE x, Long.MAX_VALUE y, Double.NaN value
-             * Points.D2.LongDoublePoint p3 = Points.D2.LongDoublePoint.of(Long.MIN_VALUE, Long.MAX_VALUE, Double.NaN);
-             * p3.x();                   // returns Long.MIN_VALUE (-9223372036854775808L)
-             * p3.y();                   // returns Long.MAX_VALUE (9223372036854775807L)
-             * Double.isNaN(p3.value()); // returns true
-             *
-             * // Edge: negative long coords with Double.NEGATIVE_INFINITY
-             * Points.D2.LongDoublePoint p4 = Points.D2.LongDoublePoint.of(-1L, -1L, Double.NEGATIVE_INFINITY);
-             * p4.x();     // returns -1L
-             * p4.y();     // returns -1L
-             * p4.value(); // returns Double.NEGATIVE_INFINITY
+             * var edge = Points.D2.LongDoublePoint.of(Long.MIN_VALUE, Long.MAX_VALUE, Double.NaN);
+             * assert edge.x() == Long.MIN_VALUE && Double.isNaN(edge.value());
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1130,34 +882,16 @@ public final class Points {
         public record LongObjPoint<T>(long x, long y, @MayReturnNull T value) {
 
             /**
-             * Creates a new LongObjPoint with the specified coordinates and value reference.
+             * Creates a point at {@code (x, y)} that retains the supplied value reference.
              * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: large long coordinates with a String value
-             * Points.D2.LongObjPoint<String> p1 = Points.D2.LongObjPoint.of(1_000_000L, 2_000_000L, "marker");
-             * p1.x();     // returns 1000000L
-             * p1.y();     // returns 2000000L
-             * p1.value(); // returns "marker"
+             * Points.D2.LongObjPoint<String> point = Points.D2.LongObjPoint.of(1_000_000L, 2_000_000L, "marker");
+             * assert point.x() == 1_000_000L && point.y() == 2_000_000L && point.value().equals("marker");
              *
-             * // Basic: small long coordinates with an Integer value
-             * Points.D2.LongObjPoint<Integer> p2 = Points.D2.LongObjPoint.of(5L, 8L, 99);
-             * p2.x();     // returns 5L
-             * p2.y();     // returns 8L
-             * p2.value(); // returns 99
-             *
-             * // Edge: Long.MIN_VALUE x, Long.MAX_VALUE y, null value (records permit null components)
-             * Points.D2.LongObjPoint<String> p3 = Points.D2.LongObjPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, null);
-             * p3.x();     // returns Long.MIN_VALUE (-9223372036854775808L)
-             * p3.y();     // returns Long.MAX_VALUE (9223372036854775807L)
-             * p3.value(); // returns null
-             *
-             * // Edge: zero coords, array as value
-             * Points.D2.LongObjPoint<int[]> p4 = Points.D2.LongObjPoint.of(0L, 0L, new int[]{10, 20});
-             * p4.x();            // returns 0L
-             * p4.y();            // returns 0L
-             * assert p4.value().length == 2;
+             * Points.D2.LongObjPoint<String> edge = Points.D2.LongObjPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, null);
+             * assert edge.value() == null;
              * }</pre>
              *
              * @param <T> the type of the value associated with the point
@@ -1168,6 +902,15 @@ public final class Points {
              */
             public static <T> LongObjPoint<T> of(final long x, final long y, final T value) {
                 return new LongObjPoint<>(x, y, value);
+            }
+
+            @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof LongObjPoint<?> other && x == other.x && y == other.y && Objects.equals(value, other.value);
             }
 
             @Override
@@ -1195,34 +938,16 @@ public final class Points {
         public record DoubleBytePoint(double x, double y, byte value) implements Immutable {
 
             /**
-             * Creates a new DoubleBytePoint with the specified coordinates and value.
-             * The coordinates use double precision, while the associated value uses the byte range.
+             * Creates a point at {@code (x, y)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical double coordinates with a byte value
-             * Points.D2.DoubleBytePoint p1 = Points.D2.DoubleBytePoint.of(10.5, 20.7, (byte) 3);
-             * p1.x();     // returns 10.5
-             * p1.y();     // returns 20.7
-             * p1.value(); // returns (byte) 3
+             * var point = Points.D2.DoubleBytePoint.of(10.5, 20.7, (byte) 3);
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.value() == 3;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.DoubleBytePoint p2 = Points.D2.DoubleBytePoint.of(0.0, 0.0, (byte) 0);
-             * p2.x();     // returns 0.0
-             * p2.y();     // returns 0.0
-             * p2.value(); // returns (byte) 0
-             *
-             * // Edge: Double.NaN x, Double.POSITIVE_INFINITY y, Byte.MIN_VALUE
-             * Points.D2.DoubleBytePoint p3 = Points.D2.DoubleBytePoint.of(Double.NaN, Double.POSITIVE_INFINITY, (byte) -128);
-             * Double.isNaN(p3.x());    // returns true
-             * p3.y();                  // returns Double.POSITIVE_INFINITY
-             * p3.value();              // returns (byte) -128
-             *
-             * // Edge: negative double coords with Byte.MAX_VALUE
-             * Points.D2.DoubleBytePoint p4 = Points.D2.DoubleBytePoint.of(-1.0, -1.0, (byte) 127);
-             * p4.x();     // returns -1.0
-             * p4.y();     // returns -1.0
-             * p4.value(); // returns (byte) 127
+             * var edge = Points.D2.DoubleBytePoint.of(Double.NaN, Double.POSITIVE_INFINITY, (byte) -128);
+             * assert Double.isNaN(edge.x()) && edge.value() == -128;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1273,35 +998,16 @@ public final class Points {
         public record DoubleIntPoint(double x, double y, int value) implements Immutable {
 
             /**
-             * Creates a new DoubleIntPoint with the specified coordinates and value.
-             * This factory method is ideal when working with floating-point coordinate spaces but the
-             * associated value fits within the integer range, such as counts or indices in continuous spaces.
+             * Creates a point at {@code (x, y)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical double coordinates with an integer value
-             * Points.D2.DoubleIntPoint p1 = Points.D2.DoubleIntPoint.of(10.5, 20.7, 100);
-             * p1.x();     // returns 10.5
-             * p1.y();     // returns 20.7
-             * p1.value(); // returns 100
+             * var point = Points.D2.DoubleIntPoint.of(10.5, 20.7, 100);
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.value() == 100;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.DoubleIntPoint p2 = Points.D2.DoubleIntPoint.of(0.0, 0.0, 0);
-             * p2.x();     // returns 0.0
-             * p2.y();     // returns 0.0
-             * p2.value(); // returns 0
-             *
-             * // Edge: Double.NEGATIVE_INFINITY x, Double.NaN y, Integer.MIN_VALUE
-             * Points.D2.DoubleIntPoint p3 = Points.D2.DoubleIntPoint.of(Double.NEGATIVE_INFINITY, Double.NaN, Integer.MIN_VALUE);
-             * p3.x();               // returns Double.NEGATIVE_INFINITY
-             * Double.isNaN(p3.y()); // returns true
-             * p3.value();           // returns Integer.MIN_VALUE (-2147483648)
-             *
-             * // Edge: negative double coords with Integer.MAX_VALUE
-             * Points.D2.DoubleIntPoint p4 = Points.D2.DoubleIntPoint.of(-1.0, -1.0, Integer.MAX_VALUE);
-             * p4.x();     // returns -1.0
-             * p4.y();     // returns -1.0
-             * p4.value(); // returns Integer.MAX_VALUE (2147483647)
+             * var edge = Points.D2.DoubleIntPoint.of(Double.NEGATIVE_INFINITY, Double.NaN, Integer.MIN_VALUE);
+             * assert Double.isNaN(edge.y()) && edge.value() == Integer.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1352,35 +1058,16 @@ public final class Points {
         public record DoubleLongPoint(double x, double y, long value) implements Immutable {
 
             /**
-             * Creates a new DoubleLongPoint with the specified coordinates and value.
-             * This factory method is ideal when working with floating-point coordinate spaces and requiring
-             * long values for timestamps, large identifiers, or counts that exceed the integer range.
+             * Creates a point at {@code (x, y)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical double coordinates with a large long value
-             * Points.D2.DoubleLongPoint p1 = Points.D2.DoubleLongPoint.of(10.5, 20.7, 1_000_000_000L);
-             * p1.x();     // returns 10.5
-             * p1.y();     // returns 20.7
-             * p1.value(); // returns 1000000000L
+             * var point = Points.D2.DoubleLongPoint.of(10.5, 20.7, 1_000_000_000L);
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.value() == 1_000_000_000L;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.DoubleLongPoint p2 = Points.D2.DoubleLongPoint.of(0.0, 0.0, 0L);
-             * p2.x();     // returns 0.0
-             * p2.y();     // returns 0.0
-             * p2.value(); // returns 0L
-             *
-             * // Edge: Double.NaN x, Double.POSITIVE_INFINITY y, Long.MIN_VALUE
-             * Points.D2.DoubleLongPoint p3 = Points.D2.DoubleLongPoint.of(Double.NaN, Double.POSITIVE_INFINITY, Long.MIN_VALUE);
-             * Double.isNaN(p3.x()); // returns true
-             * p3.y();               // returns Double.POSITIVE_INFINITY
-             * p3.value();           // returns Long.MIN_VALUE (-9223372036854775808L)
-             *
-             * // Edge: negative double coords with Long.MAX_VALUE
-             * Points.D2.DoubleLongPoint p4 = Points.D2.DoubleLongPoint.of(-1.0, -1.0, Long.MAX_VALUE);
-             * p4.x();     // returns -1.0
-             * p4.y();     // returns -1.0
-             * p4.value(); // returns Long.MAX_VALUE (9223372036854775807L)
+             * var edge = Points.D2.DoubleLongPoint.of(Double.NaN, Double.POSITIVE_INFINITY, Long.MIN_VALUE);
+             * assert Double.isNaN(edge.x()) && edge.value() == Long.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1430,35 +1117,16 @@ public final class Points {
         public record DoubleDoublePoint(double x, double y, double value) implements Immutable {
 
             /**
-             * Creates a new DoubleDoublePoint with the specified coordinates and value.
-             * This factory method provides full double-precision floating-point support for both coordinates
-             * and the associated value, ideal for continuous mathematical and scientific applications.
+             * Creates a point at {@code (x, y)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical double coordinates and double value
-             * Points.D2.DoubleDoublePoint p1 = Points.D2.DoubleDoublePoint.of(10.5, 20.7, 3.14159);
-             * p1.x();     // returns 10.5
-             * p1.y();     // returns 20.7
-             * p1.value(); // returns 3.14159
+             * var point = Points.D2.DoubleDoublePoint.of(10.5, 20.7, 3.14159);
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.value() == 3.14159;
              *
-             * // Basic: zero coordinates and zero value
-             * Points.D2.DoubleDoublePoint p2 = Points.D2.DoubleDoublePoint.of(0.0, 0.0, 0.0);
-             * p2.x();     // returns 0.0
-             * p2.y();     // returns 0.0
-             * p2.value(); // returns 0.0
-             *
-             * // Edge: Double.NaN for all fields
-             * Points.D2.DoubleDoublePoint p3 = Points.D2.DoubleDoublePoint.of(Double.NaN, Double.NaN, Double.NaN);
-             * Double.isNaN(p3.x());     // returns true
-             * Double.isNaN(p3.y());     // returns true
-             * Double.isNaN(p3.value()); // returns true
-             *
-             * // Edge: positive/negative infinity coords with Double.MIN_VALUE
-             * Points.D2.DoubleDoublePoint p4 = Points.D2.DoubleDoublePoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.MIN_VALUE);
-             * p4.x();     // returns Double.POSITIVE_INFINITY
-             * p4.y();     // returns Double.NEGATIVE_INFINITY
-             * p4.value(); // returns Double.MIN_VALUE (4.9E-324)
+             * var edge = Points.D2.DoubleDoublePoint.of(Double.NaN, Double.NaN, Double.NaN);
+             * assert Double.isNaN(edge.x()) && Double.isNaN(edge.value());
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1509,34 +1177,16 @@ public final class Points {
         public record DoubleObjPoint<T>(double x, double y, @MayReturnNull T value) {
 
             /**
-             * Creates a new DoubleObjPoint with the specified coordinates and value reference.
+             * Creates a point at {@code (x, y)} that retains the supplied value reference.
              * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: double coordinates with a String value
-             * Points.D2.DoubleObjPoint<String> p1 = Points.D2.DoubleObjPoint.of(10.5, 20.7, "location");
-             * p1.x();     // returns 10.5
-             * p1.y();     // returns 20.7
-             * p1.value(); // returns "location"
+             * Points.D2.DoubleObjPoint<String> point = Points.D2.DoubleObjPoint.of(10.5, 20.7, "location");
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.value().equals("location");
              *
-             * // Basic: double coordinates with an Integer value
-             * Points.D2.DoubleObjPoint<Integer> p2 = Points.D2.DoubleObjPoint.of(3.14159, 2.71828, 42);
-             * p2.x();     // returns 3.14159
-             * p2.y();     // returns 2.71828
-             * p2.value(); // returns 42
-             *
-             * // Edge: Double.NaN x, Double.POSITIVE_INFINITY y, null value (records permit null components)
-             * Points.D2.DoubleObjPoint<String> p3 = Points.D2.DoubleObjPoint.of(Double.NaN, Double.POSITIVE_INFINITY, null);
-             * Double.isNaN(p3.x());    // returns true
-             * p3.y();                  // returns Double.POSITIVE_INFINITY
-             * p3.value();              // returns null
-             *
-             * // Edge: zero coords, array as value
-             * Points.D2.DoubleObjPoint<int[]> p4 = Points.D2.DoubleObjPoint.of(0.0, 0.0, new int[]{10, 20});
-             * p4.x();            // returns 0.0
-             * p4.y();            // returns 0.0
-             * assert p4.value().length == 2;
+             * Points.D2.DoubleObjPoint<String> edge = Points.D2.DoubleObjPoint.of(Double.NaN, Double.POSITIVE_INFINITY, null);
+             * assert edge.value() == null;
              * }</pre>
              *
              * @param <T> the type of the value associated with the point
@@ -1604,33 +1254,15 @@ public final class Points {
         public record ByteBytePoint(byte x, byte y, byte z, byte value) implements Immutable {
 
             /**
-             * Creates a new ByteBytePoint with the specified coordinates and value.
-             * This factory method constructs a three-dimensional point whose coordinates and value use the byte range.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical positive coordinates and value
-             * Points.D3.ByteBytePoint p1 = Points.D3.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 30, (byte) 5);
-             * p1.x();      // returns (byte) 10
-             * p1.y();      // returns (byte) 20
-             * p1.z();      // returns (byte) 30
-             * p1.value();  // returns (byte) 5
+             * var point = Points.D3.ByteBytePoint.of((byte) 10, (byte) 20, (byte) 30, (byte) 5);
+             * assert point.x() == 10 && point.y() == 20 && point.z() == 30 && point.value() == 5;
              *
-             * // Basic: negative coordinates
-             * Points.D3.ByteBytePoint p2 = Points.D3.ByteBytePoint.of((byte) -10, (byte) -20, (byte) -30, (byte) -1);
-             * p2.x();      // returns (byte) -10
-             * p2.value();  // returns (byte) -1
-             *
-             * // Edge: all zeros
-             * Points.D3.ByteBytePoint p3 = Points.D3.ByteBytePoint.of((byte) 0, (byte) 0, (byte) 0, (byte) 0);
-             * p3.x();      // returns (byte) 0
-             * p3.value();  // returns (byte) 0
-             *
-             * // Edge: boundary values Byte.MIN_VALUE and Byte.MAX_VALUE
-             * Points.D3.ByteBytePoint p4 = Points.D3.ByteBytePoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, Byte.MAX_VALUE);
-             * p4.x();      // returns (byte) -128
-             * p4.y();      // returns (byte) 127
-             * p4.value();  // returns (byte) 127
+             * var edge = Points.D3.ByteBytePoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, Byte.MAX_VALUE);
+             * assert edge.x() == Byte.MIN_VALUE && edge.value() == Byte.MAX_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1666,36 +1298,15 @@ public final class Points {
         public record ByteIntPoint(byte x, byte y, byte z, int value) implements Immutable {
 
             /**
-             * Creates a new ByteIntPoint with the specified coordinates and value.
-             * This factory method is ideal when working with small-range 3D coordinates but requiring
-             * a full integer range for the associated value, such as counting or indexing in 3D space.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical coordinates and large integer value
-             * Points.D3.ByteIntPoint p1 = Points.D3.ByteIntPoint.of((byte) 5, (byte) 10, (byte) 15, 1000);
-             * p1.x();      // returns (byte) 5
-             * p1.y();      // returns (byte) 10
-             * p1.z();      // returns (byte) 15
-             * p1.value();  // returns 1000
+             * var point = Points.D3.ByteIntPoint.of((byte) 5, (byte) 10, (byte) 15, 1000);
+             * assert point.x() == 5 && point.y() == 10 && point.z() == 15 && point.value() == 1000;
              *
-             * // Basic: negative byte coordinates with positive value
-             * Points.D3.ByteIntPoint p2 = Points.D3.ByteIntPoint.of((byte) -5, (byte) -10, (byte) -15, 999999);
-             * p2.x();      // returns (byte) -5
-             * p2.value();  // returns 999999
-             *
-             * // Edge: all zero coordinates and zero value
-             * Points.D3.ByteIntPoint p3 = Points.D3.ByteIntPoint.of((byte) 0, (byte) 0, (byte) 0, 0);
-             * p3.value();  // returns 0
-             *
-             * // Edge: byte boundary coordinates and Integer boundary values
-             * Points.D3.ByteIntPoint p4 = Points.D3.ByteIntPoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, Integer.MIN_VALUE);
-             * p4.x();      // returns (byte) -128
-             * p4.y();      // returns (byte) 127
-             * p4.value();  // returns -2147483648
-             *
-             * Points.D3.ByteIntPoint p5 = Points.D3.ByteIntPoint.of((byte) 1, (byte) 2, (byte) 3, Integer.MAX_VALUE);
-             * p5.value();  // returns 2147483647
+             * var edge = Points.D3.ByteIntPoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, Integer.MIN_VALUE);
+             * assert edge.x() == Byte.MIN_VALUE && edge.value() == Integer.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1731,35 +1342,15 @@ public final class Points {
         public record ByteLongPoint(byte x, byte y, byte z, long value) implements Immutable {
 
             /**
-             * Creates a new ByteLongPoint with the specified coordinates and value.
-             * This factory method is ideal when working with small-range 3D coordinates but requiring
-             * a full long integer range for the associated value, such as timestamps or large identifiers in 3D space.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical coordinates and large long value
-             * Points.D3.ByteLongPoint p1 = Points.D3.ByteLongPoint.of((byte) 3, (byte) 7, (byte) 11, 1000000000L);
-             * p1.x();      // returns (byte) 3
-             * p1.y();      // returns (byte) 7
-             * p1.z();      // returns (byte) 11
-             * p1.value();  // returns 1000000000L
+             * var point = Points.D3.ByteLongPoint.of((byte) 3, (byte) 7, (byte) 11, 1000000000L);
+             * assert point.x() == 3 && point.y() == 7 && point.z() == 11 && point.value() == 1000000000L;
              *
-             * // Basic: negative byte coordinates with long value
-             * Points.D3.ByteLongPoint p2 = Points.D3.ByteLongPoint.of((byte) -50, (byte) -60, (byte) -70, 5000000000L);
-             * p2.x();      // returns (byte) -50
-             * p2.value();  // returns 5000000000L
-             *
-             * // Edge: all zero coordinates and zero value
-             * Points.D3.ByteLongPoint p3 = Points.D3.ByteLongPoint.of((byte) 0, (byte) 0, (byte) 0, 0L);
-             * p3.value();  // returns 0L
-             *
-             * // Edge: byte boundary coords and Long boundary values
-             * Points.D3.ByteLongPoint p4 = Points.D3.ByteLongPoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, Long.MIN_VALUE);
-             * p4.x();      // returns (byte) -128
-             * p4.value();  // returns -9223372036854775808L
-             *
-             * Points.D3.ByteLongPoint p5 = Points.D3.ByteLongPoint.of((byte) 1, (byte) 2, (byte) 3, Long.MAX_VALUE);
-             * p5.value();  // returns 9223372036854775807L
+             * var edge = Points.D3.ByteLongPoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, Long.MIN_VALUE);
+             * assert edge.x() == Byte.MIN_VALUE && edge.value() == Long.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1798,34 +1389,16 @@ public final class Points {
         public record ByteDoublePoint(byte x, byte y, byte z, double value) implements Immutable {
 
             /**
-             * Creates a new ByteDoublePoint with the specified coordinates and value.
-             * This factory method is ideal when working with small-range 3D coordinates but requiring
-             * floating-point precision for the associated value, such as densities, probabilities, or physical measurements in 3D space.
+             * Creates a point at {@code (x, y, z)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical coordinates and floating-point value
-             * Points.D3.ByteDoublePoint p1 = Points.D3.ByteDoublePoint.of((byte) 2, (byte) 4, (byte) 6, 3.14159);
-             * p1.x();      // returns (byte) 2
-             * p1.y();      // returns (byte) 4
-             * p1.z();      // returns (byte) 6
-             * p1.value();  // returns 3.14159
+             * var point = Points.D3.ByteDoublePoint.of((byte) 2, (byte) 4, (byte) 6, 3.14159);
+             * assert point.x() == 2 && point.y() == 4 && point.z() == 6 && point.value() == 3.14159;
              *
-             * // Basic: negative coordinates with fractional value
-             * Points.D3.ByteDoublePoint p2 = Points.D3.ByteDoublePoint.of((byte) -5, (byte) -10, (byte) -15, 0.85);
-             * p2.x();      // returns (byte) -5
-             * p2.value();  // returns 0.85
-             *
-             * // Edge: zero coordinates and zero value
-             * Points.D3.ByteDoublePoint p3 = Points.D3.ByteDoublePoint.of((byte) 0, (byte) 0, (byte) 0, 0.0);
-             * p3.value();  // returns 0.0
-             *
-             * // Edge: byte boundary coords and special double values
-             * Points.D3.ByteDoublePoint p4 = Points.D3.ByteDoublePoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, Double.NaN);
-             * Double.isNaN(p4.value());  // returns true
-             *
-             * Points.D3.ByteDoublePoint p5 = Points.D3.ByteDoublePoint.of((byte) 1, (byte) 2, (byte) 3, Double.POSITIVE_INFINITY);
-             * p5.value();  // returns Double.POSITIVE_INFINITY
+             * var edge = Points.D3.ByteDoublePoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, Double.NaN);
+             * assert edge.x() == Byte.MIN_VALUE && Double.isNaN(edge.value());
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1870,32 +1443,16 @@ public final class Points {
         public record ByteObjPoint<T>(byte x, byte y, byte z, @MayReturnNull T value) {
 
             /**
-             * Creates a new ByteObjPoint with the specified coordinates and value reference.
+             * Creates a point at {@code (x, y, z)} that retains the supplied value reference.
              * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: byte coordinates with a String value
-             * Points.D3.ByteObjPoint<String> p1 = Points.D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, "voxel");
-             * p1.x();      // returns (byte) 1
-             * p1.y();      // returns (byte) 2
-             * p1.z();      // returns (byte) 3
-             * p1.value();  // returns "voxel"
+             * Points.D3.ByteObjPoint<String> point = Points.D3.ByteObjPoint.of((byte) 1, (byte) 2, (byte) 3, "voxel");
+             * assert point.x() == 1 && point.y() == 2 && point.z() == 3 && point.value().equals("voxel");
              *
-             * // Basic: negative coords with Integer wrapper value
-             * Points.D3.ByteObjPoint<Integer> p2 = Points.D3.ByteObjPoint.of((byte) -10, (byte) -20, (byte) -30, 42);
-             * p2.x();      // returns (byte) -10
-             * p2.value();  // returns 42
-             *
-             * // Edge: boundary byte coords and null value (records permit null components)
-             * Points.D3.ByteObjPoint<String> p3 = Points.D3.ByteObjPoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, null);
-             * p3.x();      // returns (byte) -128
-             * p3.y();      // returns (byte) 127
-             * p3.value();  // returns null
-             *
-             * // Edge: all zero coords and empty string
-             * Points.D3.ByteObjPoint<String> p4 = Points.D3.ByteObjPoint.of((byte) 0, (byte) 0, (byte) 0, "");
-             * p4.value();  // returns ""
+             * Points.D3.ByteObjPoint<String> edge = Points.D3.ByteObjPoint.of(Byte.MIN_VALUE, Byte.MAX_VALUE, (byte) 0, null);
+             * assert edge.value() == null;
              * }</pre>
              *
              * @param <T> the type of the value associated with the point
@@ -1907,6 +1464,15 @@ public final class Points {
              */
             public static <T> ByteObjPoint<T> of(final byte x, final byte y, final byte z, final T value) {
                 return new ByteObjPoint<>(x, y, z, value);
+            }
+
+            @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof ByteObjPoint<?> other && x == other.x && y == other.y && z == other.z && Objects.equals(value, other.value);
             }
 
             @Override
@@ -1932,35 +1498,15 @@ public final class Points {
         public record IntBytePoint(int x, int y, int z, byte value) implements Immutable {
 
             /**
-             * Creates a new IntBytePoint with the specified coordinates and value.
-             * The coordinates use the integer range, while the associated value uses the byte range.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical integer coordinates with byte value
-             * Points.D3.IntBytePoint p1 = Points.D3.IntBytePoint.of(100, 200, 300, (byte) 10);
-             * p1.x();      // returns 100
-             * p1.y();      // returns 200
-             * p1.z();      // returns 300
-             * p1.value();  // returns (byte) 10
+             * var point = Points.D3.IntBytePoint.of(100, 200, 300, (byte) 10);
+             * assert point.x() == 100 && point.y() == 200 && point.z() == 300 && point.value() == 10;
              *
-             * // Basic: negative integer coordinates
-             * Points.D3.IntBytePoint p2 = Points.D3.IntBytePoint.of(-100, -200, -300, (byte) -5);
-             * p2.x();      // returns -100
-             * p2.value();  // returns (byte) -5
-             *
-             * // Edge: zero coordinates and zero byte value
-             * Points.D3.IntBytePoint p3 = Points.D3.IntBytePoint.of(0, 0, 0, (byte) 0);
-             * p3.value();  // returns (byte) 0
-             *
-             * // Edge: Integer boundary coordinates with byte boundary values
-             * Points.D3.IntBytePoint p4 = Points.D3.IntBytePoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, Byte.MIN_VALUE);
-             * p4.x();      // returns -2147483648
-             * p4.y();      // returns 2147483647
-             * p4.value();  // returns (byte) -128
-             *
-             * Points.D3.IntBytePoint p5 = Points.D3.IntBytePoint.of(1, 2, 3, Byte.MAX_VALUE);
-             * p5.value();  // returns (byte) 127
+             * var edge = Points.D3.IntBytePoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, Byte.MIN_VALUE);
+             * assert edge.x() == Integer.MIN_VALUE && edge.value() == Byte.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -1996,36 +1542,15 @@ public final class Points {
         public record IntIntPoint(int x, int y, int z, int value) implements Immutable {
 
             /**
-             * Creates a new IntIntPoint with the specified coordinates and value.
-             * Provides full integer range for all three coordinates and the associated value.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical integer coordinates and value
-             * Points.D3.IntIntPoint p1 = Points.D3.IntIntPoint.of(100, 200, 300, 400);
-             * p1.x();      // returns 100
-             * p1.y();      // returns 200
-             * p1.z();      // returns 300
-             * p1.value();  // returns 400
+             * var point = Points.D3.IntIntPoint.of(100, 200, 300, 400);
+             * assert point.x() == 100 && point.y() == 200 && point.z() == 300 && point.value() == 400;
              *
-             * // Basic: negative coordinates and value
-             * Points.D3.IntIntPoint p2 = Points.D3.IntIntPoint.of(-10, -20, -30, -100);
-             * p2.x();      // returns -10
-             * p2.value();  // returns -100
-             *
-             * // Edge: all zeros
-             * Points.D3.IntIntPoint p3 = Points.D3.IntIntPoint.of(0, 0, 0, 0);
-             * p3.x();      // returns 0
-             * p3.value();  // returns 0
-             *
-             * // Edge: Integer boundary values
-             * Points.D3.IntIntPoint p4 = Points.D3.IntIntPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, Integer.MIN_VALUE);
-             * p4.x();      // returns -2147483648
-             * p4.y();      // returns 2147483647
-             * p4.value();  // returns -2147483648
-             *
-             * Points.D3.IntIntPoint p5 = Points.D3.IntIntPoint.of(1, 2, 3, Integer.MAX_VALUE);
-             * p5.value();  // returns 2147483647
+             * var edge = Points.D3.IntIntPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, Integer.MIN_VALUE);
+             * assert edge.x() == Integer.MIN_VALUE && edge.value() == Integer.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2061,36 +1586,15 @@ public final class Points {
         public record IntLongPoint(int x, int y, int z, long value) implements Immutable {
 
             /**
-             * Creates a new IntLongPoint with the specified coordinates and value.
-             * This factory method is ideal when working with standard integer 3D coordinates but requiring
-             * a long value for timestamps, large counts, or identifiers that exceed the integer range.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical integer coordinates with long value
-             * Points.D3.IntLongPoint p1 = Points.D3.IntLongPoint.of(50, 75, 100, 10000000000L);
-             * p1.x();      // returns 50
-             * p1.y();      // returns 75
-             * p1.z();      // returns 100
-             * p1.value();  // returns 10000000000L
+             * var point = Points.D3.IntLongPoint.of(50, 75, 100, 10000000000L);
+             * assert point.x() == 50 && point.y() == 75 && point.z() == 100 && point.value() == 10000000000L;
              *
-             * // Basic: negative coordinates with large long value
-             * Points.D3.IntLongPoint p2 = Points.D3.IntLongPoint.of(-50, -75, -100, 9876543210L);
-             * p2.x();      // returns -50
-             * p2.value();  // returns 9876543210L
-             *
-             * // Edge: zero coordinates and zero long value
-             * Points.D3.IntLongPoint p3 = Points.D3.IntLongPoint.of(0, 0, 0, 0L);
-             * p3.value();  // returns 0L
-             *
-             * // Edge: Integer boundary coordinates and Long boundary values
-             * Points.D3.IntLongPoint p4 = Points.D3.IntLongPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, Long.MIN_VALUE);
-             * p4.x();      // returns -2147483648
-             * p4.y();      // returns 2147483647
-             * p4.value();  // returns -9223372036854775808L
-             *
-             * Points.D3.IntLongPoint p5 = Points.D3.IntLongPoint.of(1, 2, 3, Long.MAX_VALUE);
-             * p5.value();  // returns 9223372036854775807L
+             * var edge = Points.D3.IntLongPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, Long.MIN_VALUE);
+             * assert edge.x() == Integer.MIN_VALUE && edge.value() == Long.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2129,34 +1633,16 @@ public final class Points {
         public record IntDoublePoint(int x, int y, int z, double value) implements Immutable {
 
             /**
-             * Creates a new IntDoublePoint with the specified coordinates and value.
-             * This factory method is ideal when working with standard integer 3D grid coordinates but requiring
-             * floating-point precision for the associated value, such as densities, distances, or probabilities.
+             * Creates a point at {@code (x, y, z)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical integer coordinates with double value
-             * Points.D3.IntDoublePoint p1 = Points.D3.IntDoublePoint.of(10, 20, 30, 3.14159);
-             * p1.x();      // returns 10
-             * p1.y();      // returns 20
-             * p1.z();      // returns 30
-             * p1.value();  // returns 3.14159
+             * var point = Points.D3.IntDoublePoint.of(10, 20, 30, 3.14159);
+             * assert point.x() == 10 && point.y() == 20 && point.z() == 30 && point.value() == 3.14159;
              *
-             * // Basic: negative coordinates with fractional value
-             * Points.D3.IntDoublePoint p2 = Points.D3.IntDoublePoint.of(-10, -20, -30, 0.85);
-             * p2.x();      // returns -10
-             * p2.value();  // returns 0.85
-             *
-             * // Edge: zero coordinates and zero double value
-             * Points.D3.IntDoublePoint p3 = Points.D3.IntDoublePoint.of(0, 0, 0, 0.0);
-             * p3.value();  // returns 0.0
-             *
-             * // Edge: Integer boundary coordinates and special double values
-             * Points.D3.IntDoublePoint p4 = Points.D3.IntDoublePoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, Double.NaN);
-             * Double.isNaN(p4.value());  // returns true
-             *
-             * Points.D3.IntDoublePoint p5 = Points.D3.IntDoublePoint.of(1, 2, 3, Double.NEGATIVE_INFINITY);
-             * p5.value();  // returns Double.NEGATIVE_INFINITY
+             * var edge = Points.D3.IntDoublePoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, Double.NaN);
+             * assert edge.x() == Integer.MIN_VALUE && Double.isNaN(edge.value());
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2201,32 +1687,16 @@ public final class Points {
         public record IntObjPoint<T>(int x, int y, int z, @MayReturnNull T value) {
 
             /**
-             * Creates a new IntObjPoint with the specified coordinates and value reference.
+             * Creates a point at {@code (x, y, z)} that retains the supplied value reference.
              * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: integer coordinates with a String value
-             * Points.D3.IntObjPoint<String> p1 = Points.D3.IntObjPoint.of(10, 20, 30, "block");
-             * p1.x();      // returns 10
-             * p1.y();      // returns 20
-             * p1.z();      // returns 30
-             * p1.value();  // returns "block"
+             * Points.D3.IntObjPoint<String> point = Points.D3.IntObjPoint.of(10, 20, 30, "block");
+             * assert point.x() == 10 && point.y() == 20 && point.z() == 30 && point.value().equals("block");
              *
-             * // Basic: negative coordinates with Integer wrapper value
-             * Points.D3.IntObjPoint<Integer> p2 = Points.D3.IntObjPoint.of(-10, -20, -30, 99);
-             * p2.x();      // returns -10
-             * p2.value();  // returns 99
-             *
-             * // Edge: Integer boundary coordinates and null value (records permit null components)
-             * Points.D3.IntObjPoint<String> p3 = Points.D3.IntObjPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, null);
-             * p3.x();      // returns -2147483648
-             * p3.y();      // returns 2147483647
-             * p3.value();  // returns null
-             *
-             * // Edge: zero coordinates and empty string value
-             * Points.D3.IntObjPoint<String> p4 = Points.D3.IntObjPoint.of(0, 0, 0, "");
-             * p4.value();  // returns ""
+             * Points.D3.IntObjPoint<String> edge = Points.D3.IntObjPoint.of(Integer.MIN_VALUE, Integer.MAX_VALUE, 0, null);
+             * assert edge.value() == null;
              * }</pre>
              *
              * @param <T> the type of the value associated with the point
@@ -2238,6 +1708,15 @@ public final class Points {
              */
             public static <T> IntObjPoint<T> of(final int x, final int y, final int z, final T value) {
                 return new IntObjPoint<>(x, y, z, value);
+            }
+
+            @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof IntObjPoint<?> other && x == other.x && y == other.y && z == other.z && Objects.equals(value, other.value);
             }
 
             @Override
@@ -2263,35 +1742,15 @@ public final class Points {
         public record LongBytePoint(long x, long y, long z, byte value) implements Immutable {
 
             /**
-             * Creates a new LongBytePoint with the specified coordinates and value.
-             * The coordinates use the long range, while the associated value uses the byte range.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: large long coordinates with byte value
-             * Points.D3.LongBytePoint p1 = Points.D3.LongBytePoint.of(1000000L, 2000000L, 3000000L, (byte) 5);
-             * p1.x();      // returns 1000000L
-             * p1.y();      // returns 2000000L
-             * p1.z();      // returns 3000000L
-             * p1.value();  // returns (byte) 5
+             * var point = Points.D3.LongBytePoint.of(1000000L, 2000000L, 3000000L, (byte) 5);
+             * assert point.x() == 1000000L && point.y() == 2000000L && point.z() == 3000000L && point.value() == 5;
              *
-             * // Basic: negative long coordinates with negative byte value
-             * Points.D3.LongBytePoint p2 = Points.D3.LongBytePoint.of(-1000000L, -2000000L, -3000000L, (byte) -10);
-             * p2.x();      // returns -1000000L
-             * p2.value();  // returns (byte) -10
-             *
-             * // Edge: zero coordinates and zero byte value
-             * Points.D3.LongBytePoint p3 = Points.D3.LongBytePoint.of(0L, 0L, 0L, (byte) 0);
-             * p3.value();  // returns (byte) 0
-             *
-             * // Edge: Long boundary coordinates and byte boundary values
-             * Points.D3.LongBytePoint p4 = Points.D3.LongBytePoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Byte.MIN_VALUE);
-             * p4.x();      // returns -9223372036854775808L
-             * p4.y();      // returns 9223372036854775807L
-             * p4.value();  // returns (byte) -128
-             *
-             * Points.D3.LongBytePoint p5 = Points.D3.LongBytePoint.of(1L, 2L, 3L, Byte.MAX_VALUE);
-             * p5.value();  // returns (byte) 127
+             * var edge = Points.D3.LongBytePoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Byte.MIN_VALUE);
+             * assert edge.x() == Long.MIN_VALUE && edge.value() == Byte.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2327,36 +1786,15 @@ public final class Points {
         public record LongIntPoint(long x, long y, long z, int value) implements Immutable {
 
             /**
-             * Creates a new LongIntPoint with the specified coordinates and value.
-             * This factory method is ideal when working with very large 3D coordinate spaces requiring
-             * long values but the associated value fits within the integer range.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: large long coordinates with integer value
-             * Points.D3.LongIntPoint p1 = Points.D3.LongIntPoint.of(1000000L, 2000000L, 3000000L, 500);
-             * p1.x();      // returns 1000000L
-             * p1.y();      // returns 2000000L
-             * p1.z();      // returns 3000000L
-             * p1.value();  // returns 500
+             * var point = Points.D3.LongIntPoint.of(1000000L, 2000000L, 3000000L, 500);
+             * assert point.x() == 1000000L && point.y() == 2000000L && point.z() == 3000000L && point.value() == 500;
              *
-             * // Basic: negative long coordinates with integer value
-             * Points.D3.LongIntPoint p2 = Points.D3.LongIntPoint.of(-1000000L, -2000000L, -3000000L, 1000000);
-             * p2.x();      // returns -1000000L
-             * p2.value();  // returns 1000000
-             *
-             * // Edge: zero coordinates and zero integer value
-             * Points.D3.LongIntPoint p3 = Points.D3.LongIntPoint.of(0L, 0L, 0L, 0);
-             * p3.value();  // returns 0
-             *
-             * // Edge: Long boundary coordinates and Integer boundary values
-             * Points.D3.LongIntPoint p4 = Points.D3.LongIntPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Integer.MIN_VALUE);
-             * p4.x();      // returns -9223372036854775808L
-             * p4.y();      // returns 9223372036854775807L
-             * p4.value();  // returns -2147483648
-             *
-             * Points.D3.LongIntPoint p5 = Points.D3.LongIntPoint.of(1L, 2L, 3L, Integer.MAX_VALUE);
-             * p5.value();  // returns 2147483647
+             * var edge = Points.D3.LongIntPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Integer.MIN_VALUE);
+             * assert edge.x() == Long.MIN_VALUE && edge.value() == Integer.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2391,36 +1829,15 @@ public final class Points {
         public record LongLongPoint(long x, long y, long z, long value) implements Immutable {
 
             /**
-             * Creates a new LongLongPoint with the specified coordinates and value.
-             * This factory method provides the full long range for coordinates and value,
-             * suitable for very large 3D coordinate spaces with large identifiers or timestamps.
+             * Creates a point at {@code (x, y, z)} with the specified value.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: large long coordinates and long value
-             * Points.D3.LongLongPoint p1 = Points.D3.LongLongPoint.of(1000000L, 2000000L, 3000000L, 4000000000L);
-             * p1.x();      // returns 1000000L
-             * p1.y();      // returns 2000000L
-             * p1.z();      // returns 3000000L
-             * p1.value();  // returns 4000000000L
+             * var point = Points.D3.LongLongPoint.of(1000000L, 2000000L, 3000000L, 4000000000L);
+             * assert point.x() == 1000000L && point.y() == 2000000L && point.z() == 3000000L && point.value() == 4000000000L;
              *
-             * // Basic: negative long coordinates and value
-             * Points.D3.LongLongPoint p2 = Points.D3.LongLongPoint.of(-1000000L, -2000000L, -3000000L, -9876543210L);
-             * p2.x();      // returns -1000000L
-             * p2.value();  // returns -9876543210L
-             *
-             * // Edge: all zeros
-             * Points.D3.LongLongPoint p3 = Points.D3.LongLongPoint.of(0L, 0L, 0L, 0L);
-             * p3.value();  // returns 0L
-             *
-             * // Edge: Long boundary values
-             * Points.D3.LongLongPoint p4 = Points.D3.LongLongPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Long.MIN_VALUE);
-             * p4.x();      // returns -9223372036854775808L
-             * p4.y();      // returns 9223372036854775807L
-             * p4.value();  // returns -9223372036854775808L
-             *
-             * Points.D3.LongLongPoint p5 = Points.D3.LongLongPoint.of(1L, 2L, 3L, Long.MAX_VALUE);
-             * p5.value();  // returns 9223372036854775807L
+             * var edge = Points.D3.LongLongPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Long.MIN_VALUE);
+             * assert edge.x() == Long.MIN_VALUE && edge.value() == Long.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2459,34 +1876,16 @@ public final class Points {
         public record LongDoublePoint(long x, long y, long z, double value) implements Immutable {
 
             /**
-             * Creates a new LongDoublePoint with the specified coordinates and value.
-             * This factory method is ideal when working with very large 3D coordinate spaces requiring
-             * long values but needing floating-point precision for the associated value.
+             * Creates a point at {@code (x, y, z)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: large long coordinates with double value
-             * Points.D3.LongDoublePoint p1 = Points.D3.LongDoublePoint.of(1000000L, 2000000L, 3000000L, 3.14159);
-             * p1.x();      // returns 1000000L
-             * p1.y();      // returns 2000000L
-             * p1.z();      // returns 3000000L
-             * p1.value();  // returns 3.14159
+             * var point = Points.D3.LongDoublePoint.of(1000000L, 2000000L, 3000000L, 3.14159);
+             * assert point.x() == 1000000L && point.y() == 2000000L && point.z() == 3000000L && point.value() == 3.14159;
              *
-             * // Basic: negative long coordinates with fractional value
-             * Points.D3.LongDoublePoint p2 = Points.D3.LongDoublePoint.of(-1000000L, -2000000L, -3000000L, 0.85);
-             * p2.x();      // returns -1000000L
-             * p2.value();  // returns 0.85
-             *
-             * // Edge: zero coordinates and zero double value
-             * Points.D3.LongDoublePoint p3 = Points.D3.LongDoublePoint.of(0L, 0L, 0L, 0.0);
-             * p3.value();  // returns 0.0
-             *
-             * // Edge: Long boundary coordinates and special double values
-             * Points.D3.LongDoublePoint p4 = Points.D3.LongDoublePoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Double.NaN);
-             * Double.isNaN(p4.value());  // returns true
-             *
-             * Points.D3.LongDoublePoint p5 = Points.D3.LongDoublePoint.of(1L, 2L, 3L, Double.POSITIVE_INFINITY);
-             * p5.value();  // returns Double.POSITIVE_INFINITY
+             * var edge = Points.D3.LongDoublePoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, Double.NaN);
+             * assert edge.x() == Long.MIN_VALUE && Double.isNaN(edge.value());
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2531,32 +1930,16 @@ public final class Points {
         public record LongObjPoint<T>(long x, long y, long z, @MayReturnNull T value) {
 
             /**
-             * Creates a new LongObjPoint with the specified coordinates and value reference.
+             * Creates a point at {@code (x, y, z)} that retains the supplied value reference.
              * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: long coordinates with a String value
-             * Points.D3.LongObjPoint<String> p1 = Points.D3.LongObjPoint.of(1000000L, 2000000L, 3000000L, "region");
-             * p1.x();      // returns 1000000L
-             * p1.y();      // returns 2000000L
-             * p1.z();      // returns 3000000L
-             * p1.value();  // returns "region"
+             * Points.D3.LongObjPoint<String> point = Points.D3.LongObjPoint.of(1000000L, 2000000L, 3000000L, "region");
+             * assert point.x() == 1000000L && point.y() == 2000000L && point.z() == 3000000L && point.value().equals("region");
              *
-             * // Basic: negative long coordinates with Integer wrapper value
-             * Points.D3.LongObjPoint<Integer> p2 = Points.D3.LongObjPoint.of(-1000000L, -2000000L, -3000000L, 42);
-             * p2.x();      // returns -1000000L
-             * p2.value();  // returns 42
-             *
-             * // Edge: Long boundary coordinates and null value (records permit null components)
-             * Points.D3.LongObjPoint<String> p3 = Points.D3.LongObjPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, null);
-             * p3.x();      // returns -9223372036854775808L
-             * p3.y();      // returns 9223372036854775807L
-             * p3.value();  // returns null
-             *
-             * // Edge: zero coordinates and empty string
-             * Points.D3.LongObjPoint<String> p4 = Points.D3.LongObjPoint.of(0L, 0L, 0L, "");
-             * p4.value();  // returns ""
+             * Points.D3.LongObjPoint<String> edge = Points.D3.LongObjPoint.of(Long.MIN_VALUE, Long.MAX_VALUE, 0L, null);
+             * assert edge.value() == null;
              * }</pre>
              *
              * @param <T> the type of the value associated with the point
@@ -2568,6 +1951,15 @@ public final class Points {
              */
             public static <T> LongObjPoint<T> of(final long x, final long y, final long z, final T value) {
                 return new LongObjPoint<>(x, y, z, value);
+            }
+
+            @Override
+            public boolean equals(final Object obj) {
+                if (this == obj) {
+                    return true;
+                }
+
+                return obj instanceof LongObjPoint<?> other && x == other.x && y == other.y && z == other.z && Objects.equals(value, other.value);
             }
 
             @Override
@@ -2596,34 +1988,16 @@ public final class Points {
         public record DoubleBytePoint(double x, double y, double z, byte value) implements Immutable {
 
             /**
-             * Creates a new DoubleBytePoint with the specified coordinates and value.
-             * The coordinates use double precision, while the associated value uses the byte range.
+             * Creates a point at {@code (x, y, z)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: double coordinates with positive byte value
-             * Points.D3.DoubleBytePoint p1 = Points.D3.DoubleBytePoint.of(10.5, 20.7, 30.9, (byte) 3);
-             * p1.x();      // returns 10.5
-             * p1.y();      // returns 20.7
-             * p1.z();      // returns 30.9
-             * p1.value();  // returns (byte) 3
+             * var point = Points.D3.DoubleBytePoint.of(10.5, 20.7, 30.9, (byte) 3);
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.z() == 30.9 && point.value() == 3;
              *
-             * // Basic: negative double coordinates with negative byte value
-             * Points.D3.DoubleBytePoint p2 = Points.D3.DoubleBytePoint.of(-3.14159, -2.71828, -1.41421, (byte) -5);
-             * p2.x();      // returns -3.14159
-             * p2.value();  // returns (byte) -5
-             *
-             * // Edge: zero double coordinates and zero byte value
-             * Points.D3.DoubleBytePoint p3 = Points.D3.DoubleBytePoint.of(0.0, 0.0, 0.0, (byte) 0);
-             * p3.value();  // returns (byte) 0
-             *
-             * // Edge: special double coordinates (NaN/Infinity) and byte boundary values
-             * Points.D3.DoubleBytePoint p4 = Points.D3.DoubleBytePoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN, Byte.MIN_VALUE);
-             * p4.value();            // returns (byte) -128
-             * Double.isNaN(p4.z());  // returns true
-             *
-             * Points.D3.DoubleBytePoint p5 = Points.D3.DoubleBytePoint.of(1.0, 2.0, 3.0, Byte.MAX_VALUE);
-             * p5.value();  // returns (byte) 127
+             * var edge = Points.D3.DoubleBytePoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN, Byte.MIN_VALUE);
+             * assert Double.isNaN(edge.z()) && edge.value() == Byte.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2677,35 +2051,16 @@ public final class Points {
         public record DoubleIntPoint(double x, double y, double z, int value) implements Immutable {
 
             /**
-             * Creates a new DoubleIntPoint with the specified coordinates and value.
-             * This factory method is ideal when working with floating-point 3D coordinate spaces but the
-             * associated value fits within the integer range, such as counts or indices in continuous 3D spaces.
+             * Creates a point at {@code (x, y, z)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: double coordinates with integer value
-             * Points.D3.DoubleIntPoint p1 = Points.D3.DoubleIntPoint.of(10.5, 20.7, 30.9, 100);
-             * p1.x();      // returns 10.5
-             * p1.y();      // returns 20.7
-             * p1.z();      // returns 30.9
-             * p1.value();  // returns 100
+             * var point = Points.D3.DoubleIntPoint.of(10.5, 20.7, 30.9, 100);
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.z() == 30.9 && point.value() == 100;
              *
-             * // Basic: negative double coordinates with negative integer value
-             * Points.D3.DoubleIntPoint p2 = Points.D3.DoubleIntPoint.of(-3.14159, -2.71828, -1.41421, -500);
-             * p2.x();      // returns -3.14159
-             * p2.value();  // returns -500
-             *
-             * // Edge: zero coordinates and zero integer value
-             * Points.D3.DoubleIntPoint p3 = Points.D3.DoubleIntPoint.of(0.0, 0.0, 0.0, 0);
-             * p3.value();  // returns 0
-             *
-             * // Edge: special double coordinates and Integer boundary values
-             * Points.D3.DoubleIntPoint p4 = Points.D3.DoubleIntPoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, Integer.MIN_VALUE);
-             * p4.value();  // returns -2147483648
-             * p4.x();      // returns Double.POSITIVE_INFINITY
-             *
-             * Points.D3.DoubleIntPoint p5 = Points.D3.DoubleIntPoint.of(1.0, 2.0, 3.0, Integer.MAX_VALUE);
-             * p5.value();  // returns 2147483647
+             * var edge = Points.D3.DoubleIntPoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, Integer.MIN_VALUE);
+             * assert edge.x() == Double.POSITIVE_INFINITY && edge.value() == Integer.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2759,35 +2114,16 @@ public final class Points {
         public record DoubleLongPoint(double x, double y, double z, long value) implements Immutable {
 
             /**
-             * Creates a new DoubleLongPoint with the specified coordinates and value.
-             * This factory method is ideal when working with floating-point 3D coordinate spaces and requiring
-             * long values for timestamps, large identifiers, or counts that exceed the integer range.
+             * Creates a point at {@code (x, y, z)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: double coordinates with large long value
-             * Points.D3.DoubleLongPoint p1 = Points.D3.DoubleLongPoint.of(10.5, 20.7, 30.9, 1000000000L);
-             * p1.x();      // returns 10.5
-             * p1.y();      // returns 20.7
-             * p1.z();      // returns 30.9
-             * p1.value();  // returns 1000000000L
+             * var point = Points.D3.DoubleLongPoint.of(10.5, 20.7, 30.9, 1000000000L);
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.z() == 30.9 && point.value() == 1000000000L;
              *
-             * // Basic: negative double coordinates with large long value
-             * Points.D3.DoubleLongPoint p2 = Points.D3.DoubleLongPoint.of(-3.14159, -2.71828, -1.41421, 9876543210L);
-             * p2.x();      // returns -3.14159
-             * p2.value();  // returns 9876543210L
-             *
-             * // Edge: zero coordinates and zero long value
-             * Points.D3.DoubleLongPoint p3 = Points.D3.DoubleLongPoint.of(0.0, 0.0, 0.0, 0L);
-             * p3.value();  // returns 0L
-             *
-             * // Edge: special double coordinates and Long boundary values
-             * Points.D3.DoubleLongPoint p4 = Points.D3.DoubleLongPoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, Long.MIN_VALUE);
-             * p4.value();  // returns -9223372036854775808L
-             * p4.x();      // returns Double.POSITIVE_INFINITY
-             *
-             * Points.D3.DoubleLongPoint p5 = Points.D3.DoubleLongPoint.of(1.0, 2.0, 3.0, Long.MAX_VALUE);
-             * p5.value();  // returns 9223372036854775807L
+             * var edge = Points.D3.DoubleLongPoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, Long.MIN_VALUE);
+             * assert edge.x() == Double.POSITIVE_INFINITY && edge.value() == Long.MIN_VALUE;
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2840,35 +2176,16 @@ public final class Points {
         public record DoubleDoublePoint(double x, double y, double z, double value) implements Immutable {
 
             /**
-             * Creates a new DoubleDoublePoint with the specified coordinates and value.
-             * This factory method provides full double-precision floating-point support for all three coordinates
-             * and the associated value, ideal for continuous mathematical, physical, and scientific 3D applications.
+             * Creates a point at {@code (x, y, z)} with the specified value.
+             * All {@code double} components accept signed zero, infinities, and {@code NaN}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: typical double coordinates and double value
-             * Points.D3.DoubleDoublePoint p1 = Points.D3.DoubleDoublePoint.of(10.5, 20.7, 30.9, 3.14159);
-             * p1.x();      // returns 10.5
-             * p1.y();      // returns 20.7
-             * p1.z();      // returns 30.9
-             * p1.value();  // returns 3.14159
+             * var point = Points.D3.DoubleDoublePoint.of(10.5, 20.7, 30.9, 3.14159);
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.z() == 30.9 && point.value() == 3.14159;
              *
-             * // Basic: negative double coordinates and fractional value
-             * Points.D3.DoubleDoublePoint p2 = Points.D3.DoubleDoublePoint.of(-3.14159, -2.71828, -1.41421, 0.95);
-             * p2.x();      // returns -3.14159
-             * p2.value();  // returns 0.95
-             *
-             * // Edge: all zero coordinates and zero value
-             * Points.D3.DoubleDoublePoint p3 = Points.D3.DoubleDoublePoint.of(0.0, 0.0, 0.0, 0.0);
-             * p3.value();  // returns 0.0
-             *
-             * // Edge: special double values (NaN, Infinity) for both coords and value
-             * Points.D3.DoubleDoublePoint p4 = Points.D3.DoubleDoublePoint.of(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN);
-             * Double.isNaN(p4.x());      // returns true
-             * Double.isNaN(p4.value());  // returns true
-             *
-             * Points.D3.DoubleDoublePoint p5 = Points.D3.DoubleDoublePoint.of(1.0, 2.0, 3.0, Double.NEGATIVE_INFINITY);
-             * p5.value();  // returns Double.NEGATIVE_INFINITY
+             * var edge = Points.D3.DoubleDoublePoint.of(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN);
+             * assert Double.isNaN(edge.x()) && Double.isNaN(edge.value());
              * }</pre>
              *
              * @param x the x-coordinate of the point
@@ -2922,31 +2239,16 @@ public final class Points {
         public record DoubleObjPoint<T>(double x, double y, double z, @MayReturnNull T value) {
 
             /**
-             * Creates a new DoubleObjPoint with the specified coordinates and value reference.
+             * Creates a point at {@code (x, y, z)} that retains the supplied value reference.
              * The {@code value()} accessor returns the same reference, including {@code null}.
              *
              * <p><b>Usage Examples:</b></p>
              * <pre>{@code
-             * // Basic: double coordinates with a String value
-             * Points.D3.DoubleObjPoint<String> p1 = Points.D3.DoubleObjPoint.of(10.5, 20.7, 30.9, "marker");
-             * p1.x();      // returns 10.5
-             * p1.y();      // returns 20.7
-             * p1.z();      // returns 30.9
-             * p1.value();  // returns "marker"
+             * Points.D3.DoubleObjPoint<String> point = Points.D3.DoubleObjPoint.of(10.5, 20.7, 30.9, "marker");
+             * assert point.x() == 10.5 && point.y() == 20.7 && point.z() == 30.9 && point.value().equals("marker");
              *
-             * // Basic: negative double coordinates with Integer wrapper value
-             * Points.D3.DoubleObjPoint<Integer> p2 = Points.D3.DoubleObjPoint.of(-3.14159, -2.71828, -1.41421, 99);
-             * p2.x();      // returns -3.14159
-             * p2.value();  // returns 99
-             *
-             * // Edge: special double coordinates and null value (records permit null components)
-             * Points.D3.DoubleObjPoint<String> p3 = Points.D3.DoubleObjPoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN, null);
-             * p3.value();            // returns null
-             * Double.isNaN(p3.z());  // returns true
-             *
-             * // Edge: zero coordinates and empty string value
-             * Points.D3.DoubleObjPoint<String> p4 = Points.D3.DoubleObjPoint.of(0.0, 0.0, 0.0, "");
-             * p4.value();  // returns ""
+             * Points.D3.DoubleObjPoint<String> edge = Points.D3.DoubleObjPoint.of(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN, null);
+             * assert edge.value() == null;
              * }</pre>
              *
              * @param <T> the type of the value associated with the point

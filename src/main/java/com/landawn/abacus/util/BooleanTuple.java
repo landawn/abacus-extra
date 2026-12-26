@@ -363,7 +363,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
             case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
             case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+            default -> throw tooManyElements(values.length);
         };
     }
 
@@ -834,14 +834,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         }
 
         /**
-         * {@inheritDoc}
-         */
-        @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1 });
-        }
-
-        /**
          * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
          * If the action throws, the exception propagates immediately.
          *
@@ -1158,14 +1150,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * {@inheritDoc}
          */
         @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1, _2 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
         public Stream<Boolean> stream() {
             return boxedStream(_1, _2);
         }
@@ -1462,14 +1446,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * {@inheritDoc}
          */
         @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1, _2, _3 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
         public Stream<Boolean> stream() {
             return boxedStream(_1, _2, _3);
         }
@@ -1681,14 +1657,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1, _2, _3, _4 });
         }
 
         /**
@@ -1908,14 +1876,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5 });
         }
 
         /**
@@ -2147,14 +2107,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * {@inheritDoc}
          */
         @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5, _6 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
         public Stream<Boolean> stream() {
             return boxedStream(_1, _2, _3, _4, _5, _6);
         }
@@ -2368,14 +2320,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5, _6, _7 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5, _6, _7 });
         }
 
         /**
@@ -2610,14 +2554,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * {@inheritDoc}
          */
         @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
         public Stream<Boolean> stream() {
             return boxedStream(_1, _2, _3, _4, _5, _6, _7, _8);
         }
@@ -2845,14 +2781,6 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public BooleanList toList() {
-            return BooleanList.of(new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
 
         /**

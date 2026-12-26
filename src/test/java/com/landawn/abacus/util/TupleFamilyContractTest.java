@@ -31,6 +31,17 @@ class TupleFamilyContractTest {
 
         @Test
         @SuppressWarnings("deprecation")
+        void oversizedArrayFactoriesReportActualLengthAndMaximumArity() {
+            final int length = 17;
+            for (final Executable factory : List.<Executable> of(() -> BooleanTuple.from(new boolean[length]), () -> ByteTuple.from(new byte[length]),
+                    () -> CharTuple.from(new char[length]), () -> ShortTuple.from(new short[length]), () -> IntTuple.from(new int[length]),
+                    () -> LongTuple.from(new long[length]), () -> FloatTuple.from(new float[length]), () -> DoubleTuple.from(new double[length]))) {
+                assertEquals("Too many elements (17). Maximum: 9", assertThrows(IllegalArgumentException.class, factory).getMessage());
+            }
+        }
+
+        @Test
+        @SuppressWarnings("deprecation")
         void zeroArgumentFactoriesReturnTheSharedEmptyTuples() {
             final BooleanTuple.BooleanTuple0 booleans = BooleanTuple.of();
             final ByteTuple.ByteTuple0 bytes = ByteTuple.of();

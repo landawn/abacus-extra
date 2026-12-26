@@ -16,10 +16,11 @@ package com.landawn.abacus.util;
 
 /**
  * Selects middle values of small floating-point tuples without sorting a temporary array.
- * Dedicated 32-bit {@code int} keys are used for {@code float} inputs (avoiding widening to
- * {@code double} and 64-bit arithmetic), and 64-bit {@code long} keys are used for {@code double}
- * inputs. Both preserve {@link Float#compare(float, float)} / {@link Double#compare(double, double)}
- * total order, including signed zeros and placement of all NaNs after positive infinity.
+ * Selection uses 32-bit keys for {@code float} inputs and 64-bit keys for {@code double}
+ * inputs. The order agrees with {@link Float#compare(float, float)} and
+ * {@link Double#compare(double, double)} for unequal values, placing negative zero before
+ * positive zero and all NaNs after positive infinity. The keys also distinguish NaN
+ * encodings so that selecting a quiet NaN can preserve its original payload.
  */
 final class FloatingMedian {
     private static final int NEGATIVE_FLOAT_NAN_COUNT = (1 << (Float.PRECISION - 1)) - 1;
@@ -34,6 +35,15 @@ final class FloatingMedian {
     private FloatingMedian() {
     }
 
+    /**
+     * Averages two finite values without overflowing or prematurely rounding subnormals.
+     * Opposite infinities and NaN inputs produce NaN. Otherwise an infinite operand
+     * determines the result.
+     *
+     * @param first the first value
+     * @param second the second value
+     * @return the arithmetic midpoint, preserving negative zero when both inputs are negative zero
+     */
     static double midpoint(final double first, final double second) {
         final double sum = first + second;
 

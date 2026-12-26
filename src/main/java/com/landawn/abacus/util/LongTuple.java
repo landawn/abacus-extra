@@ -335,11 +335,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
      */
     @Deprecated
     public static LongTuple<?> from(final long[] values) throws IllegalArgumentException {
-        if (values == null || values.length == 0) {
-            return LongTuple0.EMPTY;
-        }
-
-        return switch (values.length) {
+        return switch (values == null ? 0 : values.length) {
+            case 0 -> of();
             case 1 -> of(values[0]);
             case 2 -> of(values[0], values[1]);
             case 3 -> of(values[0], values[1], values[2]);
@@ -349,12 +346,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
             case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
             case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-            default -> throwTooManyElements(values.length);
+            default -> throw tooManyElements(values.length);
         };
-    }
-
-    private static LongTuple<?> throwTooManyElements(final int length) {
-        throw new IllegalArgumentException("Too many elements (" + length + "). Maximum: 9");
     }
 
     /**
@@ -576,7 +569,8 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
 
     /**
      * Returns a sequential {@link LongStream} in tuple order.
-     * Each call returns an independent stream.
+     * Each nonempty stream reads from its own array. To visit the values directly
+     * without creating an array, use {@link #forEach(Throwables.LongConsumer) forEach}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1167,22 +1161,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1 });
-        }
     }
 
     /**
@@ -1561,22 +1539,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public long[] toArray() {
             return new long[] { _1, _2 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1, _2 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1, _2 });
         }
     }
 
@@ -1963,22 +1925,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1, _2, _3 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1, _2, _3 });
-        }
     }
 
     /**
@@ -2288,22 +2234,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1, _2, _3, _4 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1, _2, _3, _4 });
-        }
     }
 
     /**
@@ -2607,22 +2537,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1, _2, _3, _4, _5 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1, _2, _3, _4, _5 });
         }
     }
 
@@ -2933,22 +2847,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1, _2, _3, _4, _5, _6 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1, _2, _3, _4, _5, _6 });
         }
     }
 
@@ -3265,22 +3163,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6, _7 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1, _2, _3, _4, _5, _6, _7 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1, _2, _3, _4, _5, _6, _7 });
         }
     }
 
@@ -3618,22 +3500,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6, _7, _8 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
     }
 
     /**
@@ -3964,22 +3830,6 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         @Override
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongList toList() {
-            return LongList.of(new long[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public LongStream stream() {
-            return LongStream.of(new long[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
     }
 

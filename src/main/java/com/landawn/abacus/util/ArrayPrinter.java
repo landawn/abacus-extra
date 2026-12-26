@@ -16,7 +16,11 @@ package com.landawn.abacus.util;
 import java.nio.charset.StandardCharsets;
 import java.util.IdentityHashMap;
 
-/** Formats the array shape selected by the caller, which may be shallower than the runtime type. */
+/**
+ * Formats the dimensions selected by the caller, which may be shallower than the runtime type.
+ * Rows below those dimensions stay inline. Only references to arrays on the current traversal
+ * path are shown as {@code [...]}, so repeated rows still print in full.
+ */
 final class ArrayPrinter {
     private static final int MAX_ARRAY_SIZE = Integer.MAX_VALUE - 8;
 
@@ -231,16 +235,8 @@ final class ArrayPrinter {
         long capacity = Objectory.BUFFER_SIZE;
 
         if (len > Objectory.BUFFER_SIZE / BOOLEAN_WIDTH) {
-            int trueCount = 0;
-
-            for (final boolean value : a) {
-                if (value) {
-                    trueCount++;
-                }
-            }
-
             // One extra byte lets the final check reserve space for "false" even if "true" was measured.
-            capacity = (long) BOOLEAN_WIDTH * len - trueCount + 1;
+            capacity = rowLength(a) + 1;
         }
 
         if (capacity > MAX_ARRAY_SIZE) {
@@ -376,13 +372,7 @@ final class ArrayPrinter {
         long capacity = Objectory.BUFFER_SIZE;
 
         if (len >= Objectory.BUFFER_SIZE / BYTE_WIDTH) {
-            capacity = 2L * len + BYTE_WIDTH;
-
-            for (int i = 0; i < len; i++) {
-                final int v = a[i];
-                final int abs = v < 0 ? -v : v;
-                capacity += (v >>> 31) + (abs < 10 ? 1 : abs < 100 ? 2 : 3);
-            }
+            capacity = rowLength(a) + BYTE_WIDTH;
         }
 
         if (capacity > MAX_ARRAY_SIZE) {
@@ -443,11 +433,7 @@ final class ArrayPrinter {
         long capacity = Objectory.BUFFER_SIZE;
 
         if (len >= Objectory.BUFFER_SIZE / SHORT_WIDTH) {
-            capacity = 2L * len + SHORT_WIDTH;
-
-            for (int i = 0; i < len; i++) {
-                capacity += intStringSize(a[i]);
-            }
+            capacity = rowLength(a) + SHORT_WIDTH;
         }
 
         if (capacity > MAX_ARRAY_SIZE) {
@@ -487,11 +473,7 @@ final class ArrayPrinter {
         long capacity = Objectory.BUFFER_SIZE;
 
         if (len >= Objectory.BUFFER_SIZE / INT_WIDTH) {
-            capacity = 2L * len + INT_WIDTH;
-
-            for (int i = 0; i < len; i++) {
-                capacity += intStringSize(a[i]);
-            }
+            capacity = rowLength(a) + INT_WIDTH;
         }
 
         if (capacity > MAX_ARRAY_SIZE) {
@@ -528,11 +510,7 @@ final class ArrayPrinter {
             return formatWithBuilder(a, 0);
         }
 
-        long capacity = 2L * len + LONG_WIDTH;
-
-        for (int i = 0; i < len; i++) {
-            capacity += longStringSize(a[i]);
-        }
+        final long capacity = rowLength(a) + LONG_WIDTH;
 
         if (capacity > MAX_ARRAY_SIZE) {
             return formatWithBuilder(a, 0);
@@ -613,16 +591,7 @@ final class ArrayPrinter {
         // Periodic data can put every wide value on a sample point or hide them all. If the input,
         // builder, a resized copy and the final String could strain the heap, measure in bounded batches.
         if ((long) len * maxWidth > Math.min(MAX_ARRAY_SIZE, Runtime.getRuntime().maxMemory() / 4)) {
-            final int batch = Math.max(1, sample.capacity() / maxWidth);
-            size = 1; // closing bracket
-
-            for (int from = 0; from < len;) {
-                final int end = from + Math.min(batch, len - from);
-                appendFloatingValues(sample, array, from, end);
-                size += sample.length();
-                sample.setLength(0);
-                from = end;
-            }
+            size = floatingLength(array, len, maxWidth, sample);
         } else {
             final int samples = 32;
 
@@ -637,6 +606,25 @@ final class ArrayPrinter {
 
         // append(double) can reserve 24 characters even for a final 0.0, doubling a full buffer.
         return (int) Math.min(size + 24, MAX_ARRAY_SIZE);
+    }
+
+    private static long floatingLength(final Object array, final int len, final int maxWidth, final StringBuilder sample) {
+        if (len == 0) {
+            return 2L;
+        }
+
+        final int batch = Math.max(1, sample.capacity() / maxWidth);
+        long size = 1; // closing bracket
+
+        for (int from = 0; from < len;) {
+            final int end = from + Math.min(batch, len - from);
+            appendFloatingValues(sample, array, from, end);
+            size += sample.length();
+            sample.setLength(0);
+            from = end;
+        }
+
+        return size;
     }
 
     private static void appendFloatingValues(final StringBuilder sb, final Object array, final int from, final int to) {
@@ -670,6 +658,71 @@ final class ArrayPrinter {
         } else {
             sb.append(value.doubleValue());
         }
+    }
+
+    private static long rowLength(final boolean[] a) {
+        int trueCount = 0;
+
+        for (final boolean value : a) {
+            if (value) {
+                trueCount++;
+            }
+        }
+
+        return a.length == 0 ? 2L : (long) BOOLEAN_WIDTH * a.length - trueCount;
+    }
+
+    private static long rowLength(final byte[] a) {
+        long size = a.length == 0 ? 2L : 2L * a.length;
+
+        for (int i = 0; i < a.length; i++) {
+            final int v = a[i];
+            final int abs = v < 0 ? -v : v;
+            size += (v >>> 31) + (abs < 10 ? 1 : abs < 100 ? 2 : 3);
+        }
+
+        return size;
+    }
+
+    private static long rowLength(final short[] a) {
+        long size = a.length == 0 ? 2L : 2L * a.length;
+
+        for (int i = 0; i < a.length; i++) {
+            size += intStringSize(a[i]);
+        }
+
+        return size;
+    }
+
+    private static long rowLength(final int[] a) {
+        long size = a.length == 0 ? 2L : 2L * a.length;
+
+        for (int i = 0; i < a.length; i++) {
+            size += intStringSize(a[i]);
+        }
+
+        return size;
+    }
+
+    private static long rowLength(final long[] a) {
+        long size = a.length == 0 ? 2L : 2L * a.length;
+
+        for (int i = 0; i < a.length; i++) {
+            size += longStringSize(a[i]);
+        }
+
+        return size;
+    }
+
+    private static long rowLength(final String[] a) {
+        long size = a.length == 0 ? 2L : 2L * a.length;
+
+        for (int i = 0; i < a.length; i++) {
+            final String s = a[i];
+            size += s == null ? 4L : s.length();
+        }
+
+        return size;
     }
 
     private static int intStringSize(final int v) {
@@ -803,26 +856,10 @@ final class ArrayPrinter {
             return "[]";
         }
 
-        final Class<?> arrayClass = array.getClass();
+        final Class<?> elementType = array.getClass().componentType().componentType();
 
-        if (arrayClass == int[][].class) {
-            return format2DInts((int[][]) array);
-        } else if (arrayClass == double[][].class) {
-            return format2DDoubles((double[][]) array);
-        } else if (arrayClass == long[][].class) {
-            return format2DLongs((long[][]) array);
-        } else if (arrayClass == String[][].class) {
-            return format2DStrings((String[][]) array);
-        } else if (arrayClass == boolean[][].class) {
-            return format2DBooleans((boolean[][]) array);
-        } else if (arrayClass == char[][].class) {
-            return format2DChars((char[][]) array);
-        } else if (arrayClass == byte[][].class) {
-            return format2DBytes((byte[][]) array);
-        } else if (arrayClass == short[][].class) {
-            return format2DShorts((short[][]) array);
-        } else if (arrayClass == float[][].class) {
-            return format2DFloats((float[][]) array);
+        if (elementType == String.class || (elementType != null && elementType.isPrimitive())) {
+            return formatTypedRows(array, false, elementType);
         }
 
         final StringBuilder sb = builderForMinCapacity(5L * len + primitiveRowMinLength(array[0]));
@@ -846,26 +883,10 @@ final class ArrayPrinter {
             return "[]";
         }
 
-        final Class<?> arrayClass = array.getClass();
+        final Class<?> elementType = array.getClass().componentType().componentType().componentType();
 
-        if (arrayClass == int[][][].class) {
-            return format3DInts((int[][][]) array);
-        } else if (arrayClass == double[][][].class) {
-            return format3DDoubles((double[][][]) array);
-        } else if (arrayClass == long[][][].class) {
-            return format3DLongs((long[][][]) array);
-        } else if (arrayClass == String[][][].class) {
-            return format3DStrings((String[][][]) array);
-        } else if (arrayClass == boolean[][][].class) {
-            return format3DBooleans((boolean[][][]) array);
-        } else if (arrayClass == char[][][].class) {
-            return format3DChars((char[][][]) array);
-        } else if (arrayClass == byte[][][].class) {
-            return format3DBytes((byte[][][]) array);
-        } else if (arrayClass == short[][][].class) {
-            return format3DShorts((short[][][]) array);
-        } else if (arrayClass == float[][][].class) {
-            return format3DFloats((float[][][]) array);
+        if (elementType == String.class || (elementType != null && elementType.isPrimitive())) {
+            return formatTypedRows(array, true, elementType);
         }
 
         final Object[] firstPlane = array[0];
@@ -906,17 +927,12 @@ final class ArrayPrinter {
             case 3 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + "]";
             case 4 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + ", " + a[3] + "]";
             case 5 -> "[" + a[0] + ", " + a[1] + ", " + a[2] + ", " + a[3] + ", " + a[4] + "]";
-            default -> formatStringsLarge(a, len);
+            default -> formatStringsLarge(a);
         };
     }
 
-    private static String formatStringsLarge(final String[] a, final int len) {
-        long totalLen = 2L * len;
-
-        for (int i = 0; i < len; i++) {
-            final String s = a[i];
-            totalLen += s == null ? 4L : s.length();
-        }
+    private static String formatStringsLarge(final String[] a) {
+        final long totalLen = rowLength(a);
 
         final StringBuilder sb = builderForMinCapacity(totalLen);
 
@@ -1111,639 +1127,129 @@ final class ArrayPrinter {
         };
     }
 
-    private static String format2DBooleans(final boolean[][] matrix) {
-        final int rows = matrix.length;
-        long minCapacity = 3L * rows - 1L;
-
-        for (int i = 0; i < rows; i++) {
-            final boolean[] row = matrix[i];
-            minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 6L * row.length);
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
+    // Primitive and String rows cannot contain further arrays or cycles. Keep their typed
+    // append loops, but share the layout and buffer sizing across all matrices and cubes.
+    private static String formatTypedRows(final Object[] array, final boolean cube, final Class<?> elementType) {
+        final StringBuilder sb = builderForTypedRows(array, cube, elementType);
 
         try {
-            appendBooleanRows(sb, matrix, ",\n ");
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
+            if (cube) {
+                sb.append('[');
 
-    private static String format2DChars(final char[][] matrix) {
-        final int rows = matrix.length;
-        long exactCapacity = 3L * rows - 1L;
+                for (int i = 0; i < array.length; i++) {
+                    if (i > 0) {
+                        sb.append(",\n ");
+                    }
 
-        for (int i = 0; i < rows; i++) {
-            final char[] row = matrix[i];
-            exactCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-        }
+                    appendTypedRows(sb, (Object[]) array[i], ",\n  ");
+                }
 
-        final StringBuilder sb = builderForMinCapacity(exactCapacity);
-
-        try {
-            appendCharRows(sb, matrix, ",\n ");
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format2DBytes(final byte[][] matrix) {
-        final int rows = matrix.length;
-        long minCapacity = 3L * rows - 1L;
-
-        for (int i = 0; i < rows; i++) {
-            final byte[] row = matrix[i];
-            minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            appendByteRows(sb, matrix, ",\n ");
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format2DShorts(final short[][] matrix) {
-        final int rows = matrix.length;
-        long minCapacity = 3L * rows - 1L;
-
-        for (int i = 0; i < rows; i++) {
-            final short[] row = matrix[i];
-            minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            appendShortRows(sb, matrix, ",\n ");
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format2DInts(final int[][] matrix) {
-        final int rows = matrix.length;
-        long minCapacity = 3L * rows - 1L;
-
-        for (int i = 0; i < rows; i++) {
-            final int[] row = matrix[i];
-            minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            appendIntRows(sb, matrix, ",\n ");
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format2DLongs(final long[][] matrix) {
-        final int rows = matrix.length;
-        long minCapacity = 3L * rows - 1L;
-
-        for (int i = 0; i < rows; i++) {
-            final long[] row = matrix[i];
-            minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            appendLongRows(sb, matrix, ",\n ");
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format2DFloats(final float[][] matrix) {
-        final int rows = matrix.length;
-        long minCapacity = 3L * rows - 1L;
-
-        for (int i = 0; i < rows; i++) {
-            final float[] row = matrix[i];
-            minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 5L * row.length);
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            appendFloatRows(sb, matrix, ",\n ");
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format2DDoubles(final double[][] matrix) {
-        final int rows = matrix.length;
-        long minCapacity = 3L * rows - 1L;
-
-        for (int i = 0; i < rows; i++) {
-            final double[] row = matrix[i];
-            minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 5L * row.length);
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            appendDoubleRows(sb, matrix, ",\n ");
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format2DStrings(final String[][] matrix) {
-        final int rows = matrix.length;
-        long totalLen = 3L * rows - 1L;
-
-        for (int i = 0; i < rows; i++) {
-            final String[] row = matrix[i];
-
-            if (row == null) {
-                totalLen += 4L;
-            } else if (row.length == 0) {
-                totalLen += 2L;
+                sb.append(']');
             } else {
-                totalLen += 2L * row.length;
-
-                for (int j = 0; j < row.length; j++) {
-                    final String s = row[j];
-                    totalLen += s == null ? 4L : s.length();
-                }
+                appendTypedRows(sb, array, ",\n ");
             }
-        }
 
-        final StringBuilder sb = builderForMinCapacity(totalLen);
-
-        try {
-            appendStringRows(sb, matrix, ",\n ");
             return sb.toString();
         } finally {
             Objectory.recycle(sb);
         }
     }
 
-    private static String format3DBooleans(final boolean[][][] cube) {
-        final int planes = cube.length;
-        long minCapacity = 3L * planes - 1L;
+    private static StringBuilder builderForTypedRows(final Object[] array, final boolean cube, final Class<?> elementType) {
+        final long minimum = nestedLength(array, cube, false, null);
 
-        for (int i = 0; i < planes; i++) {
-            final boolean[][] plane = cube[i];
-
-            if (plane == null) {
-                minCapacity += 4L;
-            } else if (plane.length == 0) {
-                minCapacity += 2L;
-            } else {
-                minCapacity += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final boolean[] row = plane[j];
-                    minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 6L * row.length);
-                }
-            }
+        if (minimum <= Objectory.BUFFER_SIZE || elementType == char.class || elementType == String.class) {
+            return builderForMinCapacity(minimum);
         }
 
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
+        // Outside the pool, even a one-character underestimate can double the entire buffer.
+        // Count digits before allocating. Under concurrent writes the builder can still grow.
+        if (elementType != float.class && elementType != double.class) {
+            return builderForMinCapacity(nestedLength(array, cube, true, null));
+        }
+
+        // Formatting floating values twice is expensive. Measure in bounded batches only when
+        // the widest possible output might strain the heap. Account for the whole cube, even
+        // if all its rows are short. Leave room for append(double)'s final 24-character reserve.
+        final int width = elementType == float.class ? FLOAT_WIDTH : DOUBLE_WIDTH;
+        final long limit = Math.min(MAX_ARRAY_SIZE, Runtime.getRuntime().maxMemory() / 4);
+
+        if (minimum * width <= limit * 5) {
+            return builderForMinCapacity(minimum + 24);
+        }
+
+        final StringBuilder sample = Objectory.createStringBuilder();
 
         try {
-            sb.append('[');
-
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
-
-                final boolean[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendBooleanRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
+            return builderForMinCapacity(nestedLength(array, cube, true, sample) + 24);
         } finally {
-            Objectory.recycle(sb);
+            Objectory.recycle(sample);
         }
     }
 
-    private static String format3DChars(final char[][][] cube) {
-        final int planes = cube.length;
-        long exactCapacity = 3L * planes - 1L;
-
-        for (int i = 0; i < planes; i++) {
-            final char[][] plane = cube[i];
-
-            if (plane == null) {
-                exactCapacity += 4L;
-            } else if (plane.length == 0) {
-                exactCapacity += 2L;
-            } else {
-                exactCapacity += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final char[] row = plane[j];
-                    exactCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-                }
-            }
-        }
-
-        final StringBuilder sb = builderForMinCapacity(exactCapacity);
-
-        try {
-            sb.append('[');
-
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
-
-                final char[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendCharRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format3DBytes(final byte[][][] cube) {
-        final int planes = cube.length;
-        long minCapacity = 3L * planes - 1L;
-
-        for (int i = 0; i < planes; i++) {
-            final byte[][] plane = cube[i];
-
-            if (plane == null) {
-                minCapacity += 4L;
-            } else if (plane.length == 0) {
-                minCapacity += 2L;
-            } else {
-                minCapacity += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final byte[] row = plane[j];
-                    minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-                }
-            }
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            sb.append('[');
-
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
-
-                final byte[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendByteRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format3DShorts(final short[][][] cube) {
-        final int planes = cube.length;
-        long minCapacity = 3L * planes - 1L;
-
-        for (int i = 0; i < planes; i++) {
-            final short[][] plane = cube[i];
-
-            if (plane == null) {
-                minCapacity += 4L;
-            } else if (plane.length == 0) {
-                minCapacity += 2L;
-            } else {
-                minCapacity += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final short[] row = plane[j];
-                    minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-                }
-            }
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            sb.append('[');
-
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
-
-                final short[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendShortRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format3DInts(final int[][][] cube) {
-        final int planes = cube.length;
-        long minCapacity = 3L * planes - 1L;
-
-        for (int i = 0; i < planes; i++) {
-            final int[][] plane = cube[i];
-
-            if (plane == null) {
-                minCapacity += 4L;
-            } else if (plane.length == 0) {
-                minCapacity += 2L;
-            } else {
-                minCapacity += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final int[] row = plane[j];
-                    minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-                }
-            }
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            sb.append('[');
-
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
-
-                final int[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendIntRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format3DLongs(final long[][][] cube) {
-        final int planes = cube.length;
-        long minCapacity = 3L * planes - 1L;
-
-        for (int i = 0; i < planes; i++) {
-            final long[][] plane = cube[i];
-
-            if (plane == null) {
-                minCapacity += 4L;
-            } else if (plane.length == 0) {
-                minCapacity += 2L;
-            } else {
-                minCapacity += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final long[] row = plane[j];
-                    minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 3L * row.length);
-                }
-            }
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            sb.append('[');
-
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
-
-                final long[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendLongRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format3DFloats(final float[][][] cube) {
-        final int planes = cube.length;
-        long minCapacity = 3L * planes - 1L;
-
-        for (int i = 0; i < planes; i++) {
-            final float[][] plane = cube[i];
-
-            if (plane == null) {
-                minCapacity += 4L;
-            } else if (plane.length == 0) {
-                minCapacity += 2L;
-            } else {
-                minCapacity += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final float[] row = plane[j];
-                    minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 5L * row.length);
-                }
-            }
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            sb.append('[');
-
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
-
-                final float[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendFloatRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format3DDoubles(final double[][][] cube) {
-        final int planes = cube.length;
-        long minCapacity = 3L * planes - 1L;
-
-        for (int i = 0; i < planes; i++) {
-            final double[][] plane = cube[i];
-
-            if (plane == null) {
-                minCapacity += 4L;
-            } else if (plane.length == 0) {
-                minCapacity += 2L;
-            } else {
-                minCapacity += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final double[] row = plane[j];
-                    minCapacity += row == null ? 4L : (row.length == 0 ? 2L : 5L * row.length);
-                }
-            }
-        }
-
-        final StringBuilder sb = builderForMinCapacity(minCapacity);
-
-        try {
-            sb.append('[');
-
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
-
-                final double[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendDoubleRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
-        }
-    }
-
-    private static String format3DStrings(final String[][][] cube) {
-        final int planes = cube.length;
-        long totalLen = 3L * planes - 1L;
-
-        for (int i = 0; i < planes; i++) {
-            final String[][] plane = cube[i];
-
-            if (plane == null) {
-                totalLen += 4L;
-            } else if (plane.length == 0) {
-                totalLen += 2L;
-            } else {
-                totalLen += 4L * plane.length - 2L;
-
-                for (int j = 0; j < plane.length; j++) {
-                    final String[] row = plane[j];
-
-                    if (row == null) {
-                        totalLen += 4L;
-                    } else if (row.length == 0) {
-                        totalLen += 2L;
-                    } else {
-                        totalLen += 2L * row.length;
-
-                        for (int k = 0; k < row.length; k++) {
-                            final String s = row[k];
-                            totalLen += s == null ? 4L : s.length();
-                        }
+    private static long nestedLength(final Object[] array, final boolean cube, final boolean measure, final StringBuilder sample) {
+        // Two brackets and n - 1 separators of length three at the outer level.
+        long size = 3L * array.length - 1L;
+
+        for (final Object value : array) {
+            if (value == null) {
+                size += 4L;
+            } else if (cube) {
+                final Object[] plane = (Object[]) value;
+                // The extra indentation makes the separator four characters inside a plane.
+                size += plane.length == 0 ? 2L : 4L * plane.length - 2L;
+                for (final Object row : plane) {
+                    size += typedRowLength(row, measure, sample);
+                    if (size >= MAX_ARRAY_SIZE) {
+                        return MAX_ARRAY_SIZE;
                     }
                 }
+            } else {
+                size += typedRowLength(value, measure, sample);
+            }
+
+            if (size >= MAX_ARRAY_SIZE) {
+                return MAX_ARRAY_SIZE;
             }
         }
 
-        final StringBuilder sb = builderForMinCapacity(totalLen);
+        return size;
+    }
 
-        try {
-            sb.append('[');
+    private static long typedRowLength(final Object row, final boolean measure, final StringBuilder sample) {
+        if (row == null) {
+            return 4L;
+        } else if (row instanceof String[] strings) {
+            return rowLength(strings);
+        } else if (!measure) {
+            return Math.max(2L, primitiveRowMinLength(row));
+        }
 
-            for (int i = 0; i < planes; i++) {
-                if (i > 0) {
-                    sb.append(",\n ");
-                }
+        return switch (row) {
+            case boolean[] a -> rowLength(a);
+            case byte[] a -> rowLength(a);
+            case short[] a -> rowLength(a);
+            case int[] a -> rowLength(a);
+            case long[] a -> rowLength(a);
+            case float[] a -> floatingLength(a, a.length, FLOAT_WIDTH, sample);
+            case double[] a -> floatingLength(a, a.length, DOUBLE_WIDTH, sample);
+            default -> throw new AssertionError("Expected a variable-width primitive row");
+        };
+    }
 
-                final String[][] plane = cube[i];
-
-                if (plane == null) {
-                    sb.append("null");
-                } else if (plane.length == 0) {
-                    sb.append("[]");
-                } else {
-                    appendStringRows(sb, plane, ",\n  ");
-                }
-            }
-
-            sb.append(']');
-            return sb.toString();
-        } finally {
-            Objectory.recycle(sb);
+    private static void appendTypedRows(final StringBuilder sb, final Object[] rows, final String rowSep) {
+        switch (rows) {
+            case null -> sb.append("null");
+            case boolean[][] a -> appendBooleanRows(sb, a, rowSep);
+            case byte[][] a -> appendByteRows(sb, a, rowSep);
+            case char[][] a -> appendCharRows(sb, a, rowSep);
+            case short[][] a -> appendShortRows(sb, a, rowSep);
+            case int[][] a -> appendIntRows(sb, a, rowSep);
+            case long[][] a -> appendLongRows(sb, a, rowSep);
+            case float[][] a -> appendFloatRows(sb, a, rowSep);
+            case double[][] a -> appendDoubleRows(sb, a, rowSep);
+            case String[][] a -> appendStringRows(sb, a, rowSep);
+            default -> throw new AssertionError("Expected primitive or String rows");
         }
     }
 

@@ -342,11 +342,8 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
      */
     @Deprecated
     public static IntTuple<?> from(final int[] values) throws IllegalArgumentException {
-        if (values == null || values.length == 0) {
-            return IntTuple0.EMPTY;
-        }
-
-        return switch (values.length) {
+        return switch (values == null ? 0 : values.length) {
+            case 0 -> of();
             case 1 -> of(values[0]);
             case 2 -> of(values[0], values[1]);
             case 3 -> of(values[0], values[1], values[2]);
@@ -356,12 +353,8 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
             case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
             case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-            default -> throwTooManyElements(values.length);
+            default -> throw tooManyElements(values.length);
         };
-    }
-
-    private static IntTuple<?> throwTooManyElements(final int length) {
-        throw new IllegalArgumentException("Too many elements (" + length + "). Maximum: 9");
     }
 
     /**
@@ -595,7 +588,8 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
 
     /**
      * Returns a sequential {@link IntStream} in tuple order.
-     * Each call returns an independent stream.
+     * Each nonempty stream reads from its own array. To visit the values directly
+     * without creating an array, use {@link #forEach(Throwables.IntConsumer) forEach}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1225,22 +1219,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         public int[] toArray() {
             return new int[] { _1 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1 });
-        }
     }
 
     /**
@@ -1634,22 +1612,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1, _2 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1, _2 });
         }
     }
 
@@ -2051,22 +2013,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         public int[] toArray() {
             return new int[] { _1, _2, _3 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1, _2, _3 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1, _2, _3 });
-        }
     }
 
     /**
@@ -2379,22 +2325,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1, _2, _3, _4 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1, _2, _3, _4 });
         }
     }
 
@@ -2713,22 +2643,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1, _2, _3, _4, _5 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1, _2, _3, _4, _5 });
         }
     }
 
@@ -3052,22 +2966,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1, _2, _3, _4, _5, _6 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1, _2, _3, _4, _5, _6 });
         }
     }
 
@@ -3396,22 +3294,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1, _2, _3, _4, _5, _6, _7 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1, _2, _3, _4, _5, _6, _7 });
         }
     }
 
@@ -3754,22 +3636,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7, _8 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1, _2, _3, _4, _5, _6, _7, _8 });
         }
     }
 
@@ -4118,22 +3984,6 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntList toList() {
-            return IntList.of(new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public IntStream stream() {
-            return IntStream.of(new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
     }
 

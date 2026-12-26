@@ -343,11 +343,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
      */
     @Deprecated
     public static CharTuple<?> from(final char[] values) throws IllegalArgumentException {
-        if (values == null || values.length == 0) {
-            return CharTuple0.EMPTY;
-        }
-
-        return switch (values.length) {
+        return switch (values == null ? 0 : values.length) {
+            case 0 -> of();
             case 1 -> of(values[0]);
             case 2 -> of(values[0], values[1]);
             case 3 -> of(values[0], values[1], values[2]);
@@ -359,10 +356,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
             default -> throw tooManyElements(values.length);
         };
-    }
-
-    private static IllegalArgumentException tooManyElements(final int length) {
-        return new IllegalArgumentException("Too many elements (" + length + "). Maximum: 9");
     }
 
     /**
@@ -580,7 +573,8 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
 
     /**
      * Returns a sequential {@link CharStream} in tuple order.
-     * Each call returns an independent stream.
+     * Each nonempty stream reads from its own array. To visit the values directly
+     * without creating an array, use {@link #forEach(Throwables.CharConsumer) forEach}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -1148,22 +1142,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         }
 
         /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1 });
-        }
-
-        /**
          * Invokes {@code action} once with {@code _1}, passing the primitive value directly.
          * If the action throws, the exception propagates immediately.
          *
@@ -1565,22 +1543,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         public char[] toArray() {
             return new char[] { _1, _2 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1, _2 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1, _2 });
-        }
     }
 
     /**
@@ -1964,22 +1926,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         public char[] toArray() {
             return new char[] { _1, _2, _3 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1, _2, _3 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1, _2, _3 });
-        }
     }
 
     /**
@@ -2276,22 +2222,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1, _2, _3, _4 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1, _2, _3, _4 });
         }
     }
 
@@ -2594,22 +2524,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1, _2, _3, _4, _5 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1, _2, _3, _4, _5 });
         }
     }
 
@@ -2917,22 +2831,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1, _2, _3, _4, _5, _6 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1, _2, _3, _4, _5, _6 });
         }
     }
 
@@ -3245,22 +3143,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1, _2, _3, _4, _5, _6, _7 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1, _2, _3, _4, _5, _6, _7 });
         }
     }
 
@@ -3581,22 +3463,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7, _8 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1, _2, _3, _4, _5, _6, _7, _8 });
         }
     }
 
@@ -3924,22 +3790,6 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharList toList() {
-            return CharList.of(new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public CharStream stream() {
-            return CharStream.of(new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
         }
     }
 

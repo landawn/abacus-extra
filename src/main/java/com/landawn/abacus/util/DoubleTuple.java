@@ -359,7 +359,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             case 7 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
             case 8 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]);
             case 9 -> of(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8]);
-            default -> throw new IllegalArgumentException("Too many elements (" + values.length + "). Maximum: 9");
+            default -> throw tooManyElements(values.length);
         };
     }
 
@@ -623,7 +623,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
 
     /**
      * Returns a sequential {@link DoubleStream} in tuple order.
-     * Each call returns an independent stream.
+     * Each nonempty stream reads from its own array. To visit the values directly
+     * without creating an array, use {@link #forEach(Throwables.DoubleConsumer) forEach}.
      *
      * <p><b>Usage Examples:</b></p>
      * <pre>{@code
@@ -763,7 +764,8 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         // Reaching the 2^960 threshold in <= 9 terms implies maxExponent >= 956, so highExponent >= 950 and
         // scale >= 898, and the final scaling cannot underflow. Because maxExponent <= 1023, scale is also
         // at most 971, so factor (2^-scale) is a normal number and multiplying by it is exact.
-        final int highExponent = maxExponent - 6;
+        final int alignmentBits = 6;
+        final int highExponent = maxExponent - alignmentBits;
 
         if (minExponent >= highExponent) {
             final int scale = minExponent - (Double.PRECISION - 1);
@@ -777,10 +779,12 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
             return Math.scalb(IntegralMean.of(total, divisor), scale);
         }
 
-        // Group the largest operands before widening them. Opposing huge terms can
-        // cancel in a long, avoiding repeated shifts and additions of up to 2,098 bits.
+        // Accumulate both ends of the exponent range in longs. When huge terms cancel,
+        // small terms with similar exponents often determine the entire result. Widen
+        // only the remaining terms and the two subtotals that survive cancellation.
         final double highFactor = Math.scalb(1d, Double.PRECISION - 1 - highExponent);
         long high = 0;
+        long low = 0;
         BigInteger total = BigInteger.ZERO;
 
         for (final double value : values) {
@@ -791,9 +795,34 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
                     high += (long) (value * highFactor);
                 } else {
                     final long significand = (long) Math.scalb(value, Double.PRECISION - 1 - exponent);
-                    total = total.add(BigInteger.valueOf(significand).shiftLeft(exponent - minExponent));
+                    final int shift = exponent - minExponent;
+
+                    if (shift <= alignmentBits) {
+                        low += significand << shift;
+                    } else {
+                        total = total.add(BigInteger.valueOf(significand).shiftLeft(shift));
+                    }
                 }
             }
+        }
+
+        if (total.signum() == 0) {
+            if (low == 0) {
+                return Math.scalb(IntegralMean.of(high, divisor), highExponent - (Double.PRECISION - 1));
+            }
+
+            // Division by at most nine can reduce the exponent of a nonzero integer
+            // by at most four. Keep the exact path for potentially subnormal means,
+            // where rounding before scaling could change the last bit.
+            final int scale = minExponent - (Double.PRECISION - 1);
+
+            if (high == 0 && (divisor == 1 || scale >= Double.MIN_EXPONENT + 4)) {
+                return Math.scalb(IntegralMean.of(low, divisor), scale);
+            }
+        }
+
+        if (low != 0) {
+            total = total.add(BigInteger.valueOf(low));
         }
 
         if (high != 0) {
@@ -1492,23 +1521,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1 });
-        }
-
     }
 
     /**
@@ -1907,23 +1919,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1, _2 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1, _2 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1, _2 });
-        }
-
     }
 
     /**
@@ -2331,23 +2326,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1, _2, _3 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1, _2, _3 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1, _2, _3 });
-        }
-
     }
 
     /**
@@ -2680,23 +2658,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1, _2, _3, _4 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1, _2, _3, _4 });
-        }
-
     }
 
     /**
@@ -3037,23 +2998,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4, _5 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1, _2, _3, _4, _5 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5 });
-        }
-
     }
 
     /**
@@ -3404,23 +3348,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4, _5, _6 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1, _2, _3, _4, _5, _6 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5, _6 });
-        }
-
     }
 
     /**
@@ -3781,23 +3708,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4, _5, _6, _7 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1, _2, _3, _4, _5, _6, _7 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5, _6, _7 });
-        }
-
     }
 
     /**
@@ -4171,23 +4081,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4, _5, _6, _7, _8 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5, _6, _7, _8 });
-        }
-
     }
 
     /**
@@ -4570,23 +4463,6 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
         }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleList toList() {
-            return DoubleList.of(new double[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public DoubleStream stream() {
-            return DoubleStream.of(new double[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 });
-        }
-
     }
 
 }

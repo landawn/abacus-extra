@@ -42,6 +42,26 @@ class ArraysPlaneReuseContractTest {
     @Nested
     class FlattenPlaneCacheTests {
 
+        @ParameterizedTest(name = "{0} repeated planes with a partial final copy")
+        @MethodSource("com.landawn.abacus.util.ArrayTestSupport#printableTypes")
+        void repeatedPlanesPreservePrefixAndSuffixAcrossAllArrayTypes(final Class<?> type) throws Throwable {
+            final Object prefix = nestedArray(type, 2, primitiveArray(type, 1));
+            final Object suffix = nestedArray(type, 2, primitiveArray(type, 4, 5));
+            final Object row = primitiveArray(type, 2, 3);
+            final Object small = nestedArray(type, 2, null, row);
+            final Object[] large = (Object[]) ArrayTestSupport.newArray(row.getClass(), 4096);
+            large[4095] = row;
+
+            // Exercise both the direct loop and the indexed path. Six copies require a
+            // partial batch after the first four have been written by doubling.
+            for (final Object plane : new Object[] { small, large }) {
+                final Object cube = nestedArray(type, 3, prefix, plane, plane, plane, plane, plane, plane, suffix);
+                final Object flat = type == Object.class ? fff.flatten((Object[][][]) cube) : invokeArrayMethod(arrayMethod("flatten", type, 3, 1), cube);
+                final Object expected = primitiveArray(type, 1, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 4, 5);
+                assertArrayEquals(new Object[] { expected }, new Object[] { flat });
+            }
+        }
+
         @Test
         void smallPlanesCanReuseSpareRotatingSlotsAfterALargePrefix() {
             final int[][][] cube = new int[64 + 8 * 32][][];
@@ -480,7 +500,7 @@ class ArraysPlaneReuseContractTest {
         void consecutivePlaneCopyBackFitsInABoundedHeap() throws IOException, InterruptedException {
             // Isolate the heap limit from the test runner. The inputs and flat array fit in 110 MiB,
             // but an extra array of eight million row references would exhaust the heap during write-back.
-            ArrayTestSupport.runWithHeapLimit(RepeatedPlaneCopy.class, 110);
+            ArrayTestSupport.assertRunsWithHeapLimit(RepeatedPlaneCopy.class, 110);
         }
 
         @Test

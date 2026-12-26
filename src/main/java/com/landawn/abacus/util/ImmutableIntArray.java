@@ -199,17 +199,9 @@ public final class ImmutableIntArray implements Immutable {
      * @see #subArray(int, int)
      */
     public static ImmutableIntArray copyOf(final int[] array, final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
+        // Validate before copying. Arrays.copyOfRange would otherwise zero-pad past the end.
         N.checkFromToIndex(fromIndex, toIndex, N.len(array));
-
-        final int len = toIndex - fromIndex;
-
-        if (len == 0) {
-            return EMPTY;
-        }
-
-        final int[] copy = new int[len];
-        System.arraycopy(array, fromIndex, copy, 0, len);
-        return new ImmutableIntArray(copy);
+        return fromIndex == toIndex ? EMPTY : new ImmutableIntArray(java.util.Arrays.copyOfRange(array, fromIndex, toIndex));
     }
 
     /**
@@ -828,7 +820,7 @@ public final class ImmutableIntArray implements Immutable {
     }
 
     /**
-     * Returns an ImmutableIntArray containing the elements in the specified range.
+     * Takes an independent snapshot of the specified range.
      *
      * <p>The half-open range {@code [fromIndex, toIndex)} is copied even when it spans
      * the entire backing array. Equal endpoints return the shared empty instance, including when
@@ -852,22 +844,12 @@ public final class ImmutableIntArray implements Immutable {
      * @see #copyOfRange(int, int)
      */
     public ImmutableIntArray subArray(final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
-        N.checkFromToIndex(fromIndex, toIndex, elements.length);
-
-        final int len = toIndex - fromIndex;
-
-        if (len == 0) {
-            return EMPTY;
-        }
-
         // Even a full-range snapshot must detach from arrays retained by unsafeWrap.
-        final int[] copy = new int[len];
-        System.arraycopy(elements, fromIndex, copy, 0, len);
-        return new ImmutableIntArray(copy);
+        return copyOf(elements, fromIndex, toIndex);
     }
 
     /**
-     * Returns a new int array containing a copy of the elements in the specified range.
+     * Copies the specified range into a fresh {@code int[]}, even for an empty range.
      *
      * <p>The half-open range {@code [fromIndex, toIndex)} must fit within this array.
      * An end index beyond {@link #length()} is rejected, so the result is never padded.
@@ -891,16 +873,7 @@ public final class ImmutableIntArray implements Immutable {
      */
     public int[] copyOfRange(final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
         N.checkFromToIndex(fromIndex, toIndex, elements.length);
-
-        final int len = toIndex - fromIndex;
-
-        if (len == 0) {
-            return new int[0];
-        }
-
-        final int[] copy = new int[len];
-        System.arraycopy(elements, fromIndex, copy, 0, len);
-        return copy;
+        return java.util.Arrays.copyOfRange(elements, fromIndex, toIndex);
     }
 
     /**

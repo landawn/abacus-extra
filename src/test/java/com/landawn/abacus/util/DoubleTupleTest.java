@@ -557,6 +557,41 @@ class DoubleTupleTest {
         }
 
         @Test
+        void sumAndAverage_keepSmallTermsWhenExtremeTermsCancel() {
+            final double max = Double.MAX_VALUE;
+            for (final double sign : new double[] { 1d, -1d }) {
+                // The first two small terms straddle the six-bit alignment limit.
+                for (final int shift : new int[] { 6, 7 }) {
+                    final double value = Math.scalb(sign, shift);
+                    final DoubleTuple<?> tuple = DoubleTuple.of(max, value, -max, sign, -2d * sign);
+                    assertEquals(value - sign, tuple.sum());
+                    assertEquals((value - sign) / 5d, tuple.average().getAsDouble());
+                }
+
+                final DoubleTuple<?> cancelled = DoubleTuple.of(sign, max, -sign, -max);
+                assertEquals(0d, cancelled.sum());
+                assertEquals(0d, cancelled.average().getAsDouble());
+
+                final DoubleTuple<?> largeOnly = DoubleTuple.of(sign, max, -sign, max);
+                assertEquals(Double.POSITIVE_INFINITY, largeOnly.sum());
+                assertEquals(max / 2d, largeOnly.average().getAsDouble());
+            }
+        }
+
+        @Test
+        void average_roundsSubnormalRemainderOnlyOnceAfterCancellation() {
+            // In units of MIN_VALUE the quotient is k + 2/3. Dividing before scaling
+            // rounds it to k + 1/2, which would then round down to the even k.
+            final long k = 1L << 51;
+            for (final double sign : new double[] { 1d, -1d }) {
+                final double value = sign * (3 * k + 2) * Double.MIN_VALUE;
+                final DoubleTuple<?> tuple = DoubleTuple.of(Double.MAX_VALUE, value, -Double.MAX_VALUE);
+                assertEquals(value, tuple.sum());
+                assertEquals(sign * (k + 1) * Double.MIN_VALUE, tuple.average().getAsDouble());
+            }
+        }
+
+        @Test
         void sum_exactTotalsCancelAcrossSixBitAlignmentBoundary() {
             for (final double sign : new double[] { 1d, -1d }) {
                 final double large = sign * 0x1p1023;

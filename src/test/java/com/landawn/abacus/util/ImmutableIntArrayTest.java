@@ -894,6 +894,17 @@ class ImmutableIntArrayTest {
     @Nested
     class CopyOfRangeTests {
 
+        @ParameterizedTest
+        @CsvSource({ "-2147483648, 2147483647", "1, 2147483647", "2147483647, 2147483647", "-2147483648, -2147483648" })
+        void allRangeCopiesRejectExtremeEndpointsBeforeAllocating(final int from, final int to) {
+            final int[] source = { 10, 20 };
+            final ImmutableIntArray values = ImmutableIntArray.unsafeWrap(source);
+
+            assertThrows(IndexOutOfBoundsException.class, () -> ImmutableIntArray.copyOf(source, from, to));
+            assertThrows(IndexOutOfBoundsException.class, () -> values.subArray(from, to));
+            assertThrows(IndexOutOfBoundsException.class, () -> values.copyOfRange(from, to));
+        }
+
         @ParameterizedTest(name = "copyOfRange({0}, {1})")
         @CsvSource({ "-1, 2", "0, 6", "2, 1" })
         void rejectsNegativeOversizedAndReversedBounds(int fromIndex, int toIndex) {
