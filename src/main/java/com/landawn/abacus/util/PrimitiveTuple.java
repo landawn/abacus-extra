@@ -175,7 +175,7 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
      * @see #filter(Throwables.Predicate)
      */
     public <E extends Exception> void accept(final Throwables.Consumer<? super TP, E> action) throws IllegalArgumentException, E {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
         action.accept(self());
     }
@@ -202,7 +202,7 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
      */
     @MayReturnNull
     public <U, E extends Exception> U map(final Throwables.Function<? super TP, ? extends U, E> mapper) throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapper.apply(self());
     }
@@ -230,7 +230,7 @@ public abstract sealed class PrimitiveTuple<TP extends PrimitiveTuple<TP>> imple
      * @see #toOptional()
      */
     public <E extends Exception> Optional<TP> filter(final Throwables.Predicate<? super TP, E> predicate) throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
         final TP tuple = self();
 

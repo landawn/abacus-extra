@@ -284,10 +284,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <T, E extends Exception> T[] mapToObj(final boolean[] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return CommonUtil.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -335,21 +335,21 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][] mapToObj(final boolean[][] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
         }
 
         if (targetElementType == String.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
         }
 
         final T[] emptyRow = emptyArray(targetElementType);
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
+        return CommonUtil.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -397,11 +397,11 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][][] mapToObj(final boolean[][][] a, final Throwables.BooleanFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -411,14 +411,14 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final boolean[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
             }
 
             return (T[][][]) result;
         }
 
         if (targetElementType == String.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_STRING_3D_ARRAY;
             }
 
@@ -428,7 +428,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final boolean[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
             }
 
             return (T[][][]) result;
@@ -438,7 +438,7 @@ public sealed class Arrays permits Arrays.f {
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
         final T[][] emptyPlane = emptyArray(rowArrayType);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return emptyArray(runtimeClass(emptyPlane));
         }
 
@@ -448,7 +448,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final boolean[][] plane = a[i];
 
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            result[i] = CommonUtil.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -495,8 +495,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final boolean[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_OBJECT_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new Object[rowLen];
@@ -520,8 +520,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final boolean[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_STRING_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_STRING_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new String[rowLen];
@@ -545,7 +545,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final boolean[] row = a[i];
 
-            if (N.isEmpty(row)) {
+            if (CommonUtil.isEmpty(row)) {
                 result[i] = emptyRow;
             } else {
                 final int rowLen = row.length;
@@ -602,10 +602,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <T, E extends Exception> T[] mapToObj(final char[] a, final Throwables.CharFunction<? extends T, E> mapper, final Class<T> targetElementType)
             throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return CommonUtil.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -653,21 +653,21 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][] mapToObj(final char[][] a, final Throwables.CharFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
         }
 
         if (targetElementType == String.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
         }
 
         final T[] emptyRow = emptyArray(targetElementType);
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
+        return CommonUtil.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -715,11 +715,11 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][][] mapToObj(final char[][][] a, final Throwables.CharFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -729,14 +729,14 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final char[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
             }
 
             return (T[][][]) result;
         }
 
         if (targetElementType == String.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_STRING_3D_ARRAY;
             }
 
@@ -746,7 +746,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final char[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
             }
 
             return (T[][][]) result;
@@ -756,7 +756,7 @@ public sealed class Arrays permits Arrays.f {
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
         final T[][] emptyPlane = emptyArray(rowArrayType);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return emptyArray(runtimeClass(emptyPlane));
         }
 
@@ -766,7 +766,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final char[][] plane = a[i];
 
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            result[i] = CommonUtil.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -813,8 +813,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final char[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_OBJECT_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new Object[rowLen];
@@ -838,8 +838,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final char[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_STRING_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_STRING_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new String[rowLen];
@@ -863,7 +863,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final char[] row = a[i];
 
-            if (N.isEmpty(row)) {
+            if (CommonUtil.isEmpty(row)) {
                 result[i] = emptyRow;
             } else {
                 final int rowLen = row.length;
@@ -920,10 +920,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <T, E extends Exception> T[] mapToObj(final byte[] a, final Throwables.ByteFunction<? extends T, E> mapper, final Class<T> targetElementType)
             throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return CommonUtil.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -971,21 +971,21 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][] mapToObj(final byte[][] a, final Throwables.ByteFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
         }
 
         if (targetElementType == String.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
         }
 
         final T[] emptyRow = emptyArray(targetElementType);
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
+        return CommonUtil.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -1033,11 +1033,11 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][][] mapToObj(final byte[][][] a, final Throwables.ByteFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -1047,14 +1047,14 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final byte[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
             }
 
             return (T[][][]) result;
         }
 
         if (targetElementType == String.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_STRING_3D_ARRAY;
             }
 
@@ -1064,7 +1064,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final byte[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
             }
 
             return (T[][][]) result;
@@ -1074,7 +1074,7 @@ public sealed class Arrays permits Arrays.f {
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
         final T[][] emptyPlane = emptyArray(rowArrayType);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return emptyArray(runtimeClass(emptyPlane));
         }
 
@@ -1084,7 +1084,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final byte[][] plane = a[i];
 
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            result[i] = CommonUtil.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1131,8 +1131,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final byte[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_OBJECT_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new Object[rowLen];
@@ -1156,8 +1156,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final byte[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_STRING_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_STRING_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new String[rowLen];
@@ -1181,7 +1181,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final byte[] row = a[i];
 
-            if (N.isEmpty(row)) {
+            if (CommonUtil.isEmpty(row)) {
                 result[i] = emptyRow;
             } else {
                 final int rowLen = row.length;
@@ -1238,10 +1238,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <T, E extends Exception> T[] mapToObj(final short[] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return CommonUtil.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -1289,21 +1289,21 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][] mapToObj(final short[][] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
         }
 
         if (targetElementType == String.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
         }
 
         final T[] emptyRow = emptyArray(targetElementType);
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
+        return CommonUtil.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -1351,11 +1351,11 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][][] mapToObj(final short[][][] a, final Throwables.ShortFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -1365,14 +1365,14 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final short[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
             }
 
             return (T[][][]) result;
         }
 
         if (targetElementType == String.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_STRING_3D_ARRAY;
             }
 
@@ -1382,7 +1382,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final short[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
             }
 
             return (T[][][]) result;
@@ -1392,7 +1392,7 @@ public sealed class Arrays permits Arrays.f {
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
         final T[][] emptyPlane = emptyArray(rowArrayType);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return emptyArray(runtimeClass(emptyPlane));
         }
 
@@ -1402,7 +1402,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final short[][] plane = a[i];
 
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            result[i] = CommonUtil.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1449,8 +1449,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final short[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_OBJECT_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new Object[rowLen];
@@ -1474,8 +1474,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final short[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_STRING_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_STRING_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new String[rowLen];
@@ -1499,7 +1499,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final short[] row = a[i];
 
-            if (N.isEmpty(row)) {
+            if (CommonUtil.isEmpty(row)) {
                 result[i] = emptyRow;
             } else {
                 final int rowLen = row.length;
@@ -1556,10 +1556,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <T, E extends Exception> T[] mapToObj(final int[] a, final Throwables.IntFunction<? extends T, E> mapper, final Class<T> targetElementType)
             throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return CommonUtil.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -1607,21 +1607,21 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][] mapToObj(final int[][] a, final Throwables.IntFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
         }
 
         if (targetElementType == String.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
         }
 
         final T[] emptyRow = emptyArray(targetElementType);
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
+        return CommonUtil.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -1669,11 +1669,11 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][][] mapToObj(final int[][][] a, final Throwables.IntFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -1683,14 +1683,14 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final int[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
             }
 
             return (T[][][]) result;
         }
 
         if (targetElementType == String.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_STRING_3D_ARRAY;
             }
 
@@ -1700,7 +1700,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final int[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
             }
 
             return (T[][][]) result;
@@ -1710,7 +1710,7 @@ public sealed class Arrays permits Arrays.f {
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
         final T[][] emptyPlane = emptyArray(rowArrayType);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return emptyArray(runtimeClass(emptyPlane));
         }
 
@@ -1720,7 +1720,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final int[][] plane = a[i];
 
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            result[i] = CommonUtil.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -1767,8 +1767,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final int[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_OBJECT_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new Object[rowLen];
@@ -1791,8 +1791,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final int[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_STRING_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_STRING_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new String[rowLen];
@@ -1816,7 +1816,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final int[] row = a[i];
 
-            if (N.isEmpty(row)) {
+            if (CommonUtil.isEmpty(row)) {
                 result[i] = emptyRow;
             } else {
                 final int rowLen = row.length;
@@ -1873,10 +1873,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <T, E extends Exception> T[] mapToObj(final long[] a, final Throwables.LongFunction<? extends T, E> mapper, final Class<T> targetElementType)
             throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return CommonUtil.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -1924,21 +1924,21 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][] mapToObj(final long[][] a, final Throwables.LongFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
         }
 
         if (targetElementType == String.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
         }
 
         final T[] emptyRow = emptyArray(targetElementType);
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
+        return CommonUtil.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -1987,11 +1987,11 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][][] mapToObj(final long[][][] a, final Throwables.LongFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -2001,14 +2001,14 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final long[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
             }
 
             return (T[][][]) result;
         }
 
         if (targetElementType == String.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_STRING_3D_ARRAY;
             }
 
@@ -2018,7 +2018,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final long[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
             }
 
             return (T[][][]) result;
@@ -2028,7 +2028,7 @@ public sealed class Arrays permits Arrays.f {
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
         final T[][] emptyPlane = emptyArray(rowArrayType);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return emptyArray(runtimeClass(emptyPlane));
         }
 
@@ -2038,7 +2038,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final long[][] plane = a[i];
 
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            result[i] = CommonUtil.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -2085,8 +2085,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final long[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_OBJECT_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new Object[rowLen];
@@ -2110,8 +2110,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final long[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_STRING_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_STRING_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new String[rowLen];
@@ -2135,7 +2135,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final long[] row = a[i];
 
-            if (N.isEmpty(row)) {
+            if (CommonUtil.isEmpty(row)) {
                 result[i] = emptyRow;
             } else {
                 final int rowLen = row.length;
@@ -2192,10 +2192,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <T, E extends Exception> T[] mapToObj(final float[] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return CommonUtil.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -2243,21 +2243,21 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][] mapToObj(final float[][] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
         }
 
         if (targetElementType == String.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
         }
 
         final T[] emptyRow = emptyArray(targetElementType);
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
+        return CommonUtil.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -2305,11 +2305,11 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][][] mapToObj(final float[][][] a, final Throwables.FloatFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -2319,14 +2319,14 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final float[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
             }
 
             return (T[][][]) result;
         }
 
         if (targetElementType == String.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_STRING_3D_ARRAY;
             }
 
@@ -2336,7 +2336,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final float[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
             }
 
             return (T[][][]) result;
@@ -2346,7 +2346,7 @@ public sealed class Arrays permits Arrays.f {
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
         final T[][] emptyPlane = emptyArray(rowArrayType);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return emptyArray(runtimeClass(emptyPlane));
         }
 
@@ -2356,7 +2356,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final float[][] plane = a[i];
 
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            result[i] = CommonUtil.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -2403,8 +2403,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final float[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_OBJECT_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new Object[rowLen];
@@ -2428,8 +2428,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final float[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_STRING_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_STRING_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new String[rowLen];
@@ -2453,7 +2453,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final float[] row = a[i];
 
-            if (N.isEmpty(row)) {
+            if (CommonUtil.isEmpty(row)) {
                 result[i] = emptyRow;
             } else {
                 final int rowLen = row.length;
@@ -2510,10 +2510,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <T, E extends Exception> T[] mapToObj(final double[] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
-        return N.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
+        return CommonUtil.isEmpty(a) ? emptyArray(targetElementType) : mapToObjNonEmpty(a, mapper, targetElementType);
     }
 
     /**
@@ -2561,21 +2561,21 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][] mapToObj(final double[][] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(a, mapper));
         }
 
         if (targetElementType == String.class) {
-            return (T[][]) (N.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
+            return (T[][]) (CommonUtil.isEmpty(a) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(a, mapper));
         }
 
         final T[] emptyRow = emptyArray(targetElementType);
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
 
-        return N.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
+        return CommonUtil.isEmpty(a) ? emptyArray(rowArrayType) : mapToObj2DGeneric(a, mapper, targetElementType, rowArrayType, emptyRow);
     }
 
     /**
@@ -2623,11 +2623,11 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T[][][] mapToObj(final double[][][] a, final Throwables.DoubleFunction<? extends T, E> mapper,
             final Class<T> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
         checkTargetElementType(targetElementType);
 
         if (targetElementType == Object.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -2637,14 +2637,14 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final double[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : mapToObj2DObject(plane, mapper);
             }
 
             return (T[][][]) result;
         }
 
         if (targetElementType == String.class) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return (T[][][]) EMPTY_STRING_3D_ARRAY;
             }
 
@@ -2654,7 +2654,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final double[][] plane = a[i];
 
-                result[i] = N.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
+                result[i] = CommonUtil.isEmpty(plane) ? EMPTY_STRING_2D_ARRAY : mapToObj2DString(plane, mapper);
             }
 
             return (T[][][]) result;
@@ -2664,7 +2664,7 @@ public sealed class Arrays permits Arrays.f {
         final Class<T[]> rowArrayType = runtimeClass(emptyRow);
         final T[][] emptyPlane = emptyArray(rowArrayType);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return emptyArray(runtimeClass(emptyPlane));
         }
 
@@ -2674,7 +2674,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final double[][] plane = a[i];
 
-            result[i] = N.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
+            result[i] = CommonUtil.isEmpty(plane) ? emptyPlane : mapToObj2DGeneric(plane, mapper, targetElementType, rowArrayType, emptyRow);
         }
 
         return result;
@@ -2721,8 +2721,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final double[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_OBJECT_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new Object[rowLen];
@@ -2746,8 +2746,8 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final double[] row = a[i];
 
-            if (N.isEmpty(row)) {
-                result[i] = N.EMPTY_STRING_ARRAY;
+            if (CommonUtil.isEmpty(row)) {
+                result[i] = CommonUtil.EMPTY_STRING_ARRAY;
             } else {
                 final int rowLen = row.length;
                 final Object[] outRow = new String[rowLen];
@@ -2771,7 +2771,7 @@ public sealed class Arrays permits Arrays.f {
         for (int i = 0; i < len; i++) {
             final double[] row = a[i];
 
-            if (N.isEmpty(row)) {
+            if (CommonUtil.isEmpty(row)) {
                 result[i] = emptyRow;
             } else {
                 final int rowLen = row.length;
@@ -2830,7 +2830,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #mapToLong(int[][][], Throwables.IntToLongFunction)
      */
     public static <E extends Exception> long[] mapToLong(final int[] a, final Throwables.IntToLongFunction<E> mapper) throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToLongUnchecked(a, mapper);
     }
@@ -2875,7 +2875,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #mapToLong(int[][][], Throwables.IntToLongFunction)
      */
     public static <E extends Exception> long[][] mapToLong(final int[][] a, final Throwables.IntToLongFunction<E> mapper) throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToLongUnchecked(a, mapper);
     }
@@ -2926,9 +2926,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][][] mapToLong(final int[][][] a, final Throwables.IntToLongFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_3D_ARRAY;
         }
 
@@ -2943,8 +2943,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> long[] mapToLongUnchecked(final int[] a, final Throwables.IntToLongFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -2958,7 +2958,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> long[][] mapToLongUnchecked(final int[][] a, final Throwables.IntToLongFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -3014,7 +3014,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #mapToDouble(int[][][], Throwables.IntToDoubleFunction)
      */
     public static <E extends Exception> double[] mapToDouble(final int[] a, final Throwables.IntToDoubleFunction<E> mapper) throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToDoubleUnchecked(a, mapper);
     }
@@ -3060,7 +3060,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][] mapToDouble(final int[][] a, final Throwables.IntToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToDoubleUnchecked(a, mapper);
     }
@@ -3106,9 +3106,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][][] mapToDouble(final int[][][] a, final Throwables.IntToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_3D_ARRAY;
         }
 
@@ -3123,8 +3123,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> double[] mapToDoubleUnchecked(final int[] a, final Throwables.IntToDoubleFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -3138,7 +3138,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> double[][] mapToDoubleUnchecked(final int[][] a, final Throwables.IntToDoubleFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -3194,7 +3194,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #mapToInt(long[][][], Throwables.LongToIntFunction)
      */
     public static <E extends Exception> int[] mapToInt(final long[] a, final Throwables.LongToIntFunction<E> mapper) throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToIntUnchecked(a, mapper);
     }
@@ -3240,7 +3240,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #mapToInt(long[][][], Throwables.LongToIntFunction)
      */
     public static <E extends Exception> int[][] mapToInt(final long[][] a, final Throwables.LongToIntFunction<E> mapper) throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToIntUnchecked(a, mapper);
     }
@@ -3287,9 +3287,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][][] mapToInt(final long[][][] a, final Throwables.LongToIntFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -3304,8 +3304,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> int[] mapToIntUnchecked(final long[] a, final Throwables.LongToIntFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -3319,7 +3319,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> int[][] mapToIntUnchecked(final long[][] a, final Throwables.LongToIntFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -3377,7 +3377,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[] mapToDouble(final long[] a, final Throwables.LongToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToDoubleUnchecked(a, mapper);
     }
@@ -3424,7 +3424,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][] mapToDouble(final long[][] a, final Throwables.LongToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToDoubleUnchecked(a, mapper);
     }
@@ -3470,9 +3470,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][][] mapToDouble(final long[][][] a, final Throwables.LongToDoubleFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_3D_ARRAY;
         }
 
@@ -3487,8 +3487,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> double[] mapToDoubleUnchecked(final long[] a, final Throwables.LongToDoubleFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -3502,7 +3502,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> double[][] mapToDoubleUnchecked(final long[][] a, final Throwables.LongToDoubleFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -3554,7 +3554,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #mapToInt(double[][][], Throwables.DoubleToIntFunction)
      */
     public static <E extends Exception> int[] mapToInt(final double[] a, final Throwables.DoubleToIntFunction<E> mapper) throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToIntUnchecked(a, mapper);
     }
@@ -3601,7 +3601,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][] mapToInt(final double[][] a, final Throwables.DoubleToIntFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToIntUnchecked(a, mapper);
     }
@@ -3648,9 +3648,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][][] mapToInt(final double[][][] a, final Throwables.DoubleToIntFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -3665,8 +3665,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> int[] mapToIntUnchecked(final double[] a, final Throwables.DoubleToIntFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -3680,7 +3680,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> int[][] mapToIntUnchecked(final double[][] a, final Throwables.DoubleToIntFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -3737,7 +3737,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #mapToLong(double[][][], Throwables.DoubleToLongFunction)
      */
     public static <E extends Exception> long[] mapToLong(final double[] a, final Throwables.DoubleToLongFunction<E> mapper) throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToLongUnchecked(a, mapper);
     }
@@ -3784,7 +3784,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][] mapToLong(final double[][] a, final Throwables.DoubleToLongFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
         return mapToLongUnchecked(a, mapper);
     }
@@ -3831,9 +3831,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][][] mapToLong(final double[][][] a, final Throwables.DoubleToLongFunction<E> mapper)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(mapper, cs.mapper);
+        CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_3D_ARRAY;
         }
 
@@ -3848,8 +3848,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> long[] mapToLongUnchecked(final double[] a, final Throwables.DoubleToLongFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -3863,7 +3863,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> long[][] mapToLongUnchecked(final double[][] a, final Throwables.DoubleToLongFunction<E> mapper) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -3911,9 +3911,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void updateAll(final boolean[] a, final Throwables.BooleanUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -3955,9 +3955,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void updateAll(final boolean[][] a, final Throwables.BooleanUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -4005,9 +4005,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void updateAll(final boolean[][][] a, final Throwables.BooleanUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -4063,9 +4063,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final boolean[] a, final Throwables.BooleanPredicate<E> predicate, final boolean newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -4110,9 +4110,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final boolean[][] a, final Throwables.BooleanPredicate<E> predicate, final boolean newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -4163,9 +4163,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final boolean[][][] a, final Throwables.BooleanPredicate<E> predicate, final boolean newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -4221,7 +4221,7 @@ public sealed class Arrays permits Arrays.f {
     public static boolean[][] reshape(final boolean[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BOOLEAN_2D_ARRAY;
         }
 
@@ -4315,7 +4315,7 @@ public sealed class Arrays permits Arrays.f {
     public static boolean[][][] reshape(final boolean[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BOOLEAN_3D_ARRAY;
         }
 
@@ -4452,18 +4452,18 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(boolean[][], Throwables.Consumer)
      */
     public static boolean[] flatten(final boolean[][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         if (a.length == 1) {
             final boolean[] row = a[0];
-            return N.isEmpty(row) ? N.EMPTY_BOOLEAN_ARRAY : row.clone();
+            return CommonUtil.isEmpty(row) ? CommonUtil.EMPTY_BOOLEAN_ARRAY : row.clone();
         }
 
         final int count = flatElementCount(a);
         if (count == 0) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final boolean[] result = new boolean[count];
@@ -4509,8 +4509,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(boolean[][][], Throwables.Consumer)
      */
     public static boolean[] flatten(final boolean[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final int len = a.length;
@@ -4522,12 +4522,12 @@ public sealed class Arrays permits Arrays.f {
         if (len == 2) {
             final boolean[][] p0 = a[0];
             final boolean[][] p1 = a[1];
-            final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-            final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+            final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+            final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
             final int total = Math.addExact(c0, c1);
 
             if (total == 0) {
-                return N.EMPTY_BOOLEAN_ARRAY;
+                return CommonUtil.EMPTY_BOOLEAN_ARRAY;
             }
 
             final boolean[] result = new boolean[total];
@@ -4560,8 +4560,8 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane != previous) {
                 if (plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? N.EMPTY_BOOLEAN_ARRAY : new boolean[n], Arrays::copyRows, i,
-                            count);
+                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? CommonUtil.EMPTY_BOOLEAN_ARRAY : new boolean[n],
+                            Arrays::copyRows, i, count);
                 }
 
                 length = flatElementCount(plane);
@@ -4572,7 +4572,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         if (count == 0) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final boolean[] result = new boolean[count];
@@ -4660,9 +4660,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final boolean[][] a, final Throwables.Consumer<? super boolean[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -4723,9 +4723,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final boolean[][][] a, final Throwables.Consumer<? super boolean[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -4833,7 +4833,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[] zip(final boolean[] a, final boolean[] b, final Throwables.BooleanBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -4882,7 +4882,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[] zip(final boolean[] a, final boolean[] b, final boolean defaultValueA, final boolean defaultValueB,
             final Throwables.BooleanBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -4929,7 +4929,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[] zip(final boolean[] a, final boolean[] b, final boolean[] c,
             final Throwables.BooleanTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -4987,7 +4987,7 @@ public sealed class Arrays permits Arrays.f {
     public static <E extends Exception> boolean[] zip(final boolean[] a, final boolean[] b, final boolean[] c, final boolean defaultValueA,
             final boolean defaultValueB, final boolean defaultValueC, final Throwables.BooleanTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -5036,7 +5036,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[][] zip(final boolean[][] a, final boolean[][] b, final Throwables.BooleanBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -5092,7 +5092,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[][] zip(final boolean[][] a, final boolean[][] b, final boolean defaultValueA, final boolean defaultValueB,
             final Throwables.BooleanBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -5143,7 +5143,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[][] zip(final boolean[][] a, final boolean[][] b, final boolean[][] c,
             final Throwables.BooleanTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -5205,7 +5205,7 @@ public sealed class Arrays permits Arrays.f {
     public static <E extends Exception> boolean[][] zip(final boolean[][] a, final boolean[][] b, final boolean[][] c, final boolean defaultValueA,
             final boolean defaultValueB, final boolean defaultValueC, final Throwables.BooleanTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -5254,10 +5254,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[][][] zip(final boolean[][][] a, final boolean[][][] b, final Throwables.BooleanBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -5325,10 +5325,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[][][] zip(final boolean[][][] a, final boolean[][][] b, final boolean defaultValueA,
             final boolean defaultValueB, final Throwables.BooleanBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -5403,11 +5403,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> boolean[][][] zip(final boolean[][][] a, final boolean[][][] b, final boolean[][][] c,
             final Throwables.BooleanTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -5481,11 +5481,11 @@ public sealed class Arrays permits Arrays.f {
     public static <E extends Exception> boolean[][][] zip(final boolean[][][] a, final boolean[][][] b, final boolean[][][] c, final boolean defaultValueA,
             final boolean defaultValueB, final boolean defaultValueC, final Throwables.BooleanTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -5509,12 +5509,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[] zipUnchecked(final boolean[] a, final boolean[] b, final Throwables.BooleanBinaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final boolean[] result = new boolean[minLen];
@@ -5528,12 +5528,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[] zipUnchecked(final boolean[] a, final boolean[] b, final boolean defaultValueA, final boolean defaultValueB,
             final Throwables.BooleanBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
 
         if (lenA == lenB) {
             if (lenA == 0) {
-                return N.EMPTY_BOOLEAN_ARRAY;
+                return CommonUtil.EMPTY_BOOLEAN_ARRAY;
             }
 
             final boolean[] result = new boolean[lenA];
@@ -5574,8 +5574,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[] zipWithDefaultA(final boolean defaultValueA, final boolean[] b,
             final Throwables.BooleanBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+        if (CommonUtil.isEmpty(b)) {
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final int len = b.length;
@@ -5590,8 +5590,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[] zipWithDefaultB(final boolean[] a, final boolean defaultValueB,
             final Throwables.BooleanBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final int len = a.length;
@@ -5606,7 +5606,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[][] zipWithDefaultA(final boolean defaultValueA, final boolean[][] b,
             final Throwables.BooleanBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
+        if (CommonUtil.isEmpty(b)) {
             return EMPTY_BOOLEAN_2D_ARRAY;
         }
 
@@ -5622,7 +5622,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[][] zipWithDefaultB(final boolean[][] a, final boolean defaultValueB,
             final Throwables.BooleanBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BOOLEAN_2D_ARRAY;
         }
 
@@ -5638,13 +5638,13 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[] zipUnchecked(final boolean[] a, final boolean[] b, final boolean[] c,
             final Throwables.BooleanTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final boolean[] result = new boolean[minLen];
@@ -5658,16 +5658,16 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[] zipUnchecked(final boolean[] a, final boolean[] b, final boolean[] c, final boolean defaultValueA,
             final boolean defaultValueB, final boolean defaultValueC, final Throwables.BooleanTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minAB = Math.min(lenA, lenB);
         final int maxAB = Math.max(lenA, lenB);
         final int minLen = Math.min(minAB, lenC);
         final int maxLen = Math.max(maxAB, lenC);
 
         if (maxLen == 0) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final boolean[] result = new boolean[maxLen];
@@ -5722,8 +5722,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[][] zipUnchecked(final boolean[][] a, final boolean[][] b,
             final Throwables.BooleanBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -5741,8 +5741,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[][] zipUnchecked(final boolean[][] a, final boolean[][] b, final boolean defaultValueA,
             final boolean defaultValueB, final Throwables.BooleanBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -5771,9 +5771,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[][] zipUnchecked(final boolean[][] a, final boolean[][] b, final boolean[][] c,
             final Throwables.BooleanTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -5791,9 +5791,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> boolean[][] zipUnchecked(final boolean[][] a, final boolean[][] b, final boolean[][] c, final boolean defaultValueA,
             final boolean defaultValueB, final boolean defaultValueC, final Throwables.BooleanTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -5845,7 +5845,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(boolean[][][])
      */
     public static long totalElementCount(final boolean[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -5922,7 +5922,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #maxRowLength(boolean[][])
      */
     public static int minRowLength(final boolean[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -5985,7 +5985,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #minRowLength(boolean[][])
      */
     public static int maxRowLength(final boolean[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -6144,9 +6144,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(char[][][], Throwables.CharUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final char[] a, final Throwables.CharUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -6188,9 +6188,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(char[][][], Throwables.CharUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final char[][] a, final Throwables.CharUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -6239,9 +6239,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(char[][], Throwables.CharUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final char[][][] a, final Throwables.CharUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -6299,9 +6299,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final char[] a, final Throwables.CharPredicate<E> predicate, final char newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -6349,9 +6349,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final char[][] a, final Throwables.CharPredicate<E> predicate, final char newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -6404,9 +6404,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final char[][][] a, final Throwables.CharPredicate<E> predicate, final char newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -6463,7 +6463,7 @@ public sealed class Arrays permits Arrays.f {
     public static char[][] reshape(final char[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_CHAR_2D_ARRAY;
         }
 
@@ -6555,7 +6555,7 @@ public sealed class Arrays permits Arrays.f {
     public static char[][][] reshape(final char[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_CHAR_3D_ARRAY;
         }
 
@@ -6693,18 +6693,18 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(char[][], Throwables.Consumer)
      */
     public static char[] flatten(final char[][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_CHAR_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         if (a.length == 1) {
             final char[] row = a[0];
-            return N.isEmpty(row) ? N.EMPTY_CHAR_ARRAY : row.clone();
+            return CommonUtil.isEmpty(row) ? CommonUtil.EMPTY_CHAR_ARRAY : row.clone();
         }
 
         final int count = flatElementCount(a);
         if (count == 0) {
-            return N.EMPTY_CHAR_ARRAY;
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final char[] result = new char[count];
@@ -6750,8 +6750,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(char[][][], Throwables.Consumer)
      */
     public static char[] flatten(final char[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_CHAR_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final int len = a.length;
@@ -6763,12 +6763,12 @@ public sealed class Arrays permits Arrays.f {
         if (len == 2) {
             final char[][] p0 = a[0];
             final char[][] p1 = a[1];
-            final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-            final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+            final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+            final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
             final int total = Math.addExact(c0, c1);
 
             if (total == 0) {
-                return N.EMPTY_CHAR_ARRAY;
+                return CommonUtil.EMPTY_CHAR_ARRAY;
             }
 
             final char[] result = new char[total];
@@ -6801,7 +6801,8 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane != previous) {
                 if (plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? N.EMPTY_CHAR_ARRAY : new char[n], Arrays::copyRows, i, count);
+                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? CommonUtil.EMPTY_CHAR_ARRAY : new char[n], Arrays::copyRows,
+                            i, count);
                 }
 
                 length = flatElementCount(plane);
@@ -6812,7 +6813,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         if (count == 0) {
-            return N.EMPTY_CHAR_ARRAY;
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final char[] result = new char[count];
@@ -6905,9 +6906,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final char[][] a, final Throwables.Consumer<? super char[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -6970,9 +6971,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final char[][][] a, final Throwables.Consumer<? super char[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -7080,7 +7081,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[] zip(final char[] a, final char[] b, final Throwables.CharBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -7128,7 +7129,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[] zip(final char[] a, final char[] b, final char defaultValueA, final char defaultValueB,
             final Throwables.CharBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -7180,7 +7181,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[] zip(final char[] a, final char[] b, final char[] c, final Throwables.CharTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -7233,7 +7234,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[] zip(final char[] a, final char[] b, final char[] c, final char defaultValueA, final char defaultValueB,
             final char defaultValueC, final Throwables.CharTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -7281,7 +7282,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[][] zip(final char[][] a, final char[][] b, final Throwables.CharBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -7332,7 +7333,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[][] zip(final char[][] a, final char[][] b, final char defaultValueA, final char defaultValueB,
             final Throwables.CharBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -7384,7 +7385,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[][] zip(final char[][] a, final char[][] b, final char[][] c, final Throwables.CharTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -7439,7 +7440,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[][] zip(final char[][] a, final char[][] b, final char[][] c, final char defaultValueA, final char defaultValueB,
             final char defaultValueC, final Throwables.CharTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -7489,10 +7490,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[][][] zip(final char[][][] a, final char[][][] b, final Throwables.CharBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -7554,10 +7555,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[][][] zip(final char[][][] a, final char[][][] b, final char defaultValueA, final char defaultValueB,
             final Throwables.CharBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -7633,11 +7634,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[][][] zip(final char[][][] a, final char[][][] b, final char[][][] c,
             final Throwables.CharTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -7704,11 +7705,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> char[][][] zip(final char[][][] a, final char[][][] b, final char[][][] c, final char defaultValueA,
             final char defaultValueB, final char defaultValueC, final Throwables.CharTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -7731,12 +7732,12 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> char[] zipUnchecked(final char[] a, final char[] b, final Throwables.CharBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
-            return N.EMPTY_CHAR_ARRAY;
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final char[] result = new char[minLen];
@@ -7750,12 +7751,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[] zipUnchecked(final char[] a, final char[] b, final char defaultValueA, final char defaultValueB,
             final Throwables.CharBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
 
         if (lenA == lenB) {
             if (lenA == 0) {
-                return N.EMPTY_CHAR_ARRAY;
+                return CommonUtil.EMPTY_CHAR_ARRAY;
             }
 
             final char[] result = new char[lenA];
@@ -7796,8 +7797,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[] zipWithDefaultA(final char defaultValueA, final char[] b, final Throwables.CharBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(b)) {
-            return N.EMPTY_CHAR_ARRAY;
+        if (CommonUtil.isEmpty(b)) {
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final int len = b.length;
@@ -7812,8 +7813,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[] zipWithDefaultB(final char[] a, final char defaultValueB, final Throwables.CharBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_CHAR_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final int len = a.length;
@@ -7828,7 +7829,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[][] zipWithDefaultA(final char defaultValueA, final char[][] b,
             final Throwables.CharBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
+        if (CommonUtil.isEmpty(b)) {
             return EMPTY_CHAR_2D_ARRAY;
         }
 
@@ -7844,7 +7845,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[][] zipWithDefaultB(final char[][] a, final char defaultValueB,
             final Throwables.CharBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_CHAR_2D_ARRAY;
         }
 
@@ -7860,13 +7861,13 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[] zipUnchecked(final char[] a, final char[] b, final char[] c,
             final Throwables.CharTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
-            return N.EMPTY_CHAR_ARRAY;
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final char[] result = new char[minLen];
@@ -7880,16 +7881,16 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[] zipUnchecked(final char[] a, final char[] b, final char[] c, final char defaultValueA, final char defaultValueB,
             final char defaultValueC, final Throwables.CharTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minAB = Math.min(lenA, lenB);
         final int maxAB = Math.max(lenA, lenB);
         final int minLen = Math.min(minAB, lenC);
         final int maxLen = Math.max(maxAB, lenC);
 
         if (maxLen == 0) {
-            return N.EMPTY_CHAR_ARRAY;
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final char[] result = new char[maxLen];
@@ -7944,8 +7945,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[][] zipUnchecked(final char[][] a, final char[][] b, final Throwables.CharBinaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -7963,8 +7964,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[][] zipUnchecked(final char[][] a, final char[][] b, final char defaultValueA, final char defaultValueB,
             final Throwables.CharBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -7993,9 +7994,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[][] zipUnchecked(final char[][] a, final char[][] b, final char[][] c,
             final Throwables.CharTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -8013,9 +8014,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> char[][] zipUnchecked(final char[][] a, final char[][] b, final char[][] c, final char defaultValueA,
             final char defaultValueB, final char defaultValueC, final Throwables.CharTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -8073,7 +8074,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(char[][][])
      */
     public static long totalElementCount(final char[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -8156,7 +8157,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #maxRowLength(char[][])
      */
     public static int minRowLength(final char[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -8224,7 +8225,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #minRowLength(char[][])
      */
     public static int maxRowLength(final char[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -8396,9 +8397,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(byte[][][], Throwables.ByteUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final byte[] a, final Throwables.ByteUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -8439,9 +8440,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(byte[][][], Throwables.ByteUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final byte[][] a, final Throwables.ByteUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -8488,9 +8489,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(byte[][], Throwables.ByteUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final byte[][][] a, final Throwables.ByteUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -8552,9 +8553,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final byte[] a, final Throwables.BytePredicate<E> predicate, final byte newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -8601,9 +8602,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final byte[][] a, final Throwables.BytePredicate<E> predicate, final byte newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -8656,9 +8657,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final byte[][][] a, final Throwables.BytePredicate<E> predicate, final byte newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -8718,7 +8719,7 @@ public sealed class Arrays permits Arrays.f {
     public static byte[][] reshape(final byte[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BYTE_2D_ARRAY;
         }
 
@@ -8815,7 +8816,7 @@ public sealed class Arrays permits Arrays.f {
     public static byte[][][] reshape(final byte[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BYTE_3D_ARRAY;
         }
 
@@ -8955,18 +8956,18 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(byte[][], Throwables.Consumer)
      */
     public static byte[] flatten(final byte[][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BYTE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         if (a.length == 1) {
             final byte[] row = a[0];
-            return N.isEmpty(row) ? N.EMPTY_BYTE_ARRAY : row.clone();
+            return CommonUtil.isEmpty(row) ? CommonUtil.EMPTY_BYTE_ARRAY : row.clone();
         }
 
         final int count = flatElementCount(a);
         if (count == 0) {
-            return N.EMPTY_BYTE_ARRAY;
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final byte[] result = new byte[count];
@@ -9015,8 +9016,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(byte[][][], Throwables.Consumer)
      */
     public static byte[] flatten(final byte[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BYTE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final int len = a.length;
@@ -9028,12 +9029,12 @@ public sealed class Arrays permits Arrays.f {
         if (len == 2) {
             final byte[][] p0 = a[0];
             final byte[][] p1 = a[1];
-            final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-            final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+            final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+            final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
             final int total = Math.addExact(c0, c1);
 
             if (total == 0) {
-                return N.EMPTY_BYTE_ARRAY;
+                return CommonUtil.EMPTY_BYTE_ARRAY;
             }
 
             final byte[] result = new byte[total];
@@ -9066,7 +9067,8 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane != previous) {
                 if (plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? N.EMPTY_BYTE_ARRAY : new byte[n], Arrays::copyRows, i, count);
+                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? CommonUtil.EMPTY_BYTE_ARRAY : new byte[n], Arrays::copyRows,
+                            i, count);
                 }
 
                 length = flatElementCount(plane);
@@ -9077,7 +9079,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         if (count == 0) {
-            return N.EMPTY_BYTE_ARRAY;
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final byte[] result = new byte[count];
@@ -9166,9 +9168,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final byte[][] a, final Throwables.Consumer<? super byte[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -9232,9 +9234,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final byte[][][] a, final Throwables.Consumer<? super byte[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -9338,7 +9340,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[] zip(final byte[] a, final byte[] b, final Throwables.ByteBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -9382,7 +9384,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[] zip(final byte[] a, final byte[] b, final byte defaultValueA, final byte defaultValueB,
             final Throwables.ByteBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -9427,7 +9429,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[] zip(final byte[] a, final byte[] b, final byte[] c, final Throwables.ByteTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -9477,7 +9479,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[] zip(final byte[] a, final byte[] b, final byte[] c, final byte defaultValueA, final byte defaultValueB,
             final byte defaultValueC, final Throwables.ByteTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -9521,7 +9523,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[][] zip(final byte[][] a, final byte[][] b, final Throwables.ByteBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -9566,7 +9568,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[][] zip(final byte[][] a, final byte[][] b, final byte defaultValueA, final byte defaultValueB,
             final Throwables.ByteBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -9613,7 +9615,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[][] zip(final byte[][] a, final byte[][] b, final byte[][] c, final Throwables.ByteTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -9664,7 +9666,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[][] zip(final byte[][] a, final byte[][] b, final byte[][] c, final byte defaultValueA, final byte defaultValueB,
             final byte defaultValueC, final Throwables.ByteTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -9707,10 +9709,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[][][] zip(final byte[][][] a, final byte[][][] b, final Throwables.ByteBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -9766,10 +9768,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[][][] zip(final byte[][][] a, final byte[][][] b, final byte defaultValueA, final byte defaultValueB,
             final Throwables.ByteBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -9838,11 +9840,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[][][] zip(final byte[][][] a, final byte[][][] b, final byte[][][] c,
             final Throwables.ByteTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -9904,11 +9906,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> byte[][][] zip(final byte[][][] a, final byte[][][] b, final byte[][][] c, final byte defaultValueA,
             final byte defaultValueB, final byte defaultValueC, final Throwables.ByteTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -9931,12 +9933,12 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> byte[] zipUnchecked(final byte[] a, final byte[] b, final Throwables.ByteBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
-            return N.EMPTY_BYTE_ARRAY;
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final byte[] result = new byte[minLen];
@@ -9950,12 +9952,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[] zipUnchecked(final byte[] a, final byte[] b, final byte defaultValueA, final byte defaultValueB,
             final Throwables.ByteBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
 
         if (lenA == lenB) {
             if (lenA == 0) {
-                return N.EMPTY_BYTE_ARRAY;
+                return CommonUtil.EMPTY_BYTE_ARRAY;
             }
 
             final byte[] result = new byte[lenA];
@@ -9996,8 +9998,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[] zipWithDefaultA(final byte defaultValueA, final byte[] b, final Throwables.ByteBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(b)) {
-            return N.EMPTY_BYTE_ARRAY;
+        if (CommonUtil.isEmpty(b)) {
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final int len = b.length;
@@ -10012,8 +10014,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[] zipWithDefaultB(final byte[] a, final byte defaultValueB, final Throwables.ByteBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BYTE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final int len = a.length;
@@ -10028,7 +10030,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[][] zipWithDefaultA(final byte defaultValueA, final byte[][] b,
             final Throwables.ByteBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
+        if (CommonUtil.isEmpty(b)) {
             return EMPTY_BYTE_2D_ARRAY;
         }
 
@@ -10044,7 +10046,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[][] zipWithDefaultB(final byte[][] a, final byte defaultValueB,
             final Throwables.ByteBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BYTE_2D_ARRAY;
         }
 
@@ -10060,13 +10062,13 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[] zipUnchecked(final byte[] a, final byte[] b, final byte[] c,
             final Throwables.ByteTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
-            return N.EMPTY_BYTE_ARRAY;
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final byte[] result = new byte[minLen];
@@ -10080,16 +10082,16 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[] zipUnchecked(final byte[] a, final byte[] b, final byte[] c, final byte defaultValueA, final byte defaultValueB,
             final byte defaultValueC, final Throwables.ByteTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minAB = Math.min(lenA, lenB);
         final int maxAB = Math.max(lenA, lenB);
         final int minLen = Math.min(minAB, lenC);
         final int maxLen = Math.max(maxAB, lenC);
 
         if (maxLen == 0) {
-            return N.EMPTY_BYTE_ARRAY;
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final byte[] result = new byte[maxLen];
@@ -10144,8 +10146,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[][] zipUnchecked(final byte[][] a, final byte[][] b, final Throwables.ByteBinaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -10163,8 +10165,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[][] zipUnchecked(final byte[][] a, final byte[][] b, final byte defaultValueA, final byte defaultValueB,
             final Throwables.ByteBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -10193,9 +10195,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[][] zipUnchecked(final byte[][] a, final byte[][] b, final byte[][] c,
             final Throwables.ByteTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -10213,9 +10215,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> byte[][] zipUnchecked(final byte[][] a, final byte[][] b, final byte[][] c, final byte defaultValueA,
             final byte defaultValueB, final byte defaultValueC, final Throwables.ByteTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -10266,7 +10268,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(byte[][][])
      */
     public static long totalElementCount(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -10339,7 +10341,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #maxRowLength(byte[][])
      */
     public static int minRowLength(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -10402,7 +10404,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #minRowLength(byte[][])
      */
     public static int maxRowLength(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -10564,9 +10566,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(short[][][], Throwables.ShortUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final short[] a, final Throwables.ShortUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -10607,9 +10609,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(short[][][], Throwables.ShortUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final short[][] a, final Throwables.ShortUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -10658,9 +10660,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void updateAll(final short[][][] a, final Throwables.ShortUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -10717,9 +10719,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final short[] a, final Throwables.ShortPredicate<E> predicate, final short newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -10766,9 +10768,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final short[][] a, final Throwables.ShortPredicate<E> predicate, final short newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -10820,9 +10822,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final short[][][] a, final Throwables.ShortPredicate<E> predicate, final short newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -10878,7 +10880,7 @@ public sealed class Arrays permits Arrays.f {
     public static short[][] reshape(final short[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_SHORT_2D_ARRAY;
         }
 
@@ -10971,7 +10973,7 @@ public sealed class Arrays permits Arrays.f {
     public static short[][][] reshape(final short[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_SHORT_3D_ARRAY;
         }
 
@@ -11108,18 +11110,18 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(short[][], Throwables.Consumer)
      */
     public static short[] flatten(final short[][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_SHORT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         if (a.length == 1) {
             final short[] row = a[0];
-            return N.isEmpty(row) ? N.EMPTY_SHORT_ARRAY : row.clone();
+            return CommonUtil.isEmpty(row) ? CommonUtil.EMPTY_SHORT_ARRAY : row.clone();
         }
 
         final int count = flatElementCount(a);
         if (count == 0) {
-            return N.EMPTY_SHORT_ARRAY;
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final short[] result = new short[count];
@@ -11165,8 +11167,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(short[][][], Throwables.Consumer)
      */
     public static short[] flatten(final short[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_SHORT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final int len = a.length;
@@ -11178,12 +11180,12 @@ public sealed class Arrays permits Arrays.f {
         if (len == 2) {
             final short[][] p0 = a[0];
             final short[][] p1 = a[1];
-            final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-            final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+            final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+            final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
             final int total = Math.addExact(c0, c1);
 
             if (total == 0) {
-                return N.EMPTY_SHORT_ARRAY;
+                return CommonUtil.EMPTY_SHORT_ARRAY;
             }
 
             final short[] result = new short[total];
@@ -11216,8 +11218,8 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane != previous) {
                 if (plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? N.EMPTY_SHORT_ARRAY : new short[n], Arrays::copyRows, i,
-                            count);
+                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? CommonUtil.EMPTY_SHORT_ARRAY : new short[n], Arrays::copyRows,
+                            i, count);
                 }
 
                 length = flatElementCount(plane);
@@ -11228,7 +11230,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         if (count == 0) {
-            return N.EMPTY_SHORT_ARRAY;
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final short[] result = new short[count];
@@ -11315,9 +11317,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final short[][] a, final Throwables.Consumer<? super short[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -11380,9 +11382,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final short[][][] a, final Throwables.Consumer<? super short[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -11486,7 +11488,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[] zip(final short[] a, final short[] b, final Throwables.ShortBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -11530,7 +11532,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[] zip(final short[] a, final short[] b, final short defaultValueA, final short defaultValueB,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -11577,7 +11579,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[] zip(final short[] a, final short[] b, final short[] c, final Throwables.ShortTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -11627,7 +11629,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[] zip(final short[] a, final short[] b, final short[] c, final short defaultValueA, final short defaultValueB,
             final short defaultValueC, final Throwables.ShortTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -11672,7 +11674,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[][] zip(final short[][] a, final short[][] b, final Throwables.ShortBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -11721,7 +11723,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[][] zip(final short[][] a, final short[][] b, final short defaultValueA, final short defaultValueB,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -11769,7 +11771,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[][] zip(final short[][] a, final short[][] b, final short[][] c,
             final Throwables.ShortTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -11821,7 +11823,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[][] zip(final short[][] a, final short[][] b, final short[][] c, final short defaultValueA,
             final short defaultValueB, final short defaultValueC, final Throwables.ShortTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -11866,10 +11868,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[][][] zip(final short[][][] a, final short[][][] b, final Throwables.ShortBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -11928,10 +11930,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[][][] zip(final short[][][] a, final short[][][] b, final short defaultValueA, final short defaultValueB,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -12001,11 +12003,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[][][] zip(final short[][][] a, final short[][][] b, final short[][][] c,
             final Throwables.ShortTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -12070,11 +12072,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> short[][][] zip(final short[][][] a, final short[][][] b, final short[][][] c, final short defaultValueA,
             final short defaultValueB, final short defaultValueC, final Throwables.ShortTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -12097,12 +12099,12 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> short[] zipUnchecked(final short[] a, final short[] b, final Throwables.ShortBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
-            return N.EMPTY_SHORT_ARRAY;
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final short[] result = new short[minLen];
@@ -12116,12 +12118,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[] zipUnchecked(final short[] a, final short[] b, final short defaultValueA, final short defaultValueB,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
 
         if (lenA == lenB) {
             if (lenA == 0) {
-                return N.EMPTY_SHORT_ARRAY;
+                return CommonUtil.EMPTY_SHORT_ARRAY;
             }
 
             final short[] result = new short[lenA];
@@ -12162,8 +12164,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[] zipWithDefaultA(final short defaultValueA, final short[] b,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
-            return N.EMPTY_SHORT_ARRAY;
+        if (CommonUtil.isEmpty(b)) {
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final int len = b.length;
@@ -12178,8 +12180,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[] zipWithDefaultB(final short[] a, final short defaultValueB,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_SHORT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final int len = a.length;
@@ -12194,7 +12196,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[][] zipWithDefaultA(final short defaultValueA, final short[][] b,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
+        if (CommonUtil.isEmpty(b)) {
             return EMPTY_SHORT_2D_ARRAY;
         }
 
@@ -12210,7 +12212,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[][] zipWithDefaultB(final short[][] a, final short defaultValueB,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_SHORT_2D_ARRAY;
         }
 
@@ -12226,13 +12228,13 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[] zipUnchecked(final short[] a, final short[] b, final short[] c,
             final Throwables.ShortTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
-            return N.EMPTY_SHORT_ARRAY;
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final short[] result = new short[minLen];
@@ -12246,16 +12248,16 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[] zipUnchecked(final short[] a, final short[] b, final short[] c, final short defaultValueA,
             final short defaultValueB, final short defaultValueC, final Throwables.ShortTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minAB = Math.min(lenA, lenB);
         final int maxAB = Math.max(lenA, lenB);
         final int minLen = Math.min(minAB, lenC);
         final int maxLen = Math.max(maxAB, lenC);
 
         if (maxLen == 0) {
-            return N.EMPTY_SHORT_ARRAY;
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final short[] result = new short[maxLen];
@@ -12310,8 +12312,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[][] zipUnchecked(final short[][] a, final short[][] b, final Throwables.ShortBinaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -12329,8 +12331,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[][] zipUnchecked(final short[][] a, final short[][] b, final short defaultValueA, final short defaultValueB,
             final Throwables.ShortBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -12359,9 +12361,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[][] zipUnchecked(final short[][] a, final short[][] b, final short[][] c,
             final Throwables.ShortTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -12379,9 +12381,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> short[][] zipUnchecked(final short[][] a, final short[][] b, final short[][] c, final short defaultValueA,
             final short defaultValueB, final short defaultValueC, final Throwables.ShortTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -12433,7 +12435,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(short[][][])
      */
     public static long totalElementCount(final short[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -12510,7 +12512,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #maxRowLength(short[][])
      */
     public static int minRowLength(final short[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -12573,7 +12575,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #minRowLength(short[][])
      */
     public static int maxRowLength(final short[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -12747,9 +12749,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(int[][][], Throwables.IntUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final int[] a, final Throwables.IntUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -12794,9 +12796,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(int[][][], Throwables.IntUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final int[][] a, final Throwables.IntUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -12843,9 +12845,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(int[][], Throwables.IntUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final int[][][] a, final Throwables.IntUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -12910,9 +12912,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final int[] a, final Throwables.IntPredicate<E> predicate, final int newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -12963,9 +12965,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final int[][] a, final Throwables.IntPredicate<E> predicate, final int newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -13019,9 +13021,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final int[][][] a, final Throwables.IntPredicate<E> predicate, final int newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -13089,7 +13091,7 @@ public sealed class Arrays permits Arrays.f {
     public static int[][] reshape(final int[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -13191,7 +13193,7 @@ public sealed class Arrays permits Arrays.f {
     public static int[][][] reshape(final int[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -13339,18 +13341,18 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(int[][], Throwables.Consumer)
      */
     public static int[] flatten(final int[][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         if (a.length == 1) {
             final int[] row = a[0];
-            return N.isEmpty(row) ? N.EMPTY_INT_ARRAY : row.clone();
+            return CommonUtil.isEmpty(row) ? CommonUtil.EMPTY_INT_ARRAY : row.clone();
         }
 
         final int count = flatElementCount(a);
         if (count == 0) {
-            return N.EMPTY_INT_ARRAY;
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int[] result = new int[count];
@@ -13403,8 +13405,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(int[][][], Throwables.Consumer)
      */
     public static int[] flatten(final int[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -13416,12 +13418,12 @@ public sealed class Arrays permits Arrays.f {
         if (len == 2) {
             final int[][] p0 = a[0];
             final int[][] p1 = a[1];
-            final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-            final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+            final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+            final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
             final int total = Math.addExact(c0, c1);
 
             if (total == 0) {
-                return N.EMPTY_INT_ARRAY;
+                return CommonUtil.EMPTY_INT_ARRAY;
             }
 
             final int[] result = new int[total];
@@ -13454,7 +13456,8 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane != previous) {
                 if (plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? N.EMPTY_INT_ARRAY : new int[n], Arrays::copyRows, i, count);
+                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? CommonUtil.EMPTY_INT_ARRAY : new int[n], Arrays::copyRows, i,
+                            count);
                 }
 
                 length = flatElementCount(plane);
@@ -13465,7 +13468,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         if (count == 0) {
-            return N.EMPTY_INT_ARRAY;
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int[] result = new int[count];
@@ -13557,9 +13560,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final int[][] a, final Throwables.Consumer<? super int[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -13625,9 +13628,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final int[][][] a, final Throwables.Consumer<? super int[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -13735,7 +13738,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[] zip(final int[] a, final int[] b, final Throwables.IntBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -13779,7 +13782,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[] zip(final int[] a, final int[] b, final int defaultValueA, final int defaultValueB,
             final Throwables.IntBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -13824,7 +13827,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[] zip(final int[] a, final int[] b, final int[] c, final Throwables.IntTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -13873,7 +13876,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[] zip(final int[] a, final int[] b, final int[] c, final int defaultValueA, final int defaultValueB,
             final int defaultValueC, final Throwables.IntTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -13916,7 +13919,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][] zip(final int[][] a, final int[][] b, final Throwables.IntBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -13961,7 +13964,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][] zip(final int[][] a, final int[][] b, final int defaultValueA, final int defaultValueB,
             final Throwables.IntBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -14009,7 +14012,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][] zip(final int[][] a, final int[][] b, final int[][] c, final Throwables.IntTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -14060,7 +14063,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][] zip(final int[][] a, final int[][] b, final int[][] c, final int defaultValueA, final int defaultValueB,
             final int defaultValueC, final Throwables.IntTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -14103,10 +14106,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][][] zip(final int[][][] a, final int[][][] b, final Throwables.IntBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -14162,10 +14165,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][][] zip(final int[][][] a, final int[][][] b, final int defaultValueA, final int defaultValueB,
             final Throwables.IntBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -14234,11 +14237,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][][] zip(final int[][][] a, final int[][][] b, final int[][][] c,
             final Throwables.IntTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -14299,11 +14302,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> int[][][] zip(final int[][][] a, final int[][][] b, final int[][][] c, final int defaultValueA, final int defaultValueB,
             final int defaultValueC, final Throwables.IntTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -14326,12 +14329,12 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> int[] zipUnchecked(final int[] a, final int[] b, final Throwables.IntBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
-            return N.EMPTY_INT_ARRAY;
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int[] result = new int[minLen];
@@ -14345,12 +14348,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[] zipUnchecked(final int[] a, final int[] b, final int defaultValueA, final int defaultValueB,
             final Throwables.IntBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
 
         if (lenA == lenB) {
             if (lenA == 0) {
-                return N.EMPTY_INT_ARRAY;
+                return CommonUtil.EMPTY_INT_ARRAY;
             }
 
             final int[] result = new int[lenA];
@@ -14391,8 +14394,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[] zipWithDefaultA(final int defaultValueA, final int[] b, final Throwables.IntBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(b)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(b)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = b.length;
@@ -14407,8 +14410,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[] zipWithDefaultB(final int[] a, final int defaultValueB, final Throwables.IntBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -14423,7 +14426,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[][] zipWithDefaultA(final int defaultValueA, final int[][] b, final Throwables.IntBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(b)) {
+        if (CommonUtil.isEmpty(b)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -14439,7 +14442,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[][] zipWithDefaultB(final int[][] a, final int defaultValueB, final Throwables.IntBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -14455,13 +14458,13 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[] zipUnchecked(final int[] a, final int[] b, final int[] c, final Throwables.IntTernaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
-            return N.EMPTY_INT_ARRAY;
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int[] result = new int[minLen];
@@ -14475,16 +14478,16 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[] zipUnchecked(final int[] a, final int[] b, final int[] c, final int defaultValueA, final int defaultValueB,
             final int defaultValueC, final Throwables.IntTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minAB = Math.min(lenA, lenB);
         final int maxAB = Math.max(lenA, lenB);
         final int minLen = Math.min(minAB, lenC);
         final int maxLen = Math.max(maxAB, lenC);
 
         if (maxLen == 0) {
-            return N.EMPTY_INT_ARRAY;
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int[] result = new int[maxLen];
@@ -14538,8 +14541,8 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> int[][] zipUnchecked(final int[][] a, final int[][] b, final Throwables.IntBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -14557,8 +14560,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[][] zipUnchecked(final int[][] a, final int[][] b, final int defaultValueA, final int defaultValueB,
             final Throwables.IntBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -14587,9 +14590,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[][] zipUnchecked(final int[][] a, final int[][] b, final int[][] c,
             final Throwables.IntTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -14607,9 +14610,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> int[][] zipUnchecked(final int[][] a, final int[][] b, final int[][] c, final int defaultValueA,
             final int defaultValueB, final int defaultValueC, final Throwables.IntTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -14664,7 +14667,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(int[][][])
      */
     public static long totalElementCount(final int[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -14749,7 +14752,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #maxRowLength(int[][])
      */
     public static int minRowLength(final int[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -14815,7 +14818,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #minRowLength(int[][])
      */
     public static int maxRowLength(final int[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -14970,9 +14973,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(long[][][], Throwables.LongUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final long[] a, final Throwables.LongUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -15012,9 +15015,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(long[][][], Throwables.LongUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final long[][] a, final Throwables.LongUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -15060,9 +15063,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(long[][], Throwables.LongUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final long[][][] a, final Throwables.LongUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -15117,9 +15120,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final long[] a, final Throwables.LongPredicate<E> predicate, final long newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -15163,9 +15166,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final long[][] a, final Throwables.LongPredicate<E> predicate, final long newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -15215,9 +15218,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final long[][][] a, final Throwables.LongPredicate<E> predicate, final long newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -15271,7 +15274,7 @@ public sealed class Arrays permits Arrays.f {
     public static long[][] reshape(final long[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -15362,7 +15365,7 @@ public sealed class Arrays permits Arrays.f {
     public static long[][][] reshape(final long[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_3D_ARRAY;
         }
 
@@ -15497,18 +15500,18 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(long[][], Throwables.Consumer)
      */
     public static long[] flatten(final long[][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         if (a.length == 1) {
             final long[] row = a[0];
-            return N.isEmpty(row) ? N.EMPTY_LONG_ARRAY : row.clone();
+            return CommonUtil.isEmpty(row) ? CommonUtil.EMPTY_LONG_ARRAY : row.clone();
         }
 
         final int count = flatElementCount(a);
         if (count == 0) {
-            return N.EMPTY_LONG_ARRAY;
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final long[] result = new long[count];
@@ -15552,8 +15555,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(long[][][], Throwables.Consumer)
      */
     public static long[] flatten(final long[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -15565,12 +15568,12 @@ public sealed class Arrays permits Arrays.f {
         if (len == 2) {
             final long[][] p0 = a[0];
             final long[][] p1 = a[1];
-            final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-            final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+            final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+            final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
             final int total = Math.addExact(c0, c1);
 
             if (total == 0) {
-                return N.EMPTY_LONG_ARRAY;
+                return CommonUtil.EMPTY_LONG_ARRAY;
             }
 
             final long[] result = new long[total];
@@ -15603,7 +15606,8 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane != previous) {
                 if (plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? N.EMPTY_LONG_ARRAY : new long[n], Arrays::copyRows, i, count);
+                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? CommonUtil.EMPTY_LONG_ARRAY : new long[n], Arrays::copyRows,
+                            i, count);
                 }
 
                 length = flatElementCount(plane);
@@ -15614,7 +15618,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         if (count == 0) {
-            return N.EMPTY_LONG_ARRAY;
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final long[] result = new long[count];
@@ -15700,9 +15704,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final long[][] a, final Throwables.Consumer<? super long[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -15762,9 +15766,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final long[][][] a, final Throwables.Consumer<? super long[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -15866,7 +15870,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[] zip(final long[] a, final long[] b, final Throwables.LongBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -15908,7 +15912,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[] zip(final long[] a, final long[] b, final long defaultValueA, final long defaultValueB,
             final Throwables.LongBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -15951,7 +15955,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[] zip(final long[] a, final long[] b, final long[] c, final Throwables.LongTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -15998,7 +16002,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[] zip(final long[] a, final long[] b, final long[] c, final long defaultValueA, final long defaultValueB,
             final long defaultValueC, final Throwables.LongTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -16042,7 +16046,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][] zip(final long[][] a, final long[][] b, final Throwables.LongBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -16086,7 +16090,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][] zip(final long[][] a, final long[][] b, final long defaultValueA, final long defaultValueB,
             final Throwables.LongBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -16131,7 +16135,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][] zip(final long[][] a, final long[][] b, final long[][] c, final Throwables.LongTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -16180,7 +16184,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][] zip(final long[][] a, final long[][] b, final long[][] c, final long defaultValueA, final long defaultValueB,
             final long defaultValueC, final Throwables.LongTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -16221,10 +16225,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][][] zip(final long[][][] a, final long[][][] b, final Throwables.LongBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -16279,10 +16283,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][][] zip(final long[][][] a, final long[][][] b, final long defaultValueA, final long defaultValueB,
             final Throwables.LongBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -16349,11 +16353,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][][] zip(final long[][][] a, final long[][][] b, final long[][][] c,
             final Throwables.LongTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -16412,11 +16416,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> long[][][] zip(final long[][][] a, final long[][][] b, final long[][][] c, final long defaultValueA,
             final long defaultValueB, final long defaultValueC, final Throwables.LongTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -16439,12 +16443,12 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> long[] zipUnchecked(final long[] a, final long[] b, final Throwables.LongBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
-            return N.EMPTY_LONG_ARRAY;
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final long[] result = new long[minLen];
@@ -16458,12 +16462,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[] zipUnchecked(final long[] a, final long[] b, final long defaultValueA, final long defaultValueB,
             final Throwables.LongBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
 
         if (lenA == lenB) {
             if (lenA == 0) {
-                return N.EMPTY_LONG_ARRAY;
+                return CommonUtil.EMPTY_LONG_ARRAY;
             }
 
             final long[] result = new long[lenA];
@@ -16504,8 +16508,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[] zipWithDefaultA(final long defaultValueA, final long[] b, final Throwables.LongBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(b)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(b)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = b.length;
@@ -16520,8 +16524,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[] zipWithDefaultB(final long[] a, final long defaultValueB, final Throwables.LongBinaryOperator<E> zipFunction)
             throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -16536,7 +16540,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[][] zipWithDefaultA(final long defaultValueA, final long[][] b,
             final Throwables.LongBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
+        if (CommonUtil.isEmpty(b)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -16552,7 +16556,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[][] zipWithDefaultB(final long[][] a, final long defaultValueB,
             final Throwables.LongBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -16568,13 +16572,13 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[] zipUnchecked(final long[] a, final long[] b, final long[] c,
             final Throwables.LongTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
-            return N.EMPTY_LONG_ARRAY;
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final long[] result = new long[minLen];
@@ -16588,16 +16592,16 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[] zipUnchecked(final long[] a, final long[] b, final long[] c, final long defaultValueA, final long defaultValueB,
             final long defaultValueC, final Throwables.LongTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minAB = Math.min(lenA, lenB);
         final int maxAB = Math.max(lenA, lenB);
         final int minLen = Math.min(minAB, lenC);
         final int maxLen = Math.max(maxAB, lenC);
 
         if (maxLen == 0) {
-            return N.EMPTY_LONG_ARRAY;
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final long[] result = new long[maxLen];
@@ -16652,8 +16656,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[][] zipUnchecked(final long[][] a, final long[][] b, final Throwables.LongBinaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -16671,8 +16675,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[][] zipUnchecked(final long[][] a, final long[][] b, final long defaultValueA, final long defaultValueB,
             final Throwables.LongBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -16701,9 +16705,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[][] zipUnchecked(final long[][] a, final long[][] b, final long[][] c,
             final Throwables.LongTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -16721,9 +16725,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> long[][] zipUnchecked(final long[][] a, final long[][] b, final long[][] c, final long defaultValueA,
             final long defaultValueB, final long defaultValueC, final Throwables.LongTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -16773,7 +16777,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(long[][][])
      */
     public static long totalElementCount(final long[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -16846,7 +16850,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #maxRowLength(long[][])
      */
     public static int minRowLength(final long[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -16907,7 +16911,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #minRowLength(long[][])
      */
     public static int maxRowLength(final long[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -17065,9 +17069,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(float[][][], Throwables.FloatUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final float[] a, final Throwables.FloatUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -17108,9 +17112,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(float[][][], Throwables.FloatUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final float[][] a, final Throwables.FloatUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -17158,9 +17162,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void updateAll(final float[][][] a, final Throwables.FloatUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -17219,9 +17223,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final float[] a, final Throwables.FloatPredicate<E> predicate, final float newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -17267,9 +17271,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final float[][] a, final Throwables.FloatPredicate<E> predicate, final float newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -17324,9 +17328,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final float[][][] a, final Throwables.FloatPredicate<E> predicate, final float newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -17384,7 +17388,7 @@ public sealed class Arrays permits Arrays.f {
     public static float[][] reshape(final float[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_2D_ARRAY;
         }
 
@@ -17477,7 +17481,7 @@ public sealed class Arrays permits Arrays.f {
     public static float[][][] reshape(final float[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_3D_ARRAY;
         }
 
@@ -17620,18 +17624,18 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(float[][], Throwables.Consumer)
      */
     public static float[] flatten(final float[][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         if (a.length == 1) {
             final float[] row = a[0];
-            return N.isEmpty(row) ? N.EMPTY_FLOAT_ARRAY : row.clone();
+            return CommonUtil.isEmpty(row) ? CommonUtil.EMPTY_FLOAT_ARRAY : row.clone();
         }
 
         final int count = flatElementCount(a);
         if (count == 0) {
-            return N.EMPTY_FLOAT_ARRAY;
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final float[] result = new float[count];
@@ -17683,8 +17687,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(float[][][], Throwables.Consumer)
      */
     public static float[] flatten(final float[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final int len = a.length;
@@ -17696,12 +17700,12 @@ public sealed class Arrays permits Arrays.f {
         if (len == 2) {
             final float[][] p0 = a[0];
             final float[][] p1 = a[1];
-            final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-            final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+            final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+            final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
             final int total = Math.addExact(c0, c1);
 
             if (total == 0) {
-                return N.EMPTY_FLOAT_ARRAY;
+                return CommonUtil.EMPTY_FLOAT_ARRAY;
             }
 
             final float[] result = new float[total];
@@ -17734,8 +17738,8 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane != previous) {
                 if (plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? N.EMPTY_FLOAT_ARRAY : new float[n], Arrays::copyRows, i,
-                            count);
+                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? CommonUtil.EMPTY_FLOAT_ARRAY : new float[n], Arrays::copyRows,
+                            i, count);
                 }
 
                 length = flatElementCount(plane);
@@ -17746,7 +17750,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         if (count == 0) {
-            return N.EMPTY_FLOAT_ARRAY;
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final float[] result = new float[count];
@@ -17834,9 +17838,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final float[][] a, final Throwables.Consumer<? super float[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -17898,9 +17902,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final float[][][] a, final Throwables.Consumer<? super float[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -18006,7 +18010,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[] zip(final float[] a, final float[] b, final Throwables.FloatBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -18052,7 +18056,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[] zip(final float[] a, final float[] b, final float defaultValueA, final float defaultValueB,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -18100,7 +18104,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[] zip(final float[] a, final float[] b, final float[] c, final Throwables.FloatTernaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -18151,7 +18155,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[] zip(final float[] a, final float[] b, final float[] c, final float defaultValueA, final float defaultValueB,
             final float defaultValueC, final Throwables.FloatTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -18196,7 +18200,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[][] zip(final float[][] a, final float[][] b, final Throwables.FloatBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -18242,7 +18246,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[][] zip(final float[][] a, final float[][] b, final float defaultValueA, final float defaultValueB,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -18291,7 +18295,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[][] zip(final float[][] a, final float[][] b, final float[][] c,
             final Throwables.FloatTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -18342,7 +18346,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[][] zip(final float[][] a, final float[][] b, final float[][] c, final float defaultValueA,
             final float defaultValueB, final float defaultValueC, final Throwables.FloatTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -18387,10 +18391,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[][][] zip(final float[][][] a, final float[][][] b, final Throwables.FloatBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -18447,10 +18451,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[][][] zip(final float[][][] a, final float[][][] b, final float defaultValueA, final float defaultValueB,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -18521,11 +18525,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[][][] zip(final float[][][] a, final float[][][] b, final float[][][] c,
             final Throwables.FloatTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -18587,11 +18591,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> float[][][] zip(final float[][][] a, final float[][][] b, final float[][][] c, final float defaultValueA,
             final float defaultValueB, final float defaultValueC, final Throwables.FloatTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -18614,12 +18618,12 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <E extends Exception> float[] zipUnchecked(final float[] a, final float[] b, final Throwables.FloatBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
-            return N.EMPTY_FLOAT_ARRAY;
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final float[] result = new float[minLen];
@@ -18633,12 +18637,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[] zipUnchecked(final float[] a, final float[] b, final float defaultValueA, final float defaultValueB,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
 
         if (lenA == lenB) {
             if (lenA == 0) {
-                return N.EMPTY_FLOAT_ARRAY;
+                return CommonUtil.EMPTY_FLOAT_ARRAY;
             }
 
             final float[] result = new float[lenA];
@@ -18679,8 +18683,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[] zipWithDefaultA(final float defaultValueA, final float[] b,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(b)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final int len = b.length;
@@ -18695,8 +18699,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[] zipWithDefaultB(final float[] a, final float defaultValueB,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final int len = a.length;
@@ -18711,7 +18715,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[][] zipWithDefaultA(final float defaultValueA, final float[][] b,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
+        if (CommonUtil.isEmpty(b)) {
             return EMPTY_FLOAT_2D_ARRAY;
         }
 
@@ -18727,7 +18731,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[][] zipWithDefaultB(final float[][] a, final float defaultValueB,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_2D_ARRAY;
         }
 
@@ -18743,13 +18747,13 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[] zipUnchecked(final float[] a, final float[] b, final float[] c,
             final Throwables.FloatTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
-            return N.EMPTY_FLOAT_ARRAY;
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final float[] result = new float[minLen];
@@ -18763,16 +18767,16 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[] zipUnchecked(final float[] a, final float[] b, final float[] c, final float defaultValueA,
             final float defaultValueB, final float defaultValueC, final Throwables.FloatTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minAB = Math.min(lenA, lenB);
         final int maxAB = Math.max(lenA, lenB);
         final int minLen = Math.min(minAB, lenC);
         final int maxLen = Math.max(maxAB, lenC);
 
         if (maxLen == 0) {
-            return N.EMPTY_FLOAT_ARRAY;
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final float[] result = new float[maxLen];
@@ -18827,8 +18831,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[][] zipUnchecked(final float[][] a, final float[][] b, final Throwables.FloatBinaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -18846,8 +18850,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[][] zipUnchecked(final float[][] a, final float[][] b, final float defaultValueA, final float defaultValueB,
             final Throwables.FloatBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -18876,9 +18880,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[][] zipUnchecked(final float[][] a, final float[][] b, final float[][] c,
             final Throwables.FloatTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -18896,9 +18900,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> float[][] zipUnchecked(final float[][] a, final float[][] b, final float[][] c, final float defaultValueA,
             final float defaultValueB, final float defaultValueC, final Throwables.FloatTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -18951,7 +18955,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(float[][][])
      */
     public static long totalElementCount(final float[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -19029,7 +19033,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #maxRowLength(float[][])
      */
     public static int minRowLength(final float[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -19093,7 +19097,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #minRowLength(float[][])
      */
     public static int maxRowLength(final float[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -19272,9 +19276,9 @@ public sealed class Arrays permits Arrays.f {
      * @see #updateAll(double[][][], Throwables.DoubleUnaryOperator)
      */
     public static <E extends Exception> void updateAll(final double[] a, final Throwables.DoubleUnaryOperator<E> operator) throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -19317,9 +19321,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void updateAll(final double[][] a, final Throwables.DoubleUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -19368,9 +19372,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void updateAll(final double[][][] a, final Throwables.DoubleUnaryOperator<E> operator)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(operator, cs.operator);
+        CommonUtil.checkArgNotNull(operator, cs.operator);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -19426,9 +19430,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final double[] a, final Throwables.DoublePredicate<E> predicate, final double newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -19474,9 +19478,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final double[][] a, final Throwables.DoublePredicate<E> predicate, final double newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -19528,9 +19532,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void replaceIf(final double[][][] a, final Throwables.DoublePredicate<E> predicate, final double newValue)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(predicate, cs.predicate);
+        CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -19587,7 +19591,7 @@ public sealed class Arrays permits Arrays.f {
     public static double[][] reshape(final double[] a, final int columnCount) throws IllegalArgumentException {
         checkColsForReshape(columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -19680,7 +19684,7 @@ public sealed class Arrays permits Arrays.f {
     public static double[][][] reshape(final double[] a, final int rowCount, final int columnCount) throws IllegalArgumentException {
         checkRowsAndColsForReshape(rowCount, columnCount);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_3D_ARRAY;
         }
 
@@ -19817,18 +19821,18 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(double[][], Throwables.Consumer)
      */
     public static double[] flatten(final double[][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         if (a.length == 1) {
             final double[] row = a[0];
-            return N.isEmpty(row) ? N.EMPTY_DOUBLE_ARRAY : row.clone();
+            return CommonUtil.isEmpty(row) ? CommonUtil.EMPTY_DOUBLE_ARRAY : row.clone();
         }
 
         final int count = flatElementCount(a);
         if (count == 0) {
-            return N.EMPTY_DOUBLE_ARRAY;
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final double[] result = new double[count];
@@ -19874,8 +19878,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #mutateViaFlatArray(double[][][], Throwables.Consumer)
      */
     public static double[] flatten(final double[][][] a) throws ArithmeticException {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -19887,12 +19891,12 @@ public sealed class Arrays permits Arrays.f {
         if (len == 2) {
             final double[][] p0 = a[0];
             final double[][] p1 = a[1];
-            final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-            final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+            final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+            final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
             final int total = Math.addExact(c0, c1);
 
             if (total == 0) {
-                return N.EMPTY_DOUBLE_ARRAY;
+                return CommonUtil.EMPTY_DOUBLE_ARRAY;
             }
 
             final double[] result = new double[total];
@@ -19925,8 +19929,8 @@ public sealed class Arrays permits Arrays.f {
 
             if (plane != previous) {
                 if (plane.length >= MIN_CACHED_PLANE_ROWS) {
-                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? N.EMPTY_DOUBLE_ARRAY : new double[n], Arrays::copyRows, i,
-                            count);
+                    return flattenPlanesFrom(a, Arrays::flatElementCount, (planes, n) -> n == 0 ? CommonUtil.EMPTY_DOUBLE_ARRAY : new double[n],
+                            Arrays::copyRows, i, count);
                 }
 
                 length = flatElementCount(plane);
@@ -19937,7 +19941,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         if (count == 0) {
-            return N.EMPTY_DOUBLE_ARRAY;
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final double[] result = new double[count];
@@ -20025,9 +20029,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final double[][] a, final Throwables.Consumer<? super double[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -20089,9 +20093,9 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> void mutateViaFlatArray(final double[][][] a, final Throwables.Consumer<? super double[], E> action)
             throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return;
         }
 
@@ -20197,7 +20201,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[] zip(final double[] a, final double[] b, final Throwables.DoubleBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -20239,7 +20243,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[] zip(final double[] a, final double[] b, final double defaultValueA, final double defaultValueB,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -20281,7 +20285,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[] zip(final double[] a, final double[] b, final double[] c,
             final Throwables.DoubleTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -20327,7 +20331,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[] zip(final double[] a, final double[] b, final double[] c, final double defaultValueA,
             final double defaultValueB, final double defaultValueC, final Throwables.DoubleTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -20370,7 +20374,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][] zip(final double[][] a, final double[][] b, final Throwables.DoubleBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, zipFunction);
     }
@@ -20417,7 +20421,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][] zip(final double[][] a, final double[][] b, final double defaultValueA, final double defaultValueB,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, defaultValueA, defaultValueB, zipFunction);
     }
@@ -20463,7 +20467,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][] zip(final double[][] a, final double[][] b, final double[][] c,
             final Throwables.DoubleTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, zipFunction);
     }
@@ -20514,7 +20518,7 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][] zip(final double[][] a, final double[][] b, final double[][] c, final double defaultValueA,
             final double defaultValueB, final double defaultValueC, final Throwables.DoubleTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
         return zipUnchecked(a, b, c, defaultValueA, defaultValueB, defaultValueC, zipFunction);
     }
@@ -20557,10 +20561,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][][] zip(final double[][][] a, final double[][][] b, final Throwables.DoubleBinaryOperator<E> zipFunction)
             throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -20618,10 +20622,10 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][][] zip(final double[][][] a, final double[][][] b, final double defaultValueA, final double defaultValueB,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -20690,11 +20694,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][][] zip(final double[][][] a, final double[][][] b, final double[][][] c,
             final Throwables.DoubleTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -20755,11 +20759,11 @@ public sealed class Arrays permits Arrays.f {
      */
     public static <E extends Exception> double[][][] zip(final double[][][] a, final double[][][] b, final double[][][] c, final double defaultValueA,
             final double defaultValueB, final double defaultValueC, final Throwables.DoubleTernaryOperator<E> zipFunction) throws IllegalArgumentException, E {
-        N.checkArgNotNull(zipFunction, cs.zipFunction);
+        CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
 
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -20783,12 +20787,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[] zipUnchecked(final double[] a, final double[] b, final Throwables.DoubleBinaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
-            return N.EMPTY_DOUBLE_ARRAY;
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final double[] result = new double[minLen];
@@ -20802,12 +20806,12 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[] zipUnchecked(final double[] a, final double[] b, final double defaultValueA, final double defaultValueB,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
 
         if (lenA == lenB) {
             if (lenA == 0) {
-                return N.EMPTY_DOUBLE_ARRAY;
+                return CommonUtil.EMPTY_DOUBLE_ARRAY;
             }
 
             final double[] result = new double[lenA];
@@ -20848,8 +20852,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[] zipWithDefaultA(final double defaultValueA, final double[] b,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(b)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = b.length;
@@ -20864,8 +20868,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[] zipWithDefaultB(final double[] a, final double defaultValueB,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -20880,7 +20884,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[][] zipWithDefaultA(final double defaultValueA, final double[][] b,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(b)) {
+        if (CommonUtil.isEmpty(b)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -20896,7 +20900,7 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[][] zipWithDefaultB(final double[][] a, final double defaultValueB,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws E {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -20912,13 +20916,13 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[] zipUnchecked(final double[] a, final double[] b, final double[] c,
             final Throwables.DoubleTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
-            return N.EMPTY_DOUBLE_ARRAY;
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final double[] result = new double[minLen];
@@ -20932,16 +20936,16 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[] zipUnchecked(final double[] a, final double[] b, final double[] c, final double defaultValueA,
             final double defaultValueB, final double defaultValueC, final Throwables.DoubleTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minAB = Math.min(lenA, lenB);
         final int maxAB = Math.max(lenA, lenB);
         final int minLen = Math.min(minAB, lenC);
         final int maxLen = Math.max(maxAB, lenC);
 
         if (maxLen == 0) {
-            return N.EMPTY_DOUBLE_ARRAY;
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final double[] result = new double[maxLen];
@@ -20996,8 +21000,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[][] zipUnchecked(final double[][] a, final double[][] b, final Throwables.DoubleBinaryOperator<E> zipFunction)
             throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
 
         if (minLen == 0) {
@@ -21015,8 +21019,8 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[][] zipUnchecked(final double[][] a, final double[][] b, final double defaultValueA, final double defaultValueB,
             final Throwables.DoubleBinaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
         final int minLen = Math.min(lenA, lenB);
         final int maxLen = Math.max(lenA, lenB);
 
@@ -21045,9 +21049,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[][] zipUnchecked(final double[][] a, final double[][] b, final double[][] c,
             final Throwables.DoubleTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
 
         if (minLen == 0) {
@@ -21065,9 +21069,9 @@ public sealed class Arrays permits Arrays.f {
 
     private static <E extends Exception> double[][] zipUnchecked(final double[][] a, final double[][] b, final double[][] c, final double defaultValueA,
             final double defaultValueB, final double defaultValueC, final Throwables.DoubleTernaryOperator<E> zipFunction) throws E {
-        final int lenA = N.len(a);
-        final int lenB = N.len(b);
-        final int lenC = N.len(c);
+        final int lenA = CommonUtil.len(a);
+        final int lenB = CommonUtil.len(b);
+        final int lenC = CommonUtil.len(c);
         final int minLen = Math.min(Math.min(lenA, lenB), lenC);
         final int maxLen = Math.max(Math.max(lenA, lenB), lenC);
 
@@ -21120,7 +21124,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #totalElementCount(double[][][])
      */
     public static long totalElementCount(final double[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -21198,7 +21202,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #maxRowLength(double[][])
      */
     public static int minRowLength(final double[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -21262,7 +21266,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #minRowLength(double[][])
      */
     public static int maxRowLength(final double[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return 0;
         }
 
@@ -21423,8 +21427,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toByte(boolean[])
      */
     public static boolean[] toBoolean(final byte[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final int len = a.length;
@@ -21467,7 +21471,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toBoolean(int[][])
      */
     public static boolean[][] toBoolean(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BOOLEAN_2D_ARRAY;
         }
 
@@ -21512,7 +21516,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toBoolean(int[][][])
      */
     public static boolean[][][] toBoolean(final byte[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BOOLEAN_3D_ARRAY;
         }
 
@@ -21557,8 +21561,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(boolean[])
      */
     public static boolean[] toBoolean(final int[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BOOLEAN_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BOOLEAN_ARRAY;
         }
 
         final int len = a.length;
@@ -21602,7 +21606,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toBoolean(byte[][])
      */
     public static boolean[][] toBoolean(final int[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BOOLEAN_2D_ARRAY;
         }
 
@@ -21647,7 +21651,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toBoolean(byte[][][])
      */
     public static boolean[][][] toBoolean(final int[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BOOLEAN_3D_ARRAY;
         }
 
@@ -21695,8 +21699,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(char[])
      */
     public static char[] toChar(final int[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_CHAR_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_CHAR_ARRAY;
         }
 
         final int len = a.length;
@@ -21739,7 +21743,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toChar(int[][][])
      */
     public static char[][] toChar(final int[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_CHAR_2D_ARRAY;
         }
 
@@ -21783,7 +21787,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toChar(int[][])
      */
     public static char[][][] toChar(final int[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_CHAR_3D_ARRAY;
         }
 
@@ -21828,8 +21832,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toBoolean(byte[])
      */
     public static byte[] toByte(final boolean[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_BYTE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_BYTE_ARRAY;
         }
 
         final int len = a.length;
@@ -21872,7 +21876,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(boolean[][])
      */
     public static byte[][] toByte(final boolean[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BYTE_2D_ARRAY;
         }
 
@@ -21917,7 +21921,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(boolean[][][])
      */
     public static byte[][][] toByte(final boolean[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_BYTE_3D_ARRAY;
         }
 
@@ -21965,8 +21969,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toShort(byte[][][])
      */
     public static short[] toShort(final byte[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_SHORT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_SHORT_ARRAY;
         }
 
         final int len = a.length;
@@ -22009,7 +22013,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toShort(byte[][][])
      */
     public static short[][] toShort(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_SHORT_2D_ARRAY;
         }
 
@@ -22053,7 +22057,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toShort(byte[][])
      */
     public static short[][][] toShort(final byte[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_SHORT_3D_ARRAY;
         }
 
@@ -22099,8 +22103,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toBoolean(int[])
      */
     public static int[] toInt(final boolean[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -22144,7 +22148,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toByte(boolean[][])
      */
     public static int[][] toInt(final boolean[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -22189,7 +22193,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toByte(boolean[][][])
      */
     public static int[][][] toInt(final boolean[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -22238,8 +22242,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toChar(int[])
      */
     public static int[] toInt(final char[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -22282,7 +22286,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(char[][][])
      */
     public static int[][] toInt(final char[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -22326,7 +22330,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(char[][])
      */
     public static int[][][] toInt(final char[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -22374,8 +22378,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(byte[][][])
      */
     public static int[] toInt(final byte[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -22418,7 +22422,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(byte[][][])
      */
     public static int[][] toInt(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -22462,7 +22466,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(byte[][])
      */
     public static int[][][] toInt(final byte[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -22510,8 +22514,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(short[][][])
      */
     public static int[] toInt(final short[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -22559,7 +22563,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(short[][][])
      */
     public static int[][] toInt(final short[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -22604,7 +22608,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(short[][])
      */
     public static int[][][] toInt(final short[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -22649,8 +22653,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(int[])
      */
     public static int[] toInt(final long[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -22696,7 +22700,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(int[][])
      */
     public static int[][] toInt(final long[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -22739,7 +22743,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(int[][][])
      */
     public static int[][][] toInt(final long[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -22787,8 +22791,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(int[])
      */
     public static int[] toInt(final float[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -22839,7 +22843,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(float[][][])
      */
     public static int[][] toInt(final float[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -22887,7 +22891,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(float[][])
      */
     public static int[][][] toInt(final float[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -22935,8 +22939,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(int[])
      */
     public static int[] toInt(final double[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_INT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_INT_ARRAY;
         }
 
         final int len = a.length;
@@ -22987,7 +22991,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(double[][][])
      */
     public static int[][] toInt(final double[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_2D_ARRAY;
         }
 
@@ -23035,7 +23039,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(double[][])
      */
     public static int[][][] toInt(final double[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_INT_3D_ARRAY;
         }
 
@@ -23080,8 +23084,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(byte[][][])
      */
     public static long[] toLong(final byte[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -23131,7 +23135,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(byte[][][])
      */
     public static long[][] toLong(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -23178,7 +23182,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(byte[][])
      */
     public static long[][][] toLong(final byte[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_3D_ARRAY;
         }
 
@@ -23223,8 +23227,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(short[][][])
      */
     public static long[] toLong(final short[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -23274,7 +23278,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(short[][][])
      */
     public static long[][] toLong(final short[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -23321,7 +23325,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(short[][])
      */
     public static long[][][] toLong(final short[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_3D_ARRAY;
         }
 
@@ -23367,8 +23371,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(long[])
      */
     public static long[] toLong(final int[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -23419,7 +23423,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(long[][])
      */
     public static long[][] toLong(final int[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -23467,7 +23471,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(long[][][])
      */
     public static long[][][] toLong(final int[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_3D_ARRAY;
         }
 
@@ -23516,8 +23520,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(long[])
      */
     public static long[] toLong(final float[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -23568,7 +23572,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(float[][][])
      */
     public static long[][] toLong(final float[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -23617,7 +23621,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(float[][])
      */
     public static long[][][] toLong(final float[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_3D_ARRAY;
         }
 
@@ -23666,8 +23670,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(long[])
      */
     public static long[] toLong(final double[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_LONG_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_LONG_ARRAY;
         }
 
         final int len = a.length;
@@ -23718,7 +23722,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(double[][][])
      */
     public static long[][] toLong(final double[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_2D_ARRAY;
         }
 
@@ -23767,7 +23771,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(double[][])
      */
     public static long[][][] toLong(final double[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_LONG_3D_ARRAY;
         }
 
@@ -23812,8 +23816,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(byte[][][])
      */
     public static float[] toFloat(final byte[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final int len = a.length;
@@ -23863,7 +23867,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(byte[][][])
      */
     public static float[][] toFloat(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_2D_ARRAY;
         }
 
@@ -23910,7 +23914,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(byte[][])
      */
     public static float[][][] toFloat(final byte[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_3D_ARRAY;
         }
 
@@ -23954,8 +23958,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(short[][][])
      */
     public static float[] toFloat(final short[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final int len = a.length;
@@ -24004,7 +24008,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(short[][][])
      */
     public static float[][] toFloat(final short[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_2D_ARRAY;
         }
 
@@ -24050,7 +24054,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(short[][])
      */
     public static float[][][] toFloat(final short[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_3D_ARRAY;
         }
 
@@ -24101,8 +24105,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(float[])
      */
     public static float[] toFloat(final int[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final int len = a.length;
@@ -24151,7 +24155,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(int[][][])
      */
     public static float[][] toFloat(final int[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_2D_ARRAY;
         }
 
@@ -24197,7 +24201,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(int[][])
      */
     public static float[][][] toFloat(final int[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_3D_ARRAY;
         }
 
@@ -24244,8 +24248,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(float[])
      */
     public static float[] toFloat(final long[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final int len = a.length;
@@ -24294,7 +24298,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(long[][][])
      */
     public static float[][] toFloat(final long[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_2D_ARRAY;
         }
 
@@ -24340,7 +24344,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(long[][])
      */
     public static float[][][] toFloat(final long[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_3D_ARRAY;
         }
 
@@ -24387,8 +24391,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(float[])
      */
     public static float[] toFloat(final double[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_FLOAT_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_FLOAT_ARRAY;
         }
 
         final int len = a.length;
@@ -24436,7 +24440,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(float[][])
      */
     public static float[][] toFloat(final double[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_2D_ARRAY;
         }
 
@@ -24481,7 +24485,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(float[][][])
      */
     public static float[][][] toFloat(final double[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_FLOAT_3D_ARRAY;
         }
 
@@ -24525,8 +24529,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(byte[][][])
      */
     public static double[] toDouble(final byte[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -24575,7 +24579,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(byte[][][])
      */
     public static double[][] toDouble(final byte[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -24621,7 +24625,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(byte[][])
      */
     public static double[][][] toDouble(final byte[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_3D_ARRAY;
         }
 
@@ -24665,8 +24669,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(short[][][])
      */
     public static double[] toDouble(final short[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -24715,7 +24719,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(short[][][])
      */
     public static double[][] toDouble(final short[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -24761,7 +24765,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(short[][])
      */
     public static double[][][] toDouble(final short[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_3D_ARRAY;
         }
 
@@ -24807,8 +24811,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toInt(double[])
      */
     public static double[] toDouble(final int[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -24857,7 +24861,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(int[][][])
      */
     public static double[][] toDouble(final int[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -24903,7 +24907,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(int[][])
      */
     public static double[][][] toDouble(final int[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_3D_ARRAY;
         }
 
@@ -24950,8 +24954,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toLong(double[])
      */
     public static double[] toDouble(final long[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -25000,7 +25004,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(long[][][])
      */
     public static double[][] toDouble(final long[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -25046,7 +25050,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toDouble(long[][])
      */
     public static double[][][] toDouble(final long[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_3D_ARRAY;
         }
 
@@ -25093,8 +25097,8 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(double[])
      */
     public static double[] toDouble(final float[] a) {
-        if (N.isEmpty(a)) {
-            return N.EMPTY_DOUBLE_ARRAY;
+        if (CommonUtil.isEmpty(a)) {
+            return CommonUtil.EMPTY_DOUBLE_ARRAY;
         }
 
         final int len = a.length;
@@ -25145,7 +25149,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(double[][])
      */
     public static double[][] toDouble(final float[][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_2D_ARRAY;
         }
 
@@ -25193,7 +25197,7 @@ public sealed class Arrays permits Arrays.f {
      * @see #toFloat(double[][][])
      */
     public static double[][][] toDouble(final float[][][] a) {
-        if (N.isEmpty(a)) {
+        if (CommonUtil.isEmpty(a)) {
             return EMPTY_DOUBLE_3D_ARRAY;
         }
 
@@ -25239,10 +25243,10 @@ public sealed class Arrays permits Arrays.f {
     @SuppressWarnings("unchecked")
     private static <T> T[] emptyArray(final Class<T> componentType) throws IllegalArgumentException {
         if (componentType == Object.class) {
-            return (T[]) N.EMPTY_OBJECT_ARRAY;
+            return (T[]) CommonUtil.EMPTY_OBJECT_ARRAY;
         }
         if (componentType == String.class) {
-            return (T[]) N.EMPTY_STRING_ARRAY;
+            return (T[]) CommonUtil.EMPTY_STRING_ARRAY;
         }
         if (componentType == Object[].class) {
             return (T[]) EMPTY_OBJECT_2D_ARRAY;
@@ -26012,7 +26016,7 @@ public sealed class Arrays permits Arrays.f {
     }
 
     private static <R> long countPlanes(final R[][] planes, final java.util.function.ToLongFunction<R[]> countPlane) {
-        if (N.isEmpty(planes)) {
+        if (CommonUtil.isEmpty(planes)) {
             return 0;
         }
 
@@ -26725,7 +26729,7 @@ public sealed class Arrays permits Arrays.f {
      * @throws IllegalArgumentException if {@code targetElementType} is {@code null} or primitive.
      */
     private static void checkTargetElementType(final Class<?> targetElementType) throws IllegalArgumentException {
-        N.checkArgNotNull(targetElementType, "targetElementType");
+        CommonUtil.checkArgNotNull(targetElementType, "targetElementType");
 
         if (targetElementType.isPrimitive()) {
             throw new IllegalArgumentException("'targetElementType' must be a reference type, but got: " + targetElementType.getTypeName());
@@ -26739,6 +26743,8 @@ public sealed class Arrays permits Arrays.f {
      * @throws IllegalArgumentException if {@code columnCount} is not positive.
      */
     private static void checkColsForReshape(final int columnCount) throws IllegalArgumentException {
+        // Use public N for reshape validation. A parent loader can supply abacus-common,
+        // in which case its package-private CommonUtil belongs to a different runtime package.
         N.checkArgument(columnCount > 0, "columnCount must be a positive number, but got: {}", columnCount);
     }
 
@@ -26762,7 +26768,7 @@ public sealed class Arrays permits Arrays.f {
      * @throws IllegalArgumentException if both {@code a} and {@code defaultValueA} are {@code null}.
      */
     private static void checkArgsForZipTypeInference(final Object a, final Object defaultValueA) throws IllegalArgumentException {
-        N.checkArgument(a != null || defaultValueA != null,
+        CommonUtil.checkArgument(a != null || defaultValueA != null,
                 "Unable to infer target element type: both 'a' and 'defaultValueA' are null. Use the overload with targetElementType.");
     }
 
@@ -26843,10 +26849,10 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <T, R, E extends Exception> R[] map(final T[] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
             checkTargetElementType(targetElementType);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return emptyArray(targetElementType);
             }
 
@@ -26939,14 +26945,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> boolean[] mapToBoolean(final T[] a, final Throwables.ToBooleanFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToBooleanUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> boolean[] mapToBooleanUnchecked(final T[] a, final Throwables.ToBooleanFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
-                return N.EMPTY_BOOLEAN_ARRAY;
+            if (CommonUtil.isEmpty(a)) {
+                return CommonUtil.EMPTY_BOOLEAN_ARRAY;
             }
 
             final int len = a.length;
@@ -27002,14 +27008,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> char[] mapToChar(final T[] a, final Throwables.ToCharFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToCharUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> char[] mapToCharUnchecked(final T[] a, final Throwables.ToCharFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
-                return N.EMPTY_CHAR_ARRAY;
+            if (CommonUtil.isEmpty(a)) {
+                return CommonUtil.EMPTY_CHAR_ARRAY;
             }
 
             final int len = a.length;
@@ -27065,14 +27071,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> byte[] mapToByte(final T[] a, final Throwables.ToByteFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToByteUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> byte[] mapToByteUnchecked(final T[] a, final Throwables.ToByteFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
-                return N.EMPTY_BYTE_ARRAY;
+            if (CommonUtil.isEmpty(a)) {
+                return CommonUtil.EMPTY_BYTE_ARRAY;
             }
 
             final int len = a.length;
@@ -27128,14 +27134,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> short[] mapToShort(final T[] a, final Throwables.ToShortFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToShortUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> short[] mapToShortUnchecked(final T[] a, final Throwables.ToShortFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
-                return N.EMPTY_SHORT_ARRAY;
+            if (CommonUtil.isEmpty(a)) {
+                return CommonUtil.EMPTY_SHORT_ARRAY;
             }
 
             final int len = a.length;
@@ -27191,14 +27197,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> int[] mapToInt(final T[] a, final Throwables.ToIntFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToIntUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> int[] mapToIntUnchecked(final T[] a, final Throwables.ToIntFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
-                return N.EMPTY_INT_ARRAY;
+            if (CommonUtil.isEmpty(a)) {
+                return CommonUtil.EMPTY_INT_ARRAY;
             }
 
             final int len = a.length;
@@ -27254,14 +27260,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> long[] mapToLong(final T[] a, final Throwables.ToLongFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToLongUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> long[] mapToLongUnchecked(final T[] a, final Throwables.ToLongFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
-                return N.EMPTY_LONG_ARRAY;
+            if (CommonUtil.isEmpty(a)) {
+                return CommonUtil.EMPTY_LONG_ARRAY;
             }
 
             final int len = a.length;
@@ -27317,14 +27323,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> float[] mapToFloat(final T[] a, final Throwables.ToFloatFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToFloatUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> float[] mapToFloatUnchecked(final T[] a, final Throwables.ToFloatFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
-                return N.EMPTY_FLOAT_ARRAY;
+            if (CommonUtil.isEmpty(a)) {
+                return CommonUtil.EMPTY_FLOAT_ARRAY;
             }
 
             final int len = a.length;
@@ -27380,14 +27386,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> double[] mapToDouble(final T[] a, final Throwables.ToDoubleFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToDoubleUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> double[] mapToDoubleUnchecked(final T[] a, final Throwables.ToDoubleFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
-                return N.EMPTY_DOUBLE_ARRAY;
+            if (CommonUtil.isEmpty(a)) {
+                return CommonUtil.EMPTY_DOUBLE_ARRAY;
             }
 
             final int len = a.length;
@@ -27465,9 +27471,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> void updateAll(final T[][] a, final Throwables.UnaryOperator<T, E> operator)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(operator, cs.operator);
+            CommonUtil.checkArgNotNull(operator, cs.operator);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return;
             }
 
@@ -27523,9 +27529,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> void replaceIf(final T[][] a, final Throwables.Predicate<? super T, E> predicate, final T newValue)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return;
             }
 
@@ -27787,19 +27793,19 @@ public sealed class Arrays permits Arrays.f {
          */
         @SuppressWarnings("unchecked")
         public static <T> T[] flatten(final T[][] a) throws IllegalArgumentException, ArithmeticException {
-            N.checkArgNotNull(a, cs.a);
+            CommonUtil.checkArgNotNull(a, cs.a);
 
             final int len = a.length;
 
             if (len == 0) {
-                return a.getClass() == Object[][].class ? (T[]) N.EMPTY_OBJECT_ARRAY : emptyArray(componentType(componentType(runtimeClass(a))));
+                return a.getClass() == Object[][].class ? (T[]) CommonUtil.EMPTY_OBJECT_ARRAY : emptyArray(componentType(componentType(runtimeClass(a))));
             }
 
             if (len == 1) {
                 final T[] row = a[0];
 
-                if (N.isEmpty(row)) {
-                    return a.getClass() == Object[][].class ? (T[]) N.EMPTY_OBJECT_ARRAY : emptyArray(componentType(componentType(runtimeClass(a))));
+                if (CommonUtil.isEmpty(row)) {
+                    return a.getClass() == Object[][].class ? (T[]) CommonUtil.EMPTY_OBJECT_ARRAY : emptyArray(componentType(componentType(runtimeClass(a))));
                 }
 
                 if (a.getClass() == Object[][].class) {
@@ -27818,7 +27824,7 @@ public sealed class Arrays permits Arrays.f {
 
             if (a.getClass() == Object[][].class) {
                 if (count == 0) {
-                    return (T[]) N.EMPTY_OBJECT_ARRAY;
+                    return (T[]) CommonUtil.EMPTY_OBJECT_ARRAY;
                 }
 
                 final Object[] c = new Object[count];
@@ -27901,9 +27907,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> void mutateViaFlatArray(final T[][] a, final Throwables.Consumer<? super T[], E> action)
                 throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException, ArrayStoreException {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return;
             }
 
@@ -27963,8 +27969,8 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <T, E extends Exception> T[][] map(final T[][] a, final Throwables.Function<? super T, ? extends T, E> mapper)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(mapper, cs.mapper);
-            N.checkArgNotNull(a, cs.a);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(a, cs.a);
 
             if (a.getClass() == Object[][].class) {
                 return (T[][]) mapUncheckedObject(a, mapper);
@@ -28074,7 +28080,7 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <T, R, E extends Exception> R[][] map(final T[][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -28083,7 +28089,7 @@ public sealed class Arrays permits Arrays.f {
 
             final R[] emptyRow = emptyArray(targetElementType);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return emptyArray(runtimeClass(emptyRow));
             }
 
@@ -28091,7 +28097,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         private static <T, E extends Exception> Object[][] mapUncheckedObject(final T[][] a, final Throwables.Function<? super T, ?, E> mapper) throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_OBJECT_2D_ARRAY;
             }
 
@@ -28101,8 +28107,8 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final T[] row = a[i];
 
-                if (N.isEmpty(row)) {
-                    c[i] = N.EMPTY_OBJECT_ARRAY;
+                if (CommonUtil.isEmpty(row)) {
+                    c[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
                     continue;
                 }
 
@@ -28124,7 +28130,7 @@ public sealed class Arrays permits Arrays.f {
                 final Class<R> targetElementType, final Class<R[]> rowArrayClass, R[] emptyRow, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
             // The 2D and 3D entry points already dispatch Object results to mapUncheckedObject.
-            final int len = N.len(a);
+            final int len = CommonUtil.len(a);
 
             if (len == 0) {
                 return emptyArray(rowArrayClass);
@@ -28138,7 +28144,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final T[] row = a[i];
 
-                if (N.isEmpty(row)) {
+                if (CommonUtil.isEmpty(row)) {
                     if (emptyRow == null) {
                         emptyRow = emptyArray(targetElementType);
                     }
@@ -28206,14 +28212,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> boolean[][] mapToBoolean(final T[][] a, final Throwables.ToBooleanFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToBooleanUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> boolean[][] mapToBooleanUnchecked(final T[][] a, final Throwables.ToBooleanFunction<? super T, E> mapper)
                 throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_BOOLEAN_2D_ARRAY;
             }
 
@@ -28266,13 +28272,13 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> char[][] mapToChar(final T[][] a, final Throwables.ToCharFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToCharUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> char[][] mapToCharUnchecked(final T[][] a, final Throwables.ToCharFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_CHAR_2D_ARRAY;
             }
 
@@ -28325,13 +28331,13 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> byte[][] mapToByte(final T[][] a, final Throwables.ToByteFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToByteUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> byte[][] mapToByteUnchecked(final T[][] a, final Throwables.ToByteFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_BYTE_2D_ARRAY;
             }
 
@@ -28384,13 +28390,13 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> short[][] mapToShort(final T[][] a, final Throwables.ToShortFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToShortUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> short[][] mapToShortUnchecked(final T[][] a, final Throwables.ToShortFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_SHORT_2D_ARRAY;
             }
 
@@ -28443,13 +28449,13 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> int[][] mapToInt(final T[][] a, final Throwables.ToIntFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToIntUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> int[][] mapToIntUnchecked(final T[][] a, final Throwables.ToIntFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_INT_2D_ARRAY;
             }
 
@@ -28502,13 +28508,13 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> long[][] mapToLong(final T[][] a, final Throwables.ToLongFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToLongUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> long[][] mapToLongUnchecked(final T[][] a, final Throwables.ToLongFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_LONG_2D_ARRAY;
             }
 
@@ -28561,13 +28567,13 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> float[][] mapToFloat(final T[][] a, final Throwables.ToFloatFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToFloatUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> float[][] mapToFloatUnchecked(final T[][] a, final Throwables.ToFloatFunction<? super T, E> mapper) throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_FLOAT_2D_ARRAY;
             }
 
@@ -28621,14 +28627,14 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> double[][] mapToDouble(final T[][] a, final Throwables.ToDoubleFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapToDoubleUnchecked(a, mapper);
         }
 
         private static <T, E extends Exception> double[][] mapToDoubleUnchecked(final T[][] a, final Throwables.ToDoubleFunction<? super T, E> mapper)
                 throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_DOUBLE_2D_ARRAY;
             }
 
@@ -28692,8 +28698,8 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <A, B, E extends Exception> A[][] zip(final A[][] a, final B[][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends A, E> zipFunction) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
-            N.checkArgNotNull(a, cs.a);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(a, cs.a);
 
             if (a.getClass() == Object[][].class) {
                 return (A[][]) zipUncheckedObject(a, b, zipFunction);
@@ -28755,7 +28761,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, R, E extends Exception> R[][] zip(final A[][] a, final B[][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -28764,7 +28770,7 @@ public sealed class Arrays permits Arrays.f {
 
             final R[] emptyRow = emptyArray(targetElementType);
 
-            if (N.isEmpty(a) || N.isEmpty(b)) {
+            if (CommonUtil.isEmpty(a) || CommonUtil.isEmpty(b)) {
                 return emptyArray(runtimeClass(emptyRow));
             }
 
@@ -28773,7 +28779,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, E extends Exception> Object[][] zipUncheckedObject(final A[][] a, final B[][] b,
                 final Throwables.BiFunction<? super A, ? super B, ?, E> zipFunction) throws E {
-            final int len = Math.min(N.len(a), N.len(b));
+            final int len = Math.min(CommonUtil.len(a), CommonUtil.len(b));
 
             if (len == 0) {
                 return EMPTY_OBJECT_2D_ARRAY;
@@ -28784,10 +28790,10 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final A[] aa = a[i];
                 final B[] bb = b[i];
-                final int minLen = Math.min(N.len(aa), N.len(bb));
+                final int minLen = Math.min(CommonUtil.len(aa), CommonUtil.len(bb));
 
                 if (minLen == 0) {
-                    result[i] = N.EMPTY_OBJECT_ARRAY;
+                    result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
                     continue;
                 }
 
@@ -28808,7 +28814,7 @@ public sealed class Arrays permits Arrays.f {
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType, final Class<R[]> rowArrayClass,
                 R[] emptyRow, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             // The 2D and 3D entry points already dispatch Object results to zipUncheckedObject.
-            final int len = Math.min(N.len(a), N.len(b));
+            final int len = Math.min(CommonUtil.len(a), CommonUtil.len(b));
 
             if (len == 0) {
                 return emptyArray(rowArrayClass);
@@ -28820,7 +28826,7 @@ public sealed class Arrays permits Arrays.f {
                 for (int i = 0; i < len; i++) {
                     final A[] aa = a[i];
                     final B[] bb = b[i];
-                    final int minLen = Math.min(N.len(aa), N.len(bb));
+                    final int minLen = Math.min(CommonUtil.len(aa), CommonUtil.len(bb));
 
                     if (minLen == 0) {
                         result[i] = emptyRow;
@@ -28842,7 +28848,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final A[] aa = a[i];
                 final B[] bb = b[i];
-                final int minLen = Math.min(N.len(aa), N.len(bb));
+                final int minLen = Math.min(CommonUtil.len(aa), CommonUtil.len(bb));
 
                 if (minLen == 0) {
                     if (emptyRow == null) {
@@ -28920,7 +28926,7 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <A, B, E extends Exception> A[][] zip(final A[][] a, final B[][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends A, E> zipFunction) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkArgsForZipTypeInference(a, defaultValueA);
 
             if (a != null) {
@@ -28940,7 +28946,7 @@ public sealed class Arrays permits Arrays.f {
 
             final A[] emptyRow = emptyArray(targetElementType);
 
-            if (N.isEmpty(b)) {
+            if (CommonUtil.isEmpty(b)) {
                 return emptyArray(runtimeClass(emptyRow));
             }
 
@@ -29002,7 +29008,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, R, E extends Exception> R[][] zip(final A[][] a, final B[][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -29011,7 +29017,7 @@ public sealed class Arrays permits Arrays.f {
 
             final R[] emptyRow = emptyArray(targetElementType);
 
-            if (N.isEmpty(a) && N.isEmpty(b)) {
+            if (CommonUtil.isEmpty(a) && CommonUtil.isEmpty(b)) {
                 return emptyArray(runtimeClass(emptyRow));
             }
 
@@ -29020,8 +29026,8 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, E extends Exception> Object[][] zipUncheckedObject(final A[][] a, final B[][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ?, E> zipFunction) throws E {
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
             final int minLen = Math.min(lenA, lenB);
             final int maxLen = Math.max(lenA, lenB);
 
@@ -29035,8 +29041,8 @@ public sealed class Arrays permits Arrays.f {
                 final A[] aa = a[i];
                 final B[] bb = b[i];
 
-                if (N.isEmpty(aa) && N.isEmpty(bb)) {
-                    result[i] = N.EMPTY_OBJECT_ARRAY;
+                if (CommonUtil.isEmpty(aa) && CommonUtil.isEmpty(bb)) {
+                    result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
                 } else {
                     result[i] = zipNonEmptyObject(aa, bb, defaultValueA, defaultValueB, zipFunction);
                 }
@@ -29046,8 +29052,8 @@ public sealed class Arrays permits Arrays.f {
                 for (int i = lenA; i < maxLen; i++) {
                     final B[] bb = b[i];
 
-                    if (N.isEmpty(bb)) {
-                        result[i] = N.EMPTY_OBJECT_ARRAY;
+                    if (CommonUtil.isEmpty(bb)) {
+                        result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
                     } else {
                         final int rowLen = bb.length;
                         final Object[] row = new Object[rowLen];
@@ -29063,8 +29069,8 @@ public sealed class Arrays permits Arrays.f {
                 for (int i = lenB; i < maxLen; i++) {
                     final A[] aa = a[i];
 
-                    if (N.isEmpty(aa)) {
-                        result[i] = N.EMPTY_OBJECT_ARRAY;
+                    if (CommonUtil.isEmpty(aa)) {
+                        result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
                     } else {
                         final int rowLen = aa.length;
                         final Object[] row = new Object[rowLen];
@@ -29086,8 +29092,8 @@ public sealed class Arrays permits Arrays.f {
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType, final Class<R[]> rowArrayClass,
                 R[] emptyRow, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             // The 2D and 3D entry points already dispatch Object results to zipUncheckedObject.
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
             final int minLen = Math.min(lenA, lenB);
             final int maxLen = Math.max(lenA, lenB);
 
@@ -29101,7 +29107,7 @@ public sealed class Arrays permits Arrays.f {
                 final A[] aa = a[i];
                 final B[] bb = b[i];
 
-                if (N.isEmpty(aa) && N.isEmpty(bb)) {
+                if (CommonUtil.isEmpty(aa) && CommonUtil.isEmpty(bb)) {
                     if (emptyRow == null) {
                         emptyRow = emptyArray(targetElementType);
                     }
@@ -29116,7 +29122,7 @@ public sealed class Arrays permits Arrays.f {
                 for (int i = lenA; i < maxLen; i++) {
                     final B[] bb = b[i];
 
-                    if (N.isEmpty(bb)) {
+                    if (CommonUtil.isEmpty(bb)) {
                         if (emptyRow == null) {
                             emptyRow = emptyArray(targetElementType);
                         }
@@ -29130,7 +29136,7 @@ public sealed class Arrays permits Arrays.f {
                 for (int i = lenB; i < maxLen; i++) {
                     final A[] aa = a[i];
 
-                    if (N.isEmpty(aa)) {
+                    if (CommonUtil.isEmpty(aa)) {
                         if (emptyRow == null) {
                             emptyRow = emptyArray(targetElementType);
                         }
@@ -29198,8 +29204,8 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, C, E extends Exception> A[][] zip(final A[][] a, final B[][] b, final C[][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends A, E> zipFunction)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
-            N.checkArgNotNull(a, cs.a);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(a, cs.a);
 
             if (a.getClass() == Object[][].class) {
                 return (A[][]) zipUncheckedObject(a, b, c, zipFunction);
@@ -29268,7 +29274,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, C, R, E extends Exception> R[][] zip(final A[][] a, final B[][] b, final C[][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R> targetElementType)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -29277,7 +29283,7 @@ public sealed class Arrays permits Arrays.f {
 
             final R[] emptyRow = emptyArray(targetElementType);
 
-            if (N.isEmpty(a) || N.isEmpty(b) || N.isEmpty(c)) {
+            if (CommonUtil.isEmpty(a) || CommonUtil.isEmpty(b) || CommonUtil.isEmpty(c)) {
                 return emptyArray(runtimeClass(emptyRow));
             }
 
@@ -29286,7 +29292,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, C, E extends Exception> Object[][] zipUncheckedObject(final A[][] a, final B[][] b, final C[][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ?, E> zipFunction) throws E {
-            final int len = Math.min(Math.min(N.len(a), N.len(b)), N.len(c));
+            final int len = Math.min(Math.min(CommonUtil.len(a), CommonUtil.len(b)), CommonUtil.len(c));
 
             if (len == 0) {
                 return EMPTY_OBJECT_2D_ARRAY;
@@ -29298,10 +29304,10 @@ public sealed class Arrays permits Arrays.f {
                 final A[] aa = a[i];
                 final B[] bb = b[i];
                 final C[] cc = c[i];
-                final int minLen = Math.min(Math.min(N.len(aa), N.len(bb)), N.len(cc));
+                final int minLen = Math.min(Math.min(CommonUtil.len(aa), CommonUtil.len(bb)), CommonUtil.len(cc));
 
                 if (minLen == 0) {
-                    result[i] = N.EMPTY_OBJECT_ARRAY;
+                    result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
                     continue;
                 }
 
@@ -29323,7 +29329,7 @@ public sealed class Arrays permits Arrays.f {
                 final Class<R[]> rowArrayClass, R[] emptyRow, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
             // The 2D and 3D entry points already dispatch Object results to zipUncheckedObject.
-            final int len = Math.min(Math.min(N.len(a), N.len(b)), N.len(c));
+            final int len = Math.min(Math.min(CommonUtil.len(a), CommonUtil.len(b)), CommonUtil.len(c));
 
             if (len == 0) {
                 return emptyArray(rowArrayClass);
@@ -29336,7 +29342,7 @@ public sealed class Arrays permits Arrays.f {
                     final A[] aa = a[i];
                     final B[] bb = b[i];
                     final C[] cc = c[i];
-                    final int minLen = Math.min(Math.min(N.len(aa), N.len(bb)), N.len(cc));
+                    final int minLen = Math.min(Math.min(CommonUtil.len(aa), CommonUtil.len(bb)), CommonUtil.len(cc));
 
                     if (minLen == 0) {
                         result[i] = emptyRow;
@@ -29359,7 +29365,7 @@ public sealed class Arrays permits Arrays.f {
                 final A[] aa = a[i];
                 final B[] bb = b[i];
                 final C[] cc = c[i];
-                final int minLen = Math.min(Math.min(N.len(aa), N.len(bb)), N.len(cc));
+                final int minLen = Math.min(Math.min(CommonUtil.len(aa), CommonUtil.len(bb)), CommonUtil.len(cc));
 
                 if (minLen == 0) {
                     if (emptyRow == null) {
@@ -29444,7 +29450,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, C, E extends Exception> A[][] zip(final A[][] a, final B[][] b, final C[][] c, final A defaultValueA, final B defaultValueB,
                 final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends A, E> zipFunction)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkArgsForZipTypeInference(a, defaultValueA);
 
             if (a != null) {
@@ -29464,7 +29470,7 @@ public sealed class Arrays permits Arrays.f {
 
             final A[] emptyRow = emptyArray(targetElementType);
 
-            if (N.isEmpty(b) && N.isEmpty(c)) {
+            if (CommonUtil.isEmpty(b) && CommonUtil.isEmpty(c)) {
                 return emptyArray(runtimeClass(emptyRow));
             }
 
@@ -29534,7 +29540,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, C, R, E extends Exception> R[][] zip(final A[][] a, final B[][] b, final C[][] c, final A defaultValueA, final B defaultValueB,
                 final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
                 final Class<R> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -29543,7 +29549,7 @@ public sealed class Arrays permits Arrays.f {
 
             final R[] emptyRow = emptyArray(targetElementType);
 
-            if (N.isEmpty(a) && N.isEmpty(b) && N.isEmpty(c)) {
+            if (CommonUtil.isEmpty(a) && CommonUtil.isEmpty(b) && CommonUtil.isEmpty(c)) {
                 return emptyArray(runtimeClass(emptyRow));
             }
 
@@ -29552,9 +29558,9 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, C, E extends Exception> Object[][] zipUncheckedObject(final A[][] a, final B[][] b, final C[][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ?, E> zipFunction) throws E {
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
-            final int lenC = N.len(c);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
+            final int lenC = CommonUtil.len(c);
             final int len = Math.max(Math.max(lenA, lenB), lenC);
 
             if (len == 0) {
@@ -29568,8 +29574,8 @@ public sealed class Arrays permits Arrays.f {
                 final B[] bb = i < lenB ? b[i] : null;
                 final C[] cc = i < lenC ? c[i] : null;
 
-                if (N.isEmpty(aa) && N.isEmpty(bb) && N.isEmpty(cc)) {
-                    result[i] = N.EMPTY_OBJECT_ARRAY;
+                if (CommonUtil.isEmpty(aa) && CommonUtil.isEmpty(bb) && CommonUtil.isEmpty(cc)) {
+                    result[i] = CommonUtil.EMPTY_OBJECT_ARRAY;
                 } else {
                     result[i] = zipNonEmptyObject(aa, bb, cc, defaultValueA, defaultValueB, defaultValueC, zipFunction);
                 }
@@ -29584,9 +29590,9 @@ public sealed class Arrays permits Arrays.f {
                 final Class<R> targetElementType, final Class<R[]> rowArrayClass, R[] emptyRow, final boolean translateArrayStoreException)
                 throws IllegalArgumentException, E, ArrayStoreException {
             // The 2D and 3D entry points already dispatch Object results to zipUncheckedObject.
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
-            final int lenC = N.len(c);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
+            final int lenC = CommonUtil.len(c);
             final int len = Math.max(Math.max(lenA, lenB), lenC);
 
             if (len == 0) {
@@ -29600,7 +29606,7 @@ public sealed class Arrays permits Arrays.f {
                 final B[] bb = i < lenB ? b[i] : null;
                 final C[] cc = i < lenC ? c[i] : null;
 
-                if (N.isEmpty(aa) && N.isEmpty(bb) && N.isEmpty(cc)) {
+                if (CommonUtil.isEmpty(aa) && CommonUtil.isEmpty(bb) && CommonUtil.isEmpty(cc)) {
                     if (emptyRow == null) {
                         emptyRow = emptyArray(targetElementType);
                     }
@@ -29617,8 +29623,8 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, E extends Exception> Object[] zipNonEmptyObject(final A[] a, final B[] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ?, E> zipFunction) throws E {
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
 
             if (lenA == lenB) {
                 final Object[] result = new Object[lenA];
@@ -29660,8 +29666,8 @@ public sealed class Arrays permits Arrays.f {
         private static <A, B, R, E extends Exception> R[] zipNonEmpty(final A[] a, final B[] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType,
                 final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
             final int len = Math.max(lenA, lenB);
 
             final R[] result = newNonEmptyArray(targetElementType, len);
@@ -29719,9 +29725,9 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, C, E extends Exception> Object[] zipNonEmptyObject(final A[] a, final B[] b, final C[] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ?, E> zipFunction) throws E {
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
-            final int lenC = N.len(c);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
+            final int lenC = CommonUtil.len(c);
             final int minAB = Math.min(lenA, lenB);
             final int maxAB = Math.max(lenA, lenB);
             final int minLen = Math.min(minAB, lenC);
@@ -29744,9 +29750,9 @@ public sealed class Arrays permits Arrays.f {
         private static <A, B, C, R, E extends Exception> R[] zipNonEmpty(final A[] a, final B[] b, final C[] c, final A defaultValueA, final B defaultValueB,
                 final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
                 final Class<R> targetElementType, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
-            final int lenC = N.len(c);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
+            final int lenC = CommonUtil.len(c);
             final int minAB = Math.min(lenA, lenB);
             final int maxAB = Math.max(lenA, lenB);
             final int minLen = Math.min(minAB, lenC);
@@ -29883,7 +29889,7 @@ public sealed class Arrays permits Arrays.f {
          * @see Arrays.fff#totalElementCount(Object[][][])
          */
         public static long totalElementCount(final Object[][] a) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return 0;
             }
 
@@ -29926,7 +29932,7 @@ public sealed class Arrays permits Arrays.f {
          * @see Arrays.ff#maxRowLength(Object[][])
          */
         public static int minRowLength(final Object[][] a) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return 0;
             }
 
@@ -29990,7 +29996,7 @@ public sealed class Arrays permits Arrays.f {
          * @see Arrays.ff#minRowLength(Object[][])
          */
         public static int maxRowLength(final Object[][] a) {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return 0;
             }
 
@@ -30074,9 +30080,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> void updateAll(final T[][][] a, final Throwables.UnaryOperator<T, E> operator)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(operator, cs.operator);
+            CommonUtil.checkArgNotNull(operator, cs.operator);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return;
             }
 
@@ -30140,9 +30146,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> void replaceIf(final T[][][] a, final Throwables.Predicate<? super T, E> predicate, final T newValue)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return;
             }
 
@@ -30480,22 +30486,22 @@ public sealed class Arrays permits Arrays.f {
          */
         @SuppressWarnings("unchecked")
         public static <T> T[] flatten(final T[][][] a) throws IllegalArgumentException, ArithmeticException {
-            N.checkArgNotNull(a, cs.a);
+            CommonUtil.checkArgNotNull(a, cs.a);
 
             final int len = a.length;
 
             if (len == 0) {
-                return a.getClass() == Object[][][].class ? (T[]) N.EMPTY_OBJECT_ARRAY
+                return a.getClass() == Object[][][].class ? (T[]) CommonUtil.EMPTY_OBJECT_ARRAY
                         : emptyArray(componentType(componentType(componentType(runtimeClass(a)))));
             }
 
             if (len == 1) {
                 final T[][] p0 = a[0];
-                final int count = N.isEmpty(p0) ? 0 : flatElementCount(p0);
+                final int count = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
 
                 if (a.getClass() == Object[][][].class) {
                     if (count == 0) {
-                        return (T[]) N.EMPTY_OBJECT_ARRAY;
+                        return (T[]) CommonUtil.EMPTY_OBJECT_ARRAY;
                     }
 
                     final Object[] result = new Object[count];
@@ -30517,11 +30523,11 @@ public sealed class Arrays permits Arrays.f {
             if (len == 2) {
                 final T[][] p0 = a[0];
                 final T[][] p1 = a[1];
-                final int c0 = N.isEmpty(p0) ? 0 : flatElementCount(p0);
-                final int c1 = p1 == p0 ? c0 : (N.isEmpty(p1) ? 0 : flatElementCount(p1));
+                final int c0 = CommonUtil.isEmpty(p0) ? 0 : flatElementCount(p0);
+                final int c1 = p1 == p0 ? c0 : (CommonUtil.isEmpty(p1) ? 0 : flatElementCount(p1));
                 final int total = Math.addExact(c0, c1);
 
-                final T[] result = a.getClass() == Object[][][].class ? (T[]) (total == 0 ? N.EMPTY_OBJECT_ARRAY : new Object[total])
+                final T[] result = a.getClass() == Object[][][].class ? (T[]) (total == 0 ? CommonUtil.EMPTY_OBJECT_ARRAY : new Object[total])
                         : newArrayOrSharedEmpty(componentType(componentType(componentType(runtimeClass(a)))), total);
 
                 if (total == 0) {
@@ -30558,7 +30564,7 @@ public sealed class Arrays permits Arrays.f {
                     if (plane.length >= MIN_CACHED_PLANE_ROWS) {
                         // The factory receives the input so it can preserve the runtime element type without capturing it.
                         return flattenPlanesFrom(a, Arrays::flatElementCount,
-                                (planes, n) -> planes.getClass() == Object[][][].class ? (T[]) (n == 0 ? N.EMPTY_OBJECT_ARRAY : new Object[n])
+                                (planes, n) -> planes.getClass() == Object[][][].class ? (T[]) (n == 0 ? CommonUtil.EMPTY_OBJECT_ARRAY : new Object[n])
                                         : newArrayOrSharedEmpty(componentType(componentType(componentType(runtimeClass(planes)))), n),
                                 Arrays::copyRows, i, count);
                     }
@@ -30570,7 +30576,7 @@ public sealed class Arrays permits Arrays.f {
                 count = Math.addExact(count, length);
             }
 
-            final T[] result = a.getClass() == Object[][][].class ? (T[]) (count == 0 ? N.EMPTY_OBJECT_ARRAY : new Object[count])
+            final T[] result = a.getClass() == Object[][][].class ? (T[]) (count == 0 ? CommonUtil.EMPTY_OBJECT_ARRAY : new Object[count])
                     : newArrayOrSharedEmpty(componentType(componentType(componentType(runtimeClass(a)))), count);
 
             if (count == 0) {
@@ -30666,9 +30672,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> void mutateViaFlatArray(final T[][][] a, final Throwables.Consumer<? super T[], E> action)
                 throws IllegalArgumentException, ArithmeticException, E, IndexOutOfBoundsException, ArrayStoreException {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return;
             }
 
@@ -30773,8 +30779,8 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <T, E extends Exception> T[][][] map(final T[][][] a, final Throwables.Function<? super T, ? extends T, E> mapper)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(mapper, cs.mapper);
-            N.checkArgNotNull(a, cs.a);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(a, cs.a);
 
             if (a.getClass() == Object[][][].class) {
                 return (T[][][]) mapUncheckedObject(a, mapper);
@@ -30883,7 +30889,7 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <T, R, E extends Exception> R[][][] map(final T[][][] a, final Throwables.Function<? super T, ? extends R, E> mapper,
                 final Class<R> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -30893,7 +30899,7 @@ public sealed class Arrays permits Arrays.f {
             final R[] emptyRow = emptyArray(targetElementType);
             final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return emptyArray(runtimeClass(emptyPlane));
             }
 
@@ -30901,7 +30907,7 @@ public sealed class Arrays permits Arrays.f {
         }
 
         private static <T, E extends Exception> Object[][][] mapUncheckedObject(final T[][][] a, final Throwables.Function<? super T, ?, E> mapper) throws E {
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_OBJECT_3D_ARRAY;
             }
 
@@ -30910,7 +30916,7 @@ public sealed class Arrays permits Arrays.f {
 
             for (int i = 0; i < len; i++) {
                 final T[][] plane = a[i];
-                c[i] = N.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : ff.mapUncheckedObject(plane, mapper);
+                c[i] = CommonUtil.isEmpty(plane) ? EMPTY_OBJECT_2D_ARRAY : ff.mapUncheckedObject(plane, mapper);
             }
 
             return c;
@@ -30923,13 +30929,13 @@ public sealed class Arrays permits Arrays.f {
                 throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
-            final int len = N.len(a);
+            final int len = CommonUtil.len(a);
             final R[][][] c = newArrayOrSharedEmpty(planeArrayClass, len);
 
             for (int i = 0; i < len; i++) {
                 final T[][] plane = a[i];
 
-                if (N.isEmpty(plane)) {
+                if (CommonUtil.isEmpty(plane)) {
                     if (emptyPlane == null) {
                         emptyPlane = emptyArray(rowArrayClass);
                     }
@@ -30985,9 +30991,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> boolean[][][] mapToBoolean(final T[][][] a, final Throwables.ToBooleanFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_BOOLEAN_3D_ARRAY;
             }
 
@@ -31044,9 +31050,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> char[][][] mapToChar(final T[][][] a, final Throwables.ToCharFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_CHAR_3D_ARRAY;
             }
 
@@ -31104,9 +31110,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> byte[][][] mapToByte(final T[][][] a, final Throwables.ToByteFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_BYTE_3D_ARRAY;
             }
 
@@ -31164,9 +31170,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> short[][][] mapToShort(final T[][][] a, final Throwables.ToShortFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_SHORT_3D_ARRAY;
             }
 
@@ -31224,9 +31230,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> int[][][] mapToInt(final T[][][] a, final Throwables.ToIntFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_INT_3D_ARRAY;
             }
 
@@ -31284,9 +31290,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> long[][][] mapToLong(final T[][][] a, final Throwables.ToLongFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_LONG_3D_ARRAY;
             }
 
@@ -31344,9 +31350,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> float[][][] mapToFloat(final T[][][] a, final Throwables.ToFloatFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_FLOAT_3D_ARRAY;
             }
 
@@ -31405,9 +31411,9 @@ public sealed class Arrays permits Arrays.f {
          */
         public static <T, E extends Exception> double[][][] mapToDouble(final T[][][] a, final Throwables.ToDoubleFunction<? super T, E> mapper)
                 throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
-            if (N.isEmpty(a)) {
+            if (CommonUtil.isEmpty(a)) {
                 return EMPTY_DOUBLE_3D_ARRAY;
             }
 
@@ -31472,8 +31478,8 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <A, B, E extends Exception> A[][][] zip(final A[][][] a, final B[][][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends A, E> zipFunction) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
-            N.checkArgNotNull(a, cs.a);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(a, cs.a);
 
             if (a.getClass() == Object[][][].class) {
                 return (A[][][]) zipUncheckedObject(a, b, zipFunction);
@@ -31536,7 +31542,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, R, E extends Exception> R[][][] zip(final A[][][] a, final B[][][] b,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -31546,7 +31552,7 @@ public sealed class Arrays permits Arrays.f {
             final R[] emptyRow = emptyArray(targetElementType);
             final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
 
-            if (N.isEmpty(a) || N.isEmpty(b)) {
+            if (CommonUtil.isEmpty(a) || CommonUtil.isEmpty(b)) {
                 return emptyArray(runtimeClass(emptyPlane));
             }
 
@@ -31555,7 +31561,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, E extends Exception> Object[][][] zipUncheckedObject(final A[][][] a, final B[][][] b,
                 final Throwables.BiFunction<? super A, ? super B, ?, E> zipFunction) throws E {
-            final int len = Math.min(N.len(a), N.len(b));
+            final int len = Math.min(CommonUtil.len(a), CommonUtil.len(b));
 
             if (len == 0) {
                 return EMPTY_OBJECT_3D_ARRAY;
@@ -31566,7 +31572,7 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < len; i++) {
                 final A[][] aa = a[i];
                 final B[][] bb = b[i];
-                result[i] = (N.isEmpty(aa) || N.isEmpty(bb)) ? EMPTY_OBJECT_2D_ARRAY : ff.zipUncheckedObject(aa, bb, zipFunction);
+                result[i] = (CommonUtil.isEmpty(aa) || CommonUtil.isEmpty(bb)) ? EMPTY_OBJECT_2D_ARRAY : ff.zipUncheckedObject(aa, bb, zipFunction);
             }
 
             return result;
@@ -31577,7 +31583,7 @@ public sealed class Arrays permits Arrays.f {
                 R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
-            final int len = Math.min(N.len(a), N.len(b));
+            final int len = Math.min(CommonUtil.len(a), CommonUtil.len(b));
 
             final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, len);
 
@@ -31585,7 +31591,7 @@ public sealed class Arrays permits Arrays.f {
                 final A[][] aa = a[i];
                 final B[][] bb = b[i];
 
-                if (N.isEmpty(aa) || N.isEmpty(bb)) {
+                if (CommonUtil.isEmpty(aa) || CommonUtil.isEmpty(bb)) {
                     if (emptyPlane == null) {
                         emptyPlane = emptyArray(rowArrayClass);
                     }
@@ -31655,7 +31661,7 @@ public sealed class Arrays permits Arrays.f {
         @SuppressWarnings("unchecked")
         public static <A, B, E extends Exception> A[][][] zip(final A[][][] a, final B[][][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends A, E> zipFunction) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkArgsForZipTypeInference(a, defaultValueA);
 
             if (a != null) {
@@ -31675,7 +31681,7 @@ public sealed class Arrays permits Arrays.f {
             final A[] emptyRow = emptyArray(elementType);
             final A[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
 
-            if (N.isEmpty(b)) {
+            if (CommonUtil.isEmpty(b)) {
                 return emptyArray(runtimeClass(emptyPlane));
             }
 
@@ -31738,7 +31744,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, R, E extends Exception> R[][][] zip(final A[][][] a, final B[][][] b, final A defaultValueA, final B defaultValueB,
                 final Throwables.BiFunction<? super A, ? super B, ? extends R, E> zipFunction, final Class<R> targetElementType)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -31748,7 +31754,7 @@ public sealed class Arrays permits Arrays.f {
             final R[] emptyRow = emptyArray(targetElementType);
             final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
 
-            if (N.isEmpty(a) && N.isEmpty(b)) {
+            if (CommonUtil.isEmpty(a) && CommonUtil.isEmpty(b)) {
                 return emptyArray(runtimeClass(emptyPlane));
             }
 
@@ -31757,8 +31763,8 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, E extends Exception> Object[][][] zipUncheckedObject(final A[][][] a, final B[][][] b, final A defaultValueA,
                 final B defaultValueB, final Throwables.BiFunction<? super A, ? super B, ?, E> zipFunction) throws E {
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
             final int minLen = Math.min(lenA, lenB);
             final int maxLen = Math.max(lenA, lenB);
 
@@ -31771,18 +31777,19 @@ public sealed class Arrays permits Arrays.f {
             for (int i = 0; i < minLen; i++) {
                 final A[][] pa = a[i];
                 final B[][] pb = b[i];
-                result[i] = (N.isEmpty(pa) && N.isEmpty(pb)) ? EMPTY_OBJECT_2D_ARRAY : ff.zipUncheckedObject(pa, pb, defaultValueA, defaultValueB, zipFunction);
+                result[i] = (CommonUtil.isEmpty(pa) && CommonUtil.isEmpty(pb)) ? EMPTY_OBJECT_2D_ARRAY
+                        : ff.zipUncheckedObject(pa, pb, defaultValueA, defaultValueB, zipFunction);
             }
 
             if (lenA < maxLen) {
                 for (int i = lenA; i < maxLen; i++) {
                     final B[][] pb = b[i];
-                    result[i] = N.isEmpty(pb) ? EMPTY_OBJECT_2D_ARRAY : ff.zipUncheckedObject(null, pb, defaultValueA, defaultValueB, zipFunction);
+                    result[i] = CommonUtil.isEmpty(pb) ? EMPTY_OBJECT_2D_ARRAY : ff.zipUncheckedObject(null, pb, defaultValueA, defaultValueB, zipFunction);
                 }
             } else if (lenB < maxLen) {
                 for (int i = lenB; i < maxLen; i++) {
                     final A[][] pa = a[i];
-                    result[i] = N.isEmpty(pa) ? EMPTY_OBJECT_2D_ARRAY : ff.zipUncheckedObject(pa, null, defaultValueA, defaultValueB, zipFunction);
+                    result[i] = CommonUtil.isEmpty(pa) ? EMPTY_OBJECT_2D_ARRAY : ff.zipUncheckedObject(pa, null, defaultValueA, defaultValueB, zipFunction);
                 }
             }
 
@@ -31794,8 +31801,8 @@ public sealed class Arrays permits Arrays.f {
                 R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
             final int minLen = Math.min(lenA, lenB);
             final int maxLen = Math.max(lenA, lenB);
 
@@ -31805,7 +31812,7 @@ public sealed class Arrays permits Arrays.f {
                 final A[][] pa = a[i];
                 final B[][] pb = b[i];
 
-                if (N.isEmpty(pa) && N.isEmpty(pb)) {
+                if (CommonUtil.isEmpty(pa) && CommonUtil.isEmpty(pb)) {
                     if (emptyPlane == null) {
                         emptyPlane = emptyArray(rowArrayClass);
                     }
@@ -31821,7 +31828,7 @@ public sealed class Arrays permits Arrays.f {
                 for (int i = lenA; i < maxLen; i++) {
                     final B[][] pb = b[i];
 
-                    if (N.isEmpty(pb)) {
+                    if (CommonUtil.isEmpty(pb)) {
                         if (emptyPlane == null) {
                             emptyPlane = emptyArray(rowArrayClass);
                         }
@@ -31836,7 +31843,7 @@ public sealed class Arrays permits Arrays.f {
                 for (int i = lenB; i < maxLen; i++) {
                     final A[][] pa = a[i];
 
-                    if (N.isEmpty(pa)) {
+                    if (CommonUtil.isEmpty(pa)) {
                         if (emptyPlane == null) {
                             emptyPlane = emptyArray(rowArrayClass);
                         }
@@ -31909,8 +31916,8 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, C, E extends Exception> A[][][] zip(final A[][][] a, final B[][][] b, final C[][][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends A, E> zipFunction)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
-            N.checkArgNotNull(a, cs.a);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(a, cs.a);
 
             if (a.getClass() == Object[][][].class) {
                 return (A[][][]) zipUncheckedObject(a, b, c, zipFunction);
@@ -31979,7 +31986,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, C, R, E extends Exception> R[][][] zip(final A[][][] a, final B[][][] b, final C[][][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction, final Class<R> targetElementType)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -31989,7 +31996,7 @@ public sealed class Arrays permits Arrays.f {
             final R[] emptyRow = emptyArray(targetElementType);
             final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
 
-            if (N.isEmpty(a) || N.isEmpty(b) || N.isEmpty(c)) {
+            if (CommonUtil.isEmpty(a) || CommonUtil.isEmpty(b) || CommonUtil.isEmpty(c)) {
                 return emptyArray(runtimeClass(emptyPlane));
             }
 
@@ -31998,7 +32005,7 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, C, E extends Exception> Object[][][] zipUncheckedObject(final A[][][] a, final B[][][] b, final C[][][] c,
                 final Throwables.TriFunction<? super A, ? super B, ? super C, ?, E> zipFunction) throws E {
-            final int len = Math.min(Math.min(N.len(a), N.len(b)), N.len(c));
+            final int len = Math.min(Math.min(CommonUtil.len(a), CommonUtil.len(b)), CommonUtil.len(c));
 
             if (len == 0) {
                 return EMPTY_OBJECT_3D_ARRAY;
@@ -32010,7 +32017,8 @@ public sealed class Arrays permits Arrays.f {
                 final A[][] aa = a[i];
                 final B[][] bb = b[i];
                 final C[][] cc = c[i];
-                result[i] = (N.isEmpty(aa) || N.isEmpty(bb) || N.isEmpty(cc)) ? EMPTY_OBJECT_2D_ARRAY : ff.zipUncheckedObject(aa, bb, cc, zipFunction);
+                result[i] = (CommonUtil.isEmpty(aa) || CommonUtil.isEmpty(bb) || CommonUtil.isEmpty(cc)) ? EMPTY_OBJECT_2D_ARRAY
+                        : ff.zipUncheckedObject(aa, bb, cc, zipFunction);
             }
 
             return result;
@@ -32021,7 +32029,7 @@ public sealed class Arrays permits Arrays.f {
                 final R[] emptyRow, R[][] emptyPlane, final boolean translateArrayStoreException) throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
-            final int len = Math.min(Math.min(N.len(a), N.len(b)), N.len(c));
+            final int len = Math.min(Math.min(CommonUtil.len(a), CommonUtil.len(b)), CommonUtil.len(c));
 
             final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, len);
 
@@ -32030,7 +32038,7 @@ public sealed class Arrays permits Arrays.f {
                 final B[][] bb = b[i];
                 final C[][] cc = c[i];
 
-                if (N.isEmpty(aa) || N.isEmpty(bb) || N.isEmpty(cc)) {
+                if (CommonUtil.isEmpty(aa) || CommonUtil.isEmpty(bb) || CommonUtil.isEmpty(cc)) {
                     if (emptyPlane == null) {
                         emptyPlane = emptyArray(rowArrayClass);
                     }
@@ -32105,7 +32113,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, C, E extends Exception> A[][][] zip(final A[][][] a, final B[][][] b, final C[][][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends A, E> zipFunction)
                 throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkArgsForZipTypeInference(a, defaultValueA);
 
             if (a != null) {
@@ -32125,7 +32133,7 @@ public sealed class Arrays permits Arrays.f {
             final A[] emptyRow = emptyArray(elementType);
             final A[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
 
-            if (N.isEmpty(b) && N.isEmpty(c)) {
+            if (CommonUtil.isEmpty(b) && CommonUtil.isEmpty(c)) {
                 return emptyArray(runtimeClass(emptyPlane));
             }
 
@@ -32195,7 +32203,7 @@ public sealed class Arrays permits Arrays.f {
         public static <A, B, C, R, E extends Exception> R[][][] zip(final A[][][] a, final B[][][] b, final C[][][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ? extends R, E> zipFunction,
                 final Class<R> targetElementType) throws IllegalArgumentException, E, ArrayStoreException {
-            N.checkArgNotNull(zipFunction, cs.zipFunction);
+            CommonUtil.checkArgNotNull(zipFunction, cs.zipFunction);
             checkTargetElementType(targetElementType);
 
             if (targetElementType == Object.class) {
@@ -32205,7 +32213,7 @@ public sealed class Arrays permits Arrays.f {
             final R[] emptyRow = emptyArray(targetElementType);
             final R[][] emptyPlane = emptyArray(runtimeClass(emptyRow));
 
-            if (N.isEmpty(a) && N.isEmpty(b) && N.isEmpty(c)) {
+            if (CommonUtil.isEmpty(a) && CommonUtil.isEmpty(b) && CommonUtil.isEmpty(c)) {
                 return emptyArray(runtimeClass(emptyPlane));
             }
 
@@ -32214,9 +32222,9 @@ public sealed class Arrays permits Arrays.f {
 
         private static <A, B, C, E extends Exception> Object[][][] zipUncheckedObject(final A[][][] a, final B[][][] b, final C[][][] c, final A defaultValueA,
                 final B defaultValueB, final C defaultValueC, final Throwables.TriFunction<? super A, ? super B, ? super C, ?, E> zipFunction) throws E {
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
-            final int lenC = N.len(c);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
+            final int lenC = CommonUtil.len(c);
             final int len = Math.max(Math.max(lenA, lenB), lenC);
 
             if (len == 0) {
@@ -32229,7 +32237,7 @@ public sealed class Arrays permits Arrays.f {
                 final A[][] pa = i < lenA ? a[i] : null;
                 final B[][] pb = i < lenB ? b[i] : null;
                 final C[][] pc = i < lenC ? c[i] : null;
-                result[i] = (N.isEmpty(pa) && N.isEmpty(pb) && N.isEmpty(pc)) ? EMPTY_OBJECT_2D_ARRAY
+                result[i] = (CommonUtil.isEmpty(pa) && CommonUtil.isEmpty(pb) && CommonUtil.isEmpty(pc)) ? EMPTY_OBJECT_2D_ARRAY
                         : ff.zipUncheckedObject(pa, pb, pc, defaultValueA, defaultValueB, defaultValueC, zipFunction);
             }
 
@@ -32242,9 +32250,9 @@ public sealed class Arrays permits Arrays.f {
                 throws IllegalArgumentException, E, ArrayStoreException {
             final Class<R[]> rowArrayClass = componentType(planeArrayClass);
             final Class<R> targetElementType = componentType(rowArrayClass);
-            final int lenA = N.len(a);
-            final int lenB = N.len(b);
-            final int lenC = N.len(c);
+            final int lenA = CommonUtil.len(a);
+            final int lenB = CommonUtil.len(b);
+            final int lenC = CommonUtil.len(c);
             final int len = Math.max(Math.max(lenA, lenB), lenC);
 
             final R[][][] result = newArrayOrSharedEmpty(planeArrayClass, len);
@@ -32254,7 +32262,7 @@ public sealed class Arrays permits Arrays.f {
                 final B[][] pb = i < lenB ? b[i] : null;
                 final C[][] pc = i < lenC ? c[i] : null;
 
-                if (N.isEmpty(pa) && N.isEmpty(pb) && N.isEmpty(pc)) {
+                if (CommonUtil.isEmpty(pa) && CommonUtil.isEmpty(pb) && CommonUtil.isEmpty(pc)) {
                     if (emptyPlane == null) {
                         emptyPlane = emptyArray(rowArrayClass);
                     }

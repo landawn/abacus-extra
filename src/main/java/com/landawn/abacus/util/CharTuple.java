@@ -27,9 +27,9 @@ import com.landawn.abacus.util.CharTuple.CharTuple6;
 import com.landawn.abacus.util.CharTuple.CharTuple7;
 import com.landawn.abacus.util.CharTuple.CharTuple8;
 import com.landawn.abacus.util.CharTuple.CharTuple9;
-import com.landawn.abacus.util.stream.CharStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
+import com.landawn.abacus.util.stream.CharStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code char} values.
@@ -863,7 +863,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
         }
 
         /**
@@ -1162,7 +1162,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
         }
@@ -1386,7 +1386,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1415,7 +1415,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @see #filter(Throwables.CharBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.CharBiConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2);
         }
@@ -1444,7 +1444,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.CharBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2);
         }
@@ -1473,7 +1473,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @see #toOptional()
          */
         public <E extends Exception> Optional<CharTuple2> filter(final Throwables.CharBiPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2) ? Optional.of(this) : Optional.empty();
         }
@@ -1768,7 +1768,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1798,7 +1798,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @see #filter(Throwables.CharTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.CharTriConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2, _3);
         }
@@ -1827,7 +1827,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.CharTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2, _3);
         }
@@ -1856,7 +1856,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @see #toOptional()
          */
         public <E extends Exception> Optional<CharTuple3> filter(final Throwables.CharTriPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2, _3) ? Optional.of(this) : Optional.empty();
         }
@@ -2150,7 +2150,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2451,7 +2451,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2757,7 +2757,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3068,7 +3068,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3167,25 +3167,34 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public static final class CharTuple8 extends CharTuple<CharTuple8> {
 
         /** The first {@code char} value in this tuple. */
+        @Deprecated
         public final char _1;
         /** The second {@code char} value in this tuple. */
+        @Deprecated
         public final char _2;
         /** The third {@code char} value in this tuple. */
+        @Deprecated
         public final char _3;
         /** The fourth {@code char} value in this tuple. */
+        @Deprecated
         public final char _4;
         /** The fifth {@code char} value in this tuple. */
+        @Deprecated
         public final char _5;
         /** The sixth {@code char} value in this tuple. */
+        @Deprecated
         public final char _6;
         /** The seventh {@code char} value in this tuple. */
+        @Deprecated
         public final char _7;
         /** The eighth {@code char} value in this tuple. */
+        @Deprecated
         public final char _8;
 
         /**
          * Constructs a tuple with all elements set to {@code (char) 0}.
          */
+        @Deprecated
         CharTuple8() {
             this((char) 0, (char) 0, (char) 0, (char) 0, (char) 0, (char) 0, (char) 0, (char) 0);
         }
@@ -3202,6 +3211,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @param _7 the seventh {@code char} value
          * @param _8 the eighth {@code char} value
          */
+        @Deprecated
         CharTuple8(final char _1, final char _2, final char _3, final char _4, final char _5, final char _6, final char _7, final char _8) {
             this._1 = _1;
             this._2 = _2;
@@ -3223,6 +3233,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          *
          * @return {@code 8}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 8;
@@ -3240,6 +3251,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public char min() {
             return (char) Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8)));
@@ -3257,6 +3269,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public char max() {
             return (char) Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8)));
@@ -3274,6 +3287,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the sum of the elements
          * @see #average()
          */
+        @Deprecated
         @Override
         public int sum() {
             return ((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8));
@@ -3291,6 +3305,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of(sum() * 0.125d);
@@ -3308,6 +3323,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3325,6 +3341,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public char lowerMedian() {
             return (char) IntegralMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3342,6 +3359,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          *
          * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public CharTuple8 reversed() {
             return new CharTuple8(_8, _7, _6, _5, _4, _3, _2, _1);
@@ -3360,6 +3378,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final char value) {
             return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value) | (_7 == value) | (_8 == value);
@@ -3384,9 +3403,10 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3410,6 +3430,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             return (((P8 + _8) + (P7 * _1 + P6 * _2)) + (P5 * _3 + P4 * _4)) + ((P3 * _5 + P2 * _6) + 31 * _7);
@@ -3430,6 +3451,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -3452,6 +3474,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ")";
@@ -3460,6 +3483,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7, _8 };
@@ -3487,27 +3511,37 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
     public static final class CharTuple9 extends CharTuple<CharTuple9> {
 
         /** The first {@code char} value in this tuple. */
+        @Deprecated
         public final char _1;
         /** The second {@code char} value in this tuple. */
+        @Deprecated
         public final char _2;
         /** The third {@code char} value in this tuple. */
+        @Deprecated
         public final char _3;
         /** The fourth {@code char} value in this tuple. */
+        @Deprecated
         public final char _4;
         /** The fifth {@code char} value in this tuple. */
+        @Deprecated
         public final char _5;
         /** The sixth {@code char} value in this tuple. */
+        @Deprecated
         public final char _6;
         /** The seventh {@code char} value in this tuple. */
+        @Deprecated
         public final char _7;
         /** The eighth {@code char} value in this tuple. */
+        @Deprecated
         public final char _8;
         /** The ninth {@code char} value in this tuple. */
+        @Deprecated
         public final char _9;
 
         /**
          * Constructs a tuple with all elements set to {@code (char) 0}.
          */
+        @Deprecated
         CharTuple9() {
             this((char) 0, (char) 0, (char) 0, (char) 0, (char) 0, (char) 0, (char) 0, (char) 0, (char) 0);
         }
@@ -3525,6 +3559,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @param _8 the eighth {@code char} value
          * @param _9 the ninth {@code char} value
          */
+        @Deprecated
         CharTuple9(final char _1, final char _2, final char _3, final char _4, final char _5, final char _6, final char _7, final char _8, final char _9) {
             this._1 = _1;
             this._2 = _2;
@@ -3547,6 +3582,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          *
          * @return {@code 9}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 9;
@@ -3564,6 +3600,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public char min() {
             return (char) Math.min(Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8))), _9);
@@ -3581,6 +3618,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public char max() {
             return (char) Math.max(Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8))), _9);
@@ -3598,6 +3636,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the sum of the elements
          * @see #average()
          */
+        @Deprecated
         @Override
         public int sum() {
             return (((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8))) + _9;
@@ -3615,6 +3654,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of(sum() / 9d);
@@ -3632,6 +3672,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -3649,6 +3690,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public char lowerMedian() {
             return (char) IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -3666,6 +3708,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          *
          * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public CharTuple9 reversed() {
             return new CharTuple9(_9, _8, _7, _6, _5, _4, _3, _2, _1);
@@ -3684,6 +3727,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final char value) {
             return (_1 == value) | (_2 == value) | (_3 == value) | (_4 == value) | (_5 == value) | (_6 == value) | (_7 == value) | (_8 == value)
@@ -3709,9 +3753,10 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.CharConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3736,6 +3781,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             return (((P9 + _9) + (P8 * _1 + P7 * _2)) + (P6 * _3 + P5 * _4)) + ((P4 * _5 + P3 * _6) + (P2 * _7 + 31 * _8));
@@ -3756,6 +3802,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -3779,6 +3826,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ", " + _9 + ")";
@@ -3787,6 +3835,7 @@ public abstract sealed class CharTuple<TP extends CharTuple<TP>> extends Primiti
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public char[] toArray() {
             return new char[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };

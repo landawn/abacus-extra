@@ -319,8 +319,8 @@ class IntTupleTest {
 
         private static Stream<Arguments> sumToLongCases() {
             return Stream.of(Arguments.of("empty of()", IntTuple.of(), 0L),
-                    Arguments.of("MAX_VALUE + 1 overflows int", IntTuple.of(Integer.MAX_VALUE, 1), (long) Integer.MAX_VALUE + 1L),
-                    Arguments.of("MIN_VALUE - 1 underflows int", IntTuple.of(Integer.MIN_VALUE, -1), (long) Integer.MIN_VALUE - 1L),
+                    Arguments.of("MAX_VALUE + 1 overflows int", IntTuple.of(Integer.MAX_VALUE, 1), Integer.MAX_VALUE + 1L),
+                    Arguments.of("MIN_VALUE - 1 underflows int", IntTuple.of(Integer.MIN_VALUE, -1), Integer.MIN_VALUE - 1L),
                     Arguments.of("MAX_VALUE + MIN_VALUE", IntTuple.of(Integer.MAX_VALUE, Integer.MIN_VALUE), -1L),
                     Arguments.of("positive overflow cancels back", IntTuple.of(Integer.MAX_VALUE, 1, -1), (long) Integer.MAX_VALUE),
                     Arguments.of("negative overflow cancels back", IntTuple.of(Integer.MIN_VALUE, -1, 1), (long) Integer.MIN_VALUE),

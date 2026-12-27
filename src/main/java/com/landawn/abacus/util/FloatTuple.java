@@ -27,9 +27,9 @@ import com.landawn.abacus.util.FloatTuple.FloatTuple6;
 import com.landawn.abacus.util.FloatTuple.FloatTuple7;
 import com.landawn.abacus.util.FloatTuple.FloatTuple8;
 import com.landawn.abacus.util.FloatTuple.FloatTuple9;
-import com.landawn.abacus.util.stream.FloatStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
+import com.landawn.abacus.util.stream.FloatStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code float} values.
@@ -1092,7 +1092,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
         }
 
         /**
@@ -1364,7 +1364,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
         }
@@ -1696,7 +1696,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1725,7 +1725,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #filter(Throwables.FloatBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.FloatBiConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2);
         }
@@ -1754,7 +1754,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.FloatBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2);
         }
@@ -1783,7 +1783,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #toOptional()
          */
         public <E extends Exception> Optional<FloatTuple2> filter(final Throwables.FloatBiPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2) ? Optional.of(this) : Optional.empty();
         }
@@ -2111,7 +2111,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2141,7 +2141,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #filter(Throwables.FloatTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.FloatTriConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2, _3);
         }
@@ -2170,7 +2170,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.FloatTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2, _3);
         }
@@ -2199,7 +2199,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #toOptional()
          */
         public <E extends Exception> Optional<FloatTuple3> filter(final Throwables.FloatTriPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2, _3) ? Optional.of(this) : Optional.empty();
         }
@@ -2527,7 +2527,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2870,7 +2870,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3221,7 +3221,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3580,7 +3580,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3698,25 +3698,34 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     public static final class FloatTuple8 extends FloatTuple<FloatTuple8> {
 
         /** The first {@code float} value in this tuple. */
+        @Deprecated
         public final float _1;
         /** The second {@code float} value in this tuple. */
+        @Deprecated
         public final float _2;
         /** The third {@code float} value in this tuple. */
+        @Deprecated
         public final float _3;
         /** The fourth {@code float} value in this tuple. */
+        @Deprecated
         public final float _4;
         /** The fifth {@code float} value in this tuple. */
+        @Deprecated
         public final float _5;
         /** The sixth {@code float} value in this tuple. */
+        @Deprecated
         public final float _6;
         /** The seventh {@code float} value in this tuple. */
+        @Deprecated
         public final float _7;
         /** The eighth {@code float} value in this tuple. */
+        @Deprecated
         public final float _8;
 
         /**
          * Constructs a tuple with all elements set to {@code 0.0f}.
          */
+        @Deprecated
         FloatTuple8() {
             this(0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -3733,6 +3742,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @param _7 the seventh {@code float} value
          * @param _8 the eighth {@code float} value
          */
+        @Deprecated
         FloatTuple8(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7, final float _8) {
             this._1 = _1;
             this._2 = _2;
@@ -3754,6 +3764,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return {@code 8}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 8;
@@ -3771,6 +3782,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public float min() {
             return Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8)));
@@ -3788,6 +3800,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public float max() {
             return Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8)));
@@ -3807,6 +3820,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #average()
          * @see FloatTuple#sum()
          */
+        @Deprecated
         @Override
         public float sum() {
             return (float) sumToDouble();
@@ -3826,6 +3840,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #average()
          * @see FloatTuple#sumToDouble()
          */
+        @Deprecated
         @Override
         public double sumToDouble() {
             return compensatedSum(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3845,6 +3860,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #sumToDouble()
          * @see FloatTuple#average()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of(sumToDouble() * 0.125d);
@@ -3863,6 +3879,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3880,6 +3897,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public float lowerMedian() {
             return FloatingMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3897,6 +3915,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public FloatTuple8 reversed() {
             return new FloatTuple8(_8, _7, _6, _5, _4, _3, _2, _1);
@@ -3917,6 +3936,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final float value) {
             if (Float.isNaN(value)) {
@@ -3950,9 +3970,10 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3976,6 +3997,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             return ((P7 * elementHash(_1) + P6 * elementHash(_2)) + (P5 * elementHash(_3) + P4 * elementHash(_4)))
@@ -3998,6 +4020,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -4021,6 +4044,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
@@ -4046,6 +4070,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6, _7, _8 };
@@ -4073,27 +4098,37 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
     public static final class FloatTuple9 extends FloatTuple<FloatTuple9> {
 
         /** The first {@code float} value in this tuple. */
+        @Deprecated
         public final float _1;
         /** The second {@code float} value in this tuple. */
+        @Deprecated
         public final float _2;
         /** The third {@code float} value in this tuple. */
+        @Deprecated
         public final float _3;
         /** The fourth {@code float} value in this tuple. */
+        @Deprecated
         public final float _4;
         /** The fifth {@code float} value in this tuple. */
+        @Deprecated
         public final float _5;
         /** The sixth {@code float} value in this tuple. */
+        @Deprecated
         public final float _6;
         /** The seventh {@code float} value in this tuple. */
+        @Deprecated
         public final float _7;
         /** The eighth {@code float} value in this tuple. */
+        @Deprecated
         public final float _8;
         /** The ninth {@code float} value in this tuple. */
+        @Deprecated
         public final float _9;
 
         /**
          * Constructs a tuple with all elements set to {@code 0.0f}.
          */
+        @Deprecated
         FloatTuple9() {
             this(0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -4111,6 +4146,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @param _8 the eighth {@code float} value
          * @param _9 the ninth {@code float} value
          */
+        @Deprecated
         FloatTuple9(final float _1, final float _2, final float _3, final float _4, final float _5, final float _6, final float _7, final float _8,
                 final float _9) {
             this._1 = _1;
@@ -4134,6 +4170,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return {@code 9}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 9;
@@ -4151,6 +4188,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public float min() {
             return Math.min(Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8))), _9);
@@ -4168,6 +4206,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public float max() {
             return Math.max(Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8))), _9);
@@ -4187,6 +4226,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #average()
          * @see FloatTuple#sum()
          */
+        @Deprecated
         @Override
         public float sum() {
             return (float) sumToDouble();
@@ -4206,6 +4246,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #average()
          * @see FloatTuple#sumToDouble()
          */
+        @Deprecated
         @Override
         public double sumToDouble() {
             return compensatedSum(_1, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -4226,6 +4267,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #sumToDouble()
          * @see FloatTuple#average()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of(sumToDouble() / 9d);
@@ -4243,6 +4285,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -4260,6 +4303,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public float lowerMedian() {
             return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -4277,6 +4321,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public FloatTuple9 reversed() {
             return new FloatTuple9(_9, _8, _7, _6, _5, _4, _3, _2, _1);
@@ -4297,6 +4342,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final float value) {
             if (Float.isNaN(value)) {
@@ -4330,9 +4376,10 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.FloatConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -4357,6 +4404,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             final int lo = (P8 * elementHash(_1) + P7 * elementHash(_2)) + (P6 * elementHash(_3) + P5 * elementHash(_4));
@@ -4380,6 +4428,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -4403,6 +4452,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
@@ -4430,6 +4480,7 @@ public abstract sealed class FloatTuple<TP extends FloatTuple<TP>> extends Primi
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public float[] toArray() {
             return new float[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };

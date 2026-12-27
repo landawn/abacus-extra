@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.List;
@@ -66,8 +67,17 @@ class ArraysEmptyResultContractTest {
             try (URLClassLoader loader = new URLClassLoader(new URL[] { location }, parent)) {
                 final Class<?> ff = Class.forName(Arrays.ff.class.getName(), true, loader);
                 assertSame(loader, ff.getClassLoader());
-                final Object matrix = ff.getMethod("reshape", Object[].class, int.class).invoke(null, new Integer[0], 1);
+                final Method reshape2D = ff.getMethod("reshape", Object[].class, int.class);
+                final Object matrix = reshape2D.invoke(null, new Integer[0], 1);
                 assertSame(Integer[][].class, matrix.getClass());
+                assertSame(matrix, reshape2D.invoke(null, new Integer[0], 2));
+
+                final Class<?> fff = Class.forName(Arrays.fff.class.getName(), true, loader);
+                assertSame(loader, fff.getClassLoader());
+                final Method reshape3D = fff.getMethod("reshape", Object[].class, int.class, int.class);
+                final Object cube = reshape3D.invoke(null, new Integer[0], 1, 1);
+                assertSame(Integer[][][].class, cube.getClass());
+                assertSame(cube, reshape3D.invoke(null, new Integer[0], 2, 2));
                 return new WeakReference<>(loader);
             }
         }

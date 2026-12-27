@@ -36,8 +36,8 @@ import com.landawn.abacus.util.BooleanTuple.BooleanTuple6;
 import com.landawn.abacus.util.BooleanTuple.BooleanTuple7;
 import com.landawn.abacus.util.BooleanTuple.BooleanTuple8;
 import com.landawn.abacus.util.BooleanTuple.BooleanTuple9;
-import com.landawn.abacus.util.stream.Stream;
 import com.landawn.abacus.util.u.Optional;
+import com.landawn.abacus.util.stream.Stream;
 
 class BooleanTupleTest {
 

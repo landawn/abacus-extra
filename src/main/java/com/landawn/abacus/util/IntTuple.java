@@ -27,9 +27,9 @@ import com.landawn.abacus.util.IntTuple.IntTuple6;
 import com.landawn.abacus.util.IntTuple.IntTuple7;
 import com.landawn.abacus.util.IntTuple.IntTuple8;
 import com.landawn.abacus.util.IntTuple.IntTuple9;
-import com.landawn.abacus.util.stream.IntStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
+import com.landawn.abacus.util.stream.IntStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code int} values.
@@ -882,7 +882,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
         }
 
         /**
@@ -1149,7 +1149,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
         }
@@ -1456,7 +1456,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1485,7 +1485,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #filter(Throwables.IntBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.IntBiConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2);
         }
@@ -1514,7 +1514,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.IntBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2);
         }
@@ -1543,7 +1543,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #toOptional()
          */
         public <E extends Exception> Optional<IntTuple2> filter(final Throwables.IntBiPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2) ? Optional.of(this) : Optional.empty();
         }
@@ -1855,7 +1855,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1885,7 +1885,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #filter(Throwables.IntTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.IntTriConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2, _3);
         }
@@ -1914,7 +1914,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.IntTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2, _3);
         }
@@ -1943,7 +1943,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #toOptional()
          */
         public <E extends Exception> Optional<IntTuple3> filter(final Throwables.IntTriPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2, _3) ? Optional.of(this) : Optional.empty();
         }
@@ -2253,7 +2253,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2570,7 +2570,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2892,7 +2892,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3219,7 +3219,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3318,25 +3318,34 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     public static final class IntTuple8 extends IntTuple<IntTuple8> {
 
         /** The first {@code int} value in this tuple. */
+        @Deprecated
         public final int _1;
         /** The second {@code int} value in this tuple. */
+        @Deprecated
         public final int _2;
         /** The third {@code int} value in this tuple. */
+        @Deprecated
         public final int _3;
         /** The fourth {@code int} value in this tuple. */
+        @Deprecated
         public final int _4;
         /** The fifth {@code int} value in this tuple. */
+        @Deprecated
         public final int _5;
         /** The sixth {@code int} value in this tuple. */
+        @Deprecated
         public final int _6;
         /** The seventh {@code int} value in this tuple. */
+        @Deprecated
         public final int _7;
         /** The eighth {@code int} value in this tuple. */
+        @Deprecated
         public final int _8;
 
         /**
          * Constructs a tuple with all elements set to {@code 0}.
          */
+        @Deprecated
         IntTuple8() {
             this(0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -3353,6 +3362,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @param _7 the seventh {@code int} value
          * @param _8 the eighth {@code int} value
          */
+        @Deprecated
         IntTuple8(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7, final int _8) {
             this._1 = _1;
             this._2 = _2;
@@ -3374,6 +3384,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return {@code 8}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 8;
@@ -3390,6 +3401,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public int min() {
             return Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8)));
@@ -3406,6 +3418,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public int max() {
             return Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8)));
@@ -3425,6 +3438,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #sumToLong()
          * @see #average()
          */
+        @Deprecated
         @Override
         public int sum() throws ArithmeticException {
             return Math.toIntExact(sumToLong());
@@ -3442,6 +3456,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #sum()
          * @see #average()
          */
+        @Deprecated
         @Override
         public long sumToLong() {
             return (((long) _1 + _2) + ((long) _3 + _4)) + (((long) _5 + _6) + ((long) _7 + _8));
@@ -3460,6 +3475,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #sum()
          * @see #sumToLong()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of(sumToLong() * 0.125d);
@@ -3476,6 +3492,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3492,6 +3509,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public int lowerMedian() {
             return IntegralMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3509,6 +3527,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public IntTuple8 reversed() {
             return new IntTuple8(_8, _7, _6, _5, _4, _3, _2, _1);
@@ -3527,6 +3546,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final int value) {
             return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value;
@@ -3551,9 +3571,10 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3577,6 +3598,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             int result = 31 * (31 + _1) + _2;
@@ -3603,6 +3625,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -3625,6 +3648,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ")";
@@ -3633,6 +3657,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7, _8 };
@@ -3660,27 +3685,37 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
     public static final class IntTuple9 extends IntTuple<IntTuple9> {
 
         /** The first {@code int} value in this tuple. */
+        @Deprecated
         public final int _1;
         /** The second {@code int} value in this tuple. */
+        @Deprecated
         public final int _2;
         /** The third {@code int} value in this tuple. */
+        @Deprecated
         public final int _3;
         /** The fourth {@code int} value in this tuple. */
+        @Deprecated
         public final int _4;
         /** The fifth {@code int} value in this tuple. */
+        @Deprecated
         public final int _5;
         /** The sixth {@code int} value in this tuple. */
+        @Deprecated
         public final int _6;
         /** The seventh {@code int} value in this tuple. */
+        @Deprecated
         public final int _7;
         /** The eighth {@code int} value in this tuple. */
+        @Deprecated
         public final int _8;
         /** The ninth {@code int} value in this tuple. */
+        @Deprecated
         public final int _9;
 
         /**
          * Constructs a tuple with all elements set to {@code 0}.
          */
+        @Deprecated
         IntTuple9() {
             this(0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -3698,6 +3733,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @param _8 the eighth {@code int} value
          * @param _9 the ninth {@code int} value
          */
+        @Deprecated
         IntTuple9(final int _1, final int _2, final int _3, final int _4, final int _5, final int _6, final int _7, final int _8, final int _9) {
             this._1 = _1;
             this._2 = _2;
@@ -3720,6 +3756,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return {@code 9}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 9;
@@ -3736,6 +3773,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public int min() {
             return Math.min(Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8))), _9);
@@ -3752,6 +3790,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public int max() {
             return Math.max(Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8))), _9);
@@ -3771,6 +3810,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #sumToLong()
          * @see #average()
          */
+        @Deprecated
         @Override
         public int sum() throws ArithmeticException {
             return Math.toIntExact(sumToLong());
@@ -3788,6 +3828,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #sum()
          * @see #average()
          */
+        @Deprecated
         @Override
         public long sumToLong() {
             return ((((long) _1 + _2) + ((long) _3 + _4)) + (((long) _5 + _6) + ((long) _7 + _8))) + _9;
@@ -3806,6 +3847,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #sum()
          * @see #sumToLong()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             return OptionalDouble.of(sumToLong() / 9d);
@@ -3822,6 +3864,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return lowerMedian();
@@ -3838,6 +3881,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public int lowerMedian() {
             return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -3855,6 +3899,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public IntTuple9 reversed() {
             return new IntTuple9(_9, _8, _7, _6, _5, _4, _3, _2, _1);
@@ -3873,6 +3918,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final int value) {
             return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value || _9 == value;
@@ -3897,9 +3943,10 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3924,6 +3971,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             int result = 31 * (31 + _1) + _2;
@@ -3951,6 +3999,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -3973,6 +4022,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ", " + _9 + ")";
@@ -3981,6 +4031,7 @@ public abstract sealed class IntTuple<TP extends IntTuple<TP>> extends Primitive
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public int[] toArray() {
             return new int[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };

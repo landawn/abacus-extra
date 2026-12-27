@@ -17,8 +17,8 @@ package com.landawn.abacus.util;
 import java.util.NoSuchElementException;
 
 import com.landawn.abacus.annotation.Beta;
-import com.landawn.abacus.util.stream.IntStream;
 import com.landawn.abacus.util.u.OptionalDouble;
+import com.landawn.abacus.util.stream.IntStream;
 
 /**
  * Read-only wrapper around an {@code int[]}. Use {@link #of(int...)}, {@link #copyOf(int[])}, or
@@ -200,7 +200,7 @@ public final class ImmutableIntArray implements Immutable {
      */
     public static ImmutableIntArray copyOf(final int[] array, final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
         // Validate before copying. Arrays.copyOfRange would otherwise zero-pad past the end.
-        N.checkFromToIndex(fromIndex, toIndex, N.len(array));
+        CommonUtil.checkFromToIndex(fromIndex, toIndex, CommonUtil.len(array));
         return fromIndex == toIndex ? EMPTY : new ImmutableIntArray(java.util.Arrays.copyOfRange(array, fromIndex, toIndex));
     }
 
@@ -675,7 +675,7 @@ public final class ImmutableIntArray implements Immutable {
      * @see #stream()
      */
     public <E extends Exception> void forEach(final Throwables.IntConsumer<E> action) throws IllegalArgumentException, E {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
         for (final int element : elements) {
             action.accept(element);
@@ -732,7 +732,7 @@ public final class ImmutableIntArray implements Immutable {
      * @see #forEach(Throwables.IntConsumer)
      */
     public <E extends Exception> void forEachIndexed(final Throwables.IntIntConsumer<E> action) throws IllegalArgumentException, E {
-        N.checkArgNotNull(action, cs.action);
+        CommonUtil.checkArgNotNull(action, cs.action);
 
         final int[] a = elements;
 
@@ -872,7 +872,7 @@ public final class ImmutableIntArray implements Immutable {
      * @see #toArray()
      */
     public int[] copyOfRange(final int fromIndex, final int toIndex) throws IndexOutOfBoundsException {
-        N.checkFromToIndex(fromIndex, toIndex, elements.length);
+        CommonUtil.checkFromToIndex(fromIndex, toIndex, elements.length);
         return java.util.Arrays.copyOfRange(elements, fromIndex, toIndex);
     }
 

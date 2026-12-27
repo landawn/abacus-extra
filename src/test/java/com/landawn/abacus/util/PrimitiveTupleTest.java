@@ -212,7 +212,7 @@ class PrimitiveTupleTest {
             AtomicInteger calls = new AtomicInteger();
             tuple.accept(t -> {
                 calls.incrementAndGet();
-                switch ((Object) t) {
+                switch (t) {
                     case IntTuple2 i -> {
                         assertEquals(expectedValue, i._1);
                         assertEquals(expectedValue, i._2);

@@ -653,7 +653,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
         }
 
         /**
@@ -854,7 +854,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
         }
@@ -988,7 +988,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1017,7 +1017,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @see #filter(Throwables.BooleanBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.BooleanBiConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2);
         }
@@ -1046,7 +1046,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.BooleanBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2);
         }
@@ -1075,7 +1075,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @see #toOptional()
          */
         public <E extends Exception> Optional<BooleanTuple2> filter(final Throwables.BooleanBiPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2) ? Optional.of(this) : Optional.empty();
         }
@@ -1283,7 +1283,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1313,7 +1313,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @see #filter(Throwables.BooleanTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.BooleanTriConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2, _3);
         }
@@ -1342,7 +1342,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.BooleanTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2, _3);
         }
@@ -1371,7 +1371,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @see #toOptional()
          */
         public <E extends Exception> Optional<BooleanTuple3> filter(final Throwables.BooleanTriPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2, _3) ? Optional.of(this) : Optional.empty();
         }
@@ -1585,7 +1585,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1802,7 +1802,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2025,7 +2025,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2243,7 +2243,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2353,23 +2353,32 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     public static final class BooleanTuple8 extends BooleanTuple<BooleanTuple8> {
 
         /** The first {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _1;
         /** The second {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _2;
         /** The third {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _3;
         /** The fourth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _4;
         /** The fifth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _5;
         /** The sixth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _6;
         /** The seventh {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _7;
         /** The eighth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _8;
 
         /** Constructs a tuple with all elements set to {@code false}. */
+        @Deprecated
         BooleanTuple8() {
             this(false, false, false, false, false, false, false, false);
         }
@@ -2386,6 +2395,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @param _7 the seventh {@code boolean} value
          * @param _8 the eighth {@code boolean} value
          */
+        @Deprecated
         BooleanTuple8(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6, final boolean _7,
                 final boolean _8) {
             this._1 = _1;
@@ -2408,6 +2418,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * @return {@code 8}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 8;
@@ -2425,6 +2436,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public BooleanTuple8 reversed() {
             return new BooleanTuple8(_8, _7, _6, _5, _4, _3, _2, _1);
@@ -2443,6 +2455,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final boolean value) {
             return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value;
@@ -2467,9 +2480,10 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2493,6 +2507,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             return (((_1 ? BASE_HASH_8 + HASH_DELTA_7 : BASE_HASH_8) + (_2 ? HASH_DELTA_6 : 0)) + ((_3 ? HASH_DELTA_5 : 0) + (_4 ? HASH_DELTA_4 : 0)))
@@ -2514,6 +2529,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -2537,6 +2553,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ")";
@@ -2545,6 +2562,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8 };
@@ -2553,6 +2571,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public Stream<Boolean> stream() {
             return boxedStream(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -2581,25 +2600,35 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
     public static final class BooleanTuple9 extends BooleanTuple<BooleanTuple9> {
 
         /** The first {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _1;
         /** The second {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _2;
         /** The third {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _3;
         /** The fourth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _4;
         /** The fifth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _5;
         /** The sixth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _6;
         /** The seventh {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _7;
         /** The eighth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _8;
         /** The ninth {@code boolean} value in this tuple. */
+        @Deprecated
         public final boolean _9;
 
         /** Constructs a tuple with all elements set to {@code false}. */
+        @Deprecated
         BooleanTuple9() {
             this(false, false, false, false, false, false, false, false, false);
         }
@@ -2617,6 +2646,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @param _8 the eighth {@code boolean} value
          * @param _9 the ninth {@code boolean} value
          */
+        @Deprecated
         BooleanTuple9(final boolean _1, final boolean _2, final boolean _3, final boolean _4, final boolean _5, final boolean _6, final boolean _7,
                 final boolean _8, final boolean _9) {
             this._1 = _1;
@@ -2640,6 +2670,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * @return {@code 9}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 9;
@@ -2657,6 +2688,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public BooleanTuple9 reversed() {
             return new BooleanTuple9(_9, _8, _7, _6, _5, _4, _3, _2, _1);
@@ -2675,6 +2707,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final boolean value) {
             return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value || _9 == value;
@@ -2699,9 +2732,10 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.BooleanConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2726,6 +2760,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             return ((((_1 ? BASE_HASH_9 + HASH_DELTA_8 : BASE_HASH_9) + (_2 ? HASH_DELTA_7 : 0)) + ((_3 ? HASH_DELTA_6 : 0) + (_4 ? HASH_DELTA_5 : 0)))
@@ -2747,6 +2782,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -2770,6 +2806,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ", " + _9 + ")";
@@ -2778,6 +2815,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public boolean[] toArray() {
             return new boolean[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };
@@ -2786,6 +2824,7 @@ public abstract sealed class BooleanTuple<TP extends BooleanTuple<TP>> extends P
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public Stream<Boolean> stream() {
             return boxedStream(_1, _2, _3, _4, _5, _6, _7, _8, _9);

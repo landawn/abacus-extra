@@ -33,8 +33,8 @@ import com.landawn.abacus.util.ByteTuple.ByteTuple6;
 import com.landawn.abacus.util.ByteTuple.ByteTuple7;
 import com.landawn.abacus.util.ByteTuple.ByteTuple8;
 import com.landawn.abacus.util.ByteTuple.ByteTuple9;
-import com.landawn.abacus.util.stream.ByteStream;
 import com.landawn.abacus.util.u.Optional;
+import com.landawn.abacus.util.stream.ByteStream;
 
 class ByteTupleTest {
 

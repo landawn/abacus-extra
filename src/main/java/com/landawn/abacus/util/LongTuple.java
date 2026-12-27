@@ -27,9 +27,9 @@ import com.landawn.abacus.util.LongTuple.LongTuple6;
 import com.landawn.abacus.util.LongTuple.LongTuple7;
 import com.landawn.abacus.util.LongTuple.LongTuple8;
 import com.landawn.abacus.util.LongTuple.LongTuple9;
-import com.landawn.abacus.util.stream.LongStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
+import com.landawn.abacus.util.stream.LongStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code long} values.
@@ -843,7 +843,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
         }
 
         /**
@@ -1091,7 +1091,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
         }
@@ -1383,7 +1383,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1412,7 +1412,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @see #filter(Throwables.LongBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.LongBiConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2);
         }
@@ -1441,7 +1441,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.LongBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2);
         }
@@ -1470,7 +1470,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @see #toOptional()
          */
         public <E extends Exception> Optional<LongTuple2> filter(final Throwables.LongBiPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2) ? Optional.of(this) : Optional.empty();
         }
@@ -1766,7 +1766,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1796,7 +1796,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @see #filter(Throwables.LongTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.LongTriConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2, _3);
         }
@@ -1825,7 +1825,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.LongTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2, _3);
         }
@@ -1854,7 +1854,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @see #toOptional()
          */
         public <E extends Exception> Optional<LongTuple3> filter(final Throwables.LongTriPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2, _3) ? Optional.of(this) : Optional.empty();
         }
@@ -2159,7 +2159,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2461,7 +2461,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2769,7 +2769,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3083,7 +3083,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3187,25 +3187,34 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     public static final class LongTuple8 extends LongTuple<LongTuple8> {
 
         /** The first {@code long} value in this tuple. */
+        @Deprecated
         public final long _1;
         /** The second {@code long} value in this tuple. */
+        @Deprecated
         public final long _2;
         /** The third {@code long} value in this tuple. */
+        @Deprecated
         public final long _3;
         /** The fourth {@code long} value in this tuple. */
+        @Deprecated
         public final long _4;
         /** The fifth {@code long} value in this tuple. */
+        @Deprecated
         public final long _5;
         /** The sixth {@code long} value in this tuple. */
+        @Deprecated
         public final long _6;
         /** The seventh {@code long} value in this tuple. */
+        @Deprecated
         public final long _7;
         /** The eighth {@code long} value in this tuple. */
+        @Deprecated
         public final long _8;
 
         /**
          * Constructs a tuple with all elements set to {@code 0L}.
          */
+        @Deprecated
         LongTuple8() {
             this(0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -3222,6 +3231,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @param _7 the seventh {@code long} value
          * @param _8 the eighth {@code long} value
          */
+        @Deprecated
         LongTuple8(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8) {
             this._1 = _1;
             this._2 = _2;
@@ -3243,6 +3253,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * @return {@code 8}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 8;
@@ -3259,6 +3270,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public long min() {
             return Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8)));
@@ -3275,6 +3287,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public long max() {
             return Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8)));
@@ -3292,6 +3305,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the sum of the elements
          * @see #average()
          */
+        @Deprecated
         @Override
         public long sum() {
             return ((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8));
@@ -3310,6 +3324,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             final long sum = sum();
@@ -3339,6 +3354,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3355,6 +3371,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public long lowerMedian() {
             return IntegralMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3372,6 +3389,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public LongTuple8 reversed() {
             return new LongTuple8(_8, _7, _6, _5, _4, _3, _2, _1);
@@ -3390,6 +3408,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final long value) {
             return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value;
@@ -3414,9 +3433,10 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3440,6 +3460,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
@@ -3466,6 +3487,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -3488,6 +3510,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ")";
@@ -3496,6 +3519,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6, _7, _8 };
@@ -3523,27 +3547,37 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
     public static final class LongTuple9 extends LongTuple<LongTuple9> {
 
         /** The first {@code long} value in this tuple. */
+        @Deprecated
         public final long _1;
         /** The second {@code long} value in this tuple. */
+        @Deprecated
         public final long _2;
         /** The third {@code long} value in this tuple. */
+        @Deprecated
         public final long _3;
         /** The fourth {@code long} value in this tuple. */
+        @Deprecated
         public final long _4;
         /** The fifth {@code long} value in this tuple. */
+        @Deprecated
         public final long _5;
         /** The sixth {@code long} value in this tuple. */
+        @Deprecated
         public final long _6;
         /** The seventh {@code long} value in this tuple. */
+        @Deprecated
         public final long _7;
         /** The eighth {@code long} value in this tuple. */
+        @Deprecated
         public final long _8;
         /** The ninth {@code long} value in this tuple. */
+        @Deprecated
         public final long _9;
 
         /**
          * Constructs a tuple with all elements set to {@code 0L}.
          */
+        @Deprecated
         LongTuple9() {
             this(0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -3561,6 +3595,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @param _8 the eighth {@code long} value
          * @param _9 the ninth {@code long} value
          */
+        @Deprecated
         LongTuple9(final long _1, final long _2, final long _3, final long _4, final long _5, final long _6, final long _7, final long _8, final long _9) {
             this._1 = _1;
             this._2 = _2;
@@ -3583,6 +3618,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * @return {@code 9}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 9;
@@ -3599,6 +3635,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public long min() {
             return Math.min(Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8))), _9);
@@ -3615,6 +3652,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public long max() {
             return Math.max(Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8))), _9);
@@ -3632,6 +3670,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the sum of the elements
          * @see #average()
          */
+        @Deprecated
         @Override
         public long sum() {
             return (((_1 + _2) + (_3 + _4)) + ((_5 + _6) + (_7 + _8))) + _9;
@@ -3650,6 +3689,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return an {@link OptionalDouble} containing the arithmetic mean
          * @see #sum()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             final long high = ((((_1 >> 4) + (_2 >> 4)) + ((_3 >> 4) + (_4 >> 4))) + (((_5 >> 4) + (_6 >> 4)) + ((_7 >> 4) + (_8 >> 4)))) + (_9 >> 4);
@@ -3668,6 +3708,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return lowerMedian();
@@ -3684,6 +3725,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public long lowerMedian() {
             return IntegralMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -3701,6 +3743,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public LongTuple9 reversed() {
             return new LongTuple9(_9, _8, _7, _6, _5, _4, _3, _2, _1);
@@ -3719,6 +3762,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final long value) {
             return _1 == value || _2 == value || _3 == value || _4 == value || _5 == value || _6 == value || _7 == value || _8 == value || _9 == value;
@@ -3743,9 +3787,10 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.LongConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3770,6 +3815,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             int result = 31 * (31 + Long.hashCode(_1)) + Long.hashCode(_2);
@@ -3797,6 +3843,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -3819,6 +3866,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return "(" + _1 + ", " + _2 + ", " + _3 + ", " + _4 + ", " + _5 + ", " + _6 + ", " + _7 + ", " + _8 + ", " + _9 + ")";
@@ -3827,6 +3875,7 @@ public abstract sealed class LongTuple<TP extends LongTuple<TP>> extends Primiti
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public long[] toArray() {
             return new long[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };

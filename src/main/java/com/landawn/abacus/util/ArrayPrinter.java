@@ -675,8 +675,8 @@ final class ArrayPrinter {
     private static long rowLength(final byte[] a) {
         long size = a.length == 0 ? 2L : 2L * a.length;
 
-        for (int i = 0; i < a.length; i++) {
-            final int v = a[i];
+        for (byte element : a) {
+            final int v = element;
             final int abs = v < 0 ? -v : v;
             size += (v >>> 31) + (abs < 10 ? 1 : abs < 100 ? 2 : 3);
         }
@@ -687,8 +687,8 @@ final class ArrayPrinter {
     private static long rowLength(final short[] a) {
         long size = a.length == 0 ? 2L : 2L * a.length;
 
-        for (int i = 0; i < a.length; i++) {
-            size += intStringSize(a[i]);
+        for (short element : a) {
+            size += intStringSize(element);
         }
 
         return size;
@@ -697,8 +697,8 @@ final class ArrayPrinter {
     private static long rowLength(final int[] a) {
         long size = a.length == 0 ? 2L : 2L * a.length;
 
-        for (int i = 0; i < a.length; i++) {
-            size += intStringSize(a[i]);
+        for (int element : a) {
+            size += intStringSize(element);
         }
 
         return size;
@@ -707,8 +707,8 @@ final class ArrayPrinter {
     private static long rowLength(final long[] a) {
         long size = a.length == 0 ? 2L : 2L * a.length;
 
-        for (int i = 0; i < a.length; i++) {
-            size += longStringSize(a[i]);
+        for (long element : a) {
+            size += longStringSize(element);
         }
 
         return size;
@@ -717,8 +717,7 @@ final class ArrayPrinter {
     private static long rowLength(final String[] a) {
         long size = a.length == 0 ? 2L : 2L * a.length;
 
-        for (int i = 0; i < a.length; i++) {
-            final String s = a[i];
+        for (final String s : a) {
             size += s == null ? 4L : s.length();
         }
 

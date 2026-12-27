@@ -28,9 +28,9 @@ import com.landawn.abacus.util.DoubleTuple.DoubleTuple6;
 import com.landawn.abacus.util.DoubleTuple.DoubleTuple7;
 import com.landawn.abacus.util.DoubleTuple.DoubleTuple8;
 import com.landawn.abacus.util.DoubleTuple.DoubleTuple9;
-import com.landawn.abacus.util.stream.DoubleStream;
 import com.landawn.abacus.util.u.Optional;
 import com.landawn.abacus.util.u.OptionalDouble;
+import com.landawn.abacus.util.stream.DoubleStream;
 
 /**
  * The sealed base class for immutable tuples of zero to nine {@code double} values.
@@ -1197,7 +1197,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
         }
 
         /**
@@ -1450,7 +1450,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
         }
@@ -1761,7 +1761,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -1790,7 +1790,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #filter(Throwables.DoubleBiPredicate)
          */
         public <E extends Exception> void accept(final Throwables.DoubleBiConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2);
         }
@@ -1819,7 +1819,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.DoubleBiFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2);
         }
@@ -1848,7 +1848,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #toOptional()
          */
         public <E extends Exception> Optional<DoubleTuple2> filter(final Throwables.DoubleBiPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2) ? Optional.of(this) : Optional.empty();
         }
@@ -2166,7 +2166,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2196,7 +2196,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #filter(Throwables.DoubleTriPredicate)
          */
         public <E extends Exception> void accept(final Throwables.DoubleTriConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1, _2, _3);
         }
@@ -2225,7 +2225,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @MayReturnNull
         public <U, E extends Exception> U map(final Throwables.DoubleTriFunction<? extends U, E> mapper) throws IllegalArgumentException, E {
-            N.checkArgNotNull(mapper, cs.mapper);
+            CommonUtil.checkArgNotNull(mapper, cs.mapper);
 
             return mapper.apply(_1, _2, _3);
         }
@@ -2254,7 +2254,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #toOptional()
          */
         public <E extends Exception> Optional<DoubleTuple3> filter(final Throwables.DoubleTriPredicate<E> predicate) throws IllegalArgumentException, E {
-            N.checkArgNotNull(predicate, cs.predicate);
+            CommonUtil.checkArgNotNull(predicate, cs.predicate);
 
             return predicate.test(_1, _2, _3) ? Optional.of(this) : Optional.empty();
         }
@@ -2573,7 +2573,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -2909,7 +2909,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3255,7 +3255,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3609,7 +3609,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          */
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -3731,25 +3731,34 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     public static final class DoubleTuple8 extends DoubleTuple<DoubleTuple8> {
 
         /** The first {@code double} value in this tuple. */
+        @Deprecated
         public final double _1;
         /** The second {@code double} value in this tuple. */
+        @Deprecated
         public final double _2;
         /** The third {@code double} value in this tuple. */
+        @Deprecated
         public final double _3;
         /** The fourth {@code double} value in this tuple. */
+        @Deprecated
         public final double _4;
         /** The fifth {@code double} value in this tuple. */
+        @Deprecated
         public final double _5;
         /** The sixth {@code double} value in this tuple. */
+        @Deprecated
         public final double _6;
         /** The seventh {@code double} value in this tuple. */
+        @Deprecated
         public final double _7;
         /** The eighth {@code double} value in this tuple. */
+        @Deprecated
         public final double _8;
 
         /**
          * Constructs a tuple with all elements set to {@code 0.0}.
          */
+        @Deprecated
         DoubleTuple8() {
             this(0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -3766,6 +3775,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @param _7 the seventh {@code double} value
          * @param _8 the eighth {@code double} value
          */
+        @Deprecated
         DoubleTuple8(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6, final double _7, final double _8) {
             this._1 = _1;
             this._2 = _2;
@@ -3787,6 +3797,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          *
          * @return {@code 8}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 8;
@@ -3804,6 +3815,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public double min() {
             return Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8)));
@@ -3821,6 +3833,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public double max() {
             return Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8)));
@@ -3839,6 +3852,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #average()
          * @see DoubleTuple#sum()
          */
+        @Deprecated
         @Override
         public double sum() {
             if (((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)))
@@ -3867,6 +3881,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #sum()
          * @see DoubleTuple#average()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             final double mean = ((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)))
@@ -3889,6 +3904,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3906,6 +3922,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public double lowerMedian() {
             return FloatingMedian.lower(_1, _2, _3, _4, _5, _6, _7, _8);
@@ -3923,6 +3940,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          *
          * @return a new tuple containing {@code (_8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public DoubleTuple8 reversed() {
             return new DoubleTuple8(_8, _7, _6, _5, _4, _3, _2, _1);
@@ -3943,6 +3961,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final double value) {
             if (Double.isNaN(value)) {
@@ -3976,9 +3995,10 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -4002,6 +4022,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
@@ -4029,6 +4050,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -4052,6 +4074,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
@@ -4077,6 +4100,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4, _5, _6, _7, _8 };
@@ -4104,27 +4128,37 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
     public static final class DoubleTuple9 extends DoubleTuple<DoubleTuple9> {
 
         /** The first {@code double} value in this tuple. */
+        @Deprecated
         public final double _1;
         /** The second {@code double} value in this tuple. */
+        @Deprecated
         public final double _2;
         /** The third {@code double} value in this tuple. */
+        @Deprecated
         public final double _3;
         /** The fourth {@code double} value in this tuple. */
+        @Deprecated
         public final double _4;
         /** The fifth {@code double} value in this tuple. */
+        @Deprecated
         public final double _5;
         /** The sixth {@code double} value in this tuple. */
+        @Deprecated
         public final double _6;
         /** The seventh {@code double} value in this tuple. */
+        @Deprecated
         public final double _7;
         /** The eighth {@code double} value in this tuple. */
+        @Deprecated
         public final double _8;
         /** The ninth {@code double} value in this tuple. */
+        @Deprecated
         public final double _9;
 
         /**
          * Constructs a tuple with all elements set to {@code 0.0}.
          */
+        @Deprecated
         DoubleTuple9() {
             this(0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -4142,6 +4176,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @param _8 the eighth {@code double} value
          * @param _9 the ninth {@code double} value
          */
+        @Deprecated
         DoubleTuple9(final double _1, final double _2, final double _3, final double _4, final double _5, final double _6, final double _7, final double _8,
                 final double _9) {
             this._1 = _1;
@@ -4165,6 +4200,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          *
          * @return {@code 9}
          */
+        @Deprecated
         @Override
         public int arity() {
             return 9;
@@ -4182,6 +4218,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the smallest element
          * @see #max()
          */
+        @Deprecated
         @Override
         public double min() {
             return Math.min(Math.min(Math.min(Math.min(_1, _2), Math.min(_3, _4)), Math.min(Math.min(_5, _6), Math.min(_7, _8))), _9);
@@ -4199,6 +4236,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the largest element
          * @see #min()
          */
+        @Deprecated
         @Override
         public double max() {
             return Math.max(Math.max(Math.max(Math.max(_1, _2), Math.max(_3, _4)), Math.max(Math.max(_5, _6), Math.max(_7, _8))), _9);
@@ -4217,6 +4255,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #average()
          * @see DoubleTuple#sum()
          */
+        @Deprecated
         @Override
         public double sum() {
             if ((((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4))) + ((Math.abs(_5) + Math.abs(_6)) + (Math.abs(_7) + Math.abs(_8))))
@@ -4245,6 +4284,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #sum()
          * @see DoubleTuple#average()
          */
+        @Deprecated
         @Override
         public OptionalDouble average() {
             final double mean = (((Math.abs(_1) + Math.abs(_2)) + (Math.abs(_3) + Math.abs(_4)))
@@ -4267,6 +4307,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the statistical median
          * @see #lowerMedian()
          */
+        @Deprecated
         @Override
         public double median() {
             return lowerMedian();
@@ -4284,6 +4325,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return the lower median
          * @see #median()
          */
+        @Deprecated
         @Override
         public double lowerMedian() {
             return FloatingMedian.of(_1, _2, _3, _4, _5, _6, _7, _8, _9);
@@ -4301,6 +4343,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          *
          * @return a new tuple containing {@code (_9, _8, _7, _6, _5, _4, _3, _2, _1)}
          */
+        @Deprecated
         @Override
         public DoubleTuple9 reversed() {
             return new DoubleTuple9(_9, _8, _7, _6, _5, _4, _3, _2, _1);
@@ -4321,6 +4364,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @param value the value to search for
          * @return {@code true} if an element equals {@code value}, otherwise {@code false}
          */
+        @Deprecated
         @Override
         public boolean contains(final double value) {
             if (Double.isNaN(value)) {
@@ -4354,9 +4398,10 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @see #stream()
          * @see #accept(Throwables.Consumer)
          */
+        @Deprecated
         @Override
         public <E extends Exception> void forEach(final Throwables.DoubleConsumer<E> action) throws IllegalArgumentException, E {
-            N.checkArgNotNull(action, cs.action);
+            CommonUtil.checkArgNotNull(action, cs.action);
 
             action.accept(_1);
             action.accept(_2);
@@ -4381,6 +4426,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return a hash code consistent with {@link #equals(Object)}
          * @see #equals(Object)
          */
+        @Deprecated
         @Override
         public int hashCode() {
             int result = 31 * (31 + elementHash(_1)) + elementHash(_2);
@@ -4409,6 +4455,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          * @return {@code true} if the tuples are equal, otherwise {@code false}
          * @see #hashCode()
          */
+        @Deprecated
         @Override
         public boolean equals(final Object obj) {
             if (this == obj) {
@@ -4432,6 +4479,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
          *
          * @return the string representation of this tuple
          */
+        @Deprecated
         @Override
         public String toString() {
             return new StringBuilder(arity() * CHARS_PER_ELEMENT).append('(')
@@ -4459,6 +4507,7 @@ public abstract sealed class DoubleTuple<TP extends DoubleTuple<TP>> extends Pri
         /**
          * {@inheritDoc}
          */
+        @Deprecated
         @Override
         public double[] toArray() {
             return new double[] { _1, _2, _3, _4, _5, _6, _7, _8, _9 };

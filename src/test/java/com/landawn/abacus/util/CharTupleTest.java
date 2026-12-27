@@ -34,8 +34,8 @@ import com.landawn.abacus.util.CharTuple.CharTuple6;
 import com.landawn.abacus.util.CharTuple.CharTuple7;
 import com.landawn.abacus.util.CharTuple.CharTuple8;
 import com.landawn.abacus.util.CharTuple.CharTuple9;
-import com.landawn.abacus.util.stream.CharStream;
 import com.landawn.abacus.util.u.Optional;
+import com.landawn.abacus.util.stream.CharStream;
 
 class CharTupleTest {
 
